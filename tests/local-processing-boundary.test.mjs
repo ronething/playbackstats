@@ -6,6 +6,8 @@ const localImportFiles = [
   "../components/file-upload-form.tsx",
   "../lib/zip-reader.ts",
   "../lib/youtube-import.ts",
+  "../lib/youtube-import.worker.ts",
+  "../lib/youtube-worker-client.ts",
   "../lib/youtube-analysis.ts",
   "../lib/youtube-thumbnails.ts",
   "../lib/youtube-dataset-store.ts",

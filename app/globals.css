@@ -432,3 +432,14 @@ dialog.story-recap-dialog[open]:where(:not([data-closing]))::backdrop {
     animation: none;
   }
 }
+
+.dashboard-section-deferred {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 32rem;
+}
+
+@supports not (content-visibility: auto) {
+  .dashboard-section-deferred {
+    contain: layout style paint;
+  }
+}

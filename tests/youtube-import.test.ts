@@ -88,6 +88,7 @@ test("Takeout ZIP extraction supports localized watch-history filenames", async 
   const localizedPaths = [
     "Takeout/YouTube en YouTube Music/geschiedenis/kijkgeschiedenis.json",
     "Takeout/YouTube und YouTube Music/Verlauf/Wiedergabeverlauf.json",
+    "Takeout/YouTube y YouTube Music/historial/historial-de-reproducciones.json",
     "Takeout/YouTube 和 YouTube Music/记录/观看记录.json",
     "Takeout/YouTube と YouTube Music/履歴/再生履歴.json",
   ]
@@ -134,20 +135,37 @@ test("browser file reader accepts both Takeout ZIP and JSON inputs", async () =>
   assert.equal(jsonResult.records.length, 4)
 })
 
-test("ZIP extraction rejects multiple possible watch-history files", async () => {
-  const fixture = Uint8Array.from(readFileSync(fixtureUrls[0]))
+test("ZIP extraction picks primary watch-history when multiple history files exist", async () => {
+  const primary = Uint8Array.from(readFileSync(fixtureUrls[0]))
+  const secondary = Uint8Array.from(readFileSync(fixtureUrls[1]))
   const archive = zipSync({
-    "Takeout/YouTube/history/watch-history.json": fixture,
-    "Takeout/YouTube and YouTube Music/history/watch-history.json": fixture,
+    "Takeout/My Activity/YouTube/MyActivity.json": secondary,
+    "Takeout/YouTube/history/watch-history.json": secondary,
+    "Takeout/YouTube and YouTube Music/history/watch-history.json": primary,
   })
 
-  await assert.rejects(extractWatchHistoryJsonFromZip(archive), (error: unknown) => {
-    assert.ok(error instanceof YoutubeImportError)
-    return error.code === "incorrect_takeout_path"
-  })
+  const extracted = await extractWatchHistoryJsonFromZip(archive)
+  assert.equal(parseYoutubeJson(extracted).records.length, 4)
 })
 
-test("ZIP preflight rejects a declared oversized entry before decompression", () => {
+test("ZIP extraction ignores unrelated oversized files and rejects oversized watch-history before decompression", async () => {
+  const archiveWithLargeUnrelated = zipSync({
+    "Takeout/YouTube and YouTube Music/history/watch-history.json": Uint8Array.from(readFileSync(fixtureUrls[0])),
+    "Takeout/YouTube and YouTube Music/videos/clip.mp4": new Uint8Array([1, 2, 3, 4]),
+  }).slice()
+  const unrelatedView = new DataView(archiveWithLargeUnrelated.buffer, archiveWithLargeUnrelated.byteOffset, archiveWithLargeUnrelated.byteLength)
+  const decoder = new TextDecoder()
+  for (let offset = 0; offset <= archiveWithLargeUnrelated.length - 46; offset += 1) {
+    if (unrelatedView.getUint32(offset, true) !== 0x02014b50) continue
+    const nameLen = unrelatedView.getUint16(offset + 28, true)
+    const name = decoder.decode(archiveWithLargeUnrelated.subarray(offset + 46, offset + 46 + nameLen))
+    if (name.endsWith("clip.mp4")) {
+      unrelatedView.setUint32(offset + 24, YOUTUBE_IMPORT_LIMITS.entryBytes + 50_000_000, true)
+    }
+  }
+  const extracted = await extractWatchHistoryJsonFromZip(new Blob([archiveWithLargeUnrelated]))
+  assert.equal(parseYoutubeJson(extracted).records.length, 4)
+
   const archive = zipWithHistory().slice()
   const view = new DataView(archive.buffer, archive.byteOffset, archive.byteLength)
   let centralOffset = -1
@@ -160,22 +178,98 @@ test("ZIP preflight rejects a declared oversized entry before decompression", ()
   assert.notEqual(centralOffset, -1)
   view.setUint32(centralOffset + 24, YOUTUBE_IMPORT_LIMITS.entryBytes + 1, true)
 
-  assert.throws(() => inspectTakeoutZip(archive), (error: unknown) => {
+  await assert.rejects(extractWatchHistoryJsonFromZip(archive), (error: unknown) => {
     assert.ok(error instanceof YoutubeImportError)
-    return error.code === "memory_exhaustion"
+    return error.code === "memory_exhaustion" && error.reason === "entry_too_large"
   })
+})
+
+test("ZIP64 Takeout archive extracts watch-history.json cleanly", async () => {
+  const payload = Uint8Array.from(readFileSync(fixtureUrls[0]))
+  const nameBytes = new TextEncoder().encode("Takeout/YouTube and YouTube Music/history/watch-history.json")
+  const localHeader = new Uint8Array(30 + nameBytes.length)
+  const lv = new DataView(localHeader.buffer)
+  lv.setUint32(0, 0x04034b50, true)
+  lv.setUint16(4, 45, true)
+  lv.setUint16(8, 0, true)
+  lv.setUint32(18, payload.length, true)
+  lv.setUint32(22, payload.length, true)
+  lv.setUint16(26, nameBytes.length, true)
+  localHeader.set(nameBytes, 30)
+
+  const zip64Extra = new Uint8Array(28)
+  const ev = new DataView(zip64Extra.buffer)
+  ev.setUint16(0, 0x0001, true)
+  ev.setUint16(2, 24, true)
+  ev.setBigUint64(4, BigInt(payload.length), true)
+  ev.setBigUint64(12, BigInt(payload.length), true)
+  ev.setBigUint64(20, BigInt(0), true)
+
+  const cdHeader = new Uint8Array(46 + nameBytes.length + zip64Extra.length)
+  const cv = new DataView(cdHeader.buffer)
+  cv.setUint32(0, 0x02014b50, true)
+  cv.setUint16(4, 45, true)
+  cv.setUint16(6, 45, true)
+  cv.setUint16(10, 0, true)
+  cv.setUint32(20, 0xffffffff, true)
+  cv.setUint32(24, 0xffffffff, true)
+  cv.setUint16(28, nameBytes.length, true)
+  cv.setUint16(30, zip64Extra.length, true)
+  cv.setUint32(42, 0xffffffff, true)
+  cdHeader.set(nameBytes, 46)
+  cdHeader.set(zip64Extra, 46 + nameBytes.length)
+
+  const cdOffset = localHeader.length + payload.length
+  const zip64EocdOffset = cdOffset + cdHeader.length
+  const zip64Eocd = new Uint8Array(56)
+  const z64v = new DataView(zip64Eocd.buffer)
+  z64v.setUint32(0, 0x06064b50, true)
+  z64v.setBigUint64(4, BigInt(44), true)
+  z64v.setUint16(12, 45, true)
+  z64v.setUint16(14, 45, true)
+  z64v.setBigUint64(24, BigInt(1), true)
+  z64v.setBigUint64(32, BigInt(1), true)
+  z64v.setBigUint64(40, BigInt(cdHeader.length), true)
+  z64v.setBigUint64(48, BigInt(cdOffset), true)
+
+  const locator = new Uint8Array(20)
+  const locv = new DataView(locator.buffer)
+  locv.setUint32(0, 0x07064b50, true)
+  locv.setUint32(4, 0, true)
+  locv.setBigUint64(8, BigInt(zip64EocdOffset), true)
+  locv.setUint32(16, 1, true)
+
+  const eocd = new Uint8Array(22)
+  const eocdv = new DataView(eocd.buffer)
+  eocdv.setUint32(0, 0x06054b50, true)
+  eocdv.setUint16(8, 0xffff, true)
+  eocdv.setUint16(10, 0xffff, true)
+  eocdv.setUint32(12, 0xffffffff, true)
+  eocdv.setUint32(16, 0xffffffff, true)
+
+  const parts = [localHeader, payload, cdHeader, zip64Eocd, locator, eocd]
+  const total = parts.reduce((sum, part) => sum + part.length, 0)
+  const zip64Archive = new Uint8Array(total)
+  let pos = 0
+  for (const part of parts) {
+    zip64Archive.set(part, pos)
+    pos += part.length
+  }
+
+  const extracted = await extractWatchHistoryJsonFromZip(new Blob([zip64Archive]))
+  assert.equal(parseYoutubeJson(extracted).records.length, 4)
 })
 
 test("ZIP extraction rejects conflicting local and central compression methods", async () => {
   const archive = zipWithHistory().slice()
-  const [entry] = inspectTakeoutZip(archive)
+  const [entry] = await inspectTakeoutZip(archive)
   const view = new DataView(archive.buffer, archive.byteOffset, archive.byteLength)
   const replacementMethod = entry.compressionMethod === 0 ? 8 : 0
   view.setUint16(entry.localHeaderOffset + 8, replacementMethod, true)
 
   await assert.rejects(extractWatchHistoryJsonFromZip(archive), (error: unknown) => {
     assert.ok(error instanceof YoutubeImportError)
-    return error.code === "unsupported_format"
+    return error.code === "unsupported_format" && error.reason === "header_mismatch"
   })
 })
 

@@ -36,6 +36,7 @@ import {
 } from "@/lib/spotify-analysis"
 import {
   SPOTIFY_STREAMING_FILE_PATTERN,
+  SPOTIFY_ZIP_LIMITS,
   extractSpotifyStreamsFromZip,
 } from "@/lib/spotify-import"
 import { ZipReaderError } from "@/lib/zip-reader"
@@ -123,13 +124,14 @@ export default function SpotifyUpload({ onComplete }: SpotifyUploadProps) {
   const [stage, setStage] = useState("")
   const [error, setError] = useState<string | null>(null)
 
-  const reportError = (message: string, errorCode: string, sampleFiles?: File[]) => {
+  const reportError = (message: string, errorCode: string, errorReason: string, sampleFiles?: File[]) => {
     setError(message)
     const firstFile = sampleFiles?.[0]
     const bytes = sampleFiles?.reduce((sum, file) => sum + file.size, 0) ?? 0
     trackEvent("upload_error", {
       platform: "spotify",
       error_code: errorCode,
+      error_reason: errorReason,
       file_ext: firstFile ? getSafeFileExt(firstFile.name) : "none",
       size_bucket: bucketFileSize(bytes),
     })
@@ -145,22 +147,32 @@ export default function SpotifyUpload({ onComplete }: SpotifyUploadProps) {
       reportError(
         "No Spotify ZIP or JSON files were found. Choose your Spotify export ZIP, its streaming-history JSON files, or the unzipped folder.",
         "unsupported_format",
+        "bad_extension",
         rawFiles,
       )
       return
     }
 
-    const totalBytes = nextSelection.files.reduce((sum, file) => sum + file.size, 0)
-    if (totalBytes > MAX_TOTAL_BYTES) {
+    const totalJsonBytes = nextSelection.files
+      .filter((file) => !isZipFile(file))
+      .reduce((sum, file) => sum + file.size, 0)
+    const oversizedZip = nextSelection.files.find(
+      (file) => isZipFile(file) && file.size > SPOTIFY_ZIP_LIMITS.archiveBytes,
+    )
+    if (oversizedZip || totalJsonBytes > MAX_TOTAL_BYTES) {
       setSelection({ files: [], ignoredCount: 0 })
       reportError(
-        "The selected streaming-history files exceed the 250 MB local processing limit.",
+        oversizedZip
+          ? "The selected Spotify ZIP archive exceeds the local archive size limit."
+          : "The selected streaming-history JSON files exceed the 250 MB local processing limit.",
         "memory_exhaustion",
+        oversizedZip ? "archive_too_large" : "json_too_large",
         nextSelection.files,
       )
       return
     }
 
+    const totalBytes = nextSelection.files.reduce((sum, file) => sum + file.size, 0)
     setSelection(nextSelection)
     trackEvent("upload_file_selected", {
       platform: "spotify",
@@ -206,7 +218,7 @@ export default function SpotifyUpload({ onComplete }: SpotifyUploadProps) {
         await nextFrame()
 
         if (isZipFile(file)) {
-          const extracted = await extractSpotifyStreamsFromZip(new Uint8Array(await file.arrayBuffer()))
+          const extracted = await extractSpotifyStreamsFromZip(file)
           recognizedFiles += extracted.recognizedFiles
           ignoredFiles += extracted.ignoredFiles
           extended.push(...extracted.extended)
@@ -233,6 +245,7 @@ export default function SpotifyUpload({ onComplete }: SpotifyUploadProps) {
         reportError(
           "No music streaming history was found. Spotify Technical Log Information is not a listening-history export; choose Spotify Account Data or Extended Streaming History instead.",
           "empty_history",
+          "empty_records",
           selection.files,
         )
         return
@@ -267,13 +280,14 @@ export default function SpotifyUpload({ onComplete }: SpotifyUploadProps) {
             ? "This Spotify ZIP archive exceeds the local safety limit. Unzip it and select the streaming-history JSON files directly."
             : "This ZIP archive could not be read locally. Try selecting the unzipped streaming-history JSON files instead.",
           processingError.code,
+          processingError.reason,
           selection.files,
         )
       } else {
         const message = processingError instanceof Error
           ? processingError.message
           : "We could not analyze those files. Check that they are unmodified Spotify ZIP or JSON exports."
-        reportError(message, "browser_failure", selection.files)
+        reportError(message, "browser_failure", "read_failed", selection.files)
       }
     } finally {
       setIsProcessing(false)

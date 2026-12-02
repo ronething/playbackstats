@@ -5,6 +5,7 @@ const homeLanguages = {
   en: baseUrl,
   de: `${baseUrl}/de`,
   fr: `${baseUrl}/fr`,
+  es: `${baseUrl}/es`,
   ja: `${baseUrl}/ja`,
   "x-default": baseUrl,
 }
@@ -34,6 +35,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     {
       url: `${baseUrl}/fr`,
       lastModified: "2026-12-02",
+      changeFrequency: "monthly",
+      priority: 0.9,
+      alternates: { languages: homeLanguages },
+    },
+    {
+      url: `${baseUrl}/es`,
+      lastModified: "2026-12-03",
       changeFrequency: "monthly",
       priority: 0.9,
       alternates: { languages: homeLanguages },

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { ArrowLeft, Film, Filter, Image as ImageIcon, Info, Play, RotateCcw } from "lucide-react"
 
@@ -16,6 +16,7 @@ import FileUploadForm from "@/components/file-upload-form"
 import PlaybackFooter from "@/components/playback-footer"
 import PlaybackHeader from "@/components/playback-header"
 import { Button } from "@/components/ui/button"
+import { trackEvent } from "@/lib/analytics"
 import { getLandingContent, isLocale, localizeHome, type Locale } from "@/lib/i18n"
 import {
   DEFAULT_YOUTUBE_FILTERS,
@@ -82,6 +83,8 @@ function resolveDashboardLocale(
 
 export default function DashboardPage() {
   const router = useRouter()
+  const [, startTransition] = useTransition()
+  const trackedInitialViewRef = useRef(false)
   const [locale, setLocale] = useState<Locale>("en")
   const [session, setSession] = useState<InMemoryYoutubeSession | null>(null)
   const [snapshotData, setSnapshotData] = useState<YoutubeDashboardData | null>(null)
@@ -127,6 +130,10 @@ export default function DashboardPage() {
         if (memorySession) {
           const resolvedLocale = resolveDashboardLocale(queryLang, memorySession.locale)
           activateMemorySession(memorySession, requestedPeriod, resolvedLocale)
+          if (!trackedInitialViewRef.current) {
+            trackedInitialViewRef.current = true
+            trackEvent("dashboard_view", { source: "fresh_upload", locale: resolvedLocale })
+          }
           return
         }
 
@@ -137,10 +144,18 @@ export default function DashboardPage() {
         if (!storedDashboard) {
           setError(getLandingContent(resolvedLocale).dashboard.emptyDescription)
           setIsLoading(false)
+          if (!trackedInitialViewRef.current) {
+            trackedInitialViewRef.current = true
+            trackEvent("dashboard_view", { source: "empty_state", locale: resolvedLocale })
+          }
           return
         }
         setSnapshotData(storedDashboard.data)
         setIsLoading(false)
+        if (!trackedInitialViewRef.current) {
+          trackedInitialViewRef.current = true
+          trackEvent("dashboard_view", { source: "reload_snapshot", locale: resolvedLocale })
+        }
       } catch (err) {
         console.error("Error loading data:", err)
         const resolvedLocale = resolveDashboardLocale(queryLang)
@@ -205,10 +220,18 @@ export default function DashboardPage() {
     activateMemorySession(nextSession, requestedPeriod, locale)
   }
 
+  const handleFilterChange = (nextFilters: Required<YoutubeFilterOptions>) => {
+    startTransition(() => {
+      setFilters(nextFilters)
+    })
+  }
+
   const handleResetFilters = () => {
-    setFilters({
-      ...DEFAULT_YOUTUBE_FILTERS,
-      excludeAdsAndNonVideo: defaultExcludeAds,
+    startTransition(() => {
+      setFilters({
+        ...DEFAULT_YOUTUBE_FILTERS,
+        excludeAdsAndNonVideo: defaultExcludeAds,
+      })
     })
   }
 
@@ -220,24 +243,34 @@ export default function DashboardPage() {
     return (
       <div className="dark flex min-h-screen flex-col bg-zinc-950 text-white">
         <PlaybackHeader activePlatform="youtube" locale={locale} />
-        <main id="main-content" className="flex flex-1 items-center justify-center px-4 py-16">
-          <div className="w-full max-w-md space-y-6 animate-fade-in" aria-live="polite">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 animate-pulse rounded-xl bg-red-500/15" />
-              <div className="flex-1 space-y-2">
-                <div className="h-3 w-40 animate-pulse rounded-full bg-white/10" />
-                <div className="h-2 w-56 animate-pulse rounded-full bg-white/[0.06]" />
+        <main id="main-content" className="relative flex-1 overflow-x-clip px-4 pb-20 pt-10 sm:px-6 sm:pt-12 lg:px-8">
+          <div className="mx-auto max-w-6xl space-y-8" aria-live="polite">
+            <div className="flex flex-col gap-6 pb-2 lg:flex-row lg:items-end lg:justify-between">
+              <div className="max-w-2xl space-y-4">
+                <div className="h-4 w-56 animate-pulse rounded bg-white/10" />
+                <div className="h-11 w-full max-w-xl animate-pulse rounded-xl bg-white/10 sm:h-12" />
+                <div className="h-5 w-full max-w-lg animate-pulse rounded bg-white/[0.06]" />
+              </div>
+              <div className="flex gap-3">
+                <div className="h-11 w-44 animate-pulse rounded-xl bg-red-500/20" />
+                <div className="h-11 w-36 animate-pulse rounded-xl bg-white/[0.06]" />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="h-24 animate-pulse rounded-2xl bg-white/[0.04]" />
-              <div className="h-24 animate-pulse rounded-2xl bg-white/[0.04]" />
+
+            <div className="h-14 w-full animate-pulse rounded-2xl bg-white/[0.04]" />
+
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              <div className="h-28 animate-pulse rounded-2xl bg-white/[0.04]" />
+              <div className="h-28 animate-pulse rounded-2xl bg-white/[0.04]" />
+              <div className="h-28 animate-pulse rounded-2xl bg-white/[0.04]" />
+              <div className="h-28 animate-pulse rounded-2xl bg-white/[0.04]" />
             </div>
-            <div className="h-44 animate-pulse rounded-2xl bg-white/[0.03]" />
-            <div className="text-center">
-              <p className="text-sm font-medium text-white">{dashboardCopy.preparingTitle}</p>
-              <p className="mt-1 text-xs text-zinc-500">{dashboardCopy.preparingSubtitle}</p>
-            </div>
+
+            <div className="h-80 animate-pulse rounded-3xl bg-white/[0.03]" />
+
+            <p className="sr-only">
+              {dashboardCopy.preparingTitle}. {dashboardCopy.preparingSubtitle}.
+            </p>
           </div>
         </main>
         <PlaybackFooter locale={locale} />
@@ -393,7 +426,7 @@ export default function DashboardPage() {
                   counts={filteredAnalysis.counts}
                   dateRangeLabel={dateRangeLabel}
                   defaultExcludeAds={defaultExcludeAds}
-                  onChange={setFilters}
+                  onChange={handleFilterChange}
                   onReset={handleResetFilters}
                 />
               ) : (
@@ -458,36 +491,44 @@ export default function DashboardPage() {
               />
 
               {/* Chapter 02: Interactive Monthly Chronicle + 52-Week Activity Heatmap */}
-              <MonthlyChronicle
-                dailyViews={dailyViews}
-                monthlyChapters={monthlyChapters}
-              />
+              <div className="dashboard-section-deferred">
+                <MonthlyChronicle
+                  dailyViews={dailyViews}
+                  monthlyChapters={monthlyChapters}
+                />
+              </div>
 
               {/* Chapter 03: 7x24 Viewing Clock + Daypart Breakdown */}
-              <ViewingClock
-                hourlyViews={hourlyViews}
-                weekdayHours={weekdayHours}
-                advancedStats={advancedStats}
-              />
+              <div className="dashboard-section-deferred">
+                <ViewingClock
+                  hourlyViews={hourlyViews}
+                  weekdayHours={weekdayHours}
+                  advancedStats={advancedStats}
+                />
+              </div>
 
               {/* Chapter 04: Signature Moments Bento (Bookends with Thumbnails, Streak, Busiest Day, Habits) */}
               {advancedStats && (
-                <SignatureMoments
-                  stats={stats}
-                  advancedStats={advancedStats}
-                  channelCounts={channelCounts}
-                />
+                <div className="dashboard-section-deferred">
+                  <SignatureMoments
+                    stats={stats}
+                    advancedStats={advancedStats}
+                    channelCounts={channelCounts}
+                  />
+                </div>
               )}
 
               {/* Chapter 05: Flush DNA Share Card Studio + New Year 2027 Promo Card + Share & Ko-fi */}
-              <SocialShare
-                stats={stats}
-                advancedStats={advancedStats}
-                channelCounts={channelCounts}
-                hourlyViews={hourlyViews}
-                topVideos={topVideos}
-                periodLabel={session ? formatYoutubeRangeLabel(filters.range) : undefined}
-              />
+              <div className="dashboard-section-deferred">
+                <SocialShare
+                  stats={stats}
+                  advancedStats={advancedStats}
+                  channelCounts={channelCounts}
+                  hourlyViews={hourlyViews}
+                  topVideos={topVideos}
+                  periodLabel={session ? formatYoutubeRangeLabel(filters.range) : undefined}
+                />
+              </div>
 
               {/* Interactive 6-Slide Story Recap Modal */}
               <StoryRecapDialog
