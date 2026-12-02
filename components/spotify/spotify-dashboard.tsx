@@ -32,6 +32,7 @@ import {
   WifiOff,
 } from "lucide-react"
 
+import NewYearPromoCard from "@/components/new-year-promo-card"
 import SpotifyDnaCard from "@/components/spotify/spotify-dna-card"
 import SpotifyInsightsExplorer from "@/components/spotify/spotify-insights-explorer"
 import SpotifyTrackRankingRow from "@/components/spotify/spotify-track-ranking-row"
@@ -535,6 +536,8 @@ export default function SpotifyDashboard({ dataset, onReset }: SpotifyDashboardP
       </section>
 
       <SpotifyDnaCard analysis={analysis} />
+
+      <NewYearPromoCard surface="spotify" />
 
       <section className="grid gap-3 rounded-2xl border border-white/10 bg-white/[0.025] p-5 text-sm text-zinc-400 sm:grid-cols-3">
         <div className="flex items-start gap-3">

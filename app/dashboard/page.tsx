@@ -13,7 +13,6 @@ import ViewingTimeChart from "@/components/dashboard/viewing-time-chart"
 import ChannelDistributionChart from "@/components/dashboard/channel-distribution-chart"
 import StatsOverview from "@/components/dashboard/stats-overview"
 import SocialShare from "@/components/dashboard/social-share"
-import DonationBanner from "@/components/dashboard/donation-banner"
 import PersonalityInsights from "@/components/dashboard/personality-insights"
 import FunFacts from "@/components/dashboard/fun-facts"
 import Achievements from "@/components/dashboard/achievements"
@@ -145,54 +144,22 @@ export default function DashboardPage() {
             </div>
           </section>
 
-          {/* Donation Banner */}
-          <section className="animate-fade-in">
-            <DonationBanner />
-          </section>
-
           {/* Stats Overview */}
           <section className="animate-fade-in stagger-1">
             <StatsOverview stats={stats} />
           </section>
 
-          {/* Personality Insights */}
-          {advancedStats && (
-            <section className="animate-fade-in stagger-2">
-              <PersonalityInsights advancedStats={advancedStats} />
-            </section>
-          )}
-
-          {/* Fun Facts */}
-          {advancedStats && (
-            <section className="animate-fade-in stagger-3">
-              <FunFacts 
-                advancedStats={advancedStats} 
-                topChannelName={channelCounts[0]?.name}
-              />
-            </section>
-          )}
-
-          {/* Achievements */}
-          {advancedStats && (
-            <section className="animate-fade-in stagger-4">
-              <Achievements 
-                stats={stats}
-                advancedStats={advancedStats}
-              />
-            </section>
-          )}
-
-          {/* Charts */}
-          <section className="animate-fade-in stagger-5">
-            <Tabs defaultValue="daily-views" className="space-y-6">
+          {/* Charts — Channels prioritized first */}
+          <section className="animate-fade-in stagger-2">
+            <Tabs defaultValue="channels" className="space-y-6">
               <TabsList className="grid h-auto w-full grid-cols-4 rounded-xl border border-white/[0.06] bg-white/[0.04] p-1">
                 <TabsTrigger 
-                  value="daily-views" 
+                  value="channels" 
                   className="flex items-center gap-2 rounded-lg py-3 transition-all data-[state=active]:bg-white/[0.08] data-[state=active]:text-white"
                 >
-                  <Calendar className="h-4 w-4" />
-                  <span className="hidden sm:inline">Daily Views</span>
-                  <span className="sm:hidden">Daily</span>
+                  <Users className="h-4 w-4" />
+                  <span className="hidden sm:inline">Top Channels</span>
+                  <span className="sm:hidden">Channels</span>
                 </TabsTrigger>
                 <TabsTrigger 
                   value="top-videos" 
@@ -203,6 +170,14 @@ export default function DashboardPage() {
                   <span className="sm:hidden">Videos</span>
                 </TabsTrigger>
                 <TabsTrigger 
+                  value="daily-views" 
+                  className="flex items-center gap-2 rounded-lg py-3 transition-all data-[state=active]:bg-white/[0.08] data-[state=active]:text-white"
+                >
+                  <Calendar className="h-4 w-4" />
+                  <span className="hidden sm:inline">Daily Views</span>
+                  <span className="sm:hidden">Daily</span>
+                </TabsTrigger>
+                <TabsTrigger 
                   value="viewing-time" 
                   className="flex items-center gap-2 rounded-lg py-3 transition-all data-[state=active]:bg-white/[0.08] data-[state=active]:text-white"
                 >
@@ -210,33 +185,25 @@ export default function DashboardPage() {
                   <span className="hidden sm:inline">Viewing Time</span>
                   <span className="sm:hidden">Time</span>
                 </TabsTrigger>
-                <TabsTrigger 
-                  value="channels" 
-                  className="flex items-center gap-2 rounded-lg py-3 transition-all data-[state=active]:bg-white/[0.08] data-[state=active]:text-white"
-                >
-                  <Users className="h-4 w-4" />
-                  <span className="hidden sm:inline">Channels</span>
-                  <span className="sm:hidden">Channels</span>
-                </TabsTrigger>
               </TabsList>
 
-              <TabsContent value="daily-views" className="mt-6 animate-fade-in">
+              <TabsContent value="channels" className="mt-6 animate-fade-in">
                 <Card className="border-white/[0.08] bg-white/[0.035] shadow-2xl shadow-black/20 backdrop-blur">
                   <CardHeader className="pb-2">
                     <div className="flex items-start justify-between">
                       <div>
                         <CardTitle className="text-xl flex items-center gap-2">
                           <span className="h-6 w-1.5 rounded-full bg-red-400" />
-                          Daily Viewing Activity
+                          Top Channels &amp; Distribution
                         </CardTitle>
                         <CardDescription className="mt-1">
-                          Track how your viewing habits change over time
+                          The creators that appear most frequently in your watch history
                         </CardDescription>
                       </div>
                     </div>
                   </CardHeader>
                   <CardContent className="pt-4">
-                    <DailyViewsChart dailyViews={dailyViews} />
+                    <ChannelDistributionChart channelCounts={channelCounts} />
                   </CardContent>
                 </Card>
               </TabsContent>
@@ -262,6 +229,27 @@ export default function DashboardPage() {
                 </Card>
               </TabsContent>
 
+              <TabsContent value="daily-views" className="mt-6 animate-fade-in">
+                <Card className="border-white/[0.08] bg-white/[0.035] shadow-2xl shadow-black/20 backdrop-blur">
+                  <CardHeader className="pb-2">
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <CardTitle className="text-xl flex items-center gap-2">
+                          <span className="h-6 w-1.5 rounded-full bg-red-400" />
+                          Daily Viewing Activity
+                        </CardTitle>
+                        <CardDescription className="mt-1">
+                          Track how your viewing habits change over time
+                        </CardDescription>
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="pt-4">
+                    <DailyViewsChart dailyViews={dailyViews} />
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
               <TabsContent value="viewing-time" className="mt-6 animate-fade-in">
                 <Card className="border-white/[0.08] bg-white/[0.035] shadow-2xl shadow-black/20 backdrop-blur">
                   <CardHeader className="pb-2">
@@ -282,29 +270,35 @@ export default function DashboardPage() {
                   </CardContent>
                 </Card>
               </TabsContent>
-
-              <TabsContent value="channels" className="mt-6 animate-fade-in">
-                <Card className="border-white/[0.08] bg-white/[0.035] shadow-2xl shadow-black/20 backdrop-blur">
-                  <CardHeader className="pb-2">
-                    <div className="flex items-start justify-between">
-                      <div>
-                        <CardTitle className="text-xl flex items-center gap-2">
-                          <span className="h-6 w-1.5 rounded-full bg-red-400" />
-                          Channel Distribution
-                        </CardTitle>
-                        <CardDescription className="mt-1">
-                          See which content creators you watch the most
-                        </CardDescription>
-                      </div>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="pt-4">
-                    <ChannelDistributionChart channelCounts={channelCounts} />
-                  </CardContent>
-                </Card>
-              </TabsContent>
             </Tabs>
           </section>
+
+          {/* Personality Insights */}
+          {advancedStats && (
+            <section className="animate-fade-in stagger-3">
+              <PersonalityInsights advancedStats={advancedStats} />
+            </section>
+          )}
+
+          {/* Fun Facts */}
+          {advancedStats && (
+            <section className="animate-fade-in stagger-4">
+              <FunFacts 
+                advancedStats={advancedStats} 
+                topChannelName={channelCounts[0]?.name}
+              />
+            </section>
+          )}
+
+          {/* Achievements */}
+          {advancedStats && (
+            <section className="animate-fade-in stagger-5">
+              <Achievements 
+                stats={stats}
+                advancedStats={advancedStats}
+              />
+            </section>
+          )}
 
           {/* Social Share */}
           <section className="animate-fade-in stagger-6">
