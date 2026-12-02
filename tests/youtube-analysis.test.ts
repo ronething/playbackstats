@@ -244,6 +244,8 @@ test("youtube thumbnail helper extracts valid 11-character video IDs and rejects
     "https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg",
   )
   assert.equal(getSafeYoutubeExternalUrl("missing-url:foo"), null)
+  assert.equal(getSafeYoutubeExternalUrl("https://www.youtube.com/watch?v="), null)
+  assert.equal(getSafeYoutubeExternalUrl("https://www.youtube.com/post/UgkxWWCwGWydiM"), null)
   assert.equal(
     getSafeYoutubeExternalUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ"),
     "https://www.youtube.com/watch?v=dQw4w9WgXcQ",

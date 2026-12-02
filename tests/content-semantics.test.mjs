@@ -2,11 +2,11 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import test from "node:test"
 
-const youtubePage = readFileSync(new URL("../app/page.tsx", import.meta.url), "utf8")
+const youtubePage = readFileSync(new URL("../app/(en)/page.tsx", import.meta.url), "utf8")
 const youtubeLanding = readFileSync(new URL("../components/landing-page.tsx", import.meta.url), "utf8")
 const localizedContent = readFileSync(new URL("../lib/i18n.ts", import.meta.url), "utf8")
 const youtubeSource = `${youtubePage}\n${youtubeLanding}\n${localizedContent}`
-const spotifyPage = readFileSync(new URL("../app/spotify/page.tsx", import.meta.url), "utf8")
+const spotifyPage = readFileSync(new URL("../app/(en)/spotify/page.tsx", import.meta.url), "utf8")
 const spotifyAnalyzer = readFileSync(
   new URL("../components/spotify/spotify-analyzer.tsx", import.meta.url),
   "utf8",
@@ -19,13 +19,13 @@ const spotifyInsightsExplorer = readFileSync(
   new URL("../components/spotify/spotify-insights-explorer.tsx", import.meta.url),
   "utf8",
 )
-const privacyPage = readFileSync(new URL("../app/privacy/page.tsx", import.meta.url), "utf8")
+const privacyPage = readFileSync(new URL("../app/(en)/privacy/page.tsx", import.meta.url), "utf8")
 const youtubeJsonGuide = readFileSync(
-  new URL("../app/guides/youtube-watch-history-json/page.tsx", import.meta.url),
+  new URL("../app/(en)/guides/youtube-watch-history-json/page.tsx", import.meta.url),
   "utf8",
 )
 const mostWatchedChannelsGuide = readFileSync(
-  new URL("../app/guides/how-to-see-most-watched-youtube-channels/page.tsx", import.meta.url),
+  new URL("../app/(en)/guides/how-to-see-most-watched-youtube-channels/page.tsx", import.meta.url),
   "utf8",
 )
 const sitemap = readFileSync(new URL("../app/sitemap.ts", import.meta.url), "utf8")
@@ -87,9 +87,9 @@ test("Sitemap uses stable page-specific modification dates", () => {
 })
 
 test("Localized homepages provide distinct content and language targeting", () => {
-  const localizedPage = readFileSync(new URL("../app/[locale]/page.tsx", import.meta.url), "utf8")
+  const localizedPage = readFileSync(new URL("../app/(localized)/[locale]/page.tsx", import.meta.url), "utf8")
   const seo = readFileSync(new URL("../lib/seo.ts", import.meta.url), "utf8")
-  const layout = readFileSync(new URL("../app/layout.tsx", import.meta.url), "utf8")
+  const rootDocument = readFileSync(new URL("../components/root-document.tsx", import.meta.url), "utf8")
   const header = readFileSync(new URL("../components/playback-header.tsx", import.meta.url), "utf8")
 
   assert.match(localizedContent, /YouTube-Wiedergabeverlauf analysieren/)
@@ -100,7 +100,7 @@ test("Localized homepages provide distinct content and language targeting", () =
   assert.match(seo, /"x-default"/)
   assert.match(seo, /alternateLocale/)
   assert.doesNotMatch(seo, /keywords/)
-  assert.match(layout, /<html lang=\{locale\}>/)
+  assert.match(rootDocument, /<html lang=\{locale\}>/)
   assert.match(header, /hrefLang=\{candidate\}/)
   assert.match(sitemap, /url: `\$\{baseUrl\}\/de`/)
   assert.match(sitemap, /url: `\$\{baseUrl\}\/fr`/)

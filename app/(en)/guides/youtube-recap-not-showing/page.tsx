@@ -199,23 +199,16 @@ export default function YouTubeRecapNotShowingGuide() {
             <div className="mt-10 rounded-3xl border border-red-500/20 bg-red-500/[0.07] p-6 sm:p-8">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-red-200">Fastest fix</p>
               <p className="mt-4 max-w-4xl text-base leading-8 text-zinc-200 sm:text-lg">
-                First, update the YouTube app and open{" "}
-                <Link
-                  href="https://www.youtube.com/recap"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-amber-200 underline underline-offset-4 hover:text-amber-100"
-                >
-                  youtube.com/recap
-                </Link>
-                . If Recap still will not load—or you want exact channel and repeat-video counts across all years—export
-                your watch history via Google Takeout and analyze it locally with Playback Stats.
+                If your 2026 Recap still will not load—or you want exact channel and repeat-video counts across all
+                years—export your watch history via Google Takeout and analyze it locally with Playback Stats. You can
+                also check the latest YouTube app under the <strong className="font-medium text-white">You</strong> tab
+                or visit <code className="font-mono text-red-200">youtube.com/recap</code> later as rollout waves expand.
               </p>
               <div className="mt-6 flex flex-col gap-3 sm:flex-row">
                 <Button asChild className="h-11 bg-red-500 font-semibold text-white hover:bg-red-400">
-                  <Link href="https://takeout.google.com/" target="_blank" rel="noopener noreferrer">
-                    Step 1: Export on Google Takeout
-                    <ExternalLink className="ml-2 h-4 w-4" aria-hidden="true" />
+                  <Link href="/?period=2026#upload">
+                    Analyze your 2026 history
+                    <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
                   </Link>
                 </Button>
                 <Button
@@ -223,9 +216,9 @@ export default function YouTubeRecapNotShowingGuide() {
                   variant="outline"
                   className="h-11 border-white/15 bg-white/[0.05] text-white hover:bg-white/[0.1] hover:text-white"
                 >
-                  <Link href="/?period=2026#upload">
-                    Step 2: Upload ZIP or JSON
-                    <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
+                  <Link href="https://takeout.google.com/" target="_blank" rel="noopener noreferrer">
+                    Open Google Takeout
+                    <ExternalLink className="ml-2 h-4 w-4" aria-hidden="true" />
                   </Link>
                 </Button>
               </div>

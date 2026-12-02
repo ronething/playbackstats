@@ -208,22 +208,14 @@ export default function JapaneseYouTubeRecapNotShowingGuide() {
             <div className="mt-10 rounded-3xl border border-red-500/20 bg-red-500/[0.07] p-6 sm:p-8">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-red-200">最短の確認手順</p>
               <p className="mt-4 max-w-4xl text-base leading-8 text-zinc-200 sm:text-lg">
-                まずは YouTube アプリを最新版へ更新し、{" "}
-                <Link
-                  href="https://www.youtube.com/recap"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-amber-200 underline underline-offset-4 hover:text-amber-100"
-                >
-                  youtube.com/recap
-                </Link>{" "}
-                に直接アクセスしてみてください。それでも表示されない場合や、2026年・全期間の正確なチャンネル回数や繰り返し再生した動画を確認したい場合は、Google Takeout の再生履歴を Playback Stats に読み込むとすぐに確認できます。
+                公式ハイライトが表示されない場合や、2026年・全期間の正確なチャンネル回数や繰り返し再生した動画を今すぐ確認したい場合は、Google Takeout の再生履歴を Playback Stats に読み込むとすぐに確認できます。公式ハイライト自体は YouTube アプリを最新版へ更新したうえ、マイページや{" "}
+                <code className="font-mono text-red-200">youtube.com/recap</code> から順次反映されます。
               </p>
               <div className="mt-6 flex flex-col gap-3 sm:flex-row">
                 <Button asChild className="h-11 bg-red-500 font-semibold text-white hover:bg-red-400">
-                  <Link href="https://takeout.google.com/" target="_blank" rel="noopener noreferrer">
-                    手順 1：Google Takeout で履歴を出力
-                    <ExternalLink className="ml-2 h-4 w-4" aria-hidden="true" />
+                  <Link href="/ja?period=2026#upload">
+                    2026年の視聴履歴を分析する
+                    <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
                   </Link>
                 </Button>
                 <Button
@@ -231,9 +223,9 @@ export default function JapaneseYouTubeRecapNotShowingGuide() {
                   variant="outline"
                   className="h-11 border-white/15 bg-white/[0.05] text-white hover:bg-white/[0.1] hover:text-white"
                 >
-                  <Link href="/ja?period=2026#upload">
-                    手順 2：ZIP / JSON を読み込む
-                    <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
+                  <Link href="https://takeout.google.com/" target="_blank" rel="noopener noreferrer">
+                    Google Takeout を開く
+                    <ExternalLink className="ml-2 h-4 w-4" aria-hidden="true" />
                   </Link>
                 </Button>
               </div>

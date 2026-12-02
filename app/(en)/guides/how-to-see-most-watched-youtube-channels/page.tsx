@@ -172,60 +172,26 @@ export default function MostWatchedYouTubeChannelsGuide() {
               </p>
             </div>
 
-            <div className="mt-10 grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
-              <div className="rounded-3xl border border-red-500/20 bg-red-500/[0.07] p-6 sm:p-8">
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-red-200">Quick answer</p>
-                <p className="mt-4 text-base leading-8 text-zinc-200 sm:text-lg">
-                  Download your Takeout ZIP or <code className="font-mono text-red-200">watch-history.json</code> from
-                  Google Takeout, then open it in Playback Stats. Your top channels are ranked by recorded watch events
-                  with channel metadata; repeat videos are grouped by their YouTube URL. These are frequency rankings, not watch-time rankings.
-                </p>
-                <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-                  <Button asChild className="h-11 bg-red-500 font-semibold text-white hover:bg-red-400">
-                    <Link href="https://takeout.google.com/" target="_blank" rel="noopener noreferrer">
-                      Step 1: Export on Google Takeout
-                      <ExternalLink className="ml-2 h-4 w-4" aria-hidden="true" />
-                    </Link>
-                  </Button>
-                  <Button asChild variant="outline" className="h-11 border-white/15 bg-white/[0.05] text-white hover:bg-white/[0.1] hover:text-white">
-                    <Link href="/#upload">
-                      Step 2: Upload ZIP or JSON
-                      <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
-                    </Link>
-                  </Button>
-                </div>
-                <p className="mt-3 text-xs leading-5 text-zinc-400">
-                  Already downloaded your Google Takeout archive? Jump straight to Step 2—you can upload the ZIP directly without unzipping.
-                </p>
-              </div>
-
-              <div className="rounded-3xl border border-white/[0.09] bg-white/[0.035] p-6 sm:p-7">
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-200">YouTube Recap 2026</p>
-                <h2 className="mt-3 text-lg font-semibold text-white">Looking for your 2026 Top Channels card?</h2>
-                <p className="mt-2.5 text-sm leading-6 text-zinc-300">
-                  YouTube’s built-in 2026 Recap rolls out in waves—check the latest YouTube app under the{" "}
-                  <strong className="font-medium text-white">You</strong> tab or open{" "}
-                  <Link
-                    href="https://www.youtube.com/recap"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-amber-200 underline underline-offset-4 hover:text-amber-100"
-                  >
-                    youtube.com/recap
+            <div className="mt-10 rounded-3xl border border-red-500/20 bg-red-500/[0.07] p-6 sm:p-8">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-red-200">Quick answer</p>
+              <p className="mt-4 max-w-4xl text-base leading-8 text-zinc-200 sm:text-lg">
+                Download your Takeout ZIP or <code className="font-mono text-red-200">watch-history.json</code> from
+                Google Takeout and analyze it with Playback Stats. Your top channels are ranked by recorded watch events
+                with channel metadata; repeat videos are grouped by their YouTube URL. These are frequency rankings, not watch-time rankings.
+              </p>
+              <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+                <Button asChild className="bg-red-500 font-semibold text-white hover:bg-red-400">
+                  <Link href="/#upload">
+                    Analyze your history
+                    <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
                   </Link>
-                  .
-                </p>
-                <p className="mt-3 text-sm leading-6 text-zinc-400">
-                  If it says no recap is available yet—or you want your full all-time top channels and exact watch counts
-                  beyond 2026—follow Steps 1 &amp; 2 on the left.
-                </p>
-                <Link
-                  href="/guides/youtube-recap-not-showing"
-                  className="mt-4 inline-flex items-center text-sm font-medium text-amber-200 underline-offset-4 hover:text-amber-100 hover:underline"
-                >
-                  YouTube Recap not showing up? Troubleshooting guide
-                  <ArrowRight className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                </Link>
+                </Button>
+                <Button asChild variant="outline" className="border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.08] hover:text-white">
+                  <Link href="https://takeout.google.com/" target="_blank" rel="noopener noreferrer">
+                    Open Google Takeout
+                    <ExternalLink className="ml-2 h-4 w-4" aria-hidden="true" />
+                  </Link>
+                </Button>
               </div>
             </div>
           </div>

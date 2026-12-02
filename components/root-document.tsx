@@ -1,24 +1,21 @@
-import type { Metadata } from 'next'
-import './globals.css'
-import Script from 'next/script'
-import { headers } from 'next/headers'
-import PromoBanner from '@/components/promo-banner'
-import { getLandingContent, isLocale } from '@/lib/i18n'
+import type { Metadata } from "next"
+import Script from "next/script"
 
-export const metadata: Metadata = {
-  metadataBase: new URL('https://playbackstats.com'),
-  authors: [{ name: 'Playback Stats' }],
-  generator: 'Next.js',
+import PromoBanner from "@/components/promo-banner"
+import { getLandingContent, type Locale } from "@/lib/i18n"
+
+export const ROOT_METADATA: Metadata = {
+  metadataBase: new URL("https://playbackstats.com"),
+  authors: [{ name: "Playback Stats" }],
+  generator: "Next.js",
 }
 
-export default async function RootLayout({
-  children,
-}: Readonly<{
+interface RootDocumentProps {
+  locale: Locale
   children: React.ReactNode
-}>) {
-  const requestHeaders = await headers()
-  const requestedLocale = requestHeaders.get('x-playback-locale')
-  const locale = isLocale(requestedLocale) ? requestedLocale : 'en'
+}
+
+export default function RootDocument({ locale, children }: RootDocumentProps) {
   const content = getLandingContent(locale)
 
   return (

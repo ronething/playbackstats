@@ -57,11 +57,11 @@ export function getYoutubeThumbnailUrl(
 }
 
 /**
- * Returns the URL only when it is a valid http(s) YouTube link, avoiding broken anchors
- * for records that exported without a titleUrl.
+ * Returns the URL only when it is a valid http(s) YouTube link with a usable video ID,
+ * avoiding broken anchors (such as empty watch?v= placeholders) for unavailable records.
  */
 export function getSafeYoutubeExternalUrl(rawUrl: string | undefined): string | null {
-  if (!rawUrl) return null
+  if (!rawUrl || !extractYoutubeVideoId(rawUrl)) return null
   try {
     const parsed = new URL(rawUrl)
     if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null
