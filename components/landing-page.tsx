@@ -52,11 +52,18 @@ export default function LandingPage({ locale }: LandingPageProps) {
                 {content.hero.badge}
               </div>
 
-              <h1 className="mt-7 text-balance text-4xl font-bold tracking-[-0.04em] text-white sm:text-5xl lg:text-6xl">
-                {content.hero.titlePrefix}{" "}
+              <h1
+                className={`mt-7 text-balance text-4xl font-bold text-white sm:text-5xl lg:text-6xl ${
+                  locale === "ja"
+                    ? "leading-[1.2] tracking-[-0.02em] sm:leading-[1.18] lg:leading-[1.15]"
+                    : "tracking-[-0.04em]"
+                }`}
+              >
+                {content.hero.titlePrefix ? <>{content.hero.titlePrefix}{" "}</> : null}
                 <span className="bg-gradient-to-r from-red-400 via-red-300 to-rose-400 bg-clip-text text-transparent">
                   {content.hero.titleHighlight}
                 </span>
+                {content.hero.titleSuffix ?? null}
               </h1>
               <p className="mt-6 max-w-xl text-base leading-7 text-zinc-400 sm:text-lg sm:leading-8">
                 {content.hero.description}
@@ -127,7 +134,7 @@ export default function LandingPage({ locale }: LandingPageProps) {
                   <p className="mt-4 text-sm leading-7 text-zinc-400 sm:text-base">
                     {methodBeforeJson}<code className="font-mono text-red-200">watch-history.json</code>{methodAfterJson}
                   </p>
-                  <div className="mt-5 flex flex-col items-start gap-2 sm:flex-row sm:gap-5">
+                  <div className="mt-5 flex flex-col items-start gap-2 sm:flex-row sm:flex-wrap sm:gap-5">
                     <Link
                       href="/guides/youtube-watch-history-json"
                       className="inline-flex items-center text-sm font-medium text-red-200 underline-offset-4 transition-colors hover:text-red-100 hover:underline"
@@ -142,6 +149,15 @@ export default function LandingPage({ locale }: LandingPageProps) {
                       {content.method.channelGuide}
                       <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
                     </Link>
+                    {locale === "ja" && (
+                      <Link
+                        href="/ja/guides/youtube-recap-not-showing"
+                        className="inline-flex items-center text-sm font-medium text-red-200 underline-offset-4 transition-colors hover:text-red-100 hover:underline"
+                      >
+                        {content.footer.recapFix}ガイドを読む
+                        <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                      </Link>
+                    )}
                   </div>
                 </div>
 

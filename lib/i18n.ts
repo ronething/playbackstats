@@ -1,6 +1,6 @@
 import type { ImportErrorGuidance, YoutubeImportErrorCode } from "@/lib/youtube-import"
 
-export const locales = ["en", "de", "fr"] as const
+export const locales = ["en", "de", "fr", "ja"] as const
 export type Locale = (typeof locales)[number]
 
 export const defaultLocale: Locale = "en"
@@ -9,6 +9,7 @@ export const localeNames: Record<Locale, string> = {
   en: "English",
   de: "Deutsch",
   fr: "Français",
+  ja: "日本語",
 }
 
 interface LandingContent {
@@ -37,6 +38,7 @@ interface LandingContent {
     badge: string
     titlePrefix: string
     titleHighlight: string
+    titleSuffix?: string
     description: string
     trustLine: string
   }
@@ -514,6 +516,238 @@ export const landingContent: Record<Locale, LandingContent> = {
         empty_history: { title: "Aucun visionnage trouvé", message: "L’historique sélectionné est vide ou ne contient aucun événement YouTube pris en charge.", action: "Vérifiez que l’historique était activé et que l’export couvre les dates attendues." },
         memory_exhaustion: { title: "Cet export est trop volumineux pour être traité en toute sécurité", message: "Le fichier dépasse une limite locale ou le navigateur manque de mémoire.", action: "Créez un export plus petit, fermez d’autres onglets ou utilisez un navigateur de bureau disposant de plus de mémoire." },
         browser_failure: { title: "Le navigateur n’a pas pu lire cet export", message: "Une opération locale du navigateur ou du stockage a échoué avant l’ouverture du tableau de bord.", action: "Réessayez dans un navigateur à jour. Le fichier sélectionné n’a pas été téléversé." },
+      },
+    },
+  },
+  ja: {
+    meta: {
+      title: "YouTube 視聴履歴を分析・チャンネルランキング | Playback Stats",
+      description:
+        "Google Takeout（データ エクスポート）の ZIP や watch-history.json を読み込むだけで、YouTube のよく見るチャンネル・一番見た動画・視聴傾向をブラウザ内で安全に分析。ログイン不要・サーバー送信なし。",
+      socialDescription:
+        "Google Takeout の視聴履歴（ZIP / JSON）をブラウザ内で安全に分析。よく見るチャンネルランキング、繰り返し見た動画、視聴リズムや連続視聴記録をログイン不要で可視化します。",
+      ogLocale: "ja_JP",
+    },
+    promo: {
+      label: "2027 新年 AI",
+      mobileDescription: "写真1枚で2027年カウントダウン花火動画を作成。",
+      desktopDescription: "2026年の振り返りに。写真1枚から10秒の「2027年花火動画」をAIで作成できます。",
+      action: "今すぐ作成",
+      ariaLabel: "写真1枚から2027年新年AI花火動画を作成する",
+    },
+    nav: {
+      homeAriaLabel: "Playback Stats ホーム",
+      navigationAriaLabel: "Playback Stats ナビゲーション",
+      guide: "エクスポート手順",
+      language: "言語",
+      skipToContent: "本文へスキップ",
+      github: "GitHub で Playback Stats を見る",
+    },
+    hero: {
+      badge: "100% ローカル処理 — ファイルはブラウザ外へ送信されません",
+      titlePrefix: "",
+      titleHighlight: "YouTube 視聴履歴",
+      titleSuffix: "をブラウザで分析",
+      description:
+        "Google Takeout（Google データ エクスポート）の ZIP または watch-history.json を読み込むだけで、よく見るチャンネル、繰り返し再生した動画、時間帯別の視聴リズムや連続視聴記録をサーバー送信なしで分析できます。",
+      trustLine:
+        "YouTube ログイン・API キー・サーバーアップロードはすべて不要。エクスポートした JSON から、お使いのブラウザ内だけでダッシュボードを生成します。",
+    },
+    promises: [
+      { label: "視聴タイムライン", detail: "履歴全体の日別・月別の視聴推移" },
+      { label: "よく見るチャンネル", detail: "再生回数ベースでクリエイターをランキング" },
+      { label: "視聴リズム", detail: "ピーク時間帯・曜日傾向・連続視聴日数" },
+    ],
+    discoveries: {
+      eyebrow: "履歴からわかること",
+      title: "YouTube 視聴履歴の統計を、背景ごと見える化",
+      description:
+        "YouTube ハイライト（Recap）の期間外や全期間の振り返りにも対応。エクスポートした再生履歴を、比較・発見しやすいグラフにまとめます。",
+      items: [
+        {
+          title: "視聴トレンドの推移",
+          description: "日別・月別・年単位で、YouTube の視聴ペースがどのように変化してきたかを振り返れます。",
+        },
+        {
+          title: "よく見るチャンネル・一番見た動画",
+          description: "何度も再生した動画や常連チャンネルを、実際の再生履歴データにもとづいてランキング表示します。",
+        },
+        {
+          title: "自分だけの視聴パターン",
+          description: "最も視聴が多い時間帯や曜日、最長の連続視聴日数（ストリーク）、視聴タイプを確認できます。",
+        },
+        {
+          title: "プライバシー最優先の設計",
+          description: "ブラウザ内に保持するのは集計済みの軽量データのみ。元の Takeout ファイルがサーバーに送られることはありません。",
+        },
+      ],
+    },
+    method: {
+      eyebrow: "分析のしくみ",
+      title: "この YouTube 視聴履歴アナライザーで集計できること",
+      description:
+        "Google Takeout から出力される watch-history.json（日本語環境では再生履歴.json の場合もあります）は、視聴イベントを時系列に記録したファイルです。Playback Stats は有効な動画タイトル・チャンネル名・視聴日時を読み取り、YouTube や Google に接続せずに統計グラフを作成します。",
+      details: [
+        {
+          title: "視聴アクティビティ",
+          description: "日別・月別・曜日別・時間帯別の再生イベント数を集計し、視聴の増減やリズムを可視化します。",
+        },
+        {
+          title: "動画とチャンネルのランキング",
+          description: "繰り返し見た動画やよく見るチャンネルの頻度を集計し、視聴の偏りや多様性を数値化します。",
+        },
+        {
+          title: "長期的な視聴習慣",
+          description: "記録上いちばん最初の動画、最も多く視聴した日、ピーク時間帯、よく見る曜日、最長連続視聴日数を抽出します。",
+        },
+      ],
+      jsonGuide: "watch-history.json のデータ構造ガイドを読む",
+      channelGuide: "チャンネルランキングの集計方法を見る",
+      limitationTitle: "総視聴時間を表示しない理由",
+      limitationDescription:
+        "YouTube のエクスポートデータには各動画の正確な視聴時間（何分再生したか）が含まれていません。そのため本ツールでは推測値を作らず、再生回数や視聴パターンなど事実に基づく指標のみを表示します。",
+    },
+    export: {
+      eyebrow: "データの取得方法",
+      title: "YouTube 視聴履歴をエクスポートする手順",
+      description:
+        "Google Takeout（Google データ エクスポート）を使えば、本サイトにアカウント権限を渡すことなく再生履歴をダウンロードできます。",
+      action: "Google Takeout を開く",
+      guideAction: "watch-history.json の中身を確認する",
+      steps: [
+        {
+          title: "Google Takeout を開く",
+          description: "ログイン後「選択をすべて解除」を押し、「YouTube と YouTube Music」にチェックを入れます。",
+        },
+        {
+          title: "「履歴」のみを JSON 形式で選択",
+          description: "「YouTube のすべてのデータが含まれます」で「履歴」だけを残し、「複数の形式」から履歴の形式を JSON に変更します。",
+        },
+        {
+          title: "エクスポートをダウンロード",
+          description: "ZIP ファイルのまま保存するか、解凍して YouTube フォルダ内の watch-history.json（または再生履歴.json）を用意します。",
+        },
+        {
+          title: "ブラウザ内でそのまま分析",
+          description: "Takeout の ZIP または JSON ファイルをこのページで選択してください。解凍から集計まですべてこのタブ内で完結します。",
+        },
+      ],
+    },
+    privacy: {
+      title: "個人の視聴データは、手元の端末だけに",
+      description:
+        "元の Takeout ファイルはブラウザ内で直接読み込まれ、Playback Stats のサーバーへ送信されることはありません。現在のブラウザセッション中のみ、軽量な集計結果を保持します。",
+      facts: [
+        { title: "ブラウザ内完結", detail: "アップロード先なし" },
+        { title: "セッション限定", detail: "タブを閉じれば消去" },
+        { title: "オープンソース", detail: "全コードを公開中" },
+      ],
+    },
+    faq: {
+      eyebrow: "よくある質問",
+      title: "YouTube 視聴履歴分析の FAQ",
+      items: [
+        {
+          question: "自分の YouTube 視聴ランキングやよく見るチャンネルを確認するには？",
+          answer:
+            "Google Takeout（Google データ エクスポート）で「YouTube と YouTube Music」の履歴を JSON 形式で出力し、ZIP ファイルまたは watch-history.json（再生履歴.json）をここで選択してください。YouTube アカウントに連携することなく、よく見るチャンネルランキング、一番見た動画、視聴トレンドや連続視聴日数を集計できます。",
+        },
+        {
+          question: "YouTube ハイライト（Recap）が表示されない・見れない場合でも使えますか？",
+          answer:
+            "はい。公式の YouTube ハイライトは公開時期や対象条件に制限がありますが、Playback Stats なら Google Takeout の再生履歴を使って、特定の年・直近12か月・全期間の視聴統計をいつでも確認できます。",
+        },
+        {
+          question: "YouTube の視聴履歴ファイルはサーバーにアップロードされますか？",
+          answer:
+            "いいえ。ファイルはお使いのブラウザ内でのみ読み込まれ集計されます。Playback Stats には履歴ファイルを受け取るサーバーアップロード機能自体がありません。",
+        },
+        {
+          question: "Google アカウントや Playback Stats へのログインは必要ですか？",
+          answer:
+            "不要です。Google Takeout から履歴データをダウンロードして選択するだけで、アカウント連携や API キーなしで分析できます。",
+        },
+        {
+          question: "いつまでの視聴履歴をさかのぼって分析できますか？",
+          answer:
+            "エクスポートファイルに含まれる最も古い有効な視聴記録までさかのぼれます。ただし、再生履歴を一時停止していた期間、手動削除または自動削除された履歴、Google アクティビティ設定で除外された項目は復元できません。",
+        },
+        {
+          question: "ページを再読み込みしたり閉じたりするとデータはどうなりますか？",
+          answer:
+            "元のファイルが保存されることはありません。集計済みの軽量なダッシュボードデータのみ現在のブラウザセッションに一時保存され、タブを閉じると消去されます。",
+        },
+        {
+          question: "YouTube の総視聴時間（合計何時間見たか）は確認できますか？",
+          answer:
+            "いいえ。Google Takeout の再生履歴には「いつ動画を再生したか」は記録されますが、各動画の正確な視聴分数は含まれません。そのため Playback Stats では不正確な推定時間を作らず、再生回数や視聴リズムなどの正確な集計結果を表示します。",
+        },
+        {
+          question: "集計結果が YouTube 公式の表示や記憶と少し違うのはなぜですか？",
+          answer:
+            "本ツールはエクスポートされた JSON 内の有効な記録のみを集計します。削除済み・非公開の動画、履歴の一時停止、自動削除設定、YouTube 広告の除外フィルター設定などにより件数が異なる場合があります。",
+        },
+      ],
+    },
+    footer: {
+      privacyStatement: "視聴履歴は端末内にとどまります",
+      jsonGuide: "JSON ガイド",
+      topChannels: "よく見るチャンネル",
+      topVideos: "よく見る動画",
+      recapFix: "YouTube ハイライト対処法",
+      spotifyGuide: "Spotify エクスポート手順",
+      privacy: "プライバシー",
+      terms: "利用規約",
+    },
+    upload: {
+      chooseAriaLabel: "YouTube 視聴履歴の JSON ファイルまたは Google Takeout ZIP を選択",
+      dropTitle: "ここにドロップしてください",
+      idleTitle: "YouTube 視聴履歴を読み込む",
+      descriptionStart: "Takeout の ZIP または JSON をドロップ、または",
+      chooseFile: "ファイルを選択",
+      formats: "Takeout .zip または watch-history.json · 最大 100 MB",
+      localNote: "検証・解凍・分析まですべてこのタブ内で処理されます",
+      processedLocally: "ローカル処理",
+      removeFile: "ファイルを削除",
+      analyze: "視聴履歴を分析する",
+      progress: {
+        archive: "アーカイブの安全制限を確認しています...",
+        json: "JSON をブラウザ内で読み込んでいます...",
+        summaries: "プライベートの視聴統計を集計しています...",
+        saving: "このタブにダッシュボードを保存しています...",
+        opening: "ダッシュボードを開いています...",
+      },
+      errors: {
+        unsupported_format: {
+          title: "対応していないファイル形式です",
+          message: "Google Takeout の再生履歴 JSON ファイル、または元の Takeout ZIP アーカイブを選択してください。",
+          action: "未編集の .json または .zip ファイルを使用してください。",
+        },
+        malformed_json: {
+          title: "履歴 JSON が破損しています",
+          message: "有効な JSON ファイルとして読み込めませんでした。",
+          action: "Google Takeout から再度ダウンロードするか、元の ZIP ファイルをそのまま選択してください。",
+        },
+        incorrect_takeout_path: {
+          title: "YouTube の再生履歴が見つかりませんでした",
+          message: "別のエクスポートファイルか、ZIP 内に認識可能な YouTube 視聴履歴が含まれていません。",
+          action: "Google Takeout で「YouTube と YouTube Music」の履歴を JSON 形式で出力し、ZIP または JSON を選択してください。",
+        },
+        empty_history: {
+          title: "視聴記録が見つかりませんでした",
+          message: "選択された履歴が空か、対応する YouTube の視聴イベントが含まれていません。",
+          action: "YouTube の再生履歴がオンになっていたか、対象期間のデータが含まれているか確認してください。",
+        },
+        memory_exhaustion: {
+          title: "ファイルが大きすぎて安全に処理できません",
+          message: "ファイルまたはアーカイブがローカル制限を超えているか、ブラウザのメモリが不足しています。",
+          action: "履歴のみに絞ってエクスポートし直すか、他のタブを閉じて PC 版ブラウザでお試しください。",
+        },
+        browser_failure: {
+          title: "ブラウザでエクスポートを読み込めませんでした",
+          message: "ダッシュボードの準備中にブラウザまたはストレージのローカル処理が失敗しました。",
+          action: "最新版のブラウザで再度お試しください。選択したファイルはアップロードされていません。",
+        },
       },
     },
   },

@@ -5,7 +5,14 @@ const homeLanguages = {
   en: baseUrl,
   de: `${baseUrl}/de`,
   fr: `${baseUrl}/fr`,
+  ja: `${baseUrl}/ja`,
   "x-default": baseUrl,
+}
+
+const recapGuideLanguages = {
+  en: `${baseUrl}/guides/youtube-recap-not-showing`,
+  ja: `${baseUrl}/ja/guides/youtube-recap-not-showing`,
+  "x-default": `${baseUrl}/guides/youtube-recap-not-showing`,
 }
 
 export default function sitemap(): MetadataRoute.Sitemap {
@@ -27,6 +34,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     {
       url: `${baseUrl}/fr`,
       lastModified: "2026-08-22",
+      changeFrequency: "monthly",
+      priority: 0.9,
+      alternates: { languages: homeLanguages },
+    },
+    {
+      url: `${baseUrl}/ja`,
+      lastModified: "2026-12-02",
       changeFrequency: "monthly",
       priority: 0.9,
       alternates: { languages: homeLanguages },
@@ -54,6 +68,14 @@ export default function sitemap(): MetadataRoute.Sitemap {
       lastModified: "2026-12-02",
       changeFrequency: "monthly",
       priority: 0.8,
+      alternates: { languages: recapGuideLanguages },
+    },
+    {
+      url: `${baseUrl}/ja/guides/youtube-recap-not-showing`,
+      lastModified: "2026-12-02",
+      changeFrequency: "monthly",
+      priority: 0.8,
+      alternates: { languages: recapGuideLanguages },
     },
     {
       url: `${baseUrl}/guides/how-to-see-most-watched-youtube-videos`,
