@@ -338,3 +338,97 @@ code, pre, .font-mono {
 ::-webkit-scrollbar-thumb:hover {
   background: hsl(var(--muted-foreground) / 0.5);
 }
+
+/* Subtle editorial grain overlay */
+.ps-grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  opacity: 0.028;
+  pointer-events: none;
+}
+
+/* Story Recap top-layer modal dialog (Modern Web Guidance) */
+dialog.story-recap-dialog {
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  max-width: min(100vw, 520px);
+  width: calc(100vw - 24px);
+  max-height: 92dvh;
+  overflow: visible;
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.28s;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-behavior: allow-discrete;
+}
+
+dialog.story-recap-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.story-recap-dialog {
+    transform: scale(0.96) translateY(8px);
+  }
+}
+
+dialog.story-recap-dialog[open]:where(:not([data-closing])) {
+  opacity: 1;
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.story-recap-dialog[open]:where(:not([data-closing])) {
+    transform: scale(1) translateY(0);
+    @starting-style {
+      transform: scale(0.96) translateY(8px);
+    }
+  }
+}
+
+dialog.story-recap-dialog::backdrop {
+  background-color: rgba(5, 5, 7, 0);
+  backdrop-filter: blur(0px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  transition-property: background-color, backdrop-filter, display, overlay;
+  transition-duration: 0.28s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+dialog.story-recap-dialog[open]:where(:not([data-closing]))::backdrop {
+  background-color: rgba(5, 5, 7, 0.86);
+  backdrop-filter: blur(12px);
+  @starting-style {
+    background-color: rgba(5, 5, 7, 0);
+    backdrop-filter: blur(0px);
+  }
+}
+
+@keyframes story-slide-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.story-slide-enter {
+  animation: story-slide-enter 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.story-recap-dialog {
+    transition-duration: 0.1s;
+  }
+  .story-slide-enter {
+    animation: none;
+  }
+}

@@ -82,6 +82,13 @@ export default function PrivacyPolicy() {
                 Spotify, Google, GitHub, or other external sites are governed by those services&apos; own privacy policies.
               </p>
               <p>
+                On the YouTube dashboard, video thumbnails for the small set of displayed top and milestone videos are
+                requested directly by your browser from YouTube&apos;s public thumbnail host (
+                <code className="font-mono text-zinc-200">i.ytimg.com</code>) using{" "}
+                <code className="font-mono text-zinc-200">no-referrer</code>. Playback Stats does not proxy, log, or
+                receive those video IDs or your history file.
+              </p>
+              <p>
                 Spotify track players are optional and are not loaded until you click Play. At that point, your
                 browser connects directly to Spotify and supplies the selected Spotify Track ID. Spotify may receive
                 standard request information such as your IP address, browser details, referrer, and cookies according

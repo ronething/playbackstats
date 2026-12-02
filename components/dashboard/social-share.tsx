@@ -81,74 +81,91 @@ export default function SocialShare({
   )
 
   return (
-    <div className="flex flex-col items-center gap-6 px-4 py-8">
-      <div className="w-full max-w-4xl">
-        <ShareCardStudio
-          model={shareCardModel}
-          heading="Your YouTube DNA card"
-          headingId="youtube-dna-title"
-          description="Customize style, aspect ratio, backdrop artwork, or visible sections—then download or copy a crisp PNG."
-          defaultFilename={YOUTUBE_SHARE_CARD_FILENAME}
-        />
-      </div>
-
-      <div className="w-full max-w-4xl">
-        <NewYearPromoCard surface="youtube" />
-      </div>
-
-      <div className="space-y-2 text-center">
-        <h3 className="text-lg font-semibold">Share Playback Stats</h3>
-        <p className="text-sm text-muted-foreground">
-          These buttons share the public website only. Add your DNA card to the post if you want.
+    <section id="dna-studio" aria-labelledby="export-share-title" className="scroll-mt-24 space-y-6 pt-12 sm:pt-14">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <span className="font-mono text-xs text-zinc-500">05 / EXPORT &amp; SHARE</span>
+          <h2
+            id="export-share-title"
+            className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-white sm:text-3xl"
+          >
+            Take your viewing DNA with you
+          </h2>
+        </div>
+        <p className="text-sm text-zinc-400">
+          Rendered 100% locally in your browser — never uploaded.
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center justify-center gap-3">
-        <FacebookShareButton url={SHARE_URL} className="transition-transform hover:scale-110">
-          <FacebookIcon size={40} round />
-        </FacebookShareButton>
+      {/* Full interactive ShareCardStudio (all 3 templates, 4 artworks, photo upload, toggles, zoom) */}
+      <ShareCardStudio
+        model={shareCardModel}
+        heading="Your YouTube DNA card"
+        headingId="youtube-dna-title"
+        description="Customize style, aspect ratio, backdrop artwork, or visible sections—then download or copy a crisp PNG."
+        defaultFilename={YOUTUBE_SHARE_CARD_FILENAME}
+      />
 
-        <TwitterShareButton url={SHARE_URL} title={SHARE_TITLE} className="transition-transform hover:scale-110">
-          <XIcon size={40} round />
-        </TwitterShareButton>
+      {/* Existing 2027 New Year AI video promo card (preserved intact with Rybbit tracking) */}
+      <NewYearPromoCard surface="youtube" />
 
-        <WhatsappShareButton url={SHARE_URL} title={SHARE_TITLE} className="transition-transform hover:scale-110">
-          <WhatsappIcon size={40} round />
-        </WhatsappShareButton>
-
-        <CustomRedditShareButton url={SHARE_URL} title={SHARE_TITLE}>
-          <RedditIcon size={40} round />
-        </CustomRedditShareButton>
-      </div>
-
-      <div className="flex w-full max-w-4xl flex-col items-center justify-between gap-4 rounded-2xl border border-white/[0.08] bg-white/[0.025] px-5 py-4 sm:flex-row">
-        <div className="flex items-center gap-3 text-center sm:text-left">
-          <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-orange-400/20 bg-orange-500/10 text-orange-300 sm:flex">
-            <Coffee className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <div>
-            <h4 className="text-sm font-semibold text-white">Enjoying Playback Stats?</h4>
-            <p className="text-xs leading-5 text-zinc-400">
-              This analyzer is free, open source, and runs locally. Support development on Ko-fi.
+      {/* Social Share + Ko-fi Support Strip */}
+      <div className="grid gap-4 lg:grid-cols-[0.9fr_1.1fr]">
+        <div className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-white/[0.08] bg-white/[0.02] px-5 py-4 sm:flex-row">
+          <div className="text-center sm:text-left">
+            <h3 className="text-sm font-semibold text-white">Share Playback Stats</h3>
+            <p className="mt-0.5 text-xs leading-5 text-zinc-400">
+              Shares the public website link only. Attach your DNA card if you want.
             </p>
           </div>
+          <div className="flex shrink-0 items-center gap-2.5">
+            <FacebookShareButton url={SHARE_URL} className="transition-transform hover:scale-110">
+              <FacebookIcon size={36} round />
+            </FacebookShareButton>
+
+            <TwitterShareButton url={SHARE_URL} title={SHARE_TITLE} className="transition-transform hover:scale-110">
+              <XIcon size={36} round />
+            </TwitterShareButton>
+
+            <WhatsappShareButton url={SHARE_URL} title={SHARE_TITLE} className="transition-transform hover:scale-110">
+              <WhatsappIcon size={36} round />
+            </WhatsappShareButton>
+
+            <CustomRedditShareButton url={SHARE_URL} title={SHARE_TITLE}>
+              <RedditIcon size={36} round />
+            </CustomRedditShareButton>
+          </div>
         </div>
-        <Button
-          asChild
-          variant="outline"
-          className="h-10 shrink-0 border-orange-400/25 bg-orange-500/10 text-orange-100 hover:bg-orange-500/20 hover:text-white"
-        >
-          <a
-            href={KOFI_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center justify-center gap-2"
+
+        <div className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-white/[0.08] bg-white/[0.02] px-5 py-4 sm:flex-row">
+          <div className="flex items-center gap-3 text-center sm:text-left">
+            <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-zinc-300 sm:flex">
+              <Coffee className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div>
+              <h4 className="text-sm font-semibold text-white">Enjoying Playback Stats?</h4>
+              <p className="mt-0.5 text-xs leading-5 text-zinc-400">
+                Free, open source, and 100% local. Support ongoing development on Ko-fi.
+              </p>
+            </div>
+          </div>
+          <Button
+            asChild
+            variant="outline"
+            className="h-10 shrink-0 border-white/15 bg-white/[0.04] text-zinc-100 hover:bg-white/10 hover:text-white"
           >
-            <Heart className="h-4 w-4 fill-current" aria-hidden="true" />
-            Support on Ko-fi
-          </a>
-        </Button>
+            <a
+              href={KOFI_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2"
+            >
+              <Heart className="h-4 w-4 fill-current text-red-400" aria-hidden="true" />
+              Support on Ko-fi
+            </a>
+          </Button>
+        </div>
       </div>
-    </div>
+    </section>
   )
 }

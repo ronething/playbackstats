@@ -21,11 +21,40 @@ export interface YoutubeTopVideo {
   title: string
   channel?: string
   count: number
+  activeMonths?: number
+  monthlyCounts?: number[]
 }
 
 export interface YoutubeChannelCount {
   name: string
   count: number
+  uniqueVideos?: number
+  activeMonths?: number
+}
+
+export interface YoutubeMonthlyChapter {
+  month: string
+  count: number
+  topChannel?: string
+  topChannelCount: number
+  peakDate?: string
+  peakCount: number
+  activeDays: number
+}
+
+export interface YoutubeWeekdayHour {
+  /** 0 = Mon ... 6 = Sun */
+  day: number
+  hour: number
+  count: number
+}
+
+export interface YoutubePeriodComparison {
+  label: string
+  totalVideosChange?: number
+  activeDaysChange?: number
+  uniqueChannelsChange?: number
+  dailyPaceChange?: number
 }
 
 export interface YoutubeAdvancedStats {
@@ -37,11 +66,16 @@ export interface YoutubeAdvancedStats {
   weekendWarrior: boolean
   longestStreak: number
   currentStreak: number
+  longestStreakStart?: string
+  longestStreakEnd?: string
   maxDailyViews: number
   maxDailyDate: string
+  maxDailyTopChannel?: string
   favoriteDay: string
   favoriteDayPercentage: number
   firstVideo: { title: string; channel?: string; date: string; url: string }
+  latestVideo?: { title: string; channel?: string; date: string; url: string }
+  activeDays?: number
   topChannelPercentage: number
   channelDiversity: number
   loyalChannels: string[]
@@ -61,6 +95,9 @@ export interface YoutubeDashboardData {
   channelCounts: YoutubeChannelCount[]
   stats: YoutubeStats
   advancedStats: YoutubeAdvancedStats
+  monthlyChapters?: YoutubeMonthlyChapter[]
+  weekdayHours?: YoutubeWeekdayHour[]
+  comparison?: YoutubePeriodComparison
 }
 
 export type YoutubeAnalysisRange = "all" | "last12Months" | `year:${number}`
@@ -297,26 +334,50 @@ export function formatYoutubeRangeLabel(range: YoutubeAnalysisRange): string {
   return range.slice("year:".length)
 }
 
-function calculateStreak(dailyViews: YoutubeDailyView[]): { longest: number; current: number } {
+function calculateStreak(dailyViews: YoutubeDailyView[]): {
+  longest: number
+  current: number
+  longestStart?: string
+  longestEnd?: string
+} {
   if (dailyViews.length === 0) return { longest: 0, current: 0 }
   let longest = 1
   let running = 1
+  let runningStart = dailyViews[0].date
+  let longestStart = dailyViews[0].date
+  let longestEnd = dailyViews[0].date
+
   for (let index = 1; index < dailyViews.length; index += 1) {
     if (dayNumber(dailyViews[index].date) - dayNumber(dailyViews[index - 1].date) === 1) {
       running += 1
-      longest = Math.max(longest, running)
+      if (running > longest) {
+        longest = running
+        longestStart = runningStart
+        longestEnd = dailyViews[index].date
+      }
     } else {
       running = 1
+      runningStart = dailyViews[index].date
     }
   }
 
   const lastDay = dayNumber(dailyViews.at(-1)!.date)
   const today = dayNumber(localDateKey(new Date()))
-  return { longest, current: today - lastDay <= 1 ? running : 0 }
+  return {
+    longest,
+    current: today - lastDay <= 1 ? running : 0,
+    longestStart,
+    longestEnd,
+  }
 }
 
 function percentage(part: number, total: number): number {
   return total > 0 ? Math.round((part / total) * 100) : 0
+}
+
+function percentDelta(current: number, previous: number): number | undefined {
+  if (previous <= 0) return undefined
+  return Math.round(((current - previous) / previous) * 1000) / 10
 }
 
 function channelDiversity(channelCounts: YoutubeChannelCount[]): number {
@@ -333,8 +394,13 @@ function channelDiversity(channelCounts: YoutubeChannelCount[]): number {
 function aggregateVideos(videos: YoutubeNormalizedRecord[]): YoutubeDashboardData {
   const dateMap = new Map<string, number>()
   const hourCounts = Array.from({ length: 24 }, (_, hour) => ({ hour, count: 0 }))
+  const weekdayHourGrid = Array.from({ length: 7 }, () => Array<number>(24).fill(0))
   const videoMap = new Map<string, YoutubeTopVideo>()
-  const channelMap = new Map<string, number>()
+  const channelMap = new Map<string, { count: number; videos: Set<string>; months: Set<string> }>()
+  const monthMap = new Map<
+    string,
+    { count: number; channels: Map<string, number>; days: Map<string, number> }
+  >()
   const weekdayCounts = Array(7).fill(0) as number[]
   const weekdayDates = new Set<string>()
   const weekendDates = new Set<string>()
@@ -343,13 +409,19 @@ function aggregateVideos(videos: YoutubeNormalizedRecord[]): YoutubeDashboardDat
   let oldestTimestamp = Number.POSITIVE_INFINITY
   let newestTimestamp = Number.NEGATIVE_INFINITY
   let firstVideo = videos[0]
+  let latestVideo = videos[0]
 
   for (const video of videos) {
     const date = new Date(video.timestamp)
     const dateKey = localDateKey(date)
+    const monthKey = dateKey.slice(0, 7)
     const day = date.getDay()
+    const mondayIndex = (day + 6) % 7
+    const hour = date.getHours()
+
     dateMap.set(dateKey, (dateMap.get(dateKey) || 0) + 1)
-    hourCounts[date.getHours()].count += 1
+    hourCounts[hour].count += 1
+    weekdayHourGrid[mondayIndex][hour] += 1
     weekdayCounts[day] += 1
 
     if (day === 0 || day === 6) {
@@ -361,25 +433,89 @@ function aggregateVideos(videos: YoutubeNormalizedRecord[]): YoutubeDashboardDat
     }
 
     if (video.timestamp < firstVideo.timestamp) firstVideo = video
+    if (video.timestamp > latestVideo.timestamp) latestVideo = video
     oldestTimestamp = Math.min(oldestTimestamp, video.timestamp)
     newestTimestamp = Math.max(newestTimestamp, video.timestamp)
 
     const countedVideo = videoMap.get(video.id)
     if (countedVideo) countedVideo.count += 1
     else videoMap.set(video.id, { id: video.id, title: video.title, channel: video.channel, count: 1 })
-    if (video.channel) channelMap.set(video.channel, (channelMap.get(video.channel) || 0) + 1)
+
+    if (video.channel) {
+      let channelEntry = channelMap.get(video.channel)
+      if (!channelEntry) {
+        channelEntry = { count: 0, videos: new Set<string>(), months: new Set<string>() }
+        channelMap.set(video.channel, channelEntry)
+      }
+      channelEntry.count += 1
+      channelEntry.videos.add(video.id)
+      channelEntry.months.add(monthKey)
+    }
+
+    let monthEntry = monthMap.get(monthKey)
+    if (!monthEntry) {
+      monthEntry = { count: 0, channels: new Map<string, number>(), days: new Map<string, number>() }
+      monthMap.set(monthKey, monthEntry)
+    }
+    monthEntry.count += 1
+    monthEntry.days.set(dateKey, (monthEntry.days.get(dateKey) || 0) + 1)
+    if (video.channel) {
+      monthEntry.channels.set(video.channel, (monthEntry.channels.get(video.channel) || 0) + 1)
+    }
   }
 
   const dailyViews = [...dateMap.entries()]
     .map(([date, count]) => ({ date, count }))
     .sort((left, right) => left.date.localeCompare(right.date))
-  const allChannelCounts = [...channelMap.entries()]
-    .map(([name, count]) => ({ name, count }))
+  const allChannelCounts: YoutubeChannelCount[] = [...channelMap.entries()]
+    .map(([name, entry]) => ({
+      name,
+      count: entry.count,
+      uniqueVideos: entry.videos.size,
+      activeMonths: entry.months.size,
+    }))
     .sort((left, right) => right.count - left.count || left.name.localeCompare(right.name))
   const channelCounts = allChannelCounts.slice(0, 10)
   const topVideos = [...videoMap.values()]
     .sort((left, right) => right.count - left.count || left.title.localeCompare(right.title))
     .slice(0, 10)
+
+  const monthlyChapters: YoutubeMonthlyChapter[] = [...monthMap.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([month, entry]) => {
+      let topChannel: string | undefined
+      let topChannelCount = 0
+      for (const [name, count] of entry.channels.entries()) {
+        if (count > topChannelCount || (count === topChannelCount && topChannel && name.localeCompare(topChannel) < 0)) {
+          topChannel = name
+          topChannelCount = count
+        }
+      }
+      let peakDate: string | undefined
+      let peakCount = 0
+      for (const [dateKey, count] of entry.days.entries()) {
+        if (count > peakCount) {
+          peakDate = dateKey
+          peakCount = count
+        }
+      }
+      return {
+        month,
+        count: entry.count,
+        topChannel,
+        topChannelCount,
+        peakDate,
+        peakCount,
+        activeDays: entry.days.size,
+      }
+    })
+
+  const weekdayHours: YoutubeWeekdayHour[] = []
+  for (let day = 0; day < 7; day += 1) {
+    for (let hour = 0; hour < 24; hour += 1) {
+      weekdayHours.push({ day, hour, count: weekdayHourGrid[day][hour] })
+    }
+  }
 
   const daysDifference = Math.max(1, Math.ceil((newestTimestamp - oldestTimestamp) / 86_400_000))
   const streak = calculateStreak(dailyViews)
@@ -398,11 +534,53 @@ function aggregateVideos(videos: YoutubeNormalizedRecord[]): YoutubeDashboardDat
   const weekendAverage = weekendDates.size > 0 ? weekendViews / weekendDates.size : 0
   const weekendRatio = weekdayAverage > 0 ? weekendAverage / weekdayAverage : 0
 
+  // Lightweight single pass to enrich top video cadence + busiest day's top channel
+  const topVideoIds = new Set(topVideos.map((v) => v.id))
+  const topVideoMonths = new Map<string, Map<string, number>>()
+  const maxDailyChannels = new Map<string, number>()
+
+  for (const video of videos) {
+    const dateKey = localDateKey(new Date(video.timestamp))
+    if (dateKey === maxDaily.date && video.channel) {
+      maxDailyChannels.set(video.channel, (maxDailyChannels.get(video.channel) || 0) + 1)
+    }
+    if (topVideoIds.has(video.id)) {
+      const monthKey = dateKey.slice(0, 7)
+      let perMonth = topVideoMonths.get(video.id)
+      if (!perMonth) {
+        perMonth = new Map<string, number>()
+        topVideoMonths.set(video.id, perMonth)
+      }
+      perMonth.set(monthKey, (perMonth.get(monthKey) || 0) + 1)
+    }
+  }
+
+  let maxDailyTopChannel: string | undefined
+  let maxDailyTopChannelCount = 0
+  for (const [name, count] of maxDailyChannels.entries()) {
+    if (count > maxDailyTopChannelCount) {
+      maxDailyTopChannel = name
+      maxDailyTopChannelCount = count
+    }
+  }
+
+  const timelineMonths = monthlyChapters.slice(-12).map((chapter) => chapter.month)
+  const enrichedTopVideos: YoutubeTopVideo[] = topVideos.map((video) => {
+    const perMonth = topVideoMonths.get(video.id)
+    return {
+      ...video,
+      activeMonths: perMonth?.size ?? 1,
+      monthlyCounts: timelineMonths.map((month) => perMonth?.get(month) ?? 0),
+    }
+  })
+
   return {
     dailyViews,
     hourlyViews: hourCounts,
-    topVideos,
+    topVideos: enrichedTopVideos,
     channelCounts,
+    monthlyChapters,
+    weekdayHours,
     stats: {
       totalVideos: totalViews,
       oldestDate: new Date(oldestTimestamp).toISOString(),
@@ -419,11 +597,16 @@ function aggregateVideos(videos: YoutubeNormalizedRecord[]): YoutubeDashboardDat
       weekendWarrior: weekendRatio > 1.5,
       longestStreak: streak.longest,
       currentStreak: streak.current,
+      longestStreakStart: streak.longestStart,
+      longestStreakEnd: streak.longestEnd,
       maxDailyViews: maxDaily.count,
       maxDailyDate: maxDaily.date,
+      maxDailyTopChannel,
       favoriteDay,
       favoriteDayPercentage: percentage(weekdayCounts[favoriteDayIndex], totalViews),
       firstVideo: { title: firstVideo.title, channel: firstVideo.channel, date: firstVideo.time, url: firstVideo.id },
+      latestVideo: { title: latestVideo.title, channel: latestVideo.channel, date: latestVideo.time, url: latestVideo.id },
+      activeDays: dailyViews.length,
       topChannelPercentage: channelCounts[0] ? percentage(channelCounts[0].count, totalViews) : 0,
       channelDiversity: channelDiversity(allChannelCounts),
       loyalChannels: allChannelCounts
@@ -451,22 +634,46 @@ export function analyzeYoutubeDataset(
   const excludeShortsUrl = Boolean(filters.excludeShortsUrl)
 
   let last12MonthsStart = Number.NEGATIVE_INFINITY
+  let prior12MonthsStart = Number.NEGATIVE_INFINITY
   let selectedYear: number | null = null
+  let priorYear: number | null = null
+
   if (range === "last12Months") {
     const start = new Date(dataset.summary.newestTimestamp)
     start.setFullYear(start.getFullYear() - 1)
     last12MonthsStart = start.getTime()
+    const priorStart = new Date(start.getTime())
+    priorStart.setFullYear(priorStart.getFullYear() - 1)
+    prior12MonthsStart = priorStart.getTime()
   } else if (range.startsWith("year:")) {
     selectedYear = Number(range.slice("year:".length))
+    priorYear = selectedYear - 1
   }
 
   const retained: YoutubeNormalizedRecord[] = []
+  const previousRetained: YoutubeNormalizedRecord[] = []
   let totalInRange = 0
   let youtubeMusicCount = 0
   let adAndNonVideoCount = 0
   let shortsUrlCount = 0
 
   for (const record of dataset.records) {
+    const excludedByToggle =
+      (excludeYoutubeMusic && record.isYoutubeMusic) ||
+      (excludeAdsAndNonVideo && (record.isAd || record.isNonVideo)) ||
+      (excludeShortsUrl && record.isShortsUrl)
+
+    if (priorYear !== null && record.year === priorYear && !excludedByToggle) {
+      previousRetained.push(record)
+    } else if (
+      range === "last12Months" &&
+      record.timestamp >= prior12MonthsStart &&
+      record.timestamp < last12MonthsStart &&
+      !excludedByToggle
+    ) {
+      previousRetained.push(record)
+    }
+
     if (selectedYear !== null && record.year !== selectedYear) continue
     if (range === "last12Months" && record.timestamp < last12MonthsStart) continue
 
@@ -475,15 +682,31 @@ export function analyzeYoutubeDataset(
     if (record.isAd || record.isNonVideo) adAndNonVideoCount += 1
     if (record.isShortsUrl) shortsUrlCount += 1
 
-    if (excludeYoutubeMusic && record.isYoutubeMusic) continue
-    if (excludeAdsAndNonVideo && (record.isAd || record.isNonVideo)) continue
-    if (excludeShortsUrl && record.isShortsUrl) continue
+    if (excludedByToggle) continue
 
     retained.push(record)
   }
 
+  let data = retained.length > 0 ? aggregateVideos(retained) : null
+  if (data && previousRetained.length > 0) {
+    const previousData = aggregateVideos(previousRetained)
+    const currentActiveDays = data.advancedStats.activeDays ?? data.dailyViews.length
+    const previousActiveDays = previousData.advancedStats.activeDays ?? previousData.dailyViews.length
+    data = {
+      ...data,
+      comparison: {
+        label: priorYear !== null ? String(priorYear) : "prior 12 months",
+        totalVideosChange: percentDelta(data.stats.totalVideos, previousData.stats.totalVideos),
+        activeDaysChange: currentActiveDays - previousActiveDays,
+        uniqueChannelsChange: percentDelta(data.stats.uniqueChannels, previousData.stats.uniqueChannels),
+        dailyPaceChange:
+          Math.round((data.advancedStats.dailyAverage - previousData.advancedStats.dailyAverage) * 10) / 10,
+      },
+    }
+  }
+
   return {
-    data: retained.length > 0 ? aggregateVideos(retained) : null,
+    data,
     counts: {
       totalInRange,
       youtubeMusicCount,
