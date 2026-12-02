@@ -15,6 +15,11 @@ import FileUploadForm from "@/components/file-upload-form"
 import JsonLd from "@/components/json-ld"
 import PlaybackFooter from "@/components/playback-footer"
 import PlaybackHeader from "@/components/playback-header"
+import PromoVideoShowcase, {
+  PROMO_VIDEO_ID,
+  PROMO_VIDEO_POSTER,
+  PROMO_VIDEO_URL,
+} from "@/components/promo-video-showcase"
 import { Button } from "@/components/ui/button"
 import { getLandingContent, localizeHome, type Locale } from "@/lib/i18n"
 
@@ -49,6 +54,17 @@ export default function LandingPage({ locale }: LandingPageProps) {
         name: item.question,
         acceptedAnswer: { "@type": "Answer", text: item.answer },
       })),
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "VideoObject",
+      name: content.video.iframeTitle,
+      description: content.video.description,
+      thumbnailUrl: [`https://playbackstats.com${PROMO_VIDEO_POSTER}`],
+      uploadDate: "2026-12-02T00:00:00Z",
+      duration: "PT1M17S",
+      contentUrl: PROMO_VIDEO_URL,
+      embedUrl: `https://www.youtube-nocookie.com/embed/${PROMO_VIDEO_ID}`,
     },
   ]
 
@@ -123,6 +139,8 @@ export default function LandingPage({ locale }: LandingPageProps) {
             </div>
           </div>
         </section>
+
+        <PromoVideoShowcase locale={locale} />
 
         <section className="border-b border-white/[0.07] py-20 sm:py-24" aria-labelledby="discover-title">
           <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">

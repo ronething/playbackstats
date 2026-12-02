@@ -28,6 +28,10 @@ const mostWatchedChannelsGuide = readFileSync(
   new URL("../app/(en)/guides/how-to-see-most-watched-youtube-channels/page.tsx", import.meta.url),
   "utf8",
 )
+const promoVideoShowcase = readFileSync(
+  new URL("../components/promo-video-showcase.tsx", import.meta.url),
+  "utf8",
+)
 const sitemap = readFileSync(new URL("../app/sitemap.ts", import.meta.url), "utf8")
 
 test("YouTube homepage does not present fabricated history as user data", () => {
@@ -129,4 +133,12 @@ test("Most-watched channels guide explains frequency rankings without inventing 
   assert.match(mostWatchedChannelsGuide, /href="\/guides\/youtube-watch-history-json"/)
   assert.match(mostWatchedChannelsGuide, /href="\/#upload"/)
   assert.match(sitemap, /guides\/how-to-see-most-watched-youtube-channels/)
+})
+
+test("Homepage promo video uses a lazy click-to-load privacy-enhanced YouTube facade", () => {
+  assert.match(promoVideoShowcase, /youtube-nocookie\.com\/embed\//)
+  assert.match(promoVideoShowcase, /loading="lazy"/)
+  assert.match(promoVideoShowcase, /fetchPriority="low"/)
+  assert.match(promoVideoShowcase, /isPlaying \?/)
+  assert.match(youtubeLanding, /"@type": "VideoObject"/)
 })
