@@ -75,10 +75,14 @@ test("Spotify weekday heatmap exposes exact values on hover and keyboard focus",
 
 test("Sitemap uses stable page-specific modification dates", () => {
   assert.doesNotMatch(sitemap, /new Date|currentDate/)
-  assert.equal((sitemap.match(/lastModified:/g) ?? []).length, 8)
+  assert.equal((sitemap.match(/lastModified:/g) ?? []).length, 11)
+  assert.match(sitemap, /lastModified: "2026-12-02"/)
   assert.match(sitemap, /lastModified: "2026-08-22"/)
   assert.match(sitemap, /lastModified: "2026-08-11"/)
   assert.match(sitemap, /lastModified: "2025-05-04"/)
+  assert.match(sitemap, /guides\/youtube-recap-not-showing/)
+  assert.match(sitemap, /guides\/how-to-see-most-watched-youtube-videos/)
+  assert.match(sitemap, /guides\/spotify-extended-streaming-history/)
 })
 
 test("Localized homepages provide distinct content and language targeting", () => {

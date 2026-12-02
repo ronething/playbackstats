@@ -45,7 +45,25 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
     {
       url: `${baseUrl}/guides/how-to-see-most-watched-youtube-channels`,
-      lastModified: "2026-08-11",
+      lastModified: "2026-12-02",
+      changeFrequency: "monthly",
+      priority: 0.8,
+    },
+    {
+      url: `${baseUrl}/guides/youtube-recap-not-showing`,
+      lastModified: "2026-12-02",
+      changeFrequency: "monthly",
+      priority: 0.8,
+    },
+    {
+      url: `${baseUrl}/guides/how-to-see-most-watched-youtube-videos`,
+      lastModified: "2026-12-02",
+      changeFrequency: "yearly",
+      priority: 0.8,
+    },
+    {
+      url: `${baseUrl}/guides/spotify-extended-streaming-history`,
+      lastModified: "2026-12-02",
       changeFrequency: "yearly",
       priority: 0.8,
     },

@@ -317,13 +317,22 @@ export default function YouTubeWatchHistoryJsonGuide() {
                     <Link href="/#how-to-export">Read the export steps</Link>
                   </Button>
                 </div>
-                <Link
-                  href="/guides/how-to-see-most-watched-youtube-channels"
-                  className="mt-6 inline-flex items-center text-sm font-medium text-red-200 underline-offset-4 hover:text-red-100 hover:underline"
-                >
-                  Learn how channel and repeat-video rankings work
-                  <ArrowRight className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                </Link>
+                <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-5">
+                  <Link
+                    href="/guides/how-to-see-most-watched-youtube-channels"
+                    className="inline-flex items-center text-sm font-medium text-red-200 underline-offset-4 hover:text-red-100 hover:underline"
+                  >
+                    Learn how channel rankings work
+                    <ArrowRight className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                  <Link
+                    href="/guides/how-to-see-most-watched-youtube-videos"
+                    className="inline-flex items-center text-sm font-medium text-red-200 underline-offset-4 hover:text-red-100 hover:underline"
+                  >
+                    See your most-watched videos
+                    <ArrowRight className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                </div>
               </div>
               <div className="grid gap-px border-t border-white/10 bg-white/10 sm:grid-cols-3 lg:grid-cols-1 lg:border-l lg:border-t-0">
                 {[
