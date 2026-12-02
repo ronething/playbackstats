@@ -7,6 +7,7 @@ import {
   SPOTIFY_SHARE_CARD_HEIGHT,
   SPOTIFY_SHARE_CARD_WIDTH,
   buildSpotifyShareCardData,
+  buildSpotifyShareCardModel,
 } from "../lib/spotify-share-card.ts"
 
 const hourly = Array.from({ length: 24 }, (_, hour) => ({
@@ -66,8 +67,12 @@ const analysis: SpotifyAnalysis = {
     { name: "Night Signal", hours: 132.7, plays: 760, uniqueTracks: 65, share: 7.2 },
     { name: "Longform Echo", hours: 95.1, plays: 610, uniqueTracks: 58, share: 5.2 },
     { name: "Fourth Artist", hours: 80, plays: 500, uniqueTracks: 40, share: 4.3 },
+    { name: "Fifth Artist", hours: 62.5, plays: 420, uniqueTracks: 32, share: 3.4 },
+    { name: "Sixth Artist", hours: 40, plays: 310, uniqueTracks: 20, share: 2.1 },
   ],
-  topTracks: [],
+  topTracks: [
+    { name: "Midnight Loop", artist: "Archive Alpha", hours: 12.5, plays: 94 },
+  ],
   topAlbums: [],
   artistMovements: { rising: [], cooling: [] },
   platforms: [],
@@ -110,12 +115,19 @@ test("share card turns Spotify analysis into a personal listening profile", () =
     { name: "Archive Alpha", hours: 180.4, percentage: 10 },
     { name: "Night Signal", hours: 132.7, percentage: 7 },
     { name: "Longform Echo", hours: 95.1, percentage: 5 },
+    { name: "Fourth Artist", hours: 80, percentage: 4 },
+    { name: "Fifth Artist", hours: 62.5, percentage: 3 },
   ])
   assert.deepEqual(card.listeningRhythm, [
     { label: "PEAK HOUR", value: "11 PM" },
     { label: "FAVORITE DAY", value: "Sunday" },
     { label: "LONGEST STREAK", value: "42 days" },
   ])
+
+  const model = buildSpotifyShareCardModel({ analysis })
+  assert.equal(model.defaultArtworkId, "sp-midnight-audio")
+  assert.equal(model.repeatItem?.title, "Midnight Loop")
+  assert.equal(model.hourly[23], 920)
 })
 
 test("share card uses a social-post image size and a stable local filename", () => {

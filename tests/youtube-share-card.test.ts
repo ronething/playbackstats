@@ -11,6 +11,7 @@ import {
   YOUTUBE_SHARE_CARD_HEIGHT,
   YOUTUBE_SHARE_CARD_WIDTH,
   buildYoutubeShareCardData,
+  buildYoutubeShareCardModel,
 } from "../lib/youtube-share-card.ts"
 
 const stats: YoutubeStats = {
@@ -57,6 +58,8 @@ const channelCounts: YoutubeChannelCount[] = [
   { name: "Night School", count: 840 },
   { name: "Longform Lab", count: 510 },
   { name: "Fourth Channel", count: 300 },
+  { name: "Fifth Channel", count: 220 },
+  { name: "Sixth Channel", count: 150 },
 ]
 
 test("share card turns dashboard data into a personal YouTube profile", () => {
@@ -75,12 +78,27 @@ test("share card turns dashboard data into a personal YouTube profile", () => {
     { name: "Archive Alpha", count: 1_200, percentage: 11 },
     { name: "Night School", count: 840, percentage: 7 },
     { name: "Longform Lab", count: 510, percentage: 4 },
+    { name: "Fourth Channel", count: 300, percentage: 3 },
+    { name: "Fifth Channel", count: 220, percentage: 2 },
   ])
   assert.deepEqual(card.viewingRhythm, [
     { label: "PEAK HOUR", value: "11 PM" },
     { label: "FAVORITE DAY", value: "Sunday" },
     { label: "LONGEST STREAK", value: "42 days" },
   ])
+
+  const model = buildYoutubeShareCardModel({
+    advancedStats,
+    channelCounts,
+    stats,
+    hourlyViews: [{ hour: 23, count: 420 }],
+    topVideos: [{ id: "v1", title: "Replay Hit", channel: "Archive Alpha", count: 12 }],
+    periodLabel: "2026",
+  })
+  assert.equal(model.defaultArtworkId, "yt-night-owl")
+  assert.equal(model.periodBadge, "2026 RECAP")
+  assert.equal(model.hourly[23], 420)
+  assert.equal(model.repeatItem?.title, "Replay Hit")
 })
 
 test("share card uses a social-post image size and a stable local filename", () => {

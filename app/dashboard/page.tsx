@@ -428,6 +428,8 @@ export default function DashboardPage() {
                       stats={stats}
                       advancedStats={advancedStats}
                       channelCounts={channelCounts}
+                      hourlyViews={hourlyViews}
+                      topVideos={topVideos}
                       periodLabel={periodLabel}
                     />
                   </CardContent>

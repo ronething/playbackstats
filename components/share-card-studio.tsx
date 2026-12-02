@@ -1,0 +1,589 @@
+"use client"
+
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react"
+import {
+  Check,
+  Copy,
+  Download,
+  Expand,
+  Image as ImageIcon,
+  Loader2,
+  Upload,
+  X,
+} from "lucide-react"
+
+import { Button } from "@/components/ui/button"
+import { trackEvent } from "@/lib/analytics"
+import {
+  SHARE_CARD_ARTWORKS,
+  canCopyShareCardImage,
+  copyShareCardBlob,
+  downloadShareCardBlob,
+  getDefaultShareCardOptions,
+  loadUserPhotoFile,
+  renderShareCardCanvas,
+  type GeneratedShareCard,
+  type ShareCardAspect,
+  type ShareCardModel,
+  type ShareCardOptions,
+  type ShareCardTemplate,
+  type ShareCardTopCount,
+} from "@/lib/share-card-canvas"
+
+interface ShareCardStudioProps {
+  model: ShareCardModel
+  heading: string
+  headingId?: string
+  description: string
+  defaultFilename: string
+}
+
+const TEMPLATE_OPTIONS: readonly { value: ShareCardTemplate; label: string }[] = [
+  { value: "poster", label: "Poster" },
+  { value: "ticket", label: "Ticket" },
+  { value: "editorial", label: "Cover" },
+]
+
+const ASPECT_OPTIONS: readonly { value: ShareCardAspect; label: string }[] = [
+  { value: "4:5", label: "4:5 Feed" },
+  { value: "9:16", label: "9:16 Story" },
+]
+
+const TOP_COUNT_OPTIONS: readonly { value: ShareCardTopCount; label: string }[] = [
+  { value: 5, label: "Top 5" },
+  { value: 3, label: "Top 3" },
+  { value: 0, label: "Hide" },
+]
+
+export default function ShareCardStudio({
+  model,
+  heading,
+  headingId,
+  description,
+  defaultFilename,
+}: ShareCardStudioProps) {
+  const generatedHeadingId = useId()
+  const titleId = headingId ?? generatedHeadingId
+  const uploadInputId = useId()
+  const signatureInputId = useId()
+  const dialogRef = useRef<HTMLDialogElement | null>(null)
+  const uploadInputRef = useRef<HTMLInputElement | null>(null)
+
+  const [options, setOptions] = useState<ShareCardOptions>(() =>
+    getDefaultShareCardOptions(model.defaultArtworkId),
+  )
+  const [hasPickedArtwork, setHasPickedArtwork] = useState(false)
+  const [preview, setPreview] = useState<GeneratedShareCard | null>(null)
+  const [previewError, setPreviewError] = useState(false)
+  const [actionState, setActionState] = useState<"idle" | "downloading" | "downloaded" | "copied" | "error">("idle")
+  const canCopy = useSyncExternalStore(
+    () => () => {},
+    canCopyShareCardImage,
+    () => false,
+  )
+
+  const resolvedOptions = useMemo<ShareCardOptions>(
+    () => (hasPickedArtwork ? options : { ...options, artworkId: model.defaultArtworkId }),
+    [hasPickedArtwork, model.defaultArtworkId, options],
+  )
+
+  const hasHourlyData = useMemo(() => model.hourly.some((v) => v > 0), [model.hourly])
+  const hasRepeatItem = Boolean(model.repeatItem)
+  const isYoutube = model.platform === "youtube"
+
+  useEffect(() => {
+    let cancelled = false
+    const canvas = document.createElement("canvas")
+
+    void renderShareCardCanvas(canvas, model, resolvedOptions)
+      .then((result) => {
+        if (cancelled) return
+        setPreviewError(false)
+        setActionState("idle")
+        setPreview(result)
+      })
+      .catch((error) => {
+        console.error("Share card render failed:", error)
+        if (!cancelled) setPreviewError(true)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [model, resolvedOptions])
+
+  // Safari fallback for <dialog closedby="any"> light-dismiss behavior.
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (!dialog || "closedBy" in HTMLDialogElement.prototype) return
+
+    const handleBackdropClick = (event: MouseEvent) => {
+      if (event.target !== dialog) return
+      const rect = dialog.getBoundingClientRect()
+      const isInside =
+        rect.top <= event.clientY &&
+        event.clientY <= rect.top + rect.height &&
+        rect.left <= event.clientX &&
+        event.clientX <= rect.left + rect.width
+      if (!isInside) dialog.close()
+    }
+
+    dialog.addEventListener("click", handleBackdropClick)
+    return () => dialog.removeEventListener("click", handleBackdropClick)
+  }, [])
+
+  const buildExportTelemetry = () => ({
+    platform: model.platform,
+    template: resolvedOptions.template,
+    aspect: resolvedOptions.aspect,
+    artwork: resolvedOptions.artworkId,
+    top_count: String(resolvedOptions.topCount),
+    show_rhythm: String(resolvedOptions.showRhythm && hasHourlyData),
+    show_repeat: String(resolvedOptions.showRepeat && hasRepeatItem),
+    has_signature: String(resolvedOptions.signature.trim().length > 0),
+  })
+
+  const buildDownloadFilename = () => {
+    if (resolvedOptions.template === "poster" && resolvedOptions.aspect === "4:5") {
+      return defaultFilename
+    }
+    const base = defaultFilename.replace(/\.png$/i, "")
+    return `${base}-${resolvedOptions.template}-${resolvedOptions.aspect.replace(":", "x")}.png`
+  }
+
+  const updateOption = <K extends keyof ShareCardOptions>(
+    key: K,
+    value: ShareCardOptions[K],
+    controlName: string,
+    telemetryValue: string,
+  ) => {
+    if (key === "artworkId") setHasPickedArtwork(true)
+    setOptions((prev) => ({ ...prev, [key]: value }))
+    trackEvent("share_card_customize", {
+      platform: model.platform,
+      control: controlName,
+      value: telemetryValue,
+    })
+  }
+
+  const handlePhotoSelect = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+    try {
+      const image = await loadUserPhotoFile(file)
+      setHasPickedArtwork(true)
+      setOptions((prev) => ({ ...prev, artworkId: "custom", customImage: image }))
+      trackEvent("share_card_customize", {
+        platform: model.platform,
+        control: "custom_photo",
+        value: "uploaded",
+      })
+    } catch (error) {
+      console.error("Custom share card photo failed:", error)
+      setActionState("error")
+    }
+  }
+
+  const handleClearCustomPhoto = () => {
+    if (uploadInputRef.current) uploadInputRef.current.value = ""
+    setHasPickedArtwork(false)
+    setOptions((prev) => ({
+      ...prev,
+      artworkId: model.defaultArtworkId,
+      customImage: null,
+    }))
+    trackEvent("share_card_customize", {
+      platform: model.platform,
+      control: "custom_photo",
+      value: "cleared",
+    })
+  }
+
+  const handleDownload = () => {
+    if (!preview) return
+    setActionState("downloading")
+    try {
+      downloadShareCardBlob(preview.blob, buildDownloadFilename())
+      setActionState("downloaded")
+      trackEvent("share_card_download", buildExportTelemetry())
+    } catch (error) {
+      console.error("Share card download failed:", error)
+      setActionState("error")
+    }
+  }
+
+  const handleCopy = async () => {
+    if (!preview) return
+    try {
+      await copyShareCardBlob(preview.blob)
+      setActionState("copied")
+      trackEvent("share_card_copy", buildExportTelemetry())
+    } catch (error) {
+      console.error("Share card copy failed:", error)
+      setActionState("error")
+    }
+  }
+
+  const handleOpenPreview = () => {
+    if (!preview || !dialogRef.current) return
+    dialogRef.current.showModal()
+    trackEvent("share_card_customize", {
+      platform: model.platform,
+      control: "zoom",
+      value: options.template,
+    })
+  }
+
+  const accentActiveClass = isYoutube
+    ? "border-rose-300/35 bg-rose-500/20 text-rose-100"
+    : "border-[#86efac]/35 bg-[#1DB954]/20 text-emerald-100"
+
+  const surfaceGradientClass = isYoutube
+    ? "from-red-500/10 via-white/[0.025] to-rose-400/[0.05]"
+    : "from-[#1DB954]/10 via-white/[0.025] to-emerald-400/[0.05]"
+
+  const iconBadgeClass = isYoutube
+    ? "border-red-300/20 bg-red-500/15 text-red-200"
+    : "border-[#1DB954]/25 bg-[#1DB954]/15 text-[#4ade80]"
+
+  return (
+    <section
+      aria-labelledby={titleId}
+      className={`w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-br ${surfaceGradientClass} p-5 sm:p-6`}
+    >
+      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,300px)_1fr] lg:items-start lg:gap-7">
+        {/* Left: Live Card Preview + Export Actions */}
+        <div className="flex flex-col items-center gap-3">
+          <button
+            type="button"
+            onClick={handleOpenPreview}
+            disabled={!preview}
+            aria-label="Open full-size share card preview"
+            className={`group relative overflow-hidden rounded-2xl border border-white/15 bg-black/30 shadow-2xl shadow-black/40 transition-transform hover:scale-[1.01] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 disabled:cursor-default ${
+              options.aspect === "9:16" ? "w-56 sm:w-60" : "w-64 sm:w-72"
+            }`}
+          >
+            {preview ? (
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={preview.previewUrl}
+                  alt={`Preview of your locally generated ${model.platform === "youtube" ? "YouTube" : "Spotify"} DNA card`}
+                  width={preview.width}
+                  height={preview.height}
+                  className="block h-auto w-full"
+                />
+                <span className="pointer-events-none absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full border border-white/20 bg-zinc-950/75 px-2.5 py-1 text-[11px] font-medium text-zinc-100 opacity-0 backdrop-blur transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                  <Expand className="h-3 w-3" aria-hidden="true" />
+                  Zoom
+                </span>
+              </>
+            ) : (
+              <div
+                className={`flex items-center justify-center text-zinc-500 ${
+                  options.aspect === "9:16" ? "aspect-[9/16]" : "aspect-[4/5]"
+                }`}
+              >
+                {previewError ? (
+                  <ImageIcon className="h-6 w-6" aria-hidden="true" />
+                ) : (
+                  <Loader2 className="h-6 w-6 animate-spin" aria-label="Preparing share card preview" />
+                )}
+              </div>
+            )}
+          </button>
+
+          <div className="flex w-full max-w-72 gap-2">
+            <Button
+              type="button"
+              onClick={handleDownload}
+              disabled={!preview || actionState === "downloading"}
+              className="h-10 flex-1 bg-white text-zinc-950 hover:bg-zinc-200"
+            >
+              {actionState === "downloading" || !preview ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : actionState === "downloaded" ? (
+                <Check className="mr-2 h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Download className="mr-2 h-4 w-4" aria-hidden="true" />
+              )}
+              {!preview ? "Preparing…" : actionState === "downloaded" ? "Saved PNG" : "Download PNG"}
+            </Button>
+
+            {canCopy && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void handleCopy()}
+                disabled={!preview}
+                className="h-10 shrink-0 border-white/15 bg-white/[0.05] text-white hover:bg-white/10 hover:text-white"
+              >
+                {actionState === "copied" ? (
+                  <Check className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Copy className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                )}
+                {actionState === "copied" ? "Copied" : "Copy"}
+              </Button>
+            )}
+          </div>
+
+          <p
+            className={`text-center text-xs ${
+              previewError || actionState === "error" ? "text-red-300" : "text-zinc-500"
+            }`}
+            aria-live="polite"
+          >
+            {previewError || actionState === "error"
+              ? "Could not export the image in this browser. Please try again."
+              : actionState === "copied"
+                ? "PNG copied to clipboard. Paste it anywhere you share."
+                : actionState === "downloaded"
+                  ? "PNG downloaded locally. Attach it anywhere you choose."
+                  : "100% local in this browser tab — never uploaded."}
+          </p>
+        </div>
+
+        {/* Right: Studio Controls */}
+        <div className="min-w-0 space-y-5">
+          <div className="flex items-start gap-3">
+            <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${iconBadgeClass}`}>
+              <ImageIcon className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <div>
+              <h2 id={titleId} className="text-base font-semibold text-white sm:text-lg">
+                {heading}
+              </h2>
+              <p className="mt-0.5 text-sm leading-6 text-zinc-400">{description}</p>
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <span className="mb-2 block font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+                Style
+              </span>
+              <div className="grid grid-cols-3 gap-1 rounded-xl border border-white/[0.08] bg-black/35 p-1">
+                {TEMPLATE_OPTIONS.map((item) => {
+                  const active = options.template === item.value
+                  return (
+                    <button
+                      key={item.value}
+                      type="button"
+                      onClick={() => updateOption("template", item.value, "template", item.value)}
+                      className={`rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors ${
+                        active
+                          ? `border ${accentActiveClass}`
+                          : "border border-transparent text-zinc-400 hover:text-white"
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            <div>
+              <span className="mb-2 block font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+                Format
+              </span>
+              <div className="grid grid-cols-2 gap-1 rounded-xl border border-white/[0.08] bg-black/35 p-1">
+                {ASPECT_OPTIONS.map((item) => {
+                  const active = options.aspect === item.value
+                  return (
+                    <button
+                      key={item.value}
+                      type="button"
+                      onClick={() => updateOption("aspect", item.value, "aspect", item.value)}
+                      className={`rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors ${
+                        active
+                          ? `border ${accentActiveClass}`
+                          : "border border-transparent text-zinc-400 hover:text-white"
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Artwork Selector + Local Photo Upload */}
+          <div>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+                Backdrop artwork
+              </span>
+              <div className="flex items-center gap-2">
+                <label
+                  htmlFor={uploadInputId}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] px-2.5 py-1 text-xs font-medium text-zinc-200 transition-colors hover:bg-white/10"
+                >
+                  <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                  {resolvedOptions.artworkId === "custom" ? "Change photo" : "Use my photo"}
+                </label>
+                <input
+                  ref={uploadInputRef}
+                  id={uploadInputId}
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => void handlePhotoSelect(e)}
+                  className="sr-only"
+                />
+                {resolvedOptions.customImage && (
+                  <button
+                    type="button"
+                    onClick={handleClearCustomPhoto}
+                    className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.03] px-2 py-1 text-xs text-zinc-400 hover:text-white"
+                  >
+                    <X className="h-3 w-3" aria-hidden="true" />
+                    Reset
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="grid max-w-md grid-cols-4 gap-2.5">
+              {SHARE_CARD_ARTWORKS.map((art) => {
+                const active = resolvedOptions.artworkId === art.id
+                return (
+                  <button
+                    key={art.id}
+                    type="button"
+                    onClick={() => updateOption("artworkId", art.id, "artwork", art.id)}
+                    className={`group relative aspect-[3/4] overflow-hidden rounded-xl border transition-all ${
+                      active
+                        ? "border-white ring-2 ring-white/25"
+                        : "border-white/10 opacity-80 hover:border-white/35 hover:opacity-100"
+                    }`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={art.src}
+                      alt={art.label}
+                      width={90}
+                      height={120}
+                      loading="lazy"
+                      className="h-full w-full object-cover"
+                    />
+                    <span className="absolute inset-x-1 bottom-1 truncate rounded-md bg-zinc-950/75 px-1.5 py-0.5 text-center text-[10px] font-medium text-zinc-100 backdrop-blur">
+                      {art.label}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          {/* Dynamic Module Toggles + Signature */}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <span className="mb-2 block font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+                Top list
+              </span>
+              <div className="grid grid-cols-3 gap-1 rounded-xl border border-white/[0.08] bg-black/35 p-1">
+                {TOP_COUNT_OPTIONS.map((item) => {
+                  const active = options.topCount === item.value
+                  return (
+                    <button
+                      key={item.value}
+                      type="button"
+                      onClick={() => updateOption("topCount", item.value, "top_count", String(item.value))}
+                      className={`rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors ${
+                        active
+                          ? `border ${accentActiveClass}`
+                          : "border border-transparent text-zinc-400 hover:text-white"
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor={signatureInputId}
+                className="mb-2 block font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500"
+              >
+                Signature (optional)
+              </label>
+              <input
+                id={signatureInputId}
+                type="text"
+                maxLength={24}
+                value={options.signature}
+                onChange={(e) => setOptions((prev) => ({ ...prev, signature: e.target.value }))}
+                placeholder="@handle"
+                className="h-[38px] w-full rounded-xl border border-white/[0.08] bg-black/35 px-3 font-mono text-xs text-white placeholder:text-zinc-600 focus:border-white/30 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          {(hasHourlyData || hasRepeatItem) && (
+            <div className="flex flex-wrap gap-2">
+              {hasHourlyData && (
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-xs font-medium text-zinc-200 select-none">
+                  <input
+                    type="checkbox"
+                    checked={options.showRhythm}
+                    onChange={(e) =>
+                      updateOption("showRhythm", e.target.checked, "rhythm", e.target.checked ? "on" : "off")
+                    }
+                    className="h-3.5 w-3.5 rounded accent-white"
+                  />
+                  24h DNA rhythm
+                </label>
+              )}
+              {hasRepeatItem && (
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-xs font-medium text-zinc-200 select-none">
+                  <input
+                    type="checkbox"
+                    checked={options.showRepeat}
+                    onChange={(e) =>
+                      updateOption("showRepeat", e.target.checked, "repeat", e.target.checked ? "on" : "off")
+                    }
+                    className="h-3.5 w-3.5 rounded accent-white"
+                  />
+                  {model.platform === "youtube" ? "Most replayed video" : "Top track on repeat"}
+                </label>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Native top-layer modal dialog with closedby="any" + Safari fallback */}
+      <dialog
+        ref={dialogRef}
+        aria-label="Full-size share card preview"
+        {...({ closedby: "any" } as Record<string, string>)}
+        className="m-auto max-h-[92vh] max-w-[92vw] overflow-visible bg-transparent p-0 backdrop:bg-black/85 backdrop:backdrop-blur-md"
+      >
+        <div className="relative flex flex-col items-end gap-2">
+          <button
+            type="button"
+            onClick={() => dialogRef.current?.close()}
+            aria-label="Close preview"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-zinc-900/90 text-white hover:bg-zinc-800"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+          {preview && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={preview.previewUrl}
+              alt="Full-size DNA share card"
+              width={preview.width}
+              height={preview.height}
+              className="max-h-[84vh] w-auto rounded-2xl border border-white/15 shadow-2xl"
+            />
+          )}
+        </div>
+      </dialog>
+    </section>
+  )
+}

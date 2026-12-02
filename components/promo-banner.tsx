@@ -19,6 +19,9 @@ export default function PromoBanner({ locale = "en" }: PromoBannerProps) {
         href={NEW_YEAR_VIDEO_URL}
         target="_blank"
         rel="noopener noreferrer"
+        data-rybbit-event="promo_banner_click"
+        data-rybbit-prop-destination="newyear2027ai"
+        data-rybbit-prop-locale={locale}
         className="group mx-auto flex min-h-11 max-w-7xl flex-wrap items-center justify-center gap-x-2 gap-y-1 px-4 py-2 text-center text-sm transition-colors hover:bg-amber-400/[0.06] sm:min-h-10 sm:gap-x-3 sm:text-left"
         aria-label={content.ariaLabel}
       >

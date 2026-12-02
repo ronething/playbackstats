@@ -1,0 +1,1347 @@
+export type ShareCardPlatform = "youtube" | "spotify"
+export type ShareCardTemplate = "poster" | "ticket" | "editorial"
+export type ShareCardAspect = "4:5" | "9:16"
+export type ShareCardTopCount = 5 | 3 | 0
+export type BuiltInArtworkId =
+  | "yt-night-owl"
+  | "yt-cinema-prism"
+  | "sp-evening-vinyl"
+  | "sp-midnight-audio"
+export type ShareCardArtworkId = BuiltInArtworkId | "custom"
+
+export interface ShareCardArtwork {
+  id: BuiltInArtworkId
+  label: string
+  platform: ShareCardPlatform
+  src: string
+}
+
+export const SHARE_CARD_ARTWORKS: readonly ShareCardArtwork[] = [
+  {
+    id: "yt-night-owl",
+    label: "Midnight Window",
+    platform: "youtube",
+    src: "/share-art/yt-night-owl.webp",
+  },
+  {
+    id: "yt-cinema-prism",
+    label: "Cinema Prism",
+    platform: "youtube",
+    src: "/share-art/yt-cinema-prism.webp",
+  },
+  {
+    id: "sp-evening-vinyl",
+    label: "Emerald Vinyl",
+    platform: "spotify",
+    src: "/share-art/sp-evening-vinyl.webp",
+  },
+  {
+    id: "sp-midnight-audio",
+    label: "Midnight Studio",
+    platform: "spotify",
+    src: "/share-art/sp-midnight-audio.webp",
+  },
+] as const
+
+export interface ShareCardOptions {
+  template: ShareCardTemplate
+  aspect: ShareCardAspect
+  artworkId: ShareCardArtworkId
+  topCount: ShareCardTopCount
+  showRhythm: boolean
+  showRepeat: boolean
+  brightness: number
+  signature: string
+  customImage?: HTMLImageElement | null
+}
+
+export interface ShareCardPalette {
+  accent: string
+  accentLight: string
+  accentMid: string
+  accentSoft: string
+  accentBorder: string
+  bgBase: string
+  logoRing: string
+  avatarFirstText: string
+  avatarTints: readonly string[]
+  barShades: readonly string[]
+}
+
+export interface ShareCardRankedItem {
+  name: string
+  value: number
+  metricLabel: string
+}
+
+export interface ShareCardRepeatItem {
+  eyebrow: string
+  countLabel: string
+  title: string
+  subtitle?: string
+}
+
+export interface ShareCardModel {
+  platform: ShareCardPlatform
+  palette: ShareCardPalette
+  defaultArtworkId: BuiltInArtworkId
+  editionLabel: string
+  periodBadge: string
+  dateRange: string
+  eyebrow: string
+  heroValue: string
+  heroCaption: string
+  serial: string
+  subStats: readonly { val: string; unit: string }[]
+  archetypeTitle: string
+  archetypeDetail: string
+  traits: readonly string[]
+  dnaTitle: string
+  hourly: readonly number[]
+  peakHourIndex: number
+  peakHourLabel: string
+  topTitle: string
+  topEmptyLabel: string
+  topItems: readonly ShareCardRankedItem[]
+  repeatItem: ShareCardRepeatItem | null
+  rhythm: readonly { label: string; value: string }[]
+  footerUrl: string
+}
+
+export interface GeneratedShareCard {
+  blob: Blob
+  previewUrl: string
+  width: number
+  height: number
+}
+
+const FONT_SANS = '"Geist", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+const FONT_MONO = '"Geist Mono", ui-monospace, "SFMono-Regular", Consolas, monospace'
+
+const imageCache = new Map<string, Promise<HTMLImageElement | null>>()
+let grainCanvasCache: HTMLCanvasElement | null = null
+
+export function getShareCardDimensions(aspect: ShareCardAspect): { width: number; height: number } {
+  return aspect === "9:16"
+    ? { width: 1080, height: 1920 }
+    : { width: 1080, height: 1350 }
+}
+
+export function getDefaultShareCardOptions(defaultArtworkId: BuiltInArtworkId): ShareCardOptions {
+  return {
+    template: "poster",
+    aspect: "4:5",
+    artworkId: defaultArtworkId,
+    topCount: 5,
+    showRhythm: true,
+    showRepeat: true,
+    brightness: 100,
+    signature: "",
+    customImage: null,
+  }
+}
+
+export function loadLocalImage(src: string): Promise<HTMLImageElement | null> {
+  if (typeof window === "undefined") return Promise.resolve(null)
+  const cached = imageCache.get(src)
+  if (cached) return cached
+
+  const promise = new Promise<HTMLImageElement | null>((resolve) => {
+    const img = new window.Image()
+    img.decoding = "async"
+    img.onload = () => resolve(img)
+    img.onerror = () => resolve(null)
+    img.src = src
+  })
+  imageCache.set(src, promise)
+  return promise
+}
+
+export function loadUserPhotoFile(file: File): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file)
+    const img = new window.Image()
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl)
+      resolve(img)
+    }
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl)
+      reject(new Error("Could not read the selected image."))
+    }
+    img.src = objectUrl
+  })
+}
+
+function setFont(
+  ctx: CanvasRenderingContext2D,
+  weight: number,
+  size: number,
+  family = FONT_SANS,
+): void {
+  ctx.font = `${weight} ${size}px ${family}`
+}
+
+function setLetterSpacing(ctx: CanvasRenderingContext2D, value: string): void {
+  if ("letterSpacing" in ctx) {
+    ;(ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = value
+  }
+}
+
+function roundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+): void {
+  const rr = Math.min(r, w / 2, h / 2)
+  ctx.beginPath()
+  ctx.moveTo(x + rr, y)
+  ctx.arcTo(x + w, y, x + w, y + h, rr)
+  ctx.arcTo(x + w, y + h, x, y + h, rr)
+  ctx.arcTo(x, y + h, x, y, rr)
+  ctx.arcTo(x, y, x + w, y, rr)
+  ctx.closePath()
+}
+
+function truncateText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
+  if (ctx.measureText(text).width <= maxWidth) return text
+  let out = text
+  while (out.length > 1 && ctx.measureText(`${out}…`).width > maxWidth) {
+    out = out.slice(0, -1)
+  }
+  return `${out.trimEnd()}…`
+}
+
+function fitText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  initialSize: number,
+  minSize: number,
+  weight = 800,
+  family = FONT_SANS,
+): void {
+  let size = initialSize
+  setFont(ctx, weight, size, family)
+  while (size > minSize && ctx.measureText(text).width > maxWidth) {
+    size -= 2
+    setFont(ctx, weight, size, family)
+  }
+}
+
+function getInitials(name: string): string {
+  const cleaned = name.replace(/[^\p{L}\p{N}\s]/gu, " ").trim()
+  const words = cleaned.split(/\s+/).filter(Boolean)
+  if (words.length === 0) return name.trim().slice(0, 2).toUpperCase() || "•"
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase()
+  return `${words[0][0]}${words[1][0]}`.toUpperCase()
+}
+
+function drawCoverImage(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement | null,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  focalY: number,
+  brightness: number,
+  fallbackAccent: string,
+): void {
+  if (!img || img.width === 0 || img.height === 0) {
+    const fallback = ctx.createRadialGradient(x + w * 0.65, y + h * 0.3, 20, x + w * 0.65, y + h * 0.3, Math.max(w, h) * 0.75)
+    fallback.addColorStop(0, `${fallbackAccent}55`)
+    fallback.addColorStop(1, "#09090b")
+    ctx.fillStyle = fallback
+    ctx.fillRect(x, y, w, h)
+    return
+  }
+
+  const imgRatio = img.width / img.height
+  const boxRatio = w / h
+  let sx = 0
+  let sy = 0
+  let sw = img.width
+  let sh = img.height
+  if (imgRatio > boxRatio) {
+    sw = img.height * boxRatio
+    sx = (img.width - sw) / 2
+  } else {
+    sh = img.width / boxRatio
+    sy = (img.height - sh) * focalY
+  }
+
+  ctx.save()
+  if (brightness !== 100 && "filter" in ctx) {
+    ctx.filter = `brightness(${brightness}%)`
+  }
+  ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h)
+  ctx.restore()
+}
+
+function drawGrain(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  if (typeof document === "undefined") return
+  if (!grainCanvasCache) {
+    const off = document.createElement("canvas")
+    off.width = 160
+    off.height = 160
+    const octx = off.getContext("2d")
+    if (octx) {
+      const data = octx.createImageData(160, 160)
+      let seed = 4219
+      const rand = () => {
+        seed = (seed * 16807) % 2147483647
+        return (seed - 1) / 2147483646
+      }
+      for (let i = 0; i < data.data.length; i += 4) {
+        const v = rand() > 0.5 ? 255 : 0
+        data.data[i] = v
+        data.data[i + 1] = v
+        data.data[i + 2] = v
+        data.data[i + 3] = Math.floor(rand() * 10)
+      }
+      octx.putImageData(data, 0, 0)
+      grainCanvasCache = off
+    }
+  }
+  if (!grainCanvasCache) return
+  const pattern = ctx.createPattern(grainCanvasCache, "repeat")
+  if (pattern) {
+    ctx.save()
+    ctx.fillStyle = pattern
+    ctx.fillRect(0, 0, w, h)
+    ctx.restore()
+  }
+}
+
+function drawLogo(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, ringColor: string): void {
+  roundRect(ctx, x, y, size, size, Math.round(size * 0.27))
+  ctx.fillStyle = "rgba(11, 13, 20, 0.86)"
+  ctx.fill()
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.18)"
+  ctx.lineWidth = 1.5
+  ctx.stroke()
+
+  const cx = x + size / 2
+  const cy = y + size / 2
+  ctx.beginPath()
+  ctx.arc(cx, cy, size * 0.28, 0, Math.PI * 2)
+  ctx.strokeStyle = ringColor
+  ctx.lineWidth = size * 0.08
+  ctx.stroke()
+
+  ctx.beginPath()
+  ctx.moveTo(cx - size * 0.08, cy - size * 0.14)
+  ctx.lineTo(cx - size * 0.08, cy + size * 0.14)
+  ctx.lineTo(cx + size * 0.17, cy)
+  ctx.closePath()
+  ctx.fillStyle = "#ffffff"
+  ctx.fill()
+}
+
+function drawInlineSubStats(
+  ctx: CanvasRenderingContext2D,
+  subStats: readonly { val: string; unit: string }[],
+  x: number,
+  y: number,
+): void {
+  let curX = x
+  subStats.forEach((item, idx) => {
+    if (idx > 0) {
+      ctx.fillStyle = "rgba(255, 255, 255, 0.22)"
+      ctx.fillRect(curX, y - 16, 1.5, 19)
+      curX += 18
+    }
+    setFont(ctx, 700, 19, FONT_MONO)
+    ctx.fillStyle = "#ffffff"
+    ctx.fillText(item.val, curX, y)
+    curX += ctx.measureText(item.val).width + 6
+
+    setFont(ctx, 500, 16, FONT_SANS)
+    ctx.fillStyle = "#a1a1aa"
+    ctx.fillText(item.unit, curX, y)
+    curX += ctx.measureText(item.unit).width + 18
+  })
+}
+
+function hasHourlySignal(hourly: readonly number[]): boolean {
+  return hourly.length === 24 && hourly.some((value) => value > 0)
+}
+
+function drawDnaStrip(
+  ctx: CanvasRenderingContext2D,
+  model: ShareCardModel,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  surfaceAlpha: number,
+): void {
+  const { palette } = model
+  roundRect(ctx, x, y, w, h, 20)
+  ctx.fillStyle = `rgba(255, 255, 255, ${surfaceAlpha})`
+  ctx.fill()
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.09)"
+  ctx.lineWidth = 1.2
+  ctx.stroke()
+
+  ctx.fillStyle = "#e4e4e7"
+  setFont(ctx, 700, 13, FONT_MONO)
+  setLetterSpacing(ctx, "1.6px")
+  ctx.fillText(model.dnaTitle, x + 22, y + 30)
+  setLetterSpacing(ctx, "0px")
+
+  if (model.peakHourLabel !== "—") {
+    setFont(ctx, 700, 12.5, FONT_MONO)
+    const peakText = `PEAK ${model.peakHourLabel}`
+    const pw = ctx.measureText(peakText).width + 22
+    roundRect(ctx, x + w - 20 - pw, y + 14, pw, 24, 12)
+    ctx.fillStyle = palette.accentSoft
+    ctx.fill()
+    ctx.strokeStyle = palette.accentBorder
+    ctx.lineWidth = 1
+    ctx.stroke()
+    ctx.fillStyle = palette.accentLight
+    ctx.textAlign = "right"
+    ctx.fillText(peakText, x + w - 20 - 11, y + 30)
+    ctx.textAlign = "left"
+  }
+
+  const chartX = x + 24
+  const chartW = w - 48
+  const chartBottom = y + h - 30
+  const maxBarH = h - 76
+  const maxVal = Math.max(...model.hourly, 1)
+  const slotW = chartW / 24
+  const barW = Math.max(8, Math.floor(slotW * 0.56))
+
+  model.hourly.forEach((val, hour) => {
+    const ratio = val / maxVal
+    const bh = Math.max(6, Math.round(ratio * maxBarH))
+    const bx = chartX + hour * slotW + (slotW - barW) / 2
+    const by = chartBottom - bh
+    const isPeak = hour === model.peakHourIndex && val > 0
+    const isHigh = ratio >= 0.65
+
+    if (isPeak) {
+      const glow = ctx.createRadialGradient(bx + barW / 2, by + bh / 2, 2, bx + barW / 2, by + bh / 2, 28)
+      glow.addColorStop(0, `${palette.accent}70`)
+      glow.addColorStop(1, `${palette.accent}00`)
+      ctx.fillStyle = glow
+      ctx.fillRect(bx - 22, by - 18, barW + 44, bh + 36)
+    }
+
+    roundRect(ctx, bx, by, barW, bh, barW / 2)
+    if (isPeak) {
+      const g = ctx.createLinearGradient(bx, by, bx, chartBottom)
+      g.addColorStop(0, "#ffffff")
+      g.addColorStop(0.3, palette.accentLight)
+      g.addColorStop(1, palette.accent)
+      ctx.fillStyle = g
+    } else if (isHigh) {
+      ctx.fillStyle = `${palette.accentMid}bb`
+    } else {
+      ctx.fillStyle = `rgba(255, 255, 255, ${(0.12 + ratio * 0.25).toFixed(2)})`
+    }
+    ctx.fill()
+  })
+
+  setFont(ctx, 500, 11.5, FONT_MONO)
+  ctx.fillStyle = "#71717a"
+  const ticks: readonly { label: string; align: CanvasTextAlign; px: number }[] = [
+    { label: "12 AM", align: "left", px: chartX },
+    { label: "6 AM", align: "center", px: chartX + 6 * slotW + slotW / 2 },
+    { label: "12 PM", align: "center", px: chartX + 12 * slotW + slotW / 2 },
+    { label: "6 PM", align: "center", px: chartX + 18 * slotW + slotW / 2 },
+    { label: "11 PM", align: "right", px: chartX + chartW },
+  ]
+  ticks.forEach((t) => {
+    ctx.textAlign = t.align
+    ctx.fillText(t.label, t.px, y + h - 10)
+  })
+  ctx.textAlign = "left"
+}
+
+function drawTopList(
+  ctx: CanvasRenderingContext2D,
+  model: ShareCardModel,
+  x: number,
+  y: number,
+  w: number,
+  requestedCount: number,
+  compact: boolean,
+): number {
+  const { palette } = model
+  const items = model.topItems.slice(0, requestedCount)
+  ctx.fillStyle = "#ffffff"
+  setFont(ctx, 700, compact ? 20 : 22)
+  ctx.fillText(items.length > 0 ? `${model.topTitle} · Top ${items.length}` : model.topTitle, x, y + 20)
+
+  let rowY = y + 34
+  if (items.length === 0) {
+    const emptyH = 82
+    roundRect(ctx, x, rowY, w, emptyH, 16)
+    ctx.fillStyle = "rgba(255, 255, 255, 0.035)"
+    ctx.fill()
+    ctx.fillStyle = "#a1a1aa"
+    setFont(ctx, 500, 18)
+    ctx.fillText(model.topEmptyLabel, x + 22, rowY + 48)
+    return 34 + emptyH
+  }
+
+  const maxVal = Math.max(items[0].value, 0.1)
+  const firstH = compact ? 64 : 70
+  const otherH = compact ? 52 : 56
+  const gap = compact ? 7 : 8
+
+  items.forEach((item, idx) => {
+    const isFirst = idx === 0
+    const rh = isFirst ? firstH : otherH
+    roundRect(ctx, x, rowY, w, rh, isFirst ? 17 : 14)
+    if (isFirst) {
+      const g = ctx.createLinearGradient(x, rowY, x + w, rowY)
+      g.addColorStop(0, palette.accentSoft)
+      g.addColorStop(1, "rgba(255, 255, 255, 0.035)")
+      ctx.fillStyle = g
+      ctx.fill()
+      ctx.strokeStyle = palette.accentBorder
+      ctx.lineWidth = 1.25
+      ctx.stroke()
+    } else {
+      ctx.fillStyle = "rgba(255, 255, 255, 0.032)"
+      ctx.fill()
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.06)"
+      ctx.lineWidth = 1
+      ctx.stroke()
+    }
+
+    const cy = rowY + rh / 2
+    ctx.fillStyle = isFirst ? palette.accentLight : "#71717a"
+    setFont(ctx, 700, isFirst ? 17 : 14.5, FONT_MONO)
+    ctx.fillText(String(idx + 1).padStart(2, "0"), x + 16, cy + 5)
+
+    const avSize = isFirst ? 38 : 32
+    const avX = x + 50
+    roundRect(ctx, avX, cy - avSize / 2, avSize, avSize, isFirst ? 11 : 9)
+    ctx.fillStyle = isFirst ? palette.accent : palette.avatarTints[idx % palette.avatarTints.length]
+    ctx.fill()
+    ctx.fillStyle = isFirst ? palette.avatarFirstText : "#f4f4f5"
+    setFont(ctx, 800, isFirst ? 14 : 12, FONT_MONO)
+    ctx.textAlign = "center"
+    ctx.fillText(getInitials(item.name), avX + avSize / 2, cy + 5)
+    ctx.textAlign = "left"
+
+    const tx = avX + avSize + 14
+    const textY = isFirst ? rowY + 29 : rowY + 24
+
+    ctx.textAlign = "right"
+    setFont(ctx, 600, isFirst ? 16 : 14.5, FONT_MONO)
+    const metricW = ctx.measureText(item.metricLabel).width
+    ctx.fillStyle = isFirst ? "#ffffff" : "#a1a1aa"
+    ctx.fillText(item.metricLabel, x + w - 16, textY)
+    ctx.textAlign = "left"
+
+    setFont(ctx, isFirst ? 700 : 600, isFirst ? 22 : 18.5, FONT_SANS)
+    ctx.fillStyle = isFirst ? "#ffffff" : "#e4e4e7"
+    const nameMaxW = Math.max(120, w - (tx - x) - metricW - 32)
+    ctx.fillText(truncateText(ctx, item.name, nameMaxW), tx, textY)
+
+    const barY = isFirst ? rowY + 45 : rowY + 37
+    const barW = w - (tx - x) - 16
+    const barH = isFirst ? 7.5 : 5.5
+    roundRect(ctx, tx, barY, barW, barH, barH / 2)
+    ctx.fillStyle = "rgba(255, 255, 255, 0.08)"
+    ctx.fill()
+
+    const fillW = Math.max(20, Math.round((item.value / maxVal) * barW))
+    roundRect(ctx, tx, barY, fillW, barH, barH / 2)
+    if (isFirst) {
+      const fg = ctx.createLinearGradient(tx, barY, tx + fillW, barY)
+      fg.addColorStop(0, palette.accent)
+      fg.addColorStop(1, palette.accentLight)
+      ctx.fillStyle = fg
+    } else {
+      ctx.fillStyle = palette.barShades[Math.min(idx, palette.barShades.length - 1)]
+    }
+    ctx.fill()
+
+    rowY += rh + gap
+  })
+
+  return rowY - y
+}
+
+function drawRepeatAndRhythmBento(
+  ctx: CanvasRenderingContext2D,
+  model: ShareCardModel,
+  x: number,
+  y: number,
+  w: number,
+  showRepeat: boolean,
+): void {
+  const { palette, repeatItem } = model
+  if (showRepeat && repeatItem) {
+    const h = 110
+    const repW = Math.round(w * 0.55)
+    const ryX = x + repW + 14
+    const ryW = w - repW - 14
+
+    roundRect(ctx, x, y, repW, h, 20)
+    ctx.fillStyle = "rgba(255, 255, 255, 0.04)"
+    ctx.fill()
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.09)"
+    ctx.lineWidth = 1.2
+    ctx.stroke()
+
+    ctx.fillStyle = palette.accentLight
+    setFont(ctx, 700, 12, FONT_MONO)
+    setLetterSpacing(ctx, "1.4px")
+    ctx.fillText(repeatItem.eyebrow, x + 20, y + 29)
+    setLetterSpacing(ctx, "0px")
+
+    setFont(ctx, 700, 12, FONT_MONO)
+    const cw = ctx.measureText(repeatItem.countLabel).width + 18
+    roundRect(ctx, x + repW - 18 - cw, y + 14, cw, 22, 11)
+    ctx.fillStyle = palette.accentSoft
+    ctx.fill()
+    ctx.fillStyle = palette.accentLight
+    ctx.textAlign = "right"
+    ctx.fillText(repeatItem.countLabel, x + repW - 18 - 9, y + 29)
+    ctx.textAlign = "left"
+
+    setFont(ctx, 700, 20, FONT_SANS)
+    ctx.fillStyle = "#ffffff"
+    ctx.fillText(truncateText(ctx, repeatItem.title, repW - 40), x + 20, y + 63)
+
+    if (repeatItem.subtitle) {
+      setFont(ctx, 500, 15, FONT_SANS)
+      ctx.fillStyle = "#8b8b96"
+      ctx.fillText(truncateText(ctx, repeatItem.subtitle, repW - 40), x + 20, y + 89)
+    }
+
+    roundRect(ctx, ryX, y, ryW, h, 20)
+    ctx.fillStyle = "rgba(255, 255, 255, 0.04)"
+    ctx.fill()
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.09)"
+    ctx.stroke()
+
+    const cellW = ryW / model.rhythm.length
+    model.rhythm.forEach((cell, i) => {
+      const cx = ryX + i * cellW
+      if (i > 0) {
+        ctx.fillStyle = "rgba(255, 255, 255, 0.08)"
+        ctx.fillRect(cx, y + 20, 1, h - 40)
+      }
+      ctx.textAlign = "center"
+      ctx.fillStyle = "#71717a"
+      setFont(ctx, 600, 11, FONT_MONO)
+      ctx.fillText(cell.label, cx + cellW / 2, y + 39)
+      fitText(ctx, cell.value, cellW - 16, 25, 18, 700, FONT_SANS)
+      ctx.fillStyle = "#ffffff"
+      ctx.fillText(cell.value, cx + cellW / 2, y + 79)
+    })
+    ctx.textAlign = "left"
+    return
+  }
+
+  const h = 84
+  roundRect(ctx, x, y, w, h, 20)
+  ctx.fillStyle = "rgba(255, 255, 255, 0.04)"
+  ctx.fill()
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.09)"
+  ctx.stroke()
+  const cellW = w / model.rhythm.length
+  model.rhythm.forEach((cell, i) => {
+    const cx = x + i * cellW
+    if (i > 0) {
+      ctx.fillStyle = "rgba(255, 255, 255, 0.08)"
+      ctx.fillRect(cx, y + 18, 1, h - 36)
+    }
+    ctx.textAlign = "center"
+    ctx.fillStyle = "#71717a"
+    setFont(ctx, 600, 12, FONT_MONO)
+    ctx.fillText(cell.label, cx + cellW / 2, y + 32)
+    fitText(ctx, cell.value, cellW - 24, 26, 20, 700, FONT_SANS)
+    ctx.fillStyle = "#ffffff"
+    ctx.fillText(cell.value, cx + cellW / 2, y + 65)
+  })
+  ctx.textAlign = "left"
+}
+
+function drawBarcode(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  seedStr: string,
+  alpha: number,
+): void {
+  let seed = 17
+  for (let i = 0; i < seedStr.length; i += 1) {
+    seed = (seed * 31 + seedStr.charCodeAt(i)) % 999983
+  }
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647
+    return (seed - 1) / 2147483646
+  }
+  ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`
+  let cur = x
+  const widths = [2, 3, 5, 7]
+  const gaps = [2, 3, 4]
+  while (cur < x + w - 4) {
+    const bw = widths[Math.floor(rand() * widths.length)]
+    const gap = gaps[Math.floor(rand() * gaps.length)]
+    if (cur + bw > x + w) break
+    ctx.fillRect(cur, y, bw, h)
+    cur += bw + gap
+  }
+}
+
+function renderPosterTemplate(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  model: ShareCardModel,
+  img: HTMLImageElement | null,
+  opts: ShareCardOptions,
+): void {
+  const { palette } = model
+  ctx.fillStyle = palette.bgBase
+  ctx.fillRect(0, 0, W, H)
+
+  const showDna = opts.showRhythm && hasHourlySignal(model.hourly)
+  const showRepeat = opts.showRepeat && Boolean(model.repeatItem)
+  const visibleTopCount = opts.topCount > 0 ? Math.min(opts.topCount, model.topItems.length) : 0
+  const showTopSection = opts.topCount > 0
+
+  const footerH = 74
+  const bentoH = showRepeat ? 110 : 84
+  const topH = !showTopSection ? 0 : visibleTopCount > 0 ? 34 + 70 + (visibleTopCount - 1) * 64 : 116
+  const dnaH = showDna ? 142 : 0
+  const heroH = 196
+
+  let stackH = footerH + 18 + bentoH
+  if (topH > 0) stackH += topH + 18
+  if (dnaH > 0) stackH += dnaH + 18
+  stackH += heroH + 18
+
+  const contentStartY = Math.max(290, H - stackH - 36)
+  const artBottomY = Math.min(H, contentStartY + 250)
+
+  ctx.save()
+  roundRect(ctx, 26, 26, W - 52, H - 52, 34)
+  ctx.clip()
+
+  drawCoverImage(ctx, img, 26, 26, W - 52, artBottomY - 26, 0.3, opts.brightness, palette.accent)
+
+  const veil = ctx.createLinearGradient(0, 26, 0, artBottomY + 10)
+  veil.addColorStop(0, "rgba(8, 8, 10, 0.52)")
+  veil.addColorStop(0.24, "rgba(8, 8, 10, 0.06)")
+  veil.addColorStop(0.56, "rgba(8, 8, 10, 0.34)")
+  veil.addColorStop(0.84, `${palette.bgBase}ee`)
+  veil.addColorStop(1, palette.bgBase)
+  ctx.fillStyle = veil
+  ctx.fillRect(26, 26, W - 52, artBottomY)
+
+  const glow = ctx.createRadialGradient(W * 0.85, H * 0.88, 20, W * 0.85, H * 0.88, 520)
+  glow.addColorStop(0, `${palette.accent}22`)
+  glow.addColorStop(1, "rgba(0, 0, 0, 0)")
+  ctx.fillStyle = glow
+  ctx.fillRect(0, H * 0.4, W, H * 0.6)
+
+  drawGrain(ctx, W, H)
+  ctx.restore()
+
+  roundRect(ctx, 26, 26, W - 52, H - 52, 34)
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.12)"
+  ctx.lineWidth = 1.5
+  ctx.stroke()
+
+  drawLogo(ctx, 60, 58, 44, palette.logoRing)
+  ctx.fillStyle = "#ffffff"
+  setFont(ctx, 700, 20)
+  ctx.fillText("Playback Stats", 118, 79)
+  setFont(ctx, 700, 11.5, FONT_MONO)
+  setLetterSpacing(ctx, "1.4px")
+  ctx.fillStyle = palette.accentLight
+  ctx.fillText(model.editionLabel, 118, 98)
+  setLetterSpacing(ctx, "0px")
+
+  setFont(ctx, 700, 13.5, FONT_MONO)
+  const periodLabel = `${model.periodBadge} · ${model.dateRange}`
+  const pW = Math.min(460, ctx.measureText(periodLabel).width + 30)
+  roundRect(ctx, W - 60 - pW, 62, pW, 36, 18)
+  ctx.fillStyle = "rgba(9, 9, 11, 0.56)"
+  ctx.fill()
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.18)"
+  ctx.lineWidth = 1.2
+  ctx.stroke()
+  ctx.fillStyle = "#f4f4f5"
+  ctx.textAlign = "right"
+  ctx.fillText(truncateText(ctx, periodLabel, pW - 24), W - 60 - 15, 85)
+  ctx.textAlign = "left"
+
+  let y = contentStartY
+
+  setFont(ctx, 700, 13, FONT_MONO)
+  setLetterSpacing(ctx, "1.6px")
+  const archPill = `✦  ${model.archetypeTitle.toUpperCase()}  ·  ${model.archetypeDetail.toUpperCase()}`
+  const apW = Math.min(952, ctx.measureText(archPill).width + 34)
+  roundRect(ctx, 62, y, apW, 34, 17)
+  ctx.fillStyle = "rgba(9, 9, 11, 0.68)"
+  ctx.fill()
+  ctx.strokeStyle = palette.accentBorder
+  ctx.lineWidth = 1.25
+  ctx.stroke()
+  ctx.fillStyle = palette.accentLight
+  ctx.fillText(truncateText(ctx, archPill, apW - 28), 79, y + 22)
+  setLetterSpacing(ctx, "0px")
+
+  ctx.save()
+  setLetterSpacing(ctx, "-4px")
+  fitText(ctx, model.heroValue, 620, 114, 76, 800, FONT_SANS)
+  ctx.fillStyle = "#ffffff"
+  ctx.shadowColor = "rgba(0, 0, 0, 0.45)"
+  ctx.shadowBlur = 24
+  ctx.fillText(model.heroValue, 58, y + 132)
+  ctx.restore()
+
+  ctx.fillStyle = "#d4d4d8"
+  setFont(ctx, 500, 22)
+  ctx.fillText(model.heroCaption, 64, y + 168)
+
+  let ty = y + 66
+  model.traits.slice(0, 2).forEach((trait) => {
+    setFont(ctx, 600, 14, FONT_SANS)
+    const tw = Math.min(260, ctx.measureText(trait).width + 30)
+    roundRect(ctx, W - 62 - tw, ty, tw, 32, 16)
+    ctx.fillStyle = "rgba(255, 255, 255, 0.08)"
+    ctx.fill()
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.14)"
+    ctx.lineWidth = 1
+    ctx.stroke()
+    ctx.fillStyle = "#f4f4f5"
+    ctx.textAlign = "right"
+    ctx.fillText(truncateText(ctx, trait, tw - 24), W - 62 - 15, ty + 21)
+    ctx.textAlign = "left"
+    ty += 42
+  })
+
+  drawInlineSubStats(ctx, model.subStats, 64, y + 206)
+  y += heroH + 34
+
+  if (showDna) {
+    drawDnaStrip(ctx, model, 62, y, W - 124, 142, 0.036)
+    y += 142 + 18
+  }
+
+  if (showTopSection) {
+    const usedH = drawTopList(ctx, model, 62, y, W - 124, opts.topCount, false)
+    y += usedH + 14
+  }
+
+  drawRepeatAndRhythmBento(ctx, model, 62, y, W - 124, showRepeat)
+
+  const fy = H - 62
+  ctx.fillStyle = "rgba(255, 255, 255, 0.08)"
+  ctx.fillRect(62, fy - 34, W - 124, 1)
+
+  ctx.fillStyle = "#ffffff"
+  setFont(ctx, 700, 17, FONT_MONO)
+  ctx.fillText(model.footerUrl, 62, fy)
+  const uw = ctx.measureText(model.footerUrl).width
+
+  ctx.fillStyle = "#71717a"
+  setFont(ctx, 500, 15, FONT_SANS)
+  const cleanSig = opts.signature.trim().slice(0, 24)
+  const sigText = cleanSig ? `  ·  ${cleanSig}` : "  ·  100% local in browser"
+  ctx.fillText(truncateText(ctx, sigText, W - 124 - uw - 140), 62 + uw + 6, fy - 1)
+
+  drawBarcode(ctx, W - 62 - 118, fy - 17, 118, 20, `${model.serial}${cleanSig}`, 0.28)
+}
+
+function renderTicketTemplate(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  model: ShareCardModel,
+  img: HTMLImageElement | null,
+  opts: ShareCardOptions,
+): void {
+  const { palette } = model
+  ctx.fillStyle = "#050507"
+  ctx.fillRect(0, 0, W, H)
+
+  const bgGlow = ctx.createRadialGradient(W * 0.5, H * 0.25, 20, W * 0.5, H * 0.25, 760)
+  bgGlow.addColorStop(0, `${palette.accent}28`)
+  bgGlow.addColorStop(1, "rgba(0, 0, 0, 0)")
+  ctx.fillStyle = bgGlow
+  ctx.fillRect(0, 0, W, H)
+
+  const px = 54
+  const py = 46
+  const pw = W - 108
+  const ph = H - 92
+
+  const showDna = opts.showRhythm && hasHourlySignal(model.hourly)
+  const showRepeat = opts.showRepeat && Boolean(model.repeatItem)
+  const visibleTopCount = opts.topCount > 0 ? Math.min(opts.topCount, model.topItems.length) : 0
+  const showTopSection = opts.topCount > 0
+
+  const barcodeZoneH = 104
+  const repeatH = showRepeat ? 92 : 0
+  const topH = !showTopSection ? 0 : visibleTopCount > 0 ? 34 + 64 + (visibleTopCount - 1) * 59 : 116
+  const dnaH = showDna ? 126 : 0
+  const statsBarH = 74
+
+  let bottomStubH = 26 + statsBarH + 16 + barcodeZoneH + 18
+  if (dnaH > 0) bottomStubH += dnaH + 14
+  if (topH > 0) bottomStubH += topH + 12
+  if (repeatH > 0) bottomStubH += repeatH + 14
+
+  const tearY = Math.max(py + 390, py + ph - bottomStubH)
+
+  const traceTicketPath = () => {
+    const r = 34
+    const nr = 24
+    ctx.beginPath()
+    ctx.moveTo(px + r, py)
+    ctx.lineTo(px + pw - r, py)
+    ctx.quadraticCurveTo(px + pw, py, px + pw, py + r)
+    ctx.lineTo(px + pw, tearY - nr)
+    ctx.arc(px + pw, tearY, nr, -Math.PI / 2, Math.PI / 2, true)
+    ctx.lineTo(px + pw, py + ph - r)
+    ctx.quadraticCurveTo(px + pw, py + ph, px + pw - r, py + ph)
+    ctx.lineTo(px + r, py + ph)
+    ctx.quadraticCurveTo(px, py + ph, px, py + ph - r)
+    ctx.lineTo(px, tearY + nr)
+    ctx.arc(px, tearY, nr, Math.PI / 2, -Math.PI / 2, true)
+    ctx.lineTo(px, py + r)
+    ctx.quadraticCurveTo(px, py, px + r, py)
+    ctx.closePath()
+  }
+
+  ctx.save()
+  traceTicketPath()
+  ctx.fillStyle = "#0e0e12"
+  ctx.fill()
+  ctx.clip()
+
+  const stubH = tearY - py
+  drawCoverImage(ctx, img, px, py, pw, stubH, 0.28, opts.brightness, palette.accent)
+
+  const stubVeil = ctx.createLinearGradient(0, py, 0, tearY)
+  stubVeil.addColorStop(0, "rgba(8, 8, 10, 0.58)")
+  stubVeil.addColorStop(0.28, "rgba(8, 8, 10, 0.08)")
+  stubVeil.addColorStop(0.62, "rgba(10, 10, 14, 0.48)")
+  stubVeil.addColorStop(1, "rgba(14, 14, 18, 0.96)")
+  ctx.fillStyle = stubVeil
+  ctx.fillRect(px, py, pw, stubH)
+
+  ctx.fillStyle = palette.accent
+  ctx.fillRect(px, py, pw, 6)
+
+  drawGrain(ctx, W, H)
+
+  setFont(ctx, 700, 13, FONT_MONO)
+  setLetterSpacing(ctx, "2px")
+  const admit = `ADMIT ONE  ·  ${model.editionLabel}`
+  const aw = ctx.measureText(admit).width + 26
+  roundRect(ctx, px + 30, py + 30, aw, 32, 8)
+  ctx.fillStyle = "rgba(9, 9, 11, 0.68)"
+  ctx.fill()
+  ctx.strokeStyle = palette.accentBorder
+  ctx.lineWidth = 1.2
+  ctx.stroke()
+  ctx.fillStyle = palette.accentLight
+  ctx.fillText(admit, px + 43, py + 51)
+  setLetterSpacing(ctx, "0px")
+
+  ctx.textAlign = "right"
+  ctx.fillStyle = "rgba(255, 255, 255, 0.82)"
+  setFont(ctx, 600, 14, FONT_MONO)
+  ctx.fillText(`NO. ${model.serial}`, px + pw - 30, py + 50)
+  ctx.textAlign = "left"
+
+  ctx.fillStyle = palette.accentLight
+  setFont(ctx, 700, 14, FONT_MONO)
+  setLetterSpacing(ctx, "2px")
+  ctx.fillText(`${model.archetypeTitle.toUpperCase()}  ·  ${model.dateRange}`, px + 34, tearY - 134)
+  setLetterSpacing(ctx, "0px")
+
+  ctx.save()
+  setLetterSpacing(ctx, "-4px")
+  fitText(ctx, model.heroValue, 540, 102, 70, 800, FONT_SANS)
+  ctx.fillStyle = "#ffffff"
+  ctx.fillText(model.heroValue, px + 30, tearY - 46)
+  ctx.restore()
+
+  ctx.textAlign = "right"
+  ctx.fillStyle = "#d4d4d8"
+  setFont(ctx, 500, 19)
+  ctx.fillText(truncateText(ctx, model.heroCaption, 340), px + pw - 34, tearY - 78)
+  ctx.fillStyle = "#a1a1aa"
+  setFont(ctx, 500, 15)
+  ctx.fillText(truncateText(ctx, model.archetypeDetail, 340), px + pw - 34, tearY - 50)
+  ctx.textAlign = "left"
+
+  ctx.save()
+  ctx.setLineDash([10, 10])
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.22)"
+  ctx.lineWidth = 2
+  ctx.beginPath()
+  ctx.moveTo(px + 34, tearY)
+  ctx.lineTo(px + pw - 34, tearY)
+  ctx.stroke()
+  ctx.restore()
+
+  let y = tearY + 28
+  const innerX = px + 34
+  const innerW = pw - 68
+
+  roundRect(ctx, innerX, y, innerW, statsBarH, 16)
+  ctx.fillStyle = "rgba(255, 255, 255, 0.032)"
+  ctx.fill()
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.08)"
+  ctx.lineWidth = 1
+  ctx.stroke()
+
+  const cols = [
+    { label: model.subStats[0]?.unit.toUpperCase() || "TOTAL", value: model.subStats[0]?.val || "—" },
+    { label: `${model.rhythm[0]?.label || "PEAK"} HOUR`, value: model.rhythm[0]?.value || "—" },
+    { label: "TOP DAY", value: model.rhythm[1]?.value || "—" },
+    { label: "STREAK", value: model.rhythm[2]?.value || "—" },
+  ]
+  const cw = innerW / cols.length
+  cols.forEach((c, i) => {
+    const cx = innerX + i * cw
+    if (i > 0) {
+      ctx.fillStyle = "rgba(255, 255, 255, 0.08)"
+      ctx.fillRect(cx, y + 16, 1, statsBarH - 32)
+    }
+    ctx.textAlign = "center"
+    ctx.fillStyle = "#71717a"
+    setFont(ctx, 600, 11, FONT_MONO)
+    ctx.fillText(c.label, cx + cw / 2, y + 27)
+    fitText(ctx, c.value, cw - 18, 23, 17, 700, FONT_SANS)
+    ctx.fillStyle = "#ffffff"
+    ctx.fillText(c.value, cx + cw / 2, y + 57)
+  })
+  ctx.textAlign = "left"
+  y += statsBarH + 16
+
+  if (showDna) {
+    drawDnaStrip(ctx, model, innerX, y, innerW, 126, 0.03)
+    y += 126 + 14
+  }
+
+  if (showTopSection) {
+    const used = drawTopList(ctx, model, innerX, y, innerW, opts.topCount, true)
+    y += used + 12
+  }
+
+  if (showRepeat && model.repeatItem) {
+    roundRect(ctx, innerX, y, innerW, 84, 16)
+    ctx.fillStyle = "rgba(255, 255, 255, 0.032)"
+    ctx.fill()
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.08)"
+    ctx.stroke()
+    ctx.fillStyle = palette.accentLight
+    setFont(ctx, 700, 11.5, FONT_MONO)
+    ctx.fillText(`${model.repeatItem.eyebrow}  ·  ${model.repeatItem.countLabel}`, innerX + 18, y + 28)
+    ctx.fillStyle = "#ffffff"
+    setFont(ctx, 700, 19, FONT_SANS)
+    ctx.fillText(truncateText(ctx, model.repeatItem.title, innerW - 36), innerX + 18, y + 58)
+  }
+
+  const barTop = py + ph - 96
+  ctx.fillStyle = "rgba(255, 255, 255, 0.08)"
+  ctx.fillRect(innerX, barTop - 12, innerW, 1)
+
+  const cleanSig = opts.signature.trim().slice(0, 24)
+  drawBarcode(ctx, innerX, barTop, innerW, 44, `${model.serial}${cleanSig}${model.heroValue}`, 0.82)
+
+  setFont(ctx, 600, 13, FONT_MONO)
+  ctx.fillStyle = "#a1a1aa"
+  const sigTxt = cleanSig ? `PASS HOLDER: ${cleanSig.toUpperCase()}` : "LOCAL ARCHIVE PASS · ZERO UPLOAD"
+  ctx.fillText(truncateText(ctx, sigTxt, innerW - 260), innerX, barTop + 68)
+  ctx.textAlign = "right"
+  ctx.fillStyle = "#ffffff"
+  ctx.fillText(model.footerUrl.toUpperCase(), innerX + innerW, barTop + 68)
+  ctx.textAlign = "left"
+
+  ctx.restore()
+
+  traceTicketPath()
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.16)"
+  ctx.lineWidth = 1.75
+  ctx.stroke()
+}
+
+function renderEditorialTemplate(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  model: ShareCardModel,
+  img: HTMLImageElement | null,
+  opts: ShareCardOptions,
+): void {
+  const { palette } = model
+  ctx.fillStyle = "#060608"
+  ctx.fillRect(0, 0, W, H)
+
+  drawCoverImage(ctx, img, 0, 0, W, H, 0.24, opts.brightness, palette.accent)
+
+  const vg = ctx.createLinearGradient(0, 0, 0, H)
+  vg.addColorStop(0, "rgba(6, 6, 8, 0.58)")
+  vg.addColorStop(0.22, "rgba(6, 6, 8, 0.08)")
+  vg.addColorStop(0.48, "rgba(6, 6, 8, 0.22)")
+  vg.addColorStop(0.75, "rgba(6, 6, 8, 0.82)")
+  vg.addColorStop(1, "rgba(6, 6, 8, 0.96)")
+  ctx.fillStyle = vg
+  ctx.fillRect(0, 0, W, H)
+
+  drawGrain(ctx, W, H)
+
+  const m = 34
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.18)"
+  ctx.lineWidth = 1
+  ctx.strokeRect(m, m, W - m * 2, H - m * 2)
+
+  ctx.fillStyle = "#ffffff"
+  setFont(ctx, 700, 15, FONT_MONO)
+  setLetterSpacing(ctx, "3px")
+  ctx.fillText("PLAYBACK STATS", 64, 80)
+  ctx.textAlign = "right"
+  ctx.fillStyle = palette.accentLight
+  ctx.fillText(`${model.periodBadge}  //  ${model.editionLabel}`, W - 64, 80)
+  ctx.textAlign = "left"
+  setLetterSpacing(ctx, "0px")
+
+  const showDna = opts.showRhythm && hasHourlySignal(model.hourly)
+  const showRepeat = opts.showRepeat && Boolean(model.repeatItem)
+  const topListRows = opts.topCount > 0 ? Math.min(opts.topCount, model.topItems.length) : 0
+
+  let cardH = 228
+  if (showDna) cardH += 136
+  if (topListRows > 0) cardH += 36 + topListRows * 46
+  if (showRepeat) cardH += 62
+
+  const cardY = H - 56 - cardH
+  const cardX = 56
+  const cardW = W - 112
+
+  ctx.save()
+  ctx.fillStyle = palette.accentLight
+  setFont(ctx, 700, 15, FONT_MONO)
+  setLetterSpacing(ctx, "2.4px")
+  ctx.fillText(model.eyebrow, 64, cardY - 94)
+  setLetterSpacing(ctx, "0px")
+
+  setLetterSpacing(ctx, "-2.5px")
+  fitText(ctx, model.archetypeTitle, 940, 74, 52, 800, FONT_SANS)
+  ctx.fillStyle = "#ffffff"
+  ctx.shadowColor = "rgba(0, 0, 0, 0.65)"
+  ctx.shadowBlur = 30
+  ctx.fillText(model.archetypeTitle, 60, cardY - 26)
+  ctx.restore()
+
+  roundRect(ctx, cardX, cardY, cardW, cardH, 28)
+  ctx.fillStyle = "rgba(9, 9, 12, 0.78)"
+  ctx.fill()
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.16)"
+  ctx.lineWidth = 1.5
+  ctx.stroke()
+
+  let y = cardY + 34
+  const ix = cardX + 34
+  const iw = cardW - 68
+
+  ctx.save()
+  setLetterSpacing(ctx, "-3px")
+  fitText(ctx, model.heroValue, 430, 78, 54, 800, FONT_SANS)
+  ctx.fillStyle = "#ffffff"
+  ctx.fillText(model.heroValue, ix, y + 62)
+  ctx.restore()
+
+  ctx.fillStyle = "#a1a1aa"
+  setFont(ctx, 500, 18)
+  ctx.fillText(truncateText(ctx, model.heroCaption, 440), ix + 2, y + 94)
+
+  const rBoxW = 360
+  const rBoxX = ix + iw - rBoxW
+  roundRect(ctx, rBoxX, y + 10, rBoxW, 82, 16)
+  ctx.fillStyle = "rgba(255, 255, 255, 0.05)"
+  ctx.fill()
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.1)"
+  ctx.stroke()
+
+  const rcw = rBoxW / model.rhythm.length
+  model.rhythm.forEach((cell, i) => {
+    const cx = rBoxX + i * rcw
+    if (i > 0) {
+      ctx.fillStyle = "rgba(255, 255, 255, 0.09)"
+      ctx.fillRect(cx, y + 24, 1, 54)
+    }
+    ctx.textAlign = "center"
+    ctx.fillStyle = "#a1a1aa"
+    setFont(ctx, 600, 10.5, FONT_MONO)
+    ctx.fillText(cell.label, cx + rcw / 2, y + 36)
+    fitText(ctx, cell.value, rcw - 14, 21, 16, 700, FONT_SANS)
+    ctx.fillStyle = "#ffffff"
+    ctx.fillText(cell.value, cx + rcw / 2, y + 69)
+  })
+  ctx.textAlign = "left"
+
+  y += 120
+
+  if (showDna) {
+    drawDnaStrip(ctx, model, ix, y, iw, 118, 0.04)
+    y += 136
+  }
+
+  if (topListRows > 0) {
+    ctx.fillStyle = "#a1a1aa"
+    setFont(ctx, 700, 12, FONT_MONO)
+    setLetterSpacing(ctx, "1.6px")
+    ctx.fillText(`${model.topTitle.toUpperCase()} · TOP ${topListRows}`, ix, y + 12)
+    setLetterSpacing(ctx, "0px")
+    y += 28
+
+    const items = model.topItems.slice(0, topListRows)
+    const maxV = Math.max(items[0].value, 0.1)
+    items.forEach((item, idx) => {
+      const isFirst = idx === 0
+      ctx.fillStyle = isFirst ? palette.accentLight : "#71717a"
+      setFont(ctx, 700, 15, FONT_MONO)
+      ctx.fillText(String(idx + 1).padStart(2, "0"), ix, y + 20)
+
+      ctx.textAlign = "right"
+      setFont(ctx, 600, 15, FONT_MONO)
+      const mw = ctx.measureText(item.metricLabel).width
+      ctx.fillStyle = isFirst ? "#ffffff" : "#a1a1aa"
+      ctx.fillText(item.metricLabel, ix + iw, y + 20)
+      ctx.textAlign = "left"
+
+      setFont(ctx, isFirst ? 700 : 600, isFirst ? 20 : 18, FONT_SANS)
+      ctx.fillStyle = isFirst ? "#ffffff" : "#e4e4e7"
+      ctx.fillText(truncateText(ctx, item.name, iw - 60 - mw), ix + 40, y + 20)
+
+      roundRect(ctx, ix + 40, y + 30, iw - 40, 5, 2.5)
+      ctx.fillStyle = "rgba(255, 255, 255, 0.09)"
+      ctx.fill()
+      roundRect(ctx, ix + 40, y + 30, Math.max(18, Math.round((item.value / maxV) * (iw - 40))), 5, 2.5)
+      ctx.fillStyle = isFirst ? palette.accentMid : palette.barShades[Math.min(idx, palette.barShades.length - 1)]
+      ctx.fill()
+
+      y += 46
+    })
+    y += 8
+  }
+
+  if (showRepeat && model.repeatItem) {
+    roundRect(ctx, ix, y, iw, 48, 12)
+    ctx.fillStyle = palette.accentSoft
+    ctx.fill()
+    ctx.strokeStyle = palette.accentBorder
+    ctx.stroke()
+
+    ctx.fillStyle = palette.accentLight
+    setFont(ctx, 700, 12, FONT_MONO)
+    const labelText = `${model.repeatItem.eyebrow}:`
+    ctx.fillText(labelText, ix + 16, y + 29)
+    const lw = ctx.measureText(labelText).width
+
+    ctx.fillStyle = "#ffffff"
+    setFont(ctx, 600, 16, FONT_SANS)
+    ctx.fillText(
+      truncateText(ctx, `${model.repeatItem.title} (${model.repeatItem.countLabel})`, iw - lw - 42),
+      ix + 24 + lw,
+      y + 30,
+    )
+  }
+
+  const fy = cardY + cardH - 28
+  ctx.fillStyle = "rgba(255, 255, 255, 0.1)"
+  ctx.fillRect(ix, fy - 28, iw, 1)
+  ctx.fillStyle = "#ffffff"
+  setFont(ctx, 700, 15, FONT_MONO)
+  ctx.fillText(model.footerUrl, ix, fy)
+  ctx.textAlign = "right"
+  ctx.fillStyle = "#a1a1aa"
+  const cleanSig = opts.signature.trim().slice(0, 24)
+  ctx.fillText(cleanSig || "100% LOCAL · PRIVATE", ix + iw, fy)
+  ctx.textAlign = "left"
+}
+
+export async function renderShareCardCanvas(
+  canvas: HTMLCanvasElement,
+  model: ShareCardModel,
+  options: ShareCardOptions,
+): Promise<GeneratedShareCard> {
+  if (typeof document !== "undefined" && document.fonts?.ready) {
+    await document.fonts.ready
+  }
+
+  const { width, height } = getShareCardDimensions(options.aspect)
+  canvas.width = width
+  canvas.height = height
+  const ctx = canvas.getContext("2d")
+  if (!ctx) throw new Error("This browser could not create the share card.")
+
+  let artworkImage: HTMLImageElement | null = null
+  if (options.artworkId === "custom" && options.customImage) {
+    artworkImage = options.customImage
+  } else {
+    const artwork =
+      SHARE_CARD_ARTWORKS.find((item) => item.id === options.artworkId) ??
+      SHARE_CARD_ARTWORKS.find((item) => item.id === model.defaultArtworkId)
+    if (artwork) {
+      artworkImage = await loadLocalImage(artwork.src)
+    }
+  }
+
+  if (options.template === "ticket") {
+    renderTicketTemplate(ctx, width, height, model, artworkImage, options)
+  } else if (options.template === "editorial") {
+    renderEditorialTemplate(ctx, width, height, model, artworkImage, options)
+  } else {
+    renderPosterTemplate(ctx, width, height, model, artworkImage, options)
+  }
+
+  const previewUrl = canvas.toDataURL("image/png")
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"))
+  if (!blob) throw new Error("This browser could not export the share card.")
+  return { blob, previewUrl, width, height }
+}
+
+export function downloadShareCardBlob(blob: Blob, filename: string): void {
+  const objectUrl = URL.createObjectURL(blob)
+  const link = document.createElement("a")
+  link.href = objectUrl
+  link.download = filename
+  link.hidden = true
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1_000)
+}
+
+export function canCopyShareCardImage(): boolean {
+  return (
+    typeof navigator !== "undefined" &&
+    typeof ClipboardItem !== "undefined" &&
+    typeof navigator.clipboard?.write === "function"
+  )
+}
+
+export async function copyShareCardBlob(blob: Blob): Promise<void> {
+  if (!canCopyShareCardImage()) {
+    throw new Error("Image clipboard copy is not supported in this browser.")
+  }
+  await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })])
+}
