@@ -20,9 +20,9 @@ import PlaybackHeader from "@/components/playback-header"
 import { Button } from "@/components/ui/button"
 
 export const metadata: Metadata = {
-  title: "How to See Your Most-Watched YouTube Channels | Playback Stats",
+  title: "How to See Your Most-Watched YouTube Channels (2026) | Playback Stats",
   description:
-    "Use Google Takeout to find your most-watched YouTube channels and repeat videos by recorded watch events, privately in your browser.",
+    "Check your top YouTube channels for 2026 and all-time—even if YouTube Recap isn’t showing up. Export Google Takeout and rank channels privately in your browser.",
   alternates: {
     canonical: "https://playbackstats.com/guides/how-to-see-most-watched-youtube-channels",
   },
@@ -30,15 +30,15 @@ export const metadata: Metadata = {
     type: "article",
     url: "https://playbackstats.com/guides/how-to-see-most-watched-youtube-channels",
     siteName: "Playback Stats",
-    title: "How to See Your Most-Watched YouTube Channels | Playback Stats",
+    title: "How to See Your Most-Watched YouTube Channels (2026) | Playback Stats",
     description:
-      "Export your YouTube history, rank channels and repeat videos, and understand what the results mean without uploading your file.",
+      "See your top YouTube channels and repeat videos across 2026 and your full history—even when YouTube Recap is missing.",
   },
   twitter: {
     card: "summary_large_image",
-    title: "How to See Your Most-Watched YouTube Channels | Playback Stats",
+    title: "How to See Your Most-Watched YouTube Channels (2026) | Playback Stats",
     description:
-      "A private, browser-based way to rank the channels and videos that appear most often in your YouTube history export.",
+      "A private, browser-based way to rank your top YouTube channels and repeat videos beyond YouTube Recap.",
   },
   robots: {
     index: true,
@@ -107,6 +107,11 @@ const limitations = [
 
 const faqs = [
   {
+    question: "How is this different from YouTube Recap 2026?",
+    answer:
+      "YouTube Recap 2026 summarizes roughly January through November inside the YouTube app and rolls out gradually. Playback Stats reads your own Google Takeout export so you can see top channels across all available years, even if Recap hasn’t appeared on your account yet.",
+  },
+  {
     question: "Does “most-watched” mean the most minutes watched?",
     answer:
       "No. It means the highest number of recorded watch events in the export. YouTube watch-history.json does not provide reliable minutes watched for each event.",
@@ -167,27 +172,53 @@ export default function MostWatchedYouTubeChannelsGuide() {
               </p>
             </div>
 
-            <div className="mt-10 rounded-3xl border border-red-500/20 bg-red-500/[0.07] p-6 sm:p-8">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-red-200">Quick answer</p>
-              <p className="mt-4 max-w-4xl text-base leading-8 text-zinc-200 sm:text-lg">
-                Download <code className="font-mono text-red-200">watch-history.json</code> from Google Takeout and
-                analyze it with Playback Stats. Your top channels are ranked by recorded watch events with channel
-                metadata; repeat videos are grouped by their YouTube URL. These are frequency rankings, not watch-time
-                rankings.
-              </p>
-              <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-                <Button asChild className="bg-red-500 font-semibold text-white hover:bg-red-400">
-                  <Link href="/#upload">
-                    Analyze your history
-                    <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
+            <div className="mt-10 grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
+              <div className="rounded-3xl border border-red-500/20 bg-red-500/[0.07] p-6 sm:p-8">
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-red-200">Quick answer</p>
+                <p className="mt-4 text-base leading-8 text-zinc-200 sm:text-lg">
+                  Download your Takeout ZIP or <code className="font-mono text-red-200">watch-history.json</code> from
+                  Google Takeout, then open it in Playback Stats. Your top channels are ranked by recorded watch events
+                  with channel metadata; repeat videos are grouped by their YouTube URL. These are frequency rankings, not watch-time rankings.
+                </p>
+                <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+                  <Button asChild className="h-11 bg-red-500 font-semibold text-white hover:bg-red-400">
+                    <Link href="https://takeout.google.com/" target="_blank" rel="noopener noreferrer">
+                      Step 1: Export on Google Takeout
+                      <ExternalLink className="ml-2 h-4 w-4" aria-hidden="true" />
+                    </Link>
+                  </Button>
+                  <Button asChild variant="outline" className="h-11 border-white/15 bg-white/[0.05] text-white hover:bg-white/[0.1] hover:text-white">
+                    <Link href="/#upload">
+                      Step 2: Upload ZIP or JSON
+                      <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
+                    </Link>
+                  </Button>
+                </div>
+                <p className="mt-3 text-xs leading-5 text-zinc-400">
+                  Already downloaded your Google Takeout archive? Jump straight to Step 2—you can upload the ZIP directly without unzipping.
+                </p>
+              </div>
+
+              <div className="rounded-3xl border border-white/[0.09] bg-white/[0.035] p-6 sm:p-7">
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-200">YouTube Recap 2026</p>
+                <h2 className="mt-3 text-lg font-semibold text-white">Looking for your 2026 Top Channels card?</h2>
+                <p className="mt-2.5 text-sm leading-6 text-zinc-300">
+                  YouTube’s built-in 2026 Recap rolls out in waves—check the latest YouTube app under the{" "}
+                  <strong className="font-medium text-white">You</strong> tab or open{" "}
+                  <Link
+                    href="https://www.youtube.com/recap"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-amber-200 underline underline-offset-4 hover:text-amber-100"
+                  >
+                    youtube.com/recap
                   </Link>
-                </Button>
-                <Button asChild variant="outline" className="border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.08] hover:text-white">
-                  <Link href="https://takeout.google.com/" target="_blank" rel="noopener noreferrer">
-                    Open Google Takeout
-                    <ExternalLink className="ml-2 h-4 w-4" aria-hidden="true" />
-                  </Link>
-                </Button>
+                  .
+                </p>
+                <p className="mt-3 text-sm leading-6 text-zinc-400">
+                  If it says no recap is available yet—or you want your full all-time top channels and exact watch counts
+                  beyond 2026—follow Steps 1 &amp; 2 on the left.
+                </p>
               </div>
             </div>
           </div>

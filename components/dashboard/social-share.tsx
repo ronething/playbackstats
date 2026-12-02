@@ -12,6 +12,7 @@ import {
   RedditIcon,
 } from "react-share"
 import { Check, Coffee, Download, Heart, Image as ImageIcon, Loader2 } from "lucide-react"
+import NewYearPromoCard from "@/components/new-year-promo-card"
 import { Button } from "@/components/ui/button"
 import type { YoutubeAdvancedStats, YoutubeChannelCount, YoutubeStats } from "@/lib/youtube-analysis"
 import { createYoutubeShareCard, downloadYoutubeShareCard } from "@/lib/youtube-share-card"
@@ -146,6 +147,10 @@ export default function SocialShare({ advancedStats, channelCounts, stats }: Soc
         </p>
       </div>
 
+      <div className="w-full max-w-3xl">
+        <NewYearPromoCard surface="youtube" />
+      </div>
+
       <div className="text-center space-y-2">
         <h3 className="text-lg font-semibold">Share Playback Stats</h3>
         <p className="text-sm text-muted-foreground">
@@ -171,36 +176,33 @@ export default function SocialShare({ advancedStats, channelCounts, stats }: Soc
         </CustomRedditShareButton>
       </div>
 
-      {/* Enhanced Donation Area */}
-      <div className="w-full max-w-md">
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-orange-500/10 to-pink-500/10 border-2 border-orange-500/20 p-6">
-          <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-orange-500/20 to-pink-500/20 rounded-full blur-2xl" />
-          
-          <div className="relative space-y-4">
-            <div className="text-center">
-              <Coffee className="w-12 h-12 mx-auto mb-3 text-orange-500" />
-              <h4 className="font-bold text-lg mb-2">Buy me a coffee</h4>
-              <p className="text-sm text-muted-foreground">
-                Help keep this tool free and ad-free forever
-              </p>
-            </div>
-            
-            <Button
-              asChild
-              className="w-full bg-gradient-to-r from-orange-500 to-pink-500 hover:from-orange-600 hover:to-pink-600 text-white shadow-lg hover:shadow-xl transition-all hover:scale-105 h-12 text-base font-semibold"
-            >
-              <a
-                href={KOFI_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-center gap-2"
-              >
-                <Heart className="w-5 h-5 fill-current" />
-                Support on Ko-fi
-              </a>
-            </Button>
+      <div className="flex w-full max-w-3xl flex-col items-center justify-between gap-4 rounded-2xl border border-white/[0.08] bg-white/[0.025] px-5 py-4 sm:flex-row">
+        <div className="flex items-center gap-3 text-center sm:text-left">
+          <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-orange-400/20 bg-orange-500/10 text-orange-300 sm:flex">
+            <Coffee className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div>
+            <h4 className="text-sm font-semibold text-white">Enjoying Playback Stats?</h4>
+            <p className="text-xs leading-5 text-zinc-400">
+              This analyzer is free, open source, and runs locally. Support development on Ko-fi.
+            </p>
           </div>
         </div>
+        <Button
+          asChild
+          variant="outline"
+          className="h-10 shrink-0 border-orange-400/25 bg-orange-500/10 text-orange-100 hover:bg-orange-500/20 hover:text-white"
+        >
+          <a
+            href={KOFI_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center justify-center gap-2"
+          >
+            <Heart className="h-4 w-4 fill-current" aria-hidden="true" />
+            Support on Ko-fi
+          </a>
+        </Button>
       </div>
     </div>
   )
