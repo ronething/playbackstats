@@ -99,7 +99,7 @@ const groupingRules = [
 
 const limitations = [
   "Videos deleted or made private by the creator may lose their title or URL in Google Takeout and cannot be reliably grouped.",
-  "YouTube Shorts, music videos, and standard long-form videos appear together if Google recorded them in watch-history.json.",
+  "YouTube Music plays and Google Ads can be excluded in the dashboard filters, while YouTube Shorts usually appear alongside regular videos because Takeout exports them as standard /watch URLs.",
   "Returning to a paused video across sessions can create multiple history entries depending on how YouTube logged playback.",
   "History recorded while Watch History was paused, in Incognito mode, or removed via auto-delete is absent from the archive.",
 ]

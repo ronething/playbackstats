@@ -43,6 +43,7 @@ interface SocialShareProps {
   advancedStats: YoutubeAdvancedStats | null
   channelCounts: YoutubeChannelCount[]
   stats: YoutubeStats
+  periodLabel?: string
 }
 
 interface ShareCardPreview {
@@ -50,7 +51,7 @@ interface ShareCardPreview {
   url: string
 }
 
-export default function SocialShare({ advancedStats, channelCounts, stats }: SocialShareProps) {
+export default function SocialShare({ advancedStats, channelCounts, stats, periodLabel }: SocialShareProps) {
   const [downloadState, setDownloadState] = useState<"idle" | "working" | "done" | "error">("idle")
   const [preview, setPreview] = useState<ShareCardPreview | null>(null)
   const [previewError, setPreviewError] = useState(false)
@@ -58,10 +59,11 @@ export default function SocialShare({ advancedStats, channelCounts, stats }: Soc
   useEffect(() => {
     let cancelled = false
 
-    void createYoutubeShareCard({ advancedStats, channelCounts, stats })
+    void createYoutubeShareCard({ advancedStats, channelCounts, stats, periodLabel })
       .then(({ blob, previewUrl }) => {
         if (cancelled) return
         setPreviewError(false)
+        setDownloadState("idle")
         setPreview({ blob, url: previewUrl })
       })
       .catch((error) => {
@@ -72,7 +74,7 @@ export default function SocialShare({ advancedStats, channelCounts, stats }: Soc
     return () => {
       cancelled = true
     }
-  }, [advancedStats, channelCounts, stats])
+  }, [advancedStats, channelCounts, stats, periodLabel])
 
   const handleDownload = () => {
     if (!preview) return

@@ -63,13 +63,65 @@ export interface YoutubeDashboardData {
   advancedStats: YoutubeAdvancedStats
 }
 
-interface ProcessedVideo {
+export type YoutubeAnalysisRange = "all" | "last12Months" | `year:${number}`
+
+export interface YoutubeFilterOptions {
+  range?: YoutubeAnalysisRange
+  excludeYoutubeMusic?: boolean
+  excludeAdsAndNonVideo?: boolean
+  excludeShortsUrl?: boolean
+}
+
+export interface YoutubeNormalizedRecord {
   id: string
   title: string
   channel?: string
   time: string
   timestamp: number
+  year: number
+  isYoutubeMusic: boolean
+  isAd: boolean
+  isNonVideo: boolean
+  isShortsUrl: boolean
 }
+
+export interface YoutubeDatasetSummary {
+  totalRecords: number
+  youtubeMusicCount: number
+  adAndNonVideoCount: number
+  shortsUrlCount: number
+  availableYears: number[]
+  oldestTimestamp: number
+  newestTimestamp: number
+}
+
+export interface YoutubeDataset {
+  records: YoutubeNormalizedRecord[]
+  summary: YoutubeDatasetSummary
+}
+
+export interface YoutubeRangeCounts {
+  totalInRange: number
+  youtubeMusicCount: number
+  adAndNonVideoCount: number
+  shortsUrlCount: number
+}
+
+export interface YoutubeFilteredAnalysis {
+  data: YoutubeDashboardData | null
+  counts: YoutubeRangeCounts
+  excludedCount: number
+}
+
+export const DEFAULT_YOUTUBE_FILTERS: Required<YoutubeFilterOptions> = {
+  range: "all",
+  excludeYoutubeMusic: false,
+  excludeAdsAndNonVideo: true,
+  excludeShortsUrl: false,
+}
+
+const GOOGLE_ADS_DETAIL_PATTERN = /\bgoogle\s+ads\b|google\s*广告|google-anzeigen|annonces\s+google/i
+const WATCHED_PREFIX_PATTERN = /^Watched (?!(?:a|this) video\b)/
 
 function pad(value: number): string {
   return String(value).padStart(2, "0")
@@ -91,8 +143,68 @@ function normalizedString(value: unknown): string | undefined {
   return trimmed || undefined
 }
 
-function normalizeRecord(value: Record<string, unknown>): ProcessedVideo | null {
-  const title = normalizedString(value.title) || (normalizedString(value.titleUrl) ? "Unknown video" : undefined)
+function cleanVideoTitle(rawTitle: string): string {
+  const cleaned = rawTitle.replace(WATCHED_PREFIX_PATTERN, "").trim()
+  return cleaned || rawTitle
+}
+
+function parseUrl(value: string | undefined): URL | null {
+  if (!value) return null
+  try {
+    return new URL(value)
+  } catch {
+    return null
+  }
+}
+
+function isYoutubeDomain(hostname: string): boolean {
+  return hostname === "youtube.com" || hostname.endsWith(".youtube.com")
+}
+
+function isYoutubeMusicRecord(value: Record<string, unknown>, hostname: string | null): boolean {
+  if (hostname === "music.youtube.com") return true
+  const header = normalizedString(value.header)?.toLowerCase()
+  if (header === "youtube music") return true
+  if (Array.isArray(value.products)) {
+    return value.products.some(
+      (product) => typeof product === "string" && product.trim().toLowerCase() === "youtube music",
+    )
+  }
+  return false
+}
+
+function isGoogleAdRecord(value: Record<string, unknown>, url: URL | null): boolean {
+  if (url) {
+    const hostname = url.hostname.toLowerCase().replace(/\.$/, "")
+    if ((hostname === "google.com" || hostname.endsWith(".google.com")) && url.pathname === "/url") {
+      return true
+    }
+  }
+  if (!Array.isArray(value.details)) return false
+  return value.details.some((detail) => {
+    if (!detail || typeof detail !== "object" || Array.isArray(detail)) return false
+    const name = (detail as Record<string, unknown>).name
+    return typeof name === "string" && GOOGLE_ADS_DETAIL_PATTERN.test(name)
+  })
+}
+
+function isNonVideoRecord(url: URL | null): boolean {
+  if (!url) return false
+  const hostname = url.hostname.toLowerCase().replace(/\.$/, "")
+  if (!isYoutubeDomain(hostname)) return false
+  return url.pathname.startsWith("/post/") || url.pathname.startsWith("/playables/")
+}
+
+function isShortsUrlRecord(url: URL | null): boolean {
+  if (!url) return false
+  const hostname = url.hostname.toLowerCase().replace(/\.$/, "")
+  return isYoutubeDomain(hostname) && url.pathname.startsWith("/shorts/")
+}
+
+function normalizeRecord(value: Record<string, unknown>): YoutubeNormalizedRecord | null {
+  const rawTitle = normalizedString(value.title)
+  const titleUrl = normalizedString(value.titleUrl)
+  const title = rawTitle ? cleanVideoTitle(rawTitle) : (titleUrl ? "Unknown video" : undefined)
   const time = normalizedString(value.time)
   if (!title || !time) return null
   const timestamp = new Date(time).getTime()
@@ -103,10 +215,82 @@ function normalizeRecord(value: Record<string, unknown>): ProcessedVideo | null 
     (subtitle): subtitle is Record<string, unknown> => Boolean(subtitle) && typeof subtitle === "object" && !Array.isArray(subtitle),
   )
   const channel = normalizedString(firstSubtitle?.name)
-  const titleUrl = normalizedString(value.titleUrl)
+  const parsedUrl = parseUrl(titleUrl)
+  const hostname = parsedUrl ? parsedUrl.hostname.toLowerCase().replace(/\.$/, "") : null
   const stableFallbackId = `missing-url:${title.toLocaleLowerCase()}::${channel?.toLocaleLowerCase() || "unknown-channel"}`
 
-  return { id: titleUrl || stableFallbackId, title, channel, time, timestamp }
+  return {
+    id: titleUrl || stableFallbackId,
+    title,
+    channel,
+    time,
+    timestamp,
+    year: new Date(timestamp).getFullYear(),
+    isYoutubeMusic: isYoutubeMusicRecord(value, hostname),
+    isAd: isGoogleAdRecord(value, parsedUrl),
+    isNonVideo: isNonVideoRecord(parsedUrl),
+    isShortsUrl: isShortsUrlRecord(parsedUrl),
+  }
+}
+
+export function normalizeYoutubeHistory(rawData: Record<string, unknown>[]): YoutubeDataset {
+  // Each retained row is a viewing event. Duplicate rows are deliberately not
+  // removed because repeat views are the input for rankings and activity counts.
+  const records: YoutubeNormalizedRecord[] = []
+  const years = new Set<number>()
+  let youtubeMusicCount = 0
+  let adAndNonVideoCount = 0
+  let shortsUrlCount = 0
+  let oldestTimestamp = Number.POSITIVE_INFINITY
+  let newestTimestamp = Number.NEGATIVE_INFINITY
+
+  for (const rawRecord of rawData) {
+    const normalized = normalizeRecord(rawRecord)
+    if (!normalized) continue
+    records.push(normalized)
+    years.add(normalized.year)
+    if (normalized.isYoutubeMusic) youtubeMusicCount += 1
+    if (normalized.isAd || normalized.isNonVideo) adAndNonVideoCount += 1
+    if (normalized.isShortsUrl) shortsUrlCount += 1
+    oldestTimestamp = Math.min(oldestTimestamp, normalized.timestamp)
+    newestTimestamp = Math.max(newestTimestamp, normalized.timestamp)
+  }
+
+  if (records.length === 0) {
+    throw new Error("No valid dated YouTube viewing records were found.")
+  }
+
+  return {
+    records,
+    summary: {
+      totalRecords: records.length,
+      youtubeMusicCount,
+      adAndNonVideoCount,
+      shortsUrlCount,
+      availableYears: [...years].sort((left, right) => right - left),
+      oldestTimestamp,
+      newestTimestamp,
+    },
+  }
+}
+
+export function parseYoutubePeriodParam(
+  value: string | null | undefined,
+  availableYears: number[],
+): YoutubeAnalysisRange {
+  if (!value) return "all"
+  const trimmed = value.trim()
+  if (trimmed === "last12Months") return "last12Months"
+  const yearMatch = /^(?:year:)?(\d{4})$/.exec(trimmed)
+  if (!yearMatch) return "all"
+  const year = Number(yearMatch[1])
+  return availableYears.includes(year) ? `year:${year}` : "all"
+}
+
+export function formatYoutubeRangeLabel(range: YoutubeAnalysisRange): string {
+  if (range === "all") return "All time"
+  if (range === "last12Months") return "Latest 12 months"
+  return range.slice("year:".length)
 }
 
 function calculateStreak(dailyViews: YoutubeDailyView[]): { longest: number; current: number } {
@@ -142,12 +326,7 @@ function channelDiversity(channelCounts: YoutubeChannelCount[]): number {
   return Math.round(Math.min(1, entropy / maximumEntropy) * 100) / 100
 }
 
-export function analyzeYoutubeHistory(rawData: Record<string, unknown>[]): YoutubeDashboardData {
-  // Each retained row is a viewing event. Duplicate rows are deliberately not
-  // removed because repeat views are the input for rankings and activity counts.
-  const videos = rawData.map(normalizeRecord).filter((video): video is ProcessedVideo => Boolean(video))
-  if (videos.length === 0) throw new Error("No valid dated YouTube viewing records were found.")
-
+function aggregateVideos(videos: YoutubeNormalizedRecord[]): YoutubeDashboardData {
   const dateMap = new Map<string, number>()
   const hourCounts = Array.from({ length: 24 }, (_, hour) => ({ hour, count: 0 }))
   const videoMap = new Map<string, YoutubeTopVideo>()
@@ -159,6 +338,7 @@ export function analyzeYoutubeHistory(rawData: Record<string, unknown>[]): Youtu
   let weekendViews = 0
   let oldestTimestamp = Number.POSITIVE_INFINITY
   let newestTimestamp = Number.NEGATIVE_INFINITY
+  let firstVideo = videos[0]
 
   for (const video of videos) {
     const date = new Date(video.timestamp)
@@ -176,6 +356,7 @@ export function analyzeYoutubeHistory(rawData: Record<string, unknown>[]): Youtu
       weekdayViews += 1
     }
 
+    if (video.timestamp < firstVideo.timestamp) firstVideo = video
     oldestTimestamp = Math.min(oldestTimestamp, video.timestamp)
     newestTimestamp = Math.max(newestTimestamp, video.timestamp)
 
@@ -212,7 +393,6 @@ export function analyzeYoutubeHistory(rawData: Record<string, unknown>[]): Youtu
   const weekdayAverage = weekdayDates.size > 0 ? weekdayViews / weekdayDates.size : 0
   const weekendAverage = weekendDates.size > 0 ? weekendViews / weekendDates.size : 0
   const weekendRatio = weekdayAverage > 0 ? weekendAverage / weekdayAverage : 0
-  const firstVideo = videos.reduce((earliest, video) => video.timestamp < earliest.timestamp ? video : earliest)
 
   return {
     dailyViews,
@@ -255,6 +435,71 @@ export function analyzeYoutubeHistory(rawData: Record<string, unknown>[]): Youtu
       nightCount,
     },
   }
+}
+
+export function analyzeYoutubeDataset(
+  dataset: YoutubeDataset,
+  filters: YoutubeFilterOptions = {},
+): YoutubeFilteredAnalysis {
+  const range = filters.range ?? "all"
+  const excludeYoutubeMusic = Boolean(filters.excludeYoutubeMusic)
+  const excludeAdsAndNonVideo = Boolean(filters.excludeAdsAndNonVideo)
+  const excludeShortsUrl = Boolean(filters.excludeShortsUrl)
+
+  let last12MonthsStart = Number.NEGATIVE_INFINITY
+  let selectedYear: number | null = null
+  if (range === "last12Months") {
+    const start = new Date(dataset.summary.newestTimestamp)
+    start.setFullYear(start.getFullYear() - 1)
+    last12MonthsStart = start.getTime()
+  } else if (range.startsWith("year:")) {
+    selectedYear = Number(range.slice("year:".length))
+  }
+
+  const retained: YoutubeNormalizedRecord[] = []
+  let totalInRange = 0
+  let youtubeMusicCount = 0
+  let adAndNonVideoCount = 0
+  let shortsUrlCount = 0
+
+  for (const record of dataset.records) {
+    if (selectedYear !== null && record.year !== selectedYear) continue
+    if (range === "last12Months" && record.timestamp < last12MonthsStart) continue
+
+    totalInRange += 1
+    if (record.isYoutubeMusic) youtubeMusicCount += 1
+    if (record.isAd || record.isNonVideo) adAndNonVideoCount += 1
+    if (record.isShortsUrl) shortsUrlCount += 1
+
+    if (excludeYoutubeMusic && record.isYoutubeMusic) continue
+    if (excludeAdsAndNonVideo && (record.isAd || record.isNonVideo)) continue
+    if (excludeShortsUrl && record.isShortsUrl) continue
+
+    retained.push(record)
+  }
+
+  return {
+    data: retained.length > 0 ? aggregateVideos(retained) : null,
+    counts: {
+      totalInRange,
+      youtubeMusicCount,
+      adAndNonVideoCount,
+      shortsUrlCount,
+    },
+    excludedCount: totalInRange - retained.length,
+  }
+}
+
+export function analyzeYoutubeHistory(
+  rawData: Record<string, unknown>[],
+  filters: YoutubeFilterOptions = {},
+): YoutubeDashboardData {
+  const dataset = normalizeYoutubeHistory(rawData)
+  const analysis = analyzeYoutubeDataset(dataset, filters)
+  if (!analysis.data) {
+    throw new Error("No valid dated YouTube viewing records were found.")
+  }
+  return analysis.data
 }
 
 export function buildSampleYoutubeData(): YoutubeDashboardData {
