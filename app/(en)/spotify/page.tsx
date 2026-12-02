@@ -98,12 +98,12 @@ const exportSteps = [
     description: "Open Spotify Account Privacy and request Extended Streaming History for the fullest analysis.",
   },
   {
-    title: "Download and unzip",
-    description: "When Spotify sends the archive, download it and unzip the folder on your device.",
+    title: "Download your export",
+    description: "When Spotify emails the archive, save the ZIP file on your device—no unzipping required, though unzipped folders also work.",
   },
   {
-    title: "Choose the history files",
-    description: "Select all Streaming_History_Audio_*.json files, or choose the entire unzipped Account Data folder.",
+    title: "Choose the ZIP or history files",
+    description: "Drop my_spotify_data.zip directly, select your Streaming_History_Audio_*.json files, or choose the unzipped Account Data folder.",
   },
   {
     title: "Explore locally",

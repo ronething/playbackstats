@@ -15,6 +15,7 @@ import {
   Video,
 } from "lucide-react"
 
+import FileUploadForm from "@/components/file-upload-form"
 import JsonLd, { buildGuideStructuredData } from "@/components/json-ld"
 import PlaybackFooter from "@/components/playback-footer"
 import PlaybackHeader from "@/components/playback-header"
@@ -52,9 +53,9 @@ export const metadata: Metadata = {
 const steps = [
   {
     icon: FileDown,
-    title: "Request your YouTube data",
+    title: "Request your YouTube history in JSON format",
     description:
-      "Open Google Takeout, deselect other products, and choose YouTube and YouTube Music. In the included-data options, keep history selected.",
+      "Open Google Takeout, deselect other products, and choose YouTube and YouTube Music. Keep only history selected, then open Multiple formats and switch history from HTML to JSON.",
   },
   {
     icon: FolderArchive,
@@ -188,26 +189,45 @@ export default function MostWatchedYouTubeChannelsGuide() {
               </p>
             </div>
 
-            <div className="mt-10 rounded-3xl border border-red-500/20 bg-red-500/[0.07] p-6 sm:p-8">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-red-200">Quick answer</p>
-              <p className="mt-4 max-w-4xl text-base leading-8 text-zinc-200 sm:text-lg">
-                Download your Takeout ZIP or <code className="font-mono text-red-200">watch-history.json</code> from
-                Google Takeout and analyze it with Playback Stats. Your top channels are ranked by recorded watch events
-                with channel metadata; repeat videos are grouped by their YouTube URL. These are frequency rankings, not watch-time rankings.
-              </p>
-              <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-                <Button asChild className="bg-red-500 font-semibold text-white hover:bg-red-400">
-                  <Link href="/#upload">
-                    Analyze your history
-                    <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
-                  </Link>
-                </Button>
-                <Button asChild variant="outline" className="border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.08] hover:text-white">
-                  <Link href="https://takeout.google.com/" target="_blank" rel="noopener noreferrer">
-                    Open Google Takeout
-                    <ExternalLink className="ml-2 h-4 w-4" aria-hidden="true" />
-                  </Link>
-                </Button>
+            <div className="mt-10 grid gap-6 rounded-3xl border border-red-500/20 bg-red-500/[0.06] p-5 sm:p-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-8">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-red-200">Quick answer</p>
+                <p className="mt-4 text-base leading-8 text-zinc-200 sm:text-lg">
+                  Export your YouTube history from Google Takeout in{" "}
+                  <strong className="font-semibold text-white">JSON format</strong> (not the default HTML), then drop the
+                  Takeout ZIP or <code className="font-mono text-red-200">watch-history.json</code> right here. Your top
+                  channels are ranked by recorded watch events with channel metadata; repeat videos are grouped by their
+                  YouTube URL. These are frequency rankings, not watch-time rankings.
+                </p>
+                <div className="mt-5 rounded-2xl border border-white/10 bg-zinc-950/60 px-4 py-3 text-xs leading-6 text-zinc-300">
+                  <span className="font-semibold text-red-200">Important Takeout setting:</span>{" "}
+                  Under <span className="text-white">YouTube and YouTube Music</span>, open{" "}
+                  <span className="text-white">Multiple formats</span> and change{" "}
+                  <span className="text-white">history</span> from <span className="text-zinc-400">HTML</span> to{" "}
+                  <span className="font-semibold text-white">JSON</span>.
+                </div>
+                <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                  <Button asChild className="bg-red-500 font-semibold text-white hover:bg-red-400">
+                    <Link href="https://takeout.google.com/" target="_blank" rel="noopener noreferrer">
+                      Open Google Takeout
+                      <ExternalLink className="ml-2 h-4 w-4" aria-hidden="true" />
+                    </Link>
+                  </Button>
+                  <Button
+                    asChild
+                    variant="outline"
+                    className="border-white/15 bg-white/[0.04] text-white hover:bg-white/[0.09] hover:text-white"
+                  >
+                    <a href="#steps-title">
+                      See 4-step export guide
+                      <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
+                    </a>
+                  </Button>
+                </div>
+              </div>
+
+              <div className="rounded-[1.75rem] border border-white/10 bg-zinc-950/80 p-3 shadow-2xl shadow-black/30 sm:p-4">
+                <FileUploadForm locale="en" surface="guide" exportGuideHref="#steps-title" />
               </div>
             </div>
           </div>

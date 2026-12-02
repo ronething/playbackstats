@@ -1,5 +1,7 @@
 import { inflate } from "fflate"
 
+export type ZipSource = Uint8Array | Blob
+
 export interface ZipEntry {
   name: string
   flags: number
@@ -13,141 +15,313 @@ export interface ZipLimits {
   archiveBytes: number
   fileCount: number
   entryBytes: number
-  totalUncompressedBytes: number
+  centralDirectoryBytes?: number
 }
 
 export type ZipReaderErrorCode = "unsupported_format" | "memory_exhaustion" | "invalid_utf8"
 
+export type ZipReaderErrorReason =
+  | "archive_too_large"
+  | "too_many_entries"
+  | "central_directory_too_large"
+  | "entry_too_large"
+  | "invalid_zip"
+  | "multi_disk_zip"
+  | "encrypted_zip"
+  | "header_mismatch"
+  | "truncated_zip"
+  | "unsupported_compression"
+  | "inflate_failed"
+  | "size_mismatch"
+  | "invalid_utf8"
+  | "out_of_memory"
+
 export class ZipReaderError extends Error {
   readonly code: ZipReaderErrorCode
+  readonly reason: ZipReaderErrorReason
 
-  constructor(code: ZipReaderErrorCode, message: string) {
+  constructor(code: ZipReaderErrorCode, message: string, reason: ZipReaderErrorReason = "invalid_zip") {
     super(message)
     this.name = "ZipReaderError"
     this.code = code
+    this.reason = reason
   }
 }
 
 const ZIP_LOCAL_FILE_HEADER = 0x04034b50
 const ZIP_CENTRAL_DIRECTORY_HEADER = 0x02014b50
 const ZIP_END_OF_CENTRAL_DIRECTORY = 0x06054b50
+const ZIP64_EOCD_LOCATOR = 0x07064b50
+const ZIP64_EOCD_RECORD = 0x06064b50
+const ZIP64_EXTRA_HEADER_ID = 0x0001
 const MAX_EOCD_SEARCH_BYTES = 65_557
+const DEFAULT_MAX_CENTRAL_DIRECTORY_BYTES = 32 * 1024 * 1024
 
-function findEndOfCentralDirectory(bytes: Uint8Array): number {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  const firstOffset = Math.max(0, bytes.length - MAX_EOCD_SEARCH_BYTES)
-  for (let offset = bytes.length - 22; offset >= firstOffset; offset -= 1) {
-    if (view.getUint32(offset, true) !== ZIP_END_OF_CENTRAL_DIRECTORY) continue
-    const commentLength = view.getUint16(offset + 20, true)
-    if (offset + 22 + commentLength === bytes.length) return offset
-  }
-  throw new ZipReaderError("unsupported_format", "The selected archive is not a supported ZIP file.")
+function sourceByteLength(source: ZipSource): number {
+  return source instanceof Uint8Array ? source.byteLength : source.size
 }
 
-export function inspectZipArchive(bytes: Uint8Array, limits: ZipLimits): ZipEntry[] {
-  if (bytes.byteLength > limits.archiveBytes) {
-    throw new ZipReaderError("memory_exhaustion", "The ZIP archive exceeds the compressed-size limit.")
+async function readSourceRange(source: ZipSource, start: number, end: number): Promise<Uint8Array> {
+  if (source instanceof Uint8Array) {
+    return source.subarray(start, end)
+  }
+  return new Uint8Array(await source.slice(start, end).arrayBuffer())
+}
+
+function readUint64LE(view: DataView, offset: number): number {
+  const low = view.getUint32(offset, true)
+  const high = view.getUint32(offset + 4, true)
+  const value = high * 0x1_0000_0000 + low
+  if (!Number.isSafeInteger(value)) {
+    throw new ZipReaderError("memory_exhaustion", "A ZIP64 field exceeds safe JavaScript size bounds.", "entry_too_large")
+  }
+  return value
+}
+
+function findEndOfCentralDirectoryOffset(tailBytes: Uint8Array): number {
+  const view = new DataView(tailBytes.buffer, tailBytes.byteOffset, tailBytes.byteLength)
+  for (let offset = tailBytes.length - 22; offset >= 0; offset -= 1) {
+    if (view.getUint32(offset, true) !== ZIP_END_OF_CENTRAL_DIRECTORY) continue
+    const commentLength = view.getUint16(offset + 20, true)
+    if (offset + 22 + commentLength === tailBytes.length) return offset
+  }
+  throw new ZipReaderError("unsupported_format", "The selected archive is not a supported ZIP file.", "invalid_zip")
+}
+
+function parseZip64ExtraField(
+  bytes: Uint8Array,
+  extraStart: number,
+  extraLength: number,
+  entry: { compressedSize: number; uncompressedSize: number; localHeaderOffset: number },
+): void {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  let cursor = extraStart
+  const extraEnd = extraStart + extraLength
+
+  while (cursor + 4 <= extraEnd) {
+    const headerId = view.getUint16(cursor, true)
+    const dataSize = view.getUint16(cursor + 2, true)
+    const dataStart = cursor + 4
+    const dataEnd = dataStart + dataSize
+    if (dataEnd > extraEnd) break
+
+    if (headerId === ZIP64_EXTRA_HEADER_ID) {
+      let fieldOffset = dataStart
+      if (entry.uncompressedSize === 0xffffffff) {
+        if (fieldOffset + 8 > dataEnd) {
+          throw new ZipReaderError("unsupported_format", "The ZIP64 uncompressed size field is truncated.", "truncated_zip")
+        }
+        entry.uncompressedSize = readUint64LE(view, fieldOffset)
+        fieldOffset += 8
+      }
+      if (entry.compressedSize === 0xffffffff) {
+        if (fieldOffset + 8 > dataEnd) {
+          throw new ZipReaderError("unsupported_format", "The ZIP64 compressed size field is truncated.", "truncated_zip")
+        }
+        entry.compressedSize = readUint64LE(view, fieldOffset)
+        fieldOffset += 8
+      }
+      if (entry.localHeaderOffset === 0xffffffff) {
+        if (fieldOffset + 8 > dataEnd) {
+          throw new ZipReaderError("unsupported_format", "The ZIP64 local header offset is truncated.", "truncated_zip")
+        }
+        entry.localHeaderOffset = readUint64LE(view, fieldOffset)
+      }
+      return
+    }
+    cursor = dataEnd
   }
 
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  const eocdOffset = findEndOfCentralDirectory(bytes)
-  const diskNumber = view.getUint16(eocdOffset + 4, true)
-  const centralDirectoryDisk = view.getUint16(eocdOffset + 6, true)
-  const entriesOnDisk = view.getUint16(eocdOffset + 8, true)
-  const entryCount = view.getUint16(eocdOffset + 10, true)
-  const centralDirectorySize = view.getUint32(eocdOffset + 12, true)
-  const centralDirectoryOffset = view.getUint32(eocdOffset + 16, true)
+  throw new ZipReaderError("unsupported_format", "The ZIP contains a ZIP64 sentinel without a ZIP64 extra field.", "invalid_zip")
+}
 
-  if (
-    diskNumber !== 0 ||
-    centralDirectoryDisk !== 0 ||
-    entriesOnDisk !== entryCount ||
+export async function inspectZipArchive(source: ZipSource, limits: ZipLimits): Promise<ZipEntry[]> {
+  const totalBytes = sourceByteLength(source)
+  if (totalBytes > limits.archiveBytes) {
+    throw new ZipReaderError("memory_exhaustion", "The ZIP archive exceeds the archive size limit.", "archive_too_large")
+  }
+  if (totalBytes < 22) {
+    throw new ZipReaderError("unsupported_format", "The selected archive is not a supported ZIP file.", "invalid_zip")
+  }
+
+  const tailStart = Math.max(0, totalBytes - MAX_EOCD_SEARCH_BYTES)
+  const tailBytes = await readSourceRange(source, tailStart, totalBytes)
+  const tailView = new DataView(tailBytes.buffer, tailBytes.byteOffset, tailBytes.byteLength)
+  const eocdTailOffset = findEndOfCentralDirectoryOffset(tailBytes)
+  const eocdAbsoluteOffset = tailStart + eocdTailOffset
+
+  let diskNumber = tailView.getUint16(eocdTailOffset + 4, true)
+  let centralDirectoryDisk = tailView.getUint16(eocdTailOffset + 6, true)
+  let entriesOnDisk = tailView.getUint16(eocdTailOffset + 8, true)
+  let entryCount = tailView.getUint16(eocdTailOffset + 10, true)
+  let centralDirectorySize = tailView.getUint32(eocdTailOffset + 12, true)
+  let centralDirectoryOffset = tailView.getUint32(eocdTailOffset + 16, true)
+
+  const needsZip64 =
+    diskNumber === 0xffff ||
+    centralDirectoryDisk === 0xffff ||
+    entriesOnDisk === 0xffff ||
     entryCount === 0xffff ||
     centralDirectorySize === 0xffffffff ||
     centralDirectoryOffset === 0xffffffff
-  ) {
-    throw new ZipReaderError("unsupported_format", "Multi-disk and ZIP64 archives are not supported.")
+
+  if (needsZip64) {
+    const locatorOffset = eocdAbsoluteOffset - 20
+    if (locatorOffset < 0) {
+      throw new ZipReaderError("unsupported_format", "The ZIP64 locator is missing.", "invalid_zip")
+    }
+    const locatorBytes = await readSourceRange(source, locatorOffset, eocdAbsoluteOffset)
+    const locatorView = new DataView(locatorBytes.buffer, locatorBytes.byteOffset, locatorBytes.byteLength)
+    if (locatorView.getUint32(0, true) !== ZIP64_EOCD_LOCATOR) {
+      throw new ZipReaderError("unsupported_format", "The ZIP64 end-of-central-directory locator is invalid.", "invalid_zip")
+    }
+    const zip64Disk = locatorView.getUint32(4, true)
+    const zip64EocdOffset = readUint64LE(locatorView, 8)
+    const totalDisks = locatorView.getUint32(16, true)
+    if (zip64Disk !== 0 || totalDisks > 1) {
+      throw new ZipReaderError("unsupported_format", "Multi-disk ZIP archives are not supported.", "multi_disk_zip")
+    }
+    if (zip64EocdOffset + 56 > totalBytes) {
+      throw new ZipReaderError("unsupported_format", "The ZIP64 central directory header is truncated.", "truncated_zip")
+    }
+    const zip64Bytes = await readSourceRange(source, zip64EocdOffset, zip64EocdOffset + 56)
+    const zip64View = new DataView(zip64Bytes.buffer, zip64Bytes.byteOffset, zip64Bytes.byteLength)
+    if (zip64View.getUint32(0, true) !== ZIP64_EOCD_RECORD) {
+      throw new ZipReaderError("unsupported_format", "The ZIP64 end-of-central-directory record is invalid.", "invalid_zip")
+    }
+    diskNumber = zip64View.getUint32(16, true)
+    centralDirectoryDisk = zip64View.getUint32(20, true)
+    entriesOnDisk = readUint64LE(zip64View, 24)
+    entryCount = readUint64LE(zip64View, 32)
+    centralDirectorySize = readUint64LE(zip64View, 40)
+    centralDirectoryOffset = readUint64LE(zip64View, 48)
+  }
+
+  if (diskNumber !== 0 || centralDirectoryDisk !== 0 || entriesOnDisk !== entryCount) {
+    throw new ZipReaderError("unsupported_format", "Multi-disk ZIP archives are not supported.", "multi_disk_zip")
   }
   if (entryCount > limits.fileCount) {
-    throw new ZipReaderError("memory_exhaustion", "The ZIP archive contains too many files.")
+    throw new ZipReaderError("memory_exhaustion", "The ZIP archive contains too many files.", "too_many_entries")
   }
-  if (centralDirectoryOffset + centralDirectorySize > bytes.length) {
-    throw new ZipReaderError("unsupported_format", "The ZIP central directory is incomplete.")
+  const maxCentralDirectoryBytes = limits.centralDirectoryBytes ?? DEFAULT_MAX_CENTRAL_DIRECTORY_BYTES
+  if (centralDirectorySize > maxCentralDirectoryBytes) {
+    throw new ZipReaderError(
+      "memory_exhaustion",
+      "The ZIP central directory exceeds the local safety limit.",
+      "central_directory_too_large",
+    )
+  }
+  if (centralDirectoryOffset + centralDirectorySize > totalBytes) {
+    throw new ZipReaderError("unsupported_format", "The ZIP central directory is incomplete.", "truncated_zip")
   }
 
+  const cdBytes = await readSourceRange(source, centralDirectoryOffset, centralDirectoryOffset + centralDirectorySize)
+  const cdView = new DataView(cdBytes.buffer, cdBytes.byteOffset, cdBytes.byteLength)
   const decoder = new TextDecoder("utf-8", { fatal: false })
   const entries: ZipEntry[] = []
-  let totalUncompressedBytes = 0
-  let offset = centralDirectoryOffset
+  let offset = 0
 
   for (let index = 0; index < entryCount; index += 1) {
-    if (offset + 46 > bytes.length || view.getUint32(offset, true) !== ZIP_CENTRAL_DIRECTORY_HEADER) {
-      throw new ZipReaderError("unsupported_format", "The ZIP central directory contains an invalid entry.")
+    if (offset + 46 > cdBytes.length || cdView.getUint32(offset, true) !== ZIP_CENTRAL_DIRECTORY_HEADER) {
+      throw new ZipReaderError("unsupported_format", "The ZIP central directory contains an invalid entry.", "invalid_zip")
     }
 
-    const flags = view.getUint16(offset + 8, true)
-    const compressionMethod = view.getUint16(offset + 10, true)
-    const compressedSize = view.getUint32(offset + 20, true)
-    const uncompressedSize = view.getUint32(offset + 24, true)
-    const fileNameLength = view.getUint16(offset + 28, true)
-    const extraFieldLength = view.getUint16(offset + 30, true)
-    const commentLength = view.getUint16(offset + 32, true)
-    const localHeaderOffset = view.getUint32(offset + 42, true)
-    const entryEnd = offset + 46 + fileNameLength + extraFieldLength + commentLength
-
-    if (entryEnd > bytes.length || compressedSize === 0xffffffff || uncompressedSize === 0xffffffff) {
-      throw new ZipReaderError("unsupported_format", "The ZIP contains an unsupported ZIP64 or truncated entry.")
+    const flags = cdView.getUint16(offset + 8, true)
+    const compressionMethod = cdView.getUint16(offset + 10, true)
+    const sizes = {
+      compressedSize: cdView.getUint32(offset + 20, true),
+      uncompressedSize: cdView.getUint32(offset + 24, true),
+      localHeaderOffset: cdView.getUint32(offset + 42, true),
     }
-    if (uncompressedSize > limits.entryBytes) {
-      throw new ZipReaderError("memory_exhaustion", "A file inside the ZIP exceeds the size limit.")
-    }
+    const fileNameLength = cdView.getUint16(offset + 28, true)
+    const extraFieldLength = cdView.getUint16(offset + 30, true)
+    const commentLength = cdView.getUint16(offset + 32, true)
+    const nameStart = offset + 46
+    const extraStart = nameStart + fileNameLength
+    const entryEnd = extraStart + extraFieldLength + commentLength
 
-    totalUncompressedBytes += uncompressedSize
-    if (totalUncompressedBytes > limits.totalUncompressedBytes) {
-      throw new ZipReaderError("memory_exhaustion", "The ZIP expands beyond the total size limit.")
+    if (entryEnd > cdBytes.length) {
+      throw new ZipReaderError("unsupported_format", "The ZIP central directory entry is truncated.", "truncated_zip")
     }
 
-    const name = decoder.decode(bytes.subarray(offset + 46, offset + 46 + fileNameLength)).replaceAll("\\", "/")
-    entries.push({ name, flags, compressionMethod, compressedSize, uncompressedSize, localHeaderOffset })
+    if (
+      sizes.compressedSize === 0xffffffff ||
+      sizes.uncompressedSize === 0xffffffff ||
+      sizes.localHeaderOffset === 0xffffffff
+    ) {
+      parseZip64ExtraField(cdBytes, extraStart, extraFieldLength, sizes)
+    }
+
+    const name = decoder.decode(cdBytes.subarray(nameStart, extraStart)).replaceAll("\\", "/")
+    entries.push({
+      name,
+      flags,
+      compressionMethod,
+      compressedSize: sizes.compressedSize,
+      uncompressedSize: sizes.uncompressedSize,
+      localHeaderOffset: sizes.localHeaderOffset,
+    })
     offset = entryEnd
   }
 
   return entries
 }
 
-export async function extractZipEntryBytes(bytes: Uint8Array, entry: ZipEntry): Promise<Uint8Array> {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  const offset = entry.localHeaderOffset
-  if (offset + 30 > bytes.length || view.getUint32(offset, true) !== ZIP_LOCAL_FILE_HEADER) {
-    throw new ZipReaderError("unsupported_format", "The ZIP contains an invalid local file header.")
+export async function extractZipEntryBytes(
+  source: ZipSource,
+  entry: ZipEntry,
+  maxEntryBytes?: number,
+): Promise<Uint8Array> {
+  if (maxEntryBytes !== undefined && entry.uncompressedSize > maxEntryBytes) {
+    throw new ZipReaderError("memory_exhaustion", "A file inside the ZIP exceeds the size limit.", "entry_too_large")
   }
-  const localFlags = view.getUint16(offset + 6, true)
-  const localCompressionMethod = view.getUint16(offset + 8, true)
+
+  const totalBytes = sourceByteLength(source)
+  const offset = entry.localHeaderOffset
+  if (offset + 30 > totalBytes) {
+    throw new ZipReaderError("unsupported_format", "The ZIP contains an invalid local file header.", "truncated_zip")
+  }
+
+  const localHeader = await readSourceRange(source, offset, offset + 30)
+  const view = new DataView(localHeader.buffer, localHeader.byteOffset, localHeader.byteLength)
+  if (view.getUint32(0, true) !== ZIP_LOCAL_FILE_HEADER) {
+    throw new ZipReaderError("unsupported_format", "The ZIP contains an invalid local file header.", "invalid_zip")
+  }
+  const localFlags = view.getUint16(6, true)
+  const localCompressionMethod = view.getUint16(8, true)
   if ((entry.flags & 0x1) !== 0 || (localFlags & 0x1) !== 0) {
-    throw new ZipReaderError("unsupported_format", "Encrypted ZIP entries are not supported.")
+    throw new ZipReaderError("unsupported_format", "Encrypted ZIP entries are not supported.", "encrypted_zip")
   }
   if (localCompressionMethod !== entry.compressionMethod) {
-    throw new ZipReaderError("unsupported_format", "The ZIP entry headers disagree on the compression method.")
+    throw new ZipReaderError(
+      "unsupported_format",
+      "The ZIP entry headers disagree on the compression method.",
+      "header_mismatch",
+    )
   }
 
-  const fileNameLength = view.getUint16(offset + 26, true)
-  const extraFieldLength = view.getUint16(offset + 28, true)
+  const fileNameLength = view.getUint16(26, true)
+  const extraFieldLength = view.getUint16(28, true)
   const dataOffset = offset + 30 + fileNameLength + extraFieldLength
   const dataEnd = dataOffset + entry.compressedSize
-  if (dataEnd > bytes.length) {
-    throw new ZipReaderError("unsupported_format", "The ZIP entry is truncated.")
+  if (dataEnd > totalBytes) {
+    throw new ZipReaderError("unsupported_format", "The ZIP entry is truncated.", "truncated_zip")
   }
 
-  const compressed = bytes.subarray(dataOffset, dataEnd)
+  const compressed = await readSourceRange(source, dataOffset, dataEnd)
   if (entry.compressionMethod === 0) return compressed.slice()
   if (entry.compressionMethod !== 8) {
-    throw new ZipReaderError("unsupported_format", "The ZIP uses an unsupported compression method.")
+    throw new ZipReaderError(
+      "unsupported_format",
+      "The ZIP uses an unsupported compression method.",
+      "unsupported_compression",
+    )
   }
 
   return new Promise<Uint8Array>((resolve, reject) => {
     inflate(compressed, { size: entry.uncompressedSize }, (error, output) => {
       if (error) {
-        reject(new ZipReaderError("unsupported_format", "An entry in the ZIP could not be decompressed."))
+        reject(new ZipReaderError("unsupported_format", "An entry in the ZIP could not be decompressed.", "inflate_failed"))
         return
       }
       resolve(output)
@@ -155,23 +329,27 @@ export async function extractZipEntryBytes(bytes: Uint8Array, entry: ZipEntry): 
   }).catch((error) => {
     if (error instanceof ZipReaderError) throw error
     if (error instanceof RangeError) {
-      throw new ZipReaderError("memory_exhaustion", "The browser ran out of memory while expanding the ZIP.")
+      throw new ZipReaderError("memory_exhaustion", "The browser ran out of memory while expanding the ZIP.", "out_of_memory")
     }
-    throw new ZipReaderError("unsupported_format", "An entry in the ZIP could not be decompressed.")
+    throw new ZipReaderError("unsupported_format", "An entry in the ZIP could not be decompressed.", "inflate_failed")
   })
 }
 
-export async function readZipEntryUtf8(bytes: Uint8Array, entry: ZipEntry): Promise<string> {
-  const entryBytes = await extractZipEntryBytes(bytes, entry)
+export async function readZipEntryUtf8(
+  source: ZipSource,
+  entry: ZipEntry,
+  maxEntryBytes?: number,
+): Promise<string> {
+  const entryBytes = await extractZipEntryBytes(source, entry, maxEntryBytes)
   if (entryBytes.byteLength !== entry.uncompressedSize) {
-    throw new ZipReaderError("unsupported_format", "An extracted ZIP entry size did not match the archive.")
+    throw new ZipReaderError("unsupported_format", "An extracted ZIP entry size did not match the archive.", "size_mismatch")
   }
   try {
     return new TextDecoder("utf-8", { fatal: true }).decode(entryBytes)
   } catch (error) {
     if (error instanceof RangeError) {
-      throw new ZipReaderError("memory_exhaustion", "The browser ran out of memory while decoding the ZIP entry.")
+      throw new ZipReaderError("memory_exhaustion", "The browser ran out of memory while decoding the ZIP entry.", "out_of_memory")
     }
-    throw new ZipReaderError("invalid_utf8", "An entry in the ZIP is not valid UTF-8 text.")
+    throw new ZipReaderError("invalid_utf8", "An entry in the ZIP is not valid UTF-8 text.", "invalid_utf8")
   }
 }

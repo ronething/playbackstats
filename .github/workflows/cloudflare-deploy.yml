@@ -163,7 +163,7 @@ jobs:
 
       - name: Verify production site
         run: |
-          for path in / /de /fr /ja /ja/guides/youtube-recap-not-showing /spotify /robots.txt /sitemap.xml; do
+          for path in / /de /fr /es /ja /ja/guides/youtube-recap-not-showing /spotify /robots.txt /sitemap.xml; do
             curl --fail --silent --show-error --location --output /dev/null \
               --retry 10 --retry-all-errors --retry-delay 3 \
               "https://playbackstats.com${path}"

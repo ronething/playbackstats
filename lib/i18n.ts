@@ -1,6 +1,6 @@
 import type { ImportErrorGuidance, YoutubeImportErrorCode } from "@/lib/youtube-import"
 
-export const locales = ["en", "de", "fr", "ja"] as const
+export const locales = ["en", "de", "fr", "es", "ja"] as const
 export type Locale = (typeof locales)[number]
 
 export const defaultLocale: Locale = "en"
@@ -9,6 +9,7 @@ export const localeNames: Record<Locale, string> = {
   en: "English",
   de: "Deutsch",
   fr: "Français",
+  es: "Español",
   ja: "日本語",
 }
 
@@ -95,6 +96,8 @@ interface LandingContent {
     chooseFile: string
     formats: string
     localNote: string
+    mobileFileHint: string
+    inAppBrowserTip: string
     noFilePrompt: string
     openTakeout: string
     seeExportSteps: string
@@ -210,7 +213,7 @@ export const landingContent: Record<Locale, LandingContent> = {
       guideAction: "See what is inside watch-history.json",
       steps: [
         { title: "Open Google Takeout", description: "Sign in, deselect everything, then choose YouTube and YouTube Music." },
-        { title: "Keep history only", description: "Open the included-data options and leave only history selected before creating the export." },
+        { title: "Select history in JSON format", description: "Keep only history under All YouTube data included, then open Multiple formats and switch history from HTML to JSON." },
         { title: "Download the export", description: "Keep the ZIP intact, or unzip it and locate history/watch-history.json inside the YouTube folder." },
         { title: "Explore locally", description: "Choose the Takeout ZIP or watch-history.json here. Parsing and analysis run inside this browser tab." },
       ],
@@ -254,8 +257,10 @@ export const landingContent: Record<Locale, LandingContent> = {
       idleTitle: "Bring your YouTube history",
       descriptionStart: "Drop the Takeout ZIP or JSON here, or",
       chooseFile: "choose a file",
-      formats: "Takeout .zip or watch-history.json · up to 100 MB",
+      formats: "Takeout .zip or watch-history.json · JSON up to 250 MB",
       localNote: "Archive checks, extraction, and analysis stay in this tab",
+      mobileFileHint: "On your phone, check Files → Downloads for takeout-*.zip or watch-history.json.",
+      inAppBrowserTip: "Using an in-app browser? If the file picker won’t open, tap ⋯ and open this page in Chrome or Safari.",
       noFilePrompt: "Need your file first?",
       openTakeout: "Open Google Takeout",
       seeExportSteps: "3-step guide",
@@ -365,7 +370,7 @@ export const landingContent: Record<Locale, LandingContent> = {
       guideAction: "Inhalt von watch-history.json ansehen",
       steps: [
         { title: "Google Takeout öffnen", description: "Melde dich an, wähle alles ab und dann YouTube und YouTube Music aus." },
-        { title: "Nur Verlauf behalten", description: "Öffne die Optionen für enthaltene Daten und lasse vor dem Export nur den Verlauf ausgewählt." },
+        { title: "Nur Verlauf im JSON-Format wählen", description: "Lasse unter „Alle YouTube-Daten enthalten“ nur den Verlauf aktiv und stelle unter „Mehrere Formate“ den Verlauf von HTML auf JSON um." },
         { title: "Export herunterladen", description: "Behalte die ZIP-Datei oder entpacke sie und suche history/watch-history.json im YouTube-Ordner." },
         { title: "Lokal entdecken", description: "Wähle hier die Takeout-ZIP oder watch-history.json. Import und Analyse laufen in diesem Browser-Tab." },
       ],
@@ -408,8 +413,10 @@ export const landingContent: Record<Locale, LandingContent> = {
       idleTitle: "YouTube-Verlauf hinzufügen",
       descriptionStart: "Takeout-ZIP oder JSON hier ablegen oder",
       chooseFile: "Datei auswählen",
-      formats: "Takeout .zip oder watch-history.json · bis 100 MB",
+      formats: "Takeout .zip oder watch-history.json · JSON bis 250 MB",
       localNote: "Prüfung, Entpacken und Analyse bleiben in diesem Tab",
+      mobileFileHint: "Auf dem Smartphone findest du takeout-*.zip oder watch-history.json meist unter Dateien → Downloads.",
+      inAppBrowserTip: "In einer In-App-Ansicht? Falls sich die Dateiauswahl nicht öffnet, tippe auf ⋯ und öffne die Seite in Chrome oder Safari.",
       noFilePrompt: "Noch keine Datei?",
       openTakeout: "Google Takeout öffnen",
       seeExportSteps: "Kurzanleitung",
@@ -519,7 +526,7 @@ export const landingContent: Record<Locale, LandingContent> = {
       guideAction: "Voir le contenu de watch-history.json",
       steps: [
         { title: "Ouvrir Google Takeout", description: "Connectez-vous, désélectionnez tout, puis choisissez YouTube et YouTube Music." },
-        { title: "Conserver uniquement l’historique", description: "Ouvrez les options des données incluses et ne gardez que l’historique avant de créer l’export." },
+        { title: "Choisir l’historique au format JSON", description: "Ne gardez que l’historique dans les données incluses, puis ouvrez « Plusieurs formats » et passez l’historique de HTML à JSON." },
         { title: "Télécharger l’export", description: "Gardez l’archive ZIP intacte, ou décompressez-la et trouvez history/watch-history.json dans le dossier YouTube." },
         { title: "Explorer localement", description: "Choisissez ici l’archive Takeout ou watch-history.json. L’import et l’analyse se font dans cet onglet." },
       ],
@@ -562,8 +569,10 @@ export const landingContent: Record<Locale, LandingContent> = {
       idleTitle: "Ajoutez votre historique YouTube",
       descriptionStart: "Déposez l’archive Takeout ou le JSON ici, ou",
       chooseFile: "choisissez un fichier",
-      formats: "Takeout .zip ou watch-history.json · 100 Mo maximum",
+      formats: "Takeout .zip ou watch-history.json · JSON jusqu’à 250 Mo",
       localNote: "Vérification, extraction et analyse restent dans cet onglet",
+      mobileFileHint: "Sur mobile, cherchez takeout-*.zip ou watch-history.json dans Fichiers → Téléchargements.",
+      inAppBrowserTip: "Navigateur intégré ? Si le sélecteur de fichiers ne s’ouvre pas, appuyez sur ⋯ puis ouvrez dans Chrome ou Safari.",
       noFilePrompt: "Pas encore de fichier ?",
       openTakeout: "Ouvrir Google Takeout",
       seeExportSteps: "Guide rapide",
@@ -604,6 +613,260 @@ export const landingContent: Record<Locale, LandingContent> = {
       noMatchTitle: "Aucune vidéo ne correspond aux filtres actifs",
       noMatchDescription: "Toutes les entrées de cette période ont été exclues par vos filtres. Désactivez un filtre ou réinitialisez l’affichage.",
       resetFilters: "Réinitialiser les filtres",
+    },
+  },
+  es: {
+    meta: {
+      title: "Analizar historial de YouTube y estadísticas | Playback Stats",
+      description:
+        "Importa tu archivo ZIP de Google Takeout o watch-history.json para analizar estadísticas de YouTube, canales más vistos, rachas y tendencias en privado desde tu navegador.",
+      socialDescription:
+        "Analiza tu historial de reproducciones de YouTube desde Google Takeout con estadísticas privadas, ranking de canales, rachas y tendencias.",
+      ogLocale: "es_ES",
+    },
+    promo: {
+      label: "Año Nuevo 2027 IA",
+      mobileDescription: "Convierte 1 foto en un video de fuegos artificiales 2027.",
+      desktopDescription: "¿Resumen de 2026 listo? Convierte 1 foto en un video vertical de 10 s con fuegos artificiales 2027.",
+      action: "Crear el tuyo",
+      ariaLabel: "Crear un video de fuegos artificiales de Año Nuevo 2027 con IA a partir de una foto",
+    },
+    nav: {
+      homeAriaLabel: "Inicio de Playback Stats",
+      navigationAriaLabel: "Navegación de Playback Stats",
+      guide: "Guía de exportación",
+      language: "Idioma",
+      skipToContent: "Ir al contenido",
+      github: "Ver Playback Stats en GitHub",
+    },
+    hero: {
+      badge: "100 % local — tu archivo nunca sale de este navegador",
+      titlePrefix: "Analiza tu",
+      titleHighlight: "historial de YouTube",
+      description:
+        "Importa tu ZIP de Google Takeout o watch-history.json para descubrir tus canales más vistos, videos repetidos, horarios y rachas sin subir el archivo a ningún servidor.",
+      trustLine:
+        "Sin iniciar sesión en YouTube, sin clave API y sin subidas al servidor. Tu navegador genera un panel compacto directamente desde el JSON exportado.",
+    },
+    promises: [
+      { label: "Tu cronología", detail: "Actividad diaria a lo largo de tu historial" },
+      { label: "Tus canales", detail: "Creadores ordenados por reproducciones repetidas" },
+      { label: "Tu ritmo", detail: "Horas pico, rachas y hábitos de consumo" },
+    ],
+    discoveries: {
+      eyebrow: "Dentro de tu historial",
+      title: "Estadísticas de tu historial de YouTube, con contexto",
+      description:
+        "Este analizador convierte tu exportación de Google Takeout en patrones claros que puedes comparar, explorar y entender.",
+      items: [
+        {
+          title: "Tendencias de visualización",
+          description: "Sigue cómo cambia tu actividad en YouTube por días, meses y a lo largo de todo tu historial de Google.",
+        },
+        {
+          title: "Favoritos repetidos",
+          description: "Descubre qué videos y canales ves una y otra vez, calculado directamente a partir de tu propio historial.",
+        },
+        {
+          title: "Patrones personales",
+          description: "Identifica tu hora pico, tu día favorito, tu racha más larga y cómo evoluciona tu ritmo de visualización.",
+        },
+        {
+          title: "Privado por diseño",
+          description: "El navegador solo guarda datos resumidos para los gráficos. Tu archivo original de Takeout nunca llega a un servidor.",
+        },
+      ],
+    },
+    method: {
+      eyebrow: "Cómo funciona el análisis",
+      title: "Qué mide este analizador del historial de YouTube",
+      description:
+        "El archivo watch-history.json de Google Takeout es una lista cronológica de reproducciones. Playback Stats lee cada título, canal y marca de tiempo válidos y los agrupa en comparaciones útiles sin contactar con YouTube ni Google.",
+      details: [
+        {
+          title: "Actividad de reproducción",
+          description: "Cuenta eventos por día, mes, día de la semana y hora para ver cómo cambia tu uso de YouTube.",
+        },
+        {
+          title: "Videos y canales",
+          description: "Ordena videos repetidos, compara la frecuencia de cada canal y mide la variedad de tu historial.",
+        },
+        {
+          title: "Hábitos a lo largo del tiempo",
+          description: "Encuentra tu primer video registrado, tu día más activo, tu hora pico, tu día favorito y tu racha más larga.",
+        },
+      ],
+      jsonGuide: "Leer la guía de campos de watch-history.json",
+      channelGuide: "Cómo se calcula el ranking de canales",
+      limitationTitle: "Una limitación transparente",
+      limitationDescription:
+        "La exportación de YouTube no incluye una duración fiable de reproducción para cada evento. Por eso el panel muestra reproducciones y hábitos reales en lugar de inventar horas totales vistas.",
+    },
+    export: {
+      eyebrow: "Tus propios datos",
+      title: "Cómo exportar tu historial de YouTube",
+      description:
+        "Google Takeout te permite descargar tu historial de reproducciones sin dar acceso a tu cuenta a este sitio.",
+      action: "Abrir Google Takeout",
+      guideAction: "Ver qué contiene watch-history.json",
+      steps: [
+        {
+          title: "Abre Google Takeout",
+          description: "Inicia sesión, desmarca todo y selecciona únicamente YouTube y YouTube Music.",
+        },
+        {
+          title: "Elige solo el historial en formato JSON",
+          description: "En «Todos los datos de YouTube incluidos» deja solo el historial, luego abre «Varios formatos» y cambia el historial de HTML a JSON.",
+        },
+        {
+          title: "Descarga la exportación",
+          description: "Conserva el archivo ZIP tal cual, o descomprímelo y busca watch-history.json (o historial-de-reproducciones.json) dentro de la carpeta de YouTube.",
+        },
+        {
+          title: "Explora en local",
+          description: "Selecciona aquí el ZIP de Takeout o el archivo JSON. La extracción y el análisis se ejecutan dentro de esta pestaña.",
+        },
+      ],
+    },
+    privacy: {
+      title: "Tus datos personales deben seguir siendo privados",
+      description:
+        "El archivo original de Takeout se lee de forma local y nunca se envía a Playback Stats. Solo se conservan resúmenes compactos durante esta sesión del navegador.",
+      facts: [
+        { title: "Solo en el navegador", detail: "Sin servidor de subida" },
+        { title: "Solo en esta sesión", detail: "Cierra para borrar" },
+        { title: "Código abierto", detail: "Revisa cada regla" },
+      ],
+    },
+    faq: {
+      eyebrow: "Conviene saber",
+      title: "Preguntas frecuentes sobre el historial de YouTube",
+      items: [
+        {
+          question: "¿Cómo puedo ver mis estadísticas de YouTube como espectador?",
+          answer:
+            "Exporta tu historial de YouTube y YouTube Music en formato JSON con Google Takeout y selecciona aquí el ZIP o watch-history.json. Playback Stats genera rankings de canales, tendencias, rachas y estadísticas personales sin conectar tu cuenta.",
+        },
+        {
+          question: "¿Se sube mi historial de YouTube a algún servidor?",
+          answer:
+            "No. El archivo se lee y resume localmente dentro de tu navegador. Playback Stats no tiene ningún servidor ni endpoint para recibir archivos de historial.",
+        },
+        {
+          question: "¿Necesito iniciar sesión con Google o crear una cuenta?",
+          answer:
+            "No. Solo exporta el archivo desde Google Takeout y analízalo aquí sin conectar tu cuenta ni usar claves API.",
+        },
+        {
+          question: "¿Hasta qué fecha hacia atrás llega el análisis?",
+          answer:
+            "Hasta el registro válido más antiguo presente en tu exportación. No puede recuperar periodos con el historial en pausa, elementos borrados o eliminados automáticamente ni datos excluidos por tu configuración de Google.",
+        },
+        {
+          question: "¿Qué pasa si recargo o cierro la página?",
+          answer:
+            "El archivo original nunca se almacena. Solo un resumen compacto permanece en la sesión actual del navegador y se borra al cerrarla.",
+        },
+        {
+          question: "¿Puede calcular mis horas totales vistas en YouTube?",
+          answer:
+            "No. Google Takeout registra cuándo viste cada video, pero no cuántos minutos reprodujiste. Playback Stats muestra actividad real en lugar de inventar tiempos estimados.",
+        },
+        {
+          question: "¿Por qué los totales pueden diferir de YouTube?",
+          answer:
+            "El analizador solo cuenta los registros válidos del JSON exportado. El historial pausado o borrado, los videos eliminados o privados y el filtro de anuncios pueden cambiar las cifras.",
+        },
+      ],
+    },
+    footer: {
+      privacyStatement: "Tu historial permanece en tu dispositivo",
+      jsonGuide: "Guía JSON",
+      topChannels: "Canales más vistos",
+      topVideos: "Videos más vistos",
+      recapFix: "Solución YouTube Recap",
+      spotifyGuide: "Guía de Spotify",
+      privacy: "Privacidad",
+      terms: "Términos",
+    },
+    upload: {
+      chooseAriaLabel: "Seleccionar un archivo JSON del historial de YouTube o un ZIP de Google Takeout",
+      dropTitle: "Suéltalo aquí",
+      idleTitle: "Carga tu historial de YouTube",
+      descriptionStart: "Arrastra el ZIP de Takeout o el JSON aquí, o",
+      chooseFile: "elige un archivo",
+      formats: "Takeout .zip o watch-history.json · JSON hasta 250 MB",
+      localNote: "Validación, extracción y análisis ocurren en esta pestaña",
+      mobileFileHint: "En el móvil, busca takeout-*.zip o watch-history.json en Archivos → Descargas.",
+      inAppBrowserTip: "¿Usas un navegador integrado? Si no se abre el selector de archivos, toca ⋯ y ábrelo en Chrome o Safari.",
+      noFilePrompt: "¿Aún no tienes el archivo?",
+      openTakeout: "Abrir Google Takeout",
+      seeExportSteps: "Guía paso a paso",
+      processedLocally: "procesado localmente",
+      removeFile: "Quitar archivo",
+      analyze: "Analizar mi historial",
+      progress: {
+        archive: "Comprobando el archivo ZIP localmente...",
+        json: "Leyendo el JSON localmente...",
+        summaries: "Generando tus estadísticas privadas...",
+        saving: "Guardando el panel en esta pestaña...",
+        opening: "Abriendo tu panel...",
+      },
+      errors: {
+        html_format: {
+          title: "Esta exportación está en formato HTML en lugar de JSON",
+          message: "Google Takeout genera por defecto watch-history.html, que no incluye marcas de tiempo JSON estructuradas.",
+          action: "En Google Takeout, abre «Varios formatos» en YouTube y YouTube Music, cambia el historial de HTML a JSON y vuelve a exportar.",
+        },
+        unsupported_format: {
+          title: "Este tipo de archivo no es compatible",
+          message: "Elige el JSON del historial de YouTube de Google Takeout o el archivo ZIP original.",
+          action: "Usa un archivo .json o .zip sin modificar.",
+        },
+        malformed_json: {
+          title: "El archivo JSON del historial está dañado",
+          message: "No se pudo decodificar el archivo como un JSON válido.",
+          action: "Vuelve a descargar la exportación de Takeout o selecciona el ZIP original.",
+        },
+        incorrect_takeout_path: {
+          title: "No se encontró el historial de YouTube",
+          message: "Parece un archivo de otra exportación o el ZIP no contiene un historial de YouTube reconocible.",
+          action: "Incluye el historial de YouTube y YouTube Music en formato JSON dentro de Takeout e importa el ZIP o el JSON.",
+        },
+        empty_history: {
+          title: "No se encontraron reproducciones",
+          message: "El historial seleccionado está vacío o no contiene eventos compatibles de YouTube.",
+          action: "Comprueba que el historial de reproducciones estaba activado y que incluye las fechas esperadas.",
+        },
+        memory_exhaustion: {
+          title: "Esta exportación supera el límite seguro de memoria",
+          message: "El archivo de historial excede el límite local o el navegador se quedó sin memoria.",
+          action: "Descomprime el ZIP y elige watch-history.json directamente, cierra otras pestañas o prueba en un navegador de escritorio.",
+        },
+        browser_failure: {
+          title: "El navegador no pudo leer esta exportación",
+          message: "Falló una operación local del navegador o del almacenamiento antes de abrir el panel.",
+          action: "Inténtalo de nuevo en un navegador actualizado. El archivo seleccionado no se subió a ningún servidor.",
+        },
+      },
+    },
+    dashboard: {
+      intlLocale: "es-ES",
+      preparingTitle: "Preparando tu archivo de reproducciones",
+      preparingSubtitle: "Cargando los datos locales de esta sesión",
+      emptyTitle: "Importa tu historial de YouTube para ver tu panel",
+      emptyDescription: "No hay ninguna sesión guardada en esta pestaña. Selecciona tu ZIP de Takeout o watch-history.json abajo para generar tu resumen privado aquí mismo.",
+      backToHome: "Volver al inicio",
+      snapshotTitle: "Mostrando el resumen guardado de esta sesión",
+      snapshotDescription: "El historial completo solo permanece en memoria y se limpia al recargar. Vuelve a elegir tu archivo para filtrar por año o excluir YouTube Music.",
+      chooseFileAgain: "Elegir archivo otra vez",
+      playStoryAllTime: "Ver Story Recap",
+      playStoryPeriod: "Ver Story {period}",
+      dnaShareCard: "Tarjeta ADN",
+      filteredLabel: "{count} filtrados",
+      noMatchTitle: "Ningún video coincide con los filtros activos",
+      noMatchDescription: "Todos los registros de este periodo quedaron excluidos por los filtros. Desactiva alguno o restablece los filtros para volver a ver tu historial.",
+      resetFilters: "Restablecer filtros",
     },
   },
   ja: {
@@ -792,8 +1055,10 @@ export const landingContent: Record<Locale, LandingContent> = {
       idleTitle: "YouTube 視聴履歴を読み込む",
       descriptionStart: "Takeout の ZIP または JSON をドロップ、または",
       chooseFile: "ファイルを選択",
-      formats: "Takeout .zip または watch-history.json · 最大 100 MB",
+      formats: "Takeout .zip または watch-history.json · JSON 最大 250 MB",
       localNote: "検証・解凍・分析まですべてこのタブ内で処理されます",
+      mobileFileHint: "スマホでは「ファイル → ダウンロード」内に takeout-*.zip や再生履歴.json が保存されます。",
+      inAppBrowserTip: "アプリ内ブラウザでファイルが開けない場合は、⋯ メニューから Chrome / Safari で開いてください。",
       noFilePrompt: "まだファイルをお持ちでないですか？",
       openTakeout: "Google Takeout を開く",
       seeExportSteps: "エクスポート手順",

@@ -75,7 +75,8 @@ test("Spotify weekday heatmap exposes exact values on hover and keyboard focus",
 
 test("Sitemap uses stable page-specific modification dates", () => {
   assert.doesNotMatch(sitemap, /new Date|currentDate/)
-  assert.equal((sitemap.match(/lastModified:/g) ?? []).length, 13)
+  assert.equal((sitemap.match(/lastModified:/g) ?? []).length, 14)
+  assert.match(sitemap, /lastModified: "2026-12-03"/)
   assert.match(sitemap, /lastModified: "2026-12-02"/)
   assert.match(sitemap, /lastModified: "2025-05-04"/)
   assert.match(sitemap, /guides\/youtube-recap-not-showing/)
@@ -92,6 +93,8 @@ test("Localized homepages provide distinct content and language targeting", () =
 
   assert.match(localizedContent, /YouTube-Wiedergabeverlauf analysieren/)
   assert.match(localizedContent, /Analyser l’historique YouTube/)
+  assert.match(localizedContent, /Analizar historial de YouTube/)
+  assert.match(localizedContent, /ogLocale: "es_ES"/)
   assert.match(localizedContent, /YouTube 視聴履歴を分析/)
   assert.match(localizedContent, /ogLocale: "ja_JP"/)
   assert.match(localizedPage, /generateStaticParams/)
@@ -102,6 +105,7 @@ test("Localized homepages provide distinct content and language targeting", () =
   assert.match(header, /hrefLang=\{candidate\}/)
   assert.match(sitemap, /url: `\$\{baseUrl\}\/de`/)
   assert.match(sitemap, /url: `\$\{baseUrl\}\/fr`/)
+  assert.match(sitemap, /url: `\$\{baseUrl\}\/es`/)
   assert.match(sitemap, /url: `\$\{baseUrl\}\/ja`/)
 })
 

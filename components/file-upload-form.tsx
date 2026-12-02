@@ -3,9 +3,9 @@
 import type React from "react"
 
 import Link from "next/link"
-import { useRef, useState } from "react"
+import { useRef, useState, useSyncExternalStore } from "react"
 import { useRouter } from "next/navigation"
-import { ArrowDown, ArrowUpRight, CheckCircle2, FileArchive, FileJson, Loader2, ShieldCheck, Upload, X } from "lucide-react"
+import { ArrowDown, ArrowUpRight, CheckCircle2, FileArchive, FileJson, Loader2, ShieldCheck, Smartphone, Upload, X } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -16,12 +16,6 @@ import {
   getSafeFileExt,
   trackEvent,
 } from "@/lib/analytics"
-import {
-  DEFAULT_YOUTUBE_FILTERS,
-  analyzeYoutubeDataset,
-  normalizeYoutubeHistory,
-  parseYoutubePeriodParam,
-} from "@/lib/youtube-analysis"
 import { saveYoutubeDashboard } from "@/lib/youtube-dashboard-storage"
 import { setYoutubeDatasetSession, type InMemoryYoutubeSession } from "@/lib/youtube-dataset-store"
 import {
@@ -29,16 +23,24 @@ import {
   YoutubeImportError,
   asYoutubeImportError,
   getYoutubeInputFormat,
-  readYoutubeHistoryFile,
   type ImportErrorGuidance,
   type YoutubeImportErrorCode,
+  type YoutubeImportErrorReason,
   type YoutubeInputFormat,
 } from "@/lib/youtube-import"
+import { processYoutubeFileLocally } from "@/lib/youtube-worker-client"
 import { getLandingContent, type Locale } from "@/lib/i18n"
 
 interface SelectedFile {
   file: File
   inputFormat: YoutubeInputFormat
+}
+
+const IN_APP_BROWSER_PATTERN = /GSA\/|FBAN|FBAV|Instagram|Line\/|MicroMessenger|TikTok/i
+
+function detectInAppBrowser(): boolean {
+  if (typeof navigator === "undefined") return false
+  return IN_APP_BROWSER_PATTERN.test(navigator.userAgent)
 }
 
 function nextFrame(): Promise<void> {
@@ -47,7 +49,7 @@ function nextFrame(): Promise<void> {
 
 interface FileUploadFormProps {
   locale?: Locale
-  surface?: "landing" | "dashboard_empty"
+  surface?: "landing" | "dashboard_empty" | "guide"
   exportGuideHref?: string
   onComplete?: (session: InMemoryYoutubeSession) => void
 }
@@ -67,10 +69,15 @@ export default function FileUploadForm({
   const [progress, setProgress] = useState(0)
   const [progressStage, setProgressStage] = useState("")
   const [error, setError] = useState<ImportErrorGuidance | null>(null)
+  const isInAppBrowser = useSyncExternalStore(
+    () => () => {},
+    detectInAppBrowser,
+    () => false,
+  )
 
   const reportFailure = (
     code: YoutubeImportErrorCode,
-    meta?: { file?: File; hasHtmlInZip?: boolean },
+    meta?: { file?: File; hasHtmlInZip?: boolean; reason?: YoutubeImportErrorReason },
   ) => {
     setError(content.errors[code])
     trackEvent("upload_error", {
@@ -78,6 +85,7 @@ export default function FileUploadForm({
       locale,
       surface,
       error_code: code,
+      error_reason: meta?.reason ?? "unknown",
       file_ext: meta?.file ? getSafeFileExt(meta.file.name) : "unknown",
       size_bucket: meta?.file ? bucketFileSize(meta.file.size) : "0",
       has_html_in_zip: Boolean(meta?.hasHtmlInZip),
@@ -98,7 +106,11 @@ export default function FileUploadForm({
       const importError = asYoutubeImportError(validationError)
       setSelection(null)
       if (fileInputRef.current) fileInputRef.current.value = ""
-      reportFailure(importError.code, { file, hasHtmlInZip: importError.hasHtmlInZip })
+      reportFailure(importError.code, {
+        file,
+        hasHtmlInZip: importError.hasHtmlInZip,
+        reason: importError.reason,
+      })
       return
     }
 
@@ -108,7 +120,10 @@ export default function FileUploadForm({
     if (file.size > limit) {
       setSelection(null)
       if (fileInputRef.current) fileInputRef.current.value = ""
-      reportFailure("memory_exhaustion", { file })
+      reportFailure("memory_exhaustion", {
+        file,
+        reason: inputFormat === "takeout_zip" ? "archive_too_large" : "json_too_large",
+      })
       return
     }
     setSelection({ file, inputFormat })
@@ -145,31 +160,14 @@ export default function FileUploadForm({
     setProgress(8)
     setProgressStage(inputFormat === "takeout_zip" ? content.progress.archive : content.progress.json)
     try {
-      await nextFrame()
-      const parsed = await readYoutubeHistoryFile(file)
-      setProgress(58)
-      setProgressStage(content.progress.summaries)
-      await nextFrame()
-
-      let dataset
-      try {
-        dataset = normalizeYoutubeHistory(parsed.records)
-      } catch (analysisError) {
-        if (analysisError instanceof Error && analysisError.message === "No valid dated YouTube viewing records were found.") {
-          throw new YoutubeImportError("empty_history", analysisError.message)
-        }
-        throw analysisError
-      }
-
       const requestedPeriod = new URLSearchParams(window.location.search).get("period")
-      const initialRange = parseYoutubePeriodParam(requestedPeriod, dataset.summary.availableYears)
-      const defaultSnapshot =
-        analyzeYoutubeDataset(dataset, { ...DEFAULT_YOUTUBE_FILTERS, range: initialRange }).data
-        ?? analyzeYoutubeDataset(dataset, { range: initialRange }).data
-        ?? analyzeYoutubeDataset(dataset).data
-      if (!defaultSnapshot) {
-        throw new YoutubeImportError("empty_history", "No valid dated YouTube viewing records were found.")
-      }
+      const { dataset, defaultSnapshot, initialRange } = await processYoutubeFileLocally(file, {
+        requestedPeriod,
+        onProgress: (nextProgress, stage) => {
+          setProgress(nextProgress)
+          if (stage === "summaries") setProgressStage(content.progress.summaries)
+        },
+      })
 
       const nextSession: InMemoryYoutubeSession = { dataset, inputFormat, locale }
       setYoutubeDatasetSession(nextSession)
@@ -181,9 +179,13 @@ export default function FileUploadForm({
         saveYoutubeDashboard(defaultSnapshot, { inputFormat, locale })
       } catch (storageError) {
         if (storageError instanceof DOMException && storageError.name === "QuotaExceededError") {
-          throw new YoutubeImportError("memory_exhaustion", "The browser could not store the compact dashboard.")
+          throw new YoutubeImportError("memory_exhaustion", "The browser could not store the compact dashboard.", {
+            reason: "storage_quota",
+          })
         }
-        throw new YoutubeImportError("browser_failure", "The browser could not store the compact dashboard.")
+        throw new YoutubeImportError("browser_failure", "The browser could not store the compact dashboard.", {
+          reason: "read_failed",
+        })
       }
 
       trackEvent("upload_analysis_complete", {
@@ -213,7 +215,11 @@ export default function FileUploadForm({
       router.push(query ? `/dashboard?${query}` : "/dashboard")
     } catch (processingError) {
       const importError = asYoutubeImportError(processingError)
-      reportFailure(importError.code, { file, hasHtmlInZip: importError.hasHtmlInZip })
+      reportFailure(importError.code, {
+        file,
+        hasHtmlInZip: importError.hasHtmlInZip,
+        reason: importError.reason,
+      })
       setIsProcessing(false)
       setProgress(0)
       setProgressStage("")
@@ -287,18 +293,31 @@ export default function FileUploadForm({
                 {content.localNote}
               </div>
             </div>
-            <input
-              ref={fileInputRef}
-              id="file-upload"
-              type="file"
-              accept=".json,.zip,.html,.htm,application/json,application/zip,application/x-zip-compressed,text/html"
-              className="hidden"
-              onChange={(event) => {
-                const selectedFile = event.target.files?.[0]
-                if (selectedFile) validateAndSetFile(selectedFile)
-              }}
-            />
           </div>
+
+          {/* Keep the file input outside the clickable dropzone so synthetic click() never bubbles back. */}
+          <input
+            ref={fileInputRef}
+            id={`file-upload-${surface}`}
+            type="file"
+            accept=".json,.zip,.html,.htm,application/json,application/zip,application/x-zip-compressed,text/html"
+            className="hidden"
+            onChange={(event) => {
+              const selectedFile = event.target.files?.[0]
+              if (selectedFile) validateAndSetFile(selectedFile)
+            }}
+          />
+
+          <p className="mt-2.5 flex items-center justify-center gap-1.5 px-2 text-center text-[11px] leading-4 text-zinc-500 sm:hidden">
+            <Smartphone className="h-3.5 w-3.5 shrink-0 text-zinc-400" aria-hidden="true" />
+            <span>{content.mobileFileHint}</span>
+          </p>
+
+          {isInAppBrowser && (
+            <p className="mt-2 rounded-xl border border-amber-400/20 bg-amber-400/[0.08] px-3 py-2 text-center text-xs leading-5 text-amber-100">
+              {content.inAppBrowserTip}
+            </p>
+          )}
 
           <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 px-2 text-xs text-zinc-400">
             <span className="text-zinc-500">{content.noFilePrompt}</span>
