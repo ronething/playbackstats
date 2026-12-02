@@ -8,6 +8,11 @@ import {
   parseYoutubePeriodParam,
 } from "../lib/youtube-analysis.ts"
 import { buildYoutubeShareCardData } from "../lib/youtube-share-card.ts"
+import {
+  extractYoutubeVideoId,
+  getSafeYoutubeExternalUrl,
+  getYoutubeThumbnailUrl,
+} from "../lib/youtube-thumbnails.ts"
 
 const sampleRecords = [
   {
@@ -197,4 +202,50 @@ test("share card caption adapts to selected period label", () => {
     channelCounts: analysis.data.channelCounts,
   })
   assert.equal(allTimeCard.viewsCaption, "watch events in my history")
+})
+
+test("analyzeYoutubeDataset computes monthly chapters, 7x24 weekdayHours, bookends, and year-over-year comparison", () => {
+  const dataset = normalizeYoutubeHistory(sampleRecords)
+  const analysis = analyzeYoutubeDataset(dataset, {
+    range: "year:2026",
+    excludeAdsAndNonVideo: true,
+  })
+  assert.ok(analysis.data)
+
+  assert.equal(analysis.data.monthlyChapters?.length, 1)
+  assert.equal(analysis.data.monthlyChapters?.[0].month, "2026-06")
+  assert.equal(analysis.data.monthlyChapters?.[0].count, 4)
+  assert.equal(analysis.data.weekdayHours?.length, 168)
+  assert.equal(analysis.data.advancedStats.activeDays, 4)
+  assert.equal(analysis.data.advancedStats.firstVideo.title, "Systems Design Deep Dive")
+  assert.equal(analysis.data.advancedStats.latestVideo?.title, "Watched a video that has been removed")
+  assert.equal(analysis.data.comparison?.label, "2025")
+  assert.equal(analysis.data.comparison?.totalVideosChange, 100)
+})
+
+test("youtube thumbnail helper extracts valid 11-character video IDs and rejects placeholders", () => {
+  assert.equal(
+    extractYoutubeVideoId("https://www.youtube.com/watch?v=dQw4w9WgXcQ"),
+    "dQw4w9WgXcQ",
+  )
+  assert.equal(
+    extractYoutubeVideoId("https://music.youtube.com/watch?v=abcDEF123_-&list=RD1"),
+    "abcDEF123_-",
+  )
+  assert.equal(
+    extractYoutubeVideoId("https://www.youtube.com/shorts/9bZkp7q19f0?feature=share"),
+    "9bZkp7q19f0",
+  )
+  assert.equal(extractYoutubeVideoId("https://youtu.be/jNQXAC9IVRw"), "jNQXAC9IVRw")
+  assert.equal(extractYoutubeVideoId("missing-url:test::channel"), null)
+  assert.equal(extractYoutubeVideoId("https://example.com/watch?v=dQw4w9WgXcQ"), null)
+  assert.equal(
+    getYoutubeThumbnailUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ"),
+    "https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg",
+  )
+  assert.equal(getSafeYoutubeExternalUrl("missing-url:foo"), null)
+  assert.equal(
+    getSafeYoutubeExternalUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ"),
+    "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+  )
 })

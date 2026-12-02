@@ -2,30 +2,29 @@
 
 import { useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
-import { ArrowLeft, Calendar, Clock, Film, Filter, Info, RotateCcw, Users } from "lucide-react"
+import { ArrowLeft, Film, Filter, Image as ImageIcon, Info, Play, RotateCcw } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import DailyViewsChart from "@/components/dashboard/daily-views-chart"
-import TopVideosChart from "@/components/dashboard/top-videos-chart"
-import ViewingTimeChart from "@/components/dashboard/viewing-time-chart"
-import ChannelDistributionChart from "@/components/dashboard/channel-distribution-chart"
-import StatsOverview from "@/components/dashboard/stats-overview"
+import CreatorsAndReplays from "@/components/dashboard/creators-and-replays"
+import MonthlyChronicle from "@/components/dashboard/monthly-chronicle"
+import SignatureMoments from "@/components/dashboard/signature-moments"
 import SocialShare from "@/components/dashboard/social-share"
-import PersonalityInsights from "@/components/dashboard/personality-insights"
-import FunFacts from "@/components/dashboard/fun-facts"
-import Achievements from "@/components/dashboard/achievements"
+import StatsOverview from "@/components/dashboard/stats-overview"
+import StoryRecapDialog from "@/components/dashboard/story-recap-dialog"
+import ViewingClock from "@/components/dashboard/viewing-clock"
 import YoutubeFilterBar from "@/components/dashboard/youtube-filter-bar"
 import PlaybackFooter from "@/components/playback-footer"
 import PlaybackHeader from "@/components/playback-header"
+import { Button } from "@/components/ui/button"
 import {
   DEFAULT_YOUTUBE_FILTERS,
   analyzeYoutubeDataset,
   formatYoutubeRangeLabel,
   parseYoutubePeriodParam,
+  type YoutubeAdvancedStats,
+  type YoutubeChannelCount,
   type YoutubeDashboardData,
   type YoutubeFilterOptions,
+  type YoutubeStats,
 } from "@/lib/youtube-analysis"
 import { loadYoutubeDashboard, saveYoutubeDashboard } from "@/lib/youtube-dashboard-storage"
 import { getYoutubeDatasetSession, type InMemoryYoutubeSession } from "@/lib/youtube-dataset-store"
@@ -37,6 +36,37 @@ function formatMonthYearRange(oldestDate: string, newestDate: string): string {
   return start === end ? start : `${start} – ${end}`
 }
 
+function buildEditorialHeadline(
+  stats: YoutubeStats,
+  advancedStats: YoutubeAdvancedStats | null,
+): string {
+  const total = stats.totalVideos.toLocaleString("en-US")
+  if (!advancedStats) return `${total} videos in your local archive.`
+  if (advancedStats.nightOwlScore >= 38) return `${total} videos, mostly late at night.`
+  if (advancedStats.earlyBirdScore >= 28) return `${total} videos, starting with the sunrise.`
+  if (advancedStats.weekendRatio >= 1.35) return `${total} videos, saved for the weekend.`
+  if (advancedStats.topChannelPercentage >= 28) return `${total} videos, built around one favorite.`
+  return `${total} videos across ${stats.uniqueChannels.toLocaleString("en-US")} channels.`
+}
+
+function buildEditorialSubline(
+  stats: YoutubeStats,
+  advancedStats: YoutubeAdvancedStats | null,
+  channelCounts: YoutubeChannelCount[],
+): string {
+  const activeDays = advancedStats?.activeDays ?? stats.daysDifference
+  const topCreator = channelCounts[0]?.name
+  const peakHour = advancedStats ? `${String(advancedStats.peakHour).padStart(2, "0")}:00` : null
+
+  if (topCreator && peakHour) {
+    return `Across ${stats.uniqueChannels.toLocaleString("en-US")} channels and ${activeDays.toLocaleString("en-US")} active days, you kept returning to ${topCreator} — peaking around ${peakHour}.`
+  }
+  if (topCreator) {
+    return `Across ${stats.uniqueChannels.toLocaleString("en-US")} channels and ${activeDays.toLocaleString("en-US")} active days, ${topCreator} led your watch history.`
+  }
+  return `Calculated locally from ${stats.totalVideos.toLocaleString("en-US")} watch events across ${activeDays.toLocaleString("en-US")} active days.`
+}
+
 export default function DashboardPage() {
   const router = useRouter()
   const [session, setSession] = useState<InMemoryYoutubeSession | null>(null)
@@ -45,6 +75,7 @@ export default function DashboardPage() {
   const [filters, setFilters] = useState<Required<YoutubeFilterOptions>>(DEFAULT_YOUTUBE_FILTERS)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [storyOpen, setStoryOpen] = useState(false)
 
   useEffect(() => {
     const frameId = window.requestAnimationFrame(() => {
@@ -95,7 +126,7 @@ export default function DashboardPage() {
 
   const activeData = session ? filteredAnalysis?.data ?? null : snapshotData
   const excludedCount = session ? filteredAnalysis?.excludedCount ?? 0 : 0
-  const periodLabel = session ? formatYoutubeRangeLabel(filters.range) : undefined
+  const periodLabel = session ? formatYoutubeRangeLabel(filters.range) : "All time"
 
   // Keep the compact sessionStorage snapshot synced with the active view so F5 reload preserves it.
   useEffect(() => {
@@ -107,6 +138,24 @@ export default function DashboardPage() {
     }
   }, [session, filteredAnalysis])
 
+  // Keyboard shortcut: press R to launch Story Recap when stats are present
+  useEffect(() => {
+    if (!activeData?.stats) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (storyOpen) return
+      const target = event.target as HTMLElement | null
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) {
+        return
+      }
+      if (!event.metaKey && !event.ctrlKey && !event.altKey && (event.key === "r" || event.key === "R")) {
+        event.preventDefault()
+        setStoryOpen(true)
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [activeData?.stats, storyOpen])
+
   const handleBackToHome = () => {
     router.push("/#upload")
   }
@@ -116,6 +165,10 @@ export default function DashboardPage() {
       ...DEFAULT_YOUTUBE_FILTERS,
       excludeAdsAndNonVideo: defaultExcludeAds,
     })
+  }
+
+  const handleJumpToDnaCard = () => {
+    document.getElementById("dna-studio")?.scrollIntoView({ behavior: "smooth" })
   }
 
   if (isLoading) {
@@ -132,13 +185,13 @@ export default function DashboardPage() {
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <div className="h-28 animate-pulse rounded-2xl bg-white/[0.05]" />
-              <div className="h-28 animate-pulse rounded-2xl bg-white/[0.05]" />
+              <div className="h-24 animate-pulse rounded-2xl bg-white/[0.04]" />
+              <div className="h-24 animate-pulse rounded-2xl bg-white/[0.04]" />
             </div>
-            <div className="h-48 animate-pulse rounded-3xl bg-white/[0.04]" />
+            <div className="h-44 animate-pulse rounded-2xl bg-white/[0.03]" />
             <div className="text-center">
-              <p className="text-sm font-medium text-white">Preparing your viewing insights</p>
-              <p className="mt-1 text-xs text-zinc-500">Loading the compact dashboard data from this session</p>
+              <p className="text-sm font-medium text-white">Preparing your viewing archive</p>
+              <p className="mt-1 text-xs text-zinc-500">Loading your local session data</p>
             </div>
           </div>
         </main>
@@ -152,16 +205,13 @@ export default function DashboardPage() {
       <div className="dark flex min-h-screen flex-col bg-zinc-950 text-white">
         <PlaybackHeader activePlatform="youtube" />
         <main id="main-content" className="flex flex-1 items-center justify-center px-4 py-16">
-          <div className="mx-auto max-w-md rounded-3xl border border-white/10 bg-white/[0.035] p-8 text-center animate-scale-in">
-            <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-red-500/10 text-red-300">
-              <Film className="h-7 w-7" aria-hidden="true" />
+          <div className="mx-auto max-w-md rounded-3xl border border-white/10 bg-[#111114] p-8 text-center animate-scale-in">
+            <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-2xl border border-red-500/20 bg-red-500/10 text-red-300">
+              <Film className="h-6 w-6" aria-hidden="true" />
             </div>
-            <h1 className="mb-3 text-2xl font-bold">No dashboard data found</h1>
+            <h1 className="mb-3 text-2xl font-semibold tracking-tight">No dashboard data found</h1>
             <p className="mb-6 text-sm leading-6 text-zinc-400">{error}</p>
-            <Button
-              onClick={handleBackToHome}
-              className="bg-red-500 text-white hover:bg-red-400"
-            >
+            <Button onClick={handleBackToHome} className="bg-red-500 text-white hover:bg-red-400">
               <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" /> Choose a history file
             </Button>
           </div>
@@ -177,75 +227,136 @@ export default function DashboardPage() {
   const topVideos = activeData?.topVideos ?? []
   const channelCounts = activeData?.channelCounts ?? []
   const advancedStats = activeData?.advancedStats ?? null
+  const monthlyChapters = activeData?.monthlyChapters
+  const weekdayHours = activeData?.weekdayHours
+  const comparison = activeData?.comparison
   const dateRangeLabel = stats ? formatMonthYearRange(stats.oldestDate, stats.newestDate) : undefined
+
+  const issueLabel =
+    periodLabel === "All time"
+      ? "COMPLETE ARCHIVE · YOUTUBE"
+      : periodLabel === "Latest 12 months"
+        ? "LATEST 12 MONTHS · YOUTUBE"
+        : `ISSUE ${periodLabel} · YOUTUBE RECAP`
+
+  const playButtonLabel =
+    periodLabel === "All time" ? "Play Story Recap" : `Play ${periodLabel} Story`
 
   return (
     <div className="dark flex min-h-screen flex-col bg-zinc-950 text-white">
       <PlaybackHeader activePlatform="youtube" />
 
-      <main id="main-content" className="relative flex-1 overflow-hidden px-4 py-10 sm:px-6 lg:px-8">
-        <div className="pointer-events-none absolute left-1/2 top-[-20rem] h-[40rem] w-[60rem] -translate-x-1/2 rounded-full bg-red-500/[0.07] blur-[140px]" />
-        <div className="relative mx-auto max-w-7xl space-y-8">
-          <section className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-red-300">YouTube history</p>
-              <h1 className="mt-3 text-3xl font-bold tracking-[-0.03em] text-white sm:text-4xl">Your viewing dashboard</h1>
-              <p className="mt-3 max-w-xl text-sm leading-6 text-zinc-400">Patterns, favorites, and viewing rhythms built from your local export.</p>
+      <main id="main-content" className="relative flex-1 overflow-x-clip px-4 pb-20 pt-10 sm:px-6 sm:pt-12 lg:px-8">
+        {/* Restrained ambient cinema light + film grain */}
+        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+          <div className="absolute left-1/2 top-[-22rem] h-[40rem] w-[62rem] -translate-x-1/2 rounded-full bg-red-600/[0.06] blur-[150px]" />
+          <div className="ps-grain absolute inset-0" />
+        </div>
+
+        <div className="relative mx-auto max-w-6xl">
+          {/* Editorial Cover Hero */}
+          <section className="pb-8">
+            <div className="flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between">
+              <div className="max-w-2xl">
+                <div className="flex flex-wrap items-center gap-2.5 text-xs">
+                  <span className="font-mono font-semibold uppercase tracking-[0.2em] text-red-400">
+                    {issueLabel}
+                  </span>
+                  {dateRangeLabel && (
+                    <>
+                      <span className="text-zinc-700">/</span>
+                      <span className="font-mono tabular-nums text-zinc-400">{dateRangeLabel}</span>
+                    </>
+                  )}
+                  {excludedCount > 0 && (
+                    <>
+                      <span className="text-zinc-700">/</span>
+                      <span className="font-mono tabular-nums text-zinc-500">
+                        {excludedCount.toLocaleString("en-US")} filtered
+                      </span>
+                    </>
+                  )}
+                </div>
+
+                <h1 className="mt-4 text-balance text-3xl font-semibold leading-[1.08] tracking-[-0.04em] text-white sm:text-5xl">
+                  {stats ? buildEditorialHeadline(stats, advancedStats) : "Your YouTube archive"}
+                </h1>
+
+                <p className="mt-4 max-w-xl text-sm leading-7 text-zinc-400 sm:text-base">
+                  {stats
+                    ? buildEditorialSubline(stats, advancedStats, channelCounts)
+                    : "Adjust your active filters to explore your local watch history."}
+                </p>
+              </div>
+
+              {stats && (
+                <div className="flex flex-wrap items-center gap-3 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setStoryOpen(true)}
+                    className="inline-flex h-11 items-center gap-2.5 rounded-xl bg-red-500 px-5 text-sm font-semibold text-white transition-all hover:bg-red-400 active:scale-[0.98]"
+                  >
+                    <Play className="h-4 w-4 fill-current" aria-hidden="true" />
+                    <span>{playButtonLabel}</span>
+                    <kbd className="hidden rounded border border-white/25 bg-black/20 px-1.5 py-0.5 font-mono text-[11px] font-medium text-white/90 sm:inline">
+                      R
+                    </kbd>
+                  </button>
+
+                  <a
+                    href="#dna-studio"
+                    className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-4 text-sm font-medium text-zinc-100 transition-all hover:border-white/25 hover:bg-white/[0.08] active:scale-[0.98]"
+                  >
+                    <ImageIcon className="h-4 w-4 text-zinc-300" aria-hidden="true" />
+                    <span>DNA Share Card</span>
+                  </a>
+                </div>
+              )}
             </div>
-            <div className="flex flex-wrap items-center gap-2 self-start rounded-xl border border-white/[0.08] bg-white/[0.04] px-4 py-2.5 text-sm sm:self-auto">
-              <Film className="h-4 w-4 text-red-300" aria-hidden="true" />
-              <span className="font-mono font-medium tabular-nums text-white">
-                {(stats?.totalVideos ?? 0).toLocaleString()}
-              </span>
-              <span className="text-zinc-500">videos analyzed</span>
-              {excludedCount > 0 && (
-                <span className="rounded-full bg-amber-400/15 px-2 py-0.5 font-mono text-xs tabular-nums text-amber-200">
-                  {excludedCount.toLocaleString()} excluded
-                </span>
+
+            {/* Interactive Filter Bar (in-memory session) OR Snapshot Reload Notice */}
+            <div className="mt-8">
+              {session && filteredAnalysis ? (
+                <YoutubeFilterBar
+                  summary={session.dataset.summary}
+                  filters={filters}
+                  counts={filteredAnalysis.counts}
+                  dateRangeLabel={dateRangeLabel}
+                  defaultExcludeAds={defaultExcludeAds}
+                  onChange={setFilters}
+                  onReset={handleResetFilters}
+                />
+              ) : (
+                <section
+                  aria-label="Session snapshot notice"
+                  className="flex flex-col gap-3 rounded-2xl border border-amber-300/20 bg-amber-300/[0.06] p-4 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="flex items-start gap-3">
+                    <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-200" aria-hidden="true" />
+                    <div>
+                      <p className="text-sm font-medium text-amber-100">Showing your saved session summary</p>
+                      <p className="mt-0.5 text-xs leading-5 text-zinc-400">
+                        Your full watch history stays in browser memory only and clears on page reload. Select your file
+                        again to filter by year or exclude YouTube Music.
+                      </p>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    onClick={handleBackToHome}
+                    className="shrink-0 bg-red-500 text-white hover:bg-red-400"
+                  >
+                    <RotateCcw className="mr-2 h-4 w-4" aria-hidden="true" />
+                    Choose file again
+                  </Button>
+                </section>
               )}
             </div>
           </section>
 
-          {/* Interactive Filter Bar (in-memory session) OR Snapshot Reload Notice */}
-          {session && filteredAnalysis ? (
-            <YoutubeFilterBar
-              summary={session.dataset.summary}
-              filters={filters}
-              counts={filteredAnalysis.counts}
-              dateRangeLabel={dateRangeLabel}
-              defaultExcludeAds={defaultExcludeAds}
-              onChange={setFilters}
-              onReset={handleResetFilters}
-            />
-          ) : (
-            <section
-              aria-label="Session snapshot notice"
-              className="flex flex-col gap-3 rounded-2xl border border-amber-300/20 bg-amber-300/[0.07] p-4 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div className="flex items-start gap-3">
-                <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-200" aria-hidden="true" />
-                <div>
-                  <p className="text-sm font-medium text-amber-100">Showing your saved session summary</p>
-                  <p className="mt-0.5 text-xs leading-5 text-zinc-400">
-                    Your full watch history stays in browser memory only and clears on page reload. Select your file
-                    again to filter by year or exclude YouTube Music.
-                  </p>
-                </div>
-              </div>
-              <Button
-                type="button"
-                onClick={handleBackToHome}
-                className="shrink-0 bg-red-500 text-white hover:bg-red-400"
-              >
-                <RotateCcw className="mr-2 h-4 w-4" aria-hidden="true" />
-                Choose file again
-              </Button>
-            </section>
-          )}
-
           {!stats ? (
-            <section className="rounded-3xl border border-white/10 bg-white/[0.035] p-10 text-center">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-red-500/15 text-red-300">
+            <section className="rounded-3xl border border-white/10 bg-[#111114] p-10 text-center">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-red-500/20 bg-red-500/10 text-red-300">
                 <Filter className="h-6 w-6" aria-hidden="true" />
               </div>
               <h2 className="mt-5 text-xl font-semibold text-white">No videos match the current filters</h2>
@@ -263,179 +374,68 @@ export default function DashboardPage() {
               </Button>
             </section>
           ) : (
-            <>
-              {/* Stats Overview */}
-              <section className="animate-fade-in stagger-1">
-                <StatsOverview stats={stats} />
-              </section>
+            <div>
+              {/* Chapter 00: Architectural Hairline Metrics Strip */}
+              <StatsOverview
+                stats={stats}
+                activeDays={advancedStats?.activeDays}
+                comparison={comparison}
+              />
 
-              {/* Charts — Channels prioritized first */}
-              <section className="animate-fade-in stagger-2">
-                <Tabs defaultValue="channels" className="space-y-6">
-                  <TabsList className="grid h-auto w-full grid-cols-4 rounded-xl border border-white/[0.06] bg-white/[0.04] p-1">
-                    <TabsTrigger
-                      value="channels"
-                      className="flex items-center gap-2 rounded-lg py-3 transition-all data-[state=active]:bg-white/[0.08] data-[state=active]:text-white"
-                    >
-                      <Users className="h-4 w-4" aria-hidden="true" />
-                      <span className="hidden sm:inline">Top Channels</span>
-                      <span className="sm:hidden">Channels</span>
-                    </TabsTrigger>
-                    <TabsTrigger
-                      value="top-videos"
-                      className="flex items-center gap-2 rounded-lg py-3 transition-all data-[state=active]:bg-white/[0.08] data-[state=active]:text-white"
-                    >
-                      <Film className="h-4 w-4" aria-hidden="true" />
-                      <span className="hidden sm:inline">Top Videos</span>
-                      <span className="sm:hidden">Videos</span>
-                    </TabsTrigger>
-                    <TabsTrigger
-                      value="daily-views"
-                      className="flex items-center gap-2 rounded-lg py-3 transition-all data-[state=active]:bg-white/[0.08] data-[state=active]:text-white"
-                    >
-                      <Calendar className="h-4 w-4" aria-hidden="true" />
-                      <span className="hidden sm:inline">Daily Views</span>
-                      <span className="sm:hidden">Daily</span>
-                    </TabsTrigger>
-                    <TabsTrigger
-                      value="viewing-time"
-                      className="flex items-center gap-2 rounded-lg py-3 transition-all data-[state=active]:bg-white/[0.08] data-[state=active]:text-white"
-                    >
-                      <Clock className="h-4 w-4" aria-hidden="true" />
-                      <span className="hidden sm:inline">Viewing Time</span>
-                      <span className="sm:hidden">Time</span>
-                    </TabsTrigger>
-                  </TabsList>
+              {/* Chapter 01: Creators Spotlight + On-Repeat Video Stub & Thumbnail Ledger */}
+              <CreatorsAndReplays
+                channelCounts={channelCounts}
+                topVideos={topVideos}
+                totalVideos={stats.totalVideos}
+              />
 
-                  <TabsContent value="channels" className="mt-6 animate-fade-in">
-                    <Card className="border-white/[0.08] bg-white/[0.035] shadow-2xl shadow-black/20 backdrop-blur">
-                      <CardHeader className="pb-2">
-                        <div className="flex items-start justify-between">
-                          <div>
-                            <CardTitle className="flex items-center gap-2 text-xl">
-                              <span className="h-6 w-1.5 rounded-full bg-red-400" />
-                              Top Channels &amp; Distribution
-                            </CardTitle>
-                            <CardDescription className="mt-1">
-                              The creators that appear most frequently in your watch history
-                            </CardDescription>
-                          </div>
-                        </div>
-                      </CardHeader>
-                      <CardContent className="pt-4">
-                        <ChannelDistributionChart channelCounts={channelCounts} />
-                      </CardContent>
-                    </Card>
-                  </TabsContent>
+              {/* Chapter 02: Interactive Monthly Chronicle + 52-Week Activity Heatmap */}
+              <MonthlyChronicle
+                dailyViews={dailyViews}
+                monthlyChapters={monthlyChapters}
+              />
 
-                  <TabsContent value="top-videos" className="mt-6 animate-fade-in">
-                    <Card className="border-white/[0.08] bg-white/[0.035] shadow-2xl shadow-black/20 backdrop-blur">
-                      <CardHeader className="pb-2">
-                        <div className="flex items-start justify-between">
-                          <div>
-                            <CardTitle className="flex items-center gap-2 text-xl">
-                              <span className="h-6 w-1.5 rounded-full bg-red-400" />
-                              Most Watched Videos
-                            </CardTitle>
-                            <CardDescription className="mt-1">
-                              Your top 10 most frequently watched videos
-                            </CardDescription>
-                          </div>
-                        </div>
-                      </CardHeader>
-                      <CardContent className="pt-4">
-                        <TopVideosChart topVideos={topVideos} />
-                      </CardContent>
-                    </Card>
-                  </TabsContent>
+              {/* Chapter 03: 7x24 Viewing Clock + Daypart Breakdown */}
+              <ViewingClock
+                hourlyViews={hourlyViews}
+                weekdayHours={weekdayHours}
+                advancedStats={advancedStats}
+              />
 
-                  <TabsContent value="daily-views" className="mt-6 animate-fade-in">
-                    <Card className="border-white/[0.08] bg-white/[0.035] shadow-2xl shadow-black/20 backdrop-blur">
-                      <CardHeader className="pb-2">
-                        <div className="flex items-start justify-between">
-                          <div>
-                            <CardTitle className="flex items-center gap-2 text-xl">
-                              <span className="h-6 w-1.5 rounded-full bg-red-400" />
-                              Daily Viewing Activity
-                            </CardTitle>
-                            <CardDescription className="mt-1">
-                              Track how your viewing habits change over time
-                            </CardDescription>
-                          </div>
-                        </div>
-                      </CardHeader>
-                      <CardContent className="pt-4">
-                        <DailyViewsChart dailyViews={dailyViews} />
-                      </CardContent>
-                    </Card>
-                  </TabsContent>
-
-                  <TabsContent value="viewing-time" className="mt-6 animate-fade-in">
-                    <Card className="border-white/[0.08] bg-white/[0.035] shadow-2xl shadow-black/20 backdrop-blur">
-                      <CardHeader className="pb-2">
-                        <div className="flex items-start justify-between">
-                          <div>
-                            <CardTitle className="flex items-center gap-2 text-xl">
-                              <span className="h-6 w-1.5 rounded-full bg-red-400" />
-                              Viewing Time Distribution
-                            </CardTitle>
-                            <CardDescription className="mt-1">
-                              Discover when you watch YouTube throughout the day
-                            </CardDescription>
-                          </div>
-                        </div>
-                      </CardHeader>
-                      <CardContent className="pt-4">
-                        <ViewingTimeChart hourlyViews={hourlyViews} />
-                      </CardContent>
-                    </Card>
-                  </TabsContent>
-                </Tabs>
-              </section>
-
-              {/* Personality Insights */}
+              {/* Chapter 04: Signature Moments Bento (Bookends with Thumbnails, Streak, Busiest Day, Habits) */}
               {advancedStats && (
-                <section className="animate-fade-in stagger-3">
-                  <PersonalityInsights advancedStats={advancedStats} />
-                </section>
+                <SignatureMoments
+                  stats={stats}
+                  advancedStats={advancedStats}
+                  channelCounts={channelCounts}
+                />
               )}
 
-              {/* Fun Facts */}
-              {advancedStats && (
-                <section className="animate-fade-in stagger-4">
-                  <FunFacts
-                    advancedStats={advancedStats}
-                    topChannelName={channelCounts[0]?.name}
-                  />
-                </section>
-              )}
+              {/* Chapter 05: Flush DNA Share Card Studio + New Year 2027 Promo Card + Share & Ko-fi */}
+              <SocialShare
+                stats={stats}
+                advancedStats={advancedStats}
+                channelCounts={channelCounts}
+                hourlyViews={hourlyViews}
+                topVideos={topVideos}
+                periodLabel={session ? formatYoutubeRangeLabel(filters.range) : undefined}
+              />
 
-              {/* Achievements */}
-              {advancedStats && (
-                <section className="animate-fade-in stagger-5">
-                  <Achievements
-                    stats={stats}
-                    advancedStats={advancedStats}
-                  />
-                </section>
-              )}
-
-              {/* Social Share */}
-              <section className="animate-fade-in stagger-6">
-                <Card className="border-white/[0.08] bg-white/[0.035] shadow-2xl shadow-black/20 backdrop-blur">
-                  <CardContent className="pt-6">
-                    <SocialShare
-                      stats={stats}
-                      advancedStats={advancedStats}
-                      channelCounts={channelCounts}
-                      hourlyViews={hourlyViews}
-                      topVideos={topVideos}
-                      periodLabel={periodLabel}
-                    />
-                  </CardContent>
-                </Card>
-              </section>
-            </>
+              {/* Interactive 6-Slide Story Recap Modal */}
+              <StoryRecapDialog
+                open={storyOpen}
+                onClose={() => setStoryOpen(false)}
+                onJumpToDnaCard={handleJumpToDnaCard}
+                periodLabel={periodLabel}
+                dateRangeLabel={dateRangeLabel}
+                stats={stats}
+                advancedStats={advancedStats}
+                channelCounts={channelCounts}
+                topVideos={topVideos}
+                hourlyViews={hourlyViews}
+                monthlyChapters={monthlyChapters}
+              />
+            </div>
           )}
         </div>
       </main>

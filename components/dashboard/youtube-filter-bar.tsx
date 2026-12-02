@@ -42,19 +42,21 @@ export default function YoutubeFilterBar({
 
   const pillClass = (active: boolean) =>
     active
-      ? "inline-flex items-center gap-1.5 rounded-lg border border-red-400/35 bg-red-500/15 px-3 py-1.5 text-xs font-semibold text-red-200 transition-colors"
-      : "inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-zinc-400 transition-colors hover:border-white/20 hover:text-white"
+      ? "inline-flex items-center gap-1.5 rounded-lg border border-red-400/40 bg-red-500/15 px-3 py-1.5 text-xs font-semibold text-red-100 transition-colors"
+      : "inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.025] px-3 py-1.5 text-xs font-medium text-zinc-400 transition-colors hover:border-white/20 hover:text-white"
 
   return (
     <search
       aria-label="Dashboard filters"
-      className="block rounded-2xl border border-white/[0.08] bg-white/[0.035] p-4 shadow-xl shadow-black/20 backdrop-blur sm:p-5"
+      className="block border-y border-white/[0.08] py-4"
     >
-      <div className="space-y-4">
+      <div className="space-y-3.5">
         {/* Row 1: Period quick pills & year selector */}
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="mr-1 text-xs font-semibold uppercase tracking-[0.14em] text-zinc-500">Period</span>
+            <span className="mr-1 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-zinc-500">
+              Edition
+            </span>
             <button
               type="button"
               aria-pressed={filters.range === "all"}

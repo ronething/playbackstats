@@ -1,0 +1,579 @@
+"use client"
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { Pause, Play, X } from "lucide-react"
+
+import YoutubeThumbnail from "@/components/dashboard/youtube-thumbnail"
+import { trackEvent } from "@/lib/analytics"
+import type {
+  YoutubeAdvancedStats,
+  YoutubeChannelCount,
+  YoutubeHourlyView,
+  YoutubeMonthlyChapter,
+  YoutubeStats,
+  YoutubeTopVideo,
+} from "@/lib/youtube-analysis"
+
+interface StoryRecapDialogProps {
+  open: boolean
+  onClose: () => void
+  onJumpToDnaCard: () => void
+  periodLabel: string
+  dateRangeLabel?: string
+  stats: YoutubeStats
+  advancedStats: YoutubeAdvancedStats | null
+  channelCounts: YoutubeChannelCount[]
+  topVideos: YoutubeTopVideo[]
+  hourlyViews: YoutubeHourlyView[]
+  monthlyChapters?: YoutubeMonthlyChapter[]
+}
+
+const MONTH_SHORT_FMT = new Intl.DateTimeFormat("en-US", { month: "short", year: "2-digit", timeZone: "UTC" })
+
+function formatChapterMonth(monthKey: string): string {
+  const [year, month] = monthKey.split("-").map(Number)
+  return MONTH_SHORT_FMT.format(new Date(Date.UTC(year, month - 1, 1)))
+}
+
+let cachedSupportsDisplayTransition: boolean | undefined
+
+function canTransitionDisplay(): boolean {
+  if (cachedSupportsDisplayTransition !== undefined) return cachedSupportsDisplayTransition
+  if (typeof window === "undefined" || !window.CSS?.supports?.("transition-behavior", "allow-discrete") || !document.body) {
+    return false
+  }
+  const probe = document.createElement("div")
+  probe.style.cssText = "transition: display 1s allow-discrete !important; display: block;"
+  document.body.appendChild(probe)
+  void window.getComputedStyle(probe).display
+  probe.style.display = "none"
+  cachedSupportsDisplayTransition = window.getComputedStyle(probe).display === "block"
+  probe.remove()
+  return cachedSupportsDisplayTransition
+}
+
+const TOTAL_SLIDES = 6
+
+export default function StoryRecapDialog({
+  open,
+  onClose,
+  onJumpToDnaCard,
+  periodLabel,
+  dateRangeLabel,
+  stats,
+  advancedStats,
+  channelCounts,
+  topVideos,
+  hourlyViews,
+  monthlyChapters,
+}: StoryRecapDialogProps) {
+  const dialogRef = useRef<HTMLDialogElement | null>(null)
+  const [slideIndex, setSlideIndex] = useState(0)
+  const [paused, setPaused] = useState(false)
+
+  const closeAnimated = useCallback(async () => {
+    const dialog = dialogRef.current
+    if (!dialog || !dialog.open) {
+      onClose()
+      return
+    }
+    const supportsTopLayerExit =
+      typeof window !== "undefined" &&
+      Boolean(window.CSS?.supports?.("overlay", "auto")) &&
+      canTransitionDisplay()
+
+    if (!supportsTopLayerExit) {
+      dialog.setAttribute("data-closing", "")
+      const animations = dialog.getAnimations({ subtree: true })
+      if (animations.length > 0) {
+        await Promise.race([
+          Promise.allSettled(animations.map((animation) => animation.finished)),
+          new Promise((resolve) => window.setTimeout(resolve, 400)),
+        ])
+      }
+      if (dialog.hasAttribute("data-closing")) {
+        dialog.removeAttribute("data-closing")
+      }
+    }
+
+    if (dialog.open) dialog.close()
+    setSlideIndex(0)
+    setPaused(false)
+    onClose()
+  }, [onClose])
+
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (!dialog) return
+
+    if (open && !dialog.open) {
+      dialog.showModal()
+      trackEvent("story_recap_open", { period: periodLabel })
+    } else if (!open && dialog.open) {
+      dialog.close()
+    }
+  }, [open, periodLabel])
+
+  // Safari fallback for <dialog closedby="any"> + intercept native cancel to animate exit.
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (!dialog) return
+
+    const handleCancel = (event: Event) => {
+      event.preventDefault()
+      void closeAnimated()
+    }
+    dialog.addEventListener("cancel", handleCancel)
+
+    let removeBackdropListener: (() => void) | undefined
+    if (!("closedBy" in HTMLDialogElement.prototype)) {
+      const handleBackdropClick = (event: MouseEvent) => {
+        if (event.target !== dialog) return
+        const rect = dialog.getBoundingClientRect()
+        const inside =
+          rect.top <= event.clientY &&
+          event.clientY <= rect.bottom &&
+          rect.left <= event.clientX &&
+          event.clientX <= rect.right
+        if (!inside) void closeAnimated()
+      }
+      dialog.addEventListener("click", handleBackdropClick)
+      removeBackdropListener = () => dialog.removeEventListener("click", handleBackdropClick)
+    }
+
+    return () => {
+      dialog.removeEventListener("cancel", handleCancel)
+      removeBackdropListener?.()
+    }
+  }, [closeAnimated])
+
+  // Auto-advance timer (paused on final slide or when user pauses)
+  useEffect(() => {
+    if (!open || paused || slideIndex >= TOTAL_SLIDES - 1) return
+    const timer = window.setTimeout(() => {
+      setSlideIndex((current) => Math.min(TOTAL_SLIDES - 1, current + 1))
+    }, 6500)
+    return () => window.clearTimeout(timer)
+  }, [open, paused, slideIndex])
+
+  // Keyboard arrows + space navigation while open
+  useEffect(() => {
+    if (!open) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "ArrowRight") {
+        event.preventDefault()
+        setSlideIndex((current) => Math.min(TOTAL_SLIDES - 1, current + 1))
+      } else if (event.key === "ArrowLeft") {
+        event.preventDefault()
+        setSlideIndex((current) => Math.max(0, current - 1))
+      } else if (event.key === " ") {
+        event.preventDefault()
+        setPaused((current) => !current)
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [open])
+
+  const standoutChapters = useMemo(() => {
+    const source = monthlyChapters?.slice(-12) ?? []
+    if (source.length <= 4) return source
+    // Pick 4 evenly spaced highlights including the peak month
+    const peak = source.reduce((best, item) => (item.count > best.count ? item : best), source[0])
+    const picks = [
+      source[0],
+      source[Math.floor(source.length / 3)],
+      source[Math.floor((source.length * 2) / 3)],
+      source[source.length - 1],
+    ]
+    if (!picks.some((item) => item.month === peak.month)) {
+      picks[1] = peak
+    }
+    const deduped = new Map<string, YoutubeMonthlyChapter>()
+    for (const item of picks) deduped.set(item.month, item)
+    return [...deduped.values()].sort((a, b) => a.month.localeCompare(b.month))
+  }, [monthlyChapters])
+
+  const peakChapterMonth = useMemo(() => {
+    if (!standoutChapters.length) return ""
+    return standoutChapters.reduce((best, item) => (item.count > best.count ? item : best), standoutChapters[0]).month
+  }, [standoutChapters])
+
+  const dailyPace = (stats.totalVideos / Math.max(1, stats.daysDifference)).toFixed(1)
+  const activeDays = advancedStats?.activeDays ?? stats.daysDifference
+  const topCreator = channelCounts[0]
+  const topCreatorShare = topCreator
+    ? ((topCreator.count / Math.max(1, stats.totalVideos)) * 100).toFixed(1)
+    : "0"
+  const topVideo = topVideos[0]
+  const peakHour = advancedStats?.peakHour ?? 0
+  const peakHourLabel = `${String(peakHour).padStart(2, "0")}:00`
+  const maxHourly = Math.max(1, ...hourlyViews.map((h) => h.count))
+
+  const editionTitle = periodLabel === "All time" ? "ALL-TIME RECAP" : `${periodLabel.toUpperCase()} RECAP`
+
+  const handleStageTap = (event: React.MouseEvent<HTMLDivElement>) => {
+    if ((event.target as HTMLElement).closest("button, a")) return
+    const rect = event.currentTarget.getBoundingClientRect()
+    const relX = (event.clientX - rect.left) / rect.width
+    if (relX < 0.32) {
+      setSlideIndex((current) => Math.max(0, current - 1))
+    } else if (slideIndex < TOTAL_SLIDES - 1) {
+      setSlideIndex((current) => current + 1)
+    }
+  }
+
+  const handleFinishToDna = async () => {
+    trackEvent("story_recap_jump_dna", { period: periodLabel })
+    await closeAnimated()
+    onJumpToDnaCard()
+  }
+
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-label="Interactive YouTube Story Recap"
+      {...({ closedby: "any" } as Record<string, string>)}
+      className="story-recap-dialog"
+    >
+      <div className="relative flex h-[min(86dvh,720px)] w-full flex-col overflow-hidden rounded-[1.75rem] border border-white/15 bg-[#0c0c0f] text-white shadow-2xl shadow-black/80">
+        <div className="pointer-events-none absolute -top-24 left-1/2 h-72 w-72 -translate-x-1/2 rounded-full bg-red-500/20 blur-[100px]" />
+        <div className="ps-grain absolute inset-0" />
+
+        {/* Top Progress Bars + Controls */}
+        <div className="relative z-20 px-5 pt-4">
+          <div className="grid grid-cols-6 gap-1.5">
+            {Array.from({ length: TOTAL_SLIDES }, (_, index) => (
+              <button
+                key={index}
+                type="button"
+                onClick={() => setSlideIndex(index)}
+                aria-label={`Go to recap slide ${index + 1}`}
+                className="h-1 overflow-hidden rounded-full bg-white/15"
+              >
+                <span
+                  className={`block h-full rounded-full transition-all duration-300 ${
+                    index < slideIndex
+                      ? "w-full bg-white"
+                      : index === slideIndex
+                        ? "w-full bg-red-500"
+                        : "w-0 bg-white"
+                  }`}
+                />
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-3.5 flex items-center justify-between text-xs">
+            <div className="flex items-center gap-2 font-mono text-[11px] tracking-[0.14em] text-zinc-400">
+              <span className="h-2 w-2 rounded-full bg-red-500" />
+              <span>
+                {editionTitle} · {String(slideIndex + 1).padStart(2, "0")} / 0{TOTAL_SLIDES}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setPaused((current) => !current)}
+                aria-label={paused ? "Resume auto-advance" : "Pause auto-advance"}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-white/[0.05] text-zinc-200 transition-colors hover:bg-white/10"
+              >
+                {paused ? <Play className="h-3.5 w-3.5 fill-current" /> : <Pause className="h-3.5 w-3.5" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => void closeAnimated()}
+                aria-label="Close Story Recap"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-white/[0.05] text-zinc-200 transition-colors hover:bg-white/10"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Interactive Story Stage */}
+        <div
+          onClick={handleStageTap}
+          className="relative z-10 flex flex-1 flex-col justify-center overflow-y-auto px-6 py-6 sm:px-8"
+        >
+          {slideIndex === 0 && (
+            <div key="slide-0" className="story-slide-enter space-y-6">
+              {dateRangeLabel && (
+                <span className="inline-block rounded-md border border-red-400/30 bg-red-500/15 px-2.5 py-1 font-mono text-[11px] tracking-[0.18em] text-red-300">
+                  {dateRangeLabel.toUpperCase()}
+                </span>
+              )}
+              <h2 className="font-mono text-5xl font-semibold leading-[1.02] tracking-[-0.04em] tabular-nums text-white sm:text-6xl">
+                {stats.totalVideos.toLocaleString("en-US")}
+              </h2>
+              <p className="text-xl font-medium leading-snug text-zinc-200">
+                videos watched across{" "}
+                <span className="text-white">{stats.uniqueChannels.toLocaleString("en-US")}</span> channels.
+              </p>
+              <div className="grid grid-cols-2 gap-4 border-t border-white/10 pt-5 font-mono text-xs">
+                <div>
+                  <span className="text-zinc-500">ACTIVE DAYS</span>
+                  <div className="mt-1 text-lg font-semibold tabular-nums text-white">
+                    {activeDays.toLocaleString("en-US")}
+                  </div>
+                </div>
+                <div>
+                  <span className="text-zinc-500">DAILY PACE</span>
+                  <div className="mt-1 text-lg font-semibold tabular-nums text-white">{dailyPace} / day</div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {slideIndex === 1 && (
+            <div key="slide-1" className="story-slide-enter space-y-6">
+              <span className="font-mono text-xs uppercase tracking-[0.18em] text-zinc-400">
+                The creator you returned to most
+              </span>
+              {topCreator ? (
+                <>
+                  <div>
+                    <h2 className="break-words text-4xl font-semibold leading-[1.06] tracking-[-0.04em] text-white sm:text-5xl">
+                      {topCreator.name}
+                    </h2>
+                    <div className="mt-3 flex flex-wrap items-baseline gap-3 font-mono tabular-nums">
+                      <span className="text-2xl font-semibold text-red-400">
+                        {topCreator.count.toLocaleString("en-US")} plays
+                      </span>
+                      <span className="text-sm text-zinc-400">{topCreatorShare}% of your history</span>
+                    </div>
+                  </div>
+
+                  {channelCounts.length > 1 && (
+                    <div className="space-y-2 border-t border-white/10 pt-5 text-sm">
+                      <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-500">
+                        Also in your rotation
+                      </div>
+                      {channelCounts.slice(1, 4).map((channel, idx) => (
+                        <div key={channel.name} className="flex items-center justify-between gap-3 text-zinc-300">
+                          <span className="truncate">
+                            0{idx + 2} · {channel.name}
+                          </span>
+                          <span className="shrink-0 font-mono tabular-nums text-zinc-400">
+                            {channel.count.toLocaleString("en-US")}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </>
+              ) : (
+                <p className="text-base text-zinc-400">Channel names were not included in this export.</p>
+              )}
+            </div>
+          )}
+
+          {slideIndex === 2 && (
+            <div key="slide-2" className="story-slide-enter space-y-5">
+              <span className="font-mono text-xs uppercase tracking-[0.18em] text-red-400">
+                Most replayed video
+              </span>
+              {topVideo ? (
+                <div className="overflow-hidden rounded-2xl border border-white/15 bg-white/[0.03]">
+                  <YoutubeThumbnail url={topVideo.id} title={topVideo.title} sizes="featured" />
+                  <div className="p-5">
+                    {topVideo.channel && (
+                      <div className="font-mono text-xs text-zinc-400">{topVideo.channel}</div>
+                    )}
+                    <h2 className="mt-2 line-clamp-3 text-xl font-semibold leading-snug tracking-[-0.02em] text-white">
+                      {topVideo.title}
+                    </h2>
+                    <div className="my-4 border-t border-dashed border-white/15" />
+                    <div className="flex items-baseline justify-between gap-2 font-mono">
+                      <span className="text-3xl font-semibold tabular-nums text-white">
+                        {topVideo.count.toLocaleString("en-US")}×
+                      </span>
+                      <span className="text-xs text-zinc-400">
+                        {topVideo.activeMonths && topVideo.activeMonths > 1
+                          ? `Across ${topVideo.activeMonths} months`
+                          : "Top watched video"}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-base text-zinc-400">No video titles found in this period.</p>
+              )}
+            </div>
+          )}
+
+          {slideIndex === 3 && (
+            <div key="slide-3" className="story-slide-enter space-y-6">
+              <div>
+                <span className="font-mono text-xs uppercase tracking-[0.18em] text-zinc-400">
+                  Your timeline in chapters
+                </span>
+                <h2 className="mt-2 text-3xl font-semibold tracking-[-0.03em] text-white">
+                  Different months, different obsessions.
+                </h2>
+              </div>
+
+              {standoutChapters.length > 0 ? (
+                <div className="divide-y divide-white/[0.08] border-y border-white/[0.08]">
+                  {standoutChapters.map((chapter) => {
+                    const isPeak = chapter.month === peakChapterMonth
+                    return (
+                      <div key={chapter.month} className="flex items-center justify-between gap-4 py-3.5">
+                        <div className="min-w-0">
+                          <div
+                            className={`font-mono text-[11px] uppercase tracking-[0.14em] ${
+                              isPeak ? "text-red-400" : "text-zinc-500"
+                            }`}
+                          >
+                            {formatChapterMonth(chapter.month)}
+                            {isPeak ? " · PEAK" : ""}
+                          </div>
+                          <div className="mt-0.5 truncate text-base font-medium text-white">
+                            {chapter.topChannel ?? `${chapter.activeDays} active days`}
+                          </div>
+                        </div>
+                        <div className="shrink-0 text-right font-mono tabular-nums">
+                          <div className="text-sm font-semibold text-zinc-100">
+                            {chapter.count.toLocaleString("en-US")}
+                          </div>
+                          <div className="text-[11px] text-zinc-500">videos</div>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              ) : (
+                <p className="text-sm text-zinc-400">
+                  Busiest single day: {advancedStats?.maxDailyDate} ({advancedStats?.maxDailyViews} videos).
+                </p>
+              )}
+            </div>
+          )}
+
+          {slideIndex === 4 && (
+            <div key="slide-4" className="story-slide-enter space-y-6">
+              <div>
+                <span className="font-mono text-xs uppercase tracking-[0.18em] text-zinc-400">
+                  Your viewing clock
+                </span>
+                <h2 className="mt-2 text-4xl font-semibold tracking-[-0.04em] text-white">
+                  Peak at <span className="font-mono tabular-nums text-red-400">{peakHourLabel}</span>
+                </h2>
+                {advancedStats && (
+                  <p className="mt-2 text-sm leading-6 text-zinc-400">
+                    {advancedStats.nightOwlScore >= 35
+                      ? `${advancedStats.nightOwlScore}% of your viewing happened after 22:00.`
+                      : `${advancedStats.favoriteDay} led the week with ${advancedStats.favoriteDayPercentage}% of plays.`}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex h-28 items-end gap-1 rounded-2xl border border-white/10 bg-white/[0.02] p-4">
+                {hourlyViews.map((slot) => {
+                  const pct = slot.count > 0 ? Math.max(12, Math.round((slot.count / maxHourly) * 100)) : 6
+                  return (
+                    <span
+                      key={slot.hour}
+                      className={`flex-1 rounded-t-[2px] ${
+                        slot.hour === peakHour ? "bg-red-500" : "bg-white/20"
+                      }`}
+                      style={{ height: `${pct}%` }}
+                    />
+                  )
+                })}
+              </div>
+
+              <div className="flex justify-between font-mono text-[11px] text-zinc-500">
+                <span>00:00</span>
+                <span>06:00</span>
+                <span>12:00</span>
+                <span>18:00</span>
+                <span>23:00</span>
+              </div>
+            </div>
+          )}
+
+          {slideIndex === 5 && (
+            <div key="slide-5" className="story-slide-enter space-y-6">
+              <div>
+                <span className="font-mono text-xs uppercase tracking-[0.18em] text-red-400">
+                  Your YouTube DNA
+                </span>
+                <h2 className="mt-2 text-3xl font-semibold tracking-[-0.03em] text-white">
+                  Ready to save the poster?
+                </h2>
+              </div>
+
+              <div className="space-y-3 rounded-2xl border border-white/15 bg-gradient-to-br from-red-500/15 via-[#121215] to-[#09090b] p-5 font-mono text-xs">
+                <div className="flex justify-between gap-3 text-zinc-400">
+                  <span>EDITION</span>
+                  <span className="text-white">{periodLabel}</span>
+                </div>
+                <div className="flex justify-between gap-3 text-zinc-400">
+                  <span>VIDEOS</span>
+                  <span className="tabular-nums text-white">{stats.totalVideos.toLocaleString("en-US")}</span>
+                </div>
+                {topCreator && (
+                  <div className="flex justify-between gap-3 text-zinc-400">
+                    <span>#1 CREATOR</span>
+                    <span className="truncate text-red-300">{topCreator.name}</span>
+                  </div>
+                )}
+                {advancedStats && (
+                  <>
+                    <div className="flex justify-between gap-3 text-zinc-400">
+                      <span>LONGEST STREAK</span>
+                      <span className="tabular-nums text-white">{advancedStats.longestStreak} days</span>
+                    </div>
+                    <div className="flex justify-between gap-3 text-zinc-400">
+                      <span>PEAK HOUR</span>
+                      <span className="tabular-nums text-white">{peakHourLabel}</span>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => void handleFinishToDna()}
+                className="h-11 w-full rounded-xl bg-red-500 text-sm font-semibold text-white transition-colors hover:bg-red-400 active:scale-[0.98]"
+              >
+                Customize &amp; Download PNG →
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Bottom Prev / Next Bar */}
+        <div className="relative z-20 flex items-center justify-between border-t border-white/[0.08] bg-black/30 px-5 py-3.5 backdrop-blur">
+          <button
+            type="button"
+            disabled={slideIndex === 0}
+            onClick={() => setSlideIndex((current) => Math.max(0, current - 1))}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:bg-white/10 disabled:opacity-30"
+          >
+            ← Prev
+          </button>
+
+          <span className="font-mono text-[11px] text-zinc-500">← / → or tap</span>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (slideIndex < TOTAL_SLIDES - 1) {
+                setSlideIndex((current) => current + 1)
+              } else {
+                void closeAnimated()
+              }
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-1.5 text-xs font-semibold text-zinc-950 transition-colors hover:bg-zinc-200"
+          >
+            {slideIndex === TOTAL_SLIDES - 1 ? "Done" : "Next →"}
+          </button>
+        </div>
+      </div>
+    </dialog>
+  )
+}
