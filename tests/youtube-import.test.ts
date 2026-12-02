@@ -89,6 +89,7 @@ test("Takeout ZIP extraction supports localized watch-history filenames", async 
     "Takeout/YouTube en YouTube Music/geschiedenis/kijkgeschiedenis.json",
     "Takeout/YouTube und YouTube Music/Verlauf/Wiedergabeverlauf.json",
     "Takeout/YouTube 和 YouTube Music/记录/观看记录.json",
+    "Takeout/YouTube と YouTube Music/履歴/再生履歴.json",
   ]
 
   for (const path of localizedPaths) {

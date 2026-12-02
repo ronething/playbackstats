@@ -25,11 +25,18 @@ export const metadata: Metadata = {
     "Fix a missing 2026 YouTube Recap (phased rollout, app update, paused or auto-deleted history) or export Google Takeout to see your top channels locally.",
   alternates: {
     canonical: "https://playbackstats.com/guides/youtube-recap-not-showing",
+    languages: {
+      en: "https://playbackstats.com/guides/youtube-recap-not-showing",
+      ja: "https://playbackstats.com/ja/guides/youtube-recap-not-showing",
+      "x-default": "https://playbackstats.com/guides/youtube-recap-not-showing",
+    },
   },
   openGraph: {
     type: "article",
     url: "https://playbackstats.com/guides/youtube-recap-not-showing",
     siteName: "Playback Stats",
+    locale: "en_US",
+    alternateLocale: ["ja_JP"],
     title: "YouTube Recap Not Showing Up (2026)? Fixes & Full-History Alternative | Playback Stats",
     description:
       "Check why your 2026 YouTube Recap says no recap available—and see your top channels and repeat videos right away from your Google Takeout export.",

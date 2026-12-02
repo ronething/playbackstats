@@ -23,7 +23,12 @@ export default function PlaybackFooter({ locale = "en" }: PlaybackFooterProps) {
           <Link href="/guides/youtube-watch-history-json" className="transition-colors hover:text-white">{content.footer.jsonGuide}</Link>
           <Link href="/guides/how-to-see-most-watched-youtube-channels" className="transition-colors hover:text-white">{content.footer.topChannels}</Link>
           <Link href="/guides/how-to-see-most-watched-youtube-videos" className="transition-colors hover:text-white">{content.footer.topVideos}</Link>
-          <Link href="/guides/youtube-recap-not-showing" className="transition-colors hover:text-white">{content.footer.recapFix}</Link>
+          <Link
+            href={locale === "ja" ? "/ja/guides/youtube-recap-not-showing" : "/guides/youtube-recap-not-showing"}
+            className="transition-colors hover:text-white"
+          >
+            {content.footer.recapFix}
+          </Link>
           <Link href="/guides/spotify-extended-streaming-history" className="transition-colors hover:text-white">{content.footer.spotifyGuide}</Link>
           <Link href="/privacy" className="transition-colors hover:text-white">{content.footer.privacy}</Link>
           <Link href="/terms" className="transition-colors hover:text-white">{content.footer.terms}</Link>

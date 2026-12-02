@@ -101,6 +101,38 @@ test("normalizeYoutubeHistory classifies YouTube Music, Ads, non-video, Shorts U
   assert.equal(dataset.records[9].title, "Watched a video that has been removed")
 })
 
+test("normalizeYoutubeHistory handles Japanese Takeout titles and Google Ads details", () => {
+  const dataset = normalizeYoutubeHistory([
+    {
+      header: "YouTube",
+      title: "東京ドライブ Vlog を視聴しました",
+      titleUrl: "https://www.youtube.com/watch?v=jp-vid-1",
+      subtitles: [{ name: "Tokyo Channel" }],
+      time: "2026-06-21T12:00:00.000Z",
+      products: ["YouTube"],
+    },
+    {
+      header: "YouTube",
+      title: "プロモーション動画 を視聴しました",
+      titleUrl: "https://www.youtube.com/watch?v=jp-ad-1",
+      time: "2026-06-21T12:05:00.000Z",
+      details: [{ name: "Google 広告より" }],
+      products: ["YouTube"],
+    },
+    {
+      header: "YouTube",
+      title: "削除された動画を視聴しました",
+      time: "2026-06-21T12:10:00.000Z",
+      products: ["YouTube"],
+    },
+  ])
+
+  assert.equal(dataset.records[0].title, "東京ドライブ Vlog")
+  assert.equal(dataset.records[1].isAd, true)
+  assert.equal(dataset.summary.adAndNonVideoCount, 1)
+  assert.equal(dataset.records[2].title, "削除された動画を視聴しました")
+})
+
 test("analyzeYoutubeDataset filters by period and exclusion toggles accurately", () => {
   const dataset = normalizeYoutubeHistory(sampleRecords)
 

@@ -120,8 +120,9 @@ export const DEFAULT_YOUTUBE_FILTERS: Required<YoutubeFilterOptions> = {
   excludeShortsUrl: false,
 }
 
-const GOOGLE_ADS_DETAIL_PATTERN = /\bgoogle\s+ads\b|google\s*广告|google-anzeigen|annonces\s+google/i
+const GOOGLE_ADS_DETAIL_PATTERN = /\bgoogle\s+ads\b|google\s*(?:广告|広告)|google-anzeigen|annonces\s+google/i
 const WATCHED_PREFIX_PATTERN = /^Watched (?!(?:a|this) video\b)/
+const JAPANESE_WATCHED_SUFFIX_PATTERN = /\s+を視聴しました$/
 
 function pad(value: number): string {
   return String(value).padStart(2, "0")
@@ -144,7 +145,10 @@ function normalizedString(value: unknown): string | undefined {
 }
 
 function cleanVideoTitle(rawTitle: string): string {
-  const cleaned = rawTitle.replace(WATCHED_PREFIX_PATTERN, "").trim()
+  const cleaned = rawTitle
+    .replace(WATCHED_PREFIX_PATTERN, "")
+    .replace(JAPANESE_WATCHED_SUFFIX_PATTERN, "")
+    .trim()
   return cleaned || rawTitle
 }
 
