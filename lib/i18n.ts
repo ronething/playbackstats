@@ -44,6 +44,19 @@ interface LandingContent {
     trustLine: string
   }
   promises: Array<{ label: string; detail: string }>
+  video: {
+    eyebrow: string
+    title: string
+    description: string
+    highlights: string[]
+    durationLabel: string
+    playLabel: string
+    playAriaLabel: string
+    posterAlt: string
+    iframeTitle: string
+    privacyNote: string
+    watchOnYoutube: string
+  }
   discoveries: {
     eyebrow: string
     title: string
@@ -178,6 +191,24 @@ export const landingContent: Record<Locale, LandingContent> = {
       { label: "Your channels", detail: "Creators ranked by repeat views" },
       { label: "Your rhythm", detail: "Hours, streaks, and viewing habits" },
     ],
+    video: {
+      eyebrow: "77-second walkthrough",
+      title: "See what your YouTube recap looks like",
+      description:
+        "Preview the editorial dashboard, 6-slide Story Recap, 7×24 viewing clock, and custom DNA share cards before importing your own Takeout export.",
+      highlights: [
+        "Filter by 2026, All Time, or exclude YouTube Music, Shorts, and ads",
+        "Interactive 6-slide Story Recap and most-replayed video thumbnails",
+        "One-click Poster, Ticket, and Cover PNG export rendered locally",
+      ],
+      durationLabel: "1:17 · DEMO",
+      playLabel: "Play 1:17 walkthrough",
+      playAriaLabel: "Play the 1 minute 17 second Playback Stats walkthrough video",
+      posterAlt: "Playback Stats YouTube watch history dashboard, Story Mode, viewing clock, and DNA share card preview",
+      iframeTitle: "Analyze Years of Your YouTube Watch History — 100% Privately (Playback Stats)",
+      privacyNote: "Loads YouTube’s privacy-enhanced player only after you click Play.",
+      watchOnYoutube: "Watch on YouTube",
+    },
     discoveries: {
       eyebrow: "Inside your history",
       title: "YouTube watch history stats, with context",
@@ -337,6 +368,24 @@ export const landingContent: Record<Locale, LandingContent> = {
       { label: "Deine Kanäle", detail: "Creator nach wiederholten Aufrufen sortiert" },
       { label: "Dein Rhythmus", detail: "Uhrzeiten, Serien und Sehgewohnheiten" },
     ],
+    video: {
+      eyebrow: "77-Sekunden-Einblick",
+      title: "So sieht dein YouTube-Recap aus",
+      description:
+        "Schau dir das Dashboard, den 6-teiligen Story-Recap, die 7×24-Aktivitätsuhr und die DNA-Share-Cards an, bevor du deinen Takeout-Export lädst.",
+      highlights: [
+        "Nach 2026 oder Gesamtzeitraum filtern sowie Music, Shorts & Werbung ausblenden",
+        "Interaktiver 6-Slide-Story-Recap und meistgespielte Videos mit Vorschaubildern",
+        "Poster-, Ticket- und Cover-PNG direkt lokal im Browser exportieren",
+      ],
+      durationLabel: "1:17 · DEMO",
+      playLabel: "Demo abspielen (1:17)",
+      playAriaLabel: "Playback Stats Demo-Video (1 Minute 17 Sekunden) abspielen",
+      posterAlt: "Vorschau auf das Playback Stats YouTube-Dashboard, Story-Modus, Aktivitätsuhr und DNA-Share-Card",
+      iframeTitle: "Analyze Years of Your YouTube Watch History — 100% Privately (Playback Stats)",
+      privacyNote: "Lädt den datenschutzfreundlichen YouTube-Player erst nach deinem Klick.",
+      watchOnYoutube: "Auf YouTube ansehen",
+    },
     discoveries: {
       eyebrow: "In deinem Verlauf",
       title: "YouTube-Verlaufsstatistiken mit Kontext",
@@ -493,6 +542,24 @@ export const landingContent: Record<Locale, LandingContent> = {
       { label: "Vos chaînes", detail: "Créateurs classés par vues répétées" },
       { label: "Votre rythme", detail: "Heures, séries et habitudes de visionnage" },
     ],
+    video: {
+      eyebrow: "Aperçu en 77 secondes",
+      title: "Découvrez votre récapitulatif YouTube en action",
+      description:
+        "Explorez le tableau de bord éditorial, la Story en 6 diapositives, l’horloge 7×24 et les cartes ADN personnalisables avant d’importer votre export Takeout.",
+      highlights: [
+        "Filtrez 2026 ou tout l’historique et masquez YouTube Music, Shorts ou pubs",
+        "Story interactive en 6 écrans et vidéos les plus revues avec miniatures",
+        "Export PNG en un clic (Poster, Ticket ou Cover) généré localement",
+      ],
+      durationLabel: "1:17 · DÉMO",
+      playLabel: "Voir la démo (1:17)",
+      playAriaLabel: "Lire la vidéo de présentation Playback Stats (1 minute 17)",
+      posterAlt: "Aperçu du tableau de bord YouTube Playback Stats, du mode Story, de l’horloge et de la carte ADN",
+      iframeTitle: "Analyze Years of Your YouTube Watch History — 100% Privately (Playback Stats)",
+      privacyNote: "Le lecteur YouTube sans cookie ne se charge qu’après votre clic.",
+      watchOnYoutube: "Voir sur YouTube",
+    },
     discoveries: {
       eyebrow: "Dans votre historique",
       title: "Les statistiques de votre historique YouTube, avec leur contexte",
@@ -653,6 +720,24 @@ export const landingContent: Record<Locale, LandingContent> = {
       { label: "Tus canales", detail: "Creadores ordenados por reproducciones repetidas" },
       { label: "Tu ritmo", detail: "Horas pico, rachas y hábitos de consumo" },
     ],
+    video: {
+      eyebrow: "Recorrido en 77 segundos",
+      title: "Mira cómo se ve tu resumen de YouTube",
+      description:
+        "Explora el panel editorial, el Story Recap de 6 pantallas, el reloj 7×24 y las tarjetas ADN personalizables antes de importar tu archivo de Takeout.",
+      highlights: [
+        "Filtra por 2026 o todo el historial y excluye YouTube Music, Shorts y anuncios",
+        "Story Recap interactivo de 6 diapositivas y miniaturas de tus videos más repetidos",
+        "Descarga tu tarjeta ADN en PNG (Poster, Ticket o Cover) en un clic",
+      ],
+      durationLabel: "1:17 · DEMO",
+      playLabel: "Ver demo de 1:17",
+      playAriaLabel: "Reproducir video de presentación de Playback Stats de 1 minuto y 17 segundos",
+      posterAlt: "Vista previa del panel de YouTube de Playback Stats, modo Story, reloj de actividad y tarjeta ADN",
+      iframeTitle: "Analyze Years of Your YouTube Watch History — 100% Privately (Playback Stats)",
+      privacyNote: "El reproductor de YouTube sin cookies solo se carga al pulsar Reproducir.",
+      watchOnYoutube: "Ver en YouTube",
+    },
     discoveries: {
       eyebrow: "Dentro de tu historial",
       title: "Estadísticas de tu historial de YouTube, con contexto",
@@ -908,6 +993,24 @@ export const landingContent: Record<Locale, LandingContent> = {
       { label: "よく見るチャンネル", detail: "再生回数ベースでクリエイターをランキング" },
       { label: "視聴リズム", detail: "ピーク時間帯・曜日傾向・連続視聴日数" },
     ],
+    video: {
+      eyebrow: "77秒デモ動画",
+      title: "分析ダッシュボードの仕上がりを動画で見る",
+      description:
+        "Google Takeout を書き出す前に、エディトリアル風の分析画面、6スライドのストーリーモード、7×24 時間帯ヒートマップ、DNA シェアカードの実際の動きを確認できます。",
+      highlights: [
+        "2026年・全期間の切り替えや YouTube Music・ショート・広告の除外に対応",
+        "サムネイル付きのリピート再生ランキングと6ページの Story Recap",
+        "Poster / Ticket / Cover の3スタイルで高画質 PNG をワンクリック保存",
+      ],
+      durationLabel: "1:17 · DEMO",
+      playLabel: "1分17秒のデモを再生",
+      playAriaLabel: "Playback Stats の1分17秒デモ動画を再生する",
+      posterAlt: "Playback Stats の YouTube 視聴履歴ダッシュボード・ストーリーモード・視聴クロック・DNA シェアカードのプレビュー",
+      iframeTitle: "Analyze Years of Your YouTube Watch History — 100% Privately (Playback Stats)",
+      privacyNote: "再生ボタンを押すまで YouTube プレイヤーは読み込まれません（Privacy-Enhanced モード）。",
+      watchOnYoutube: "YouTube で見る",
+    },
     discoveries: {
       eyebrow: "履歴からわかること",
       title: "YouTube 視聴履歴の統計を、背景ごと見える化",
