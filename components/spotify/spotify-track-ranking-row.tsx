@@ -25,6 +25,7 @@ export default function SpotifyTrackRankingRow({
   track,
 }: SpotifyTrackRankingRowProps) {
   const links = buildSpotifyTrackLinks(track.trackUri)
+  const searchUrl = links ? null : buildSpotifySearchUrl(track.name, track.artist)
   const isActive = Boolean(links && activeTrackId === links.trackId)
   const percentage = (track.plays / maxPlays) * 100
 
@@ -59,9 +60,9 @@ export default function SpotifyTrackRankingRow({
             {isActive ? <X className="mr-1.5 h-3.5 w-3.5" /> : <Play className="mr-1.5 h-3.5 w-3.5" />}
             {isActive ? "Close" : "Play"}
           </Button>
-        ) : (
+        ) : searchUrl ? (
           <a
-            href={buildSpotifySearchUrl(track.name, track.artist)}
+            href={searchUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex h-8 shrink-0 items-center rounded-md border border-white/10 bg-white/[0.04] px-2.5 text-xs text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
@@ -69,7 +70,7 @@ export default function SpotifyTrackRankingRow({
             Search
             <ExternalLink className="ml-1.5 h-3 w-3" aria-hidden="true" />
           </a>
-        )}
+        ) : null}
       </div>
 
       {isActive && links ? (

@@ -19,6 +19,16 @@ export function buildSpotifyTrackLinks(trackUri: string | undefined): SpotifyTra
   }
 }
 
-export function buildSpotifySearchUrl(track: string, artist: string): string {
-  return `https://open.spotify.com/search/${encodeURIComponent(`${track} ${artist}`)}`
+const PLACEHOLDER_METADATA_PATTERN = /^unknown(\s+(track|artist|song|album))?$/i
+
+function cleanSearchPart(value: string): string {
+  const trimmed = value.trim()
+  if (!trimmed || PLACEHOLDER_METADATA_PATTERN.test(trimmed)) return ""
+  return trimmed
+}
+
+export function buildSpotifySearchUrl(track: string, artist: string): string | null {
+  const parts = [cleanSearchPart(track), cleanSearchPart(artist)].filter(Boolean)
+  if (parts.length === 0) return null
+  return `https://open.spotify.com/search/${encodeURIComponent(parts.join(" "))}`
 }

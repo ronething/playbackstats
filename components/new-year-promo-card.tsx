@@ -37,8 +37,9 @@ export default function NewYearPromoCard({ surface }: NewYearPromoCardProps) {
 
   return (
     <section
+      id="newyear-2027-promo"
       aria-labelledby={config.headingId}
-      className="group relative w-full overflow-hidden rounded-2xl border border-amber-400/20 bg-gradient-to-br from-amber-500/[0.12] via-zinc-950/95 to-rose-500/[0.09] p-5 sm:p-6"
+      className="group relative w-full scroll-mt-24 overflow-hidden rounded-2xl border border-amber-400/20 bg-gradient-to-br from-amber-500/[0.12] via-zinc-950/95 to-rose-500/[0.09] p-5 sm:p-6"
     >
       <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-amber-400/15 blur-3xl" />
       <div className="pointer-events-none absolute -bottom-20 left-8 h-44 w-52 rounded-full bg-orange-500/15 blur-3xl" />

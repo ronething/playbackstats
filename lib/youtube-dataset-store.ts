@@ -1,9 +1,11 @@
+import type { Locale } from "@/lib/i18n"
 import type { YoutubeDataset } from "@/lib/youtube-analysis"
 import type { YoutubeInputFormat } from "@/lib/youtube-import"
 
 export interface InMemoryYoutubeSession {
   dataset: YoutubeDataset
   inputFormat: YoutubeInputFormat
+  locale?: Locale
 }
 
 let activeSession: InMemoryYoutubeSession | null = null

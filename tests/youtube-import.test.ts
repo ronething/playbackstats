@@ -196,3 +196,18 @@ test("large valid histories calculate date bounds without spreading timestamp ar
 test("memory-related runtime failures keep an actionable error code", () => {
   assert.equal(asYoutubeImportError(new RangeError("allocation failed")).code, "memory_exhaustion")
 })
+
+test("HTML exports and ZIP archives containing watch-history.html return html_format", async () => {
+  assert.throws(() => getYoutubeInputFormat({ name: "watch-history.html", type: "text/html" }), (error: unknown) => {
+    assert.ok(error instanceof YoutubeImportError)
+    return error.code === "html_format" && !error.hasHtmlInZip
+  })
+
+  const htmlArchive = zipSync({
+    "Takeout/YouTube and YouTube Music/history/watch-history.html": new TextEncoder().encode("<html></html>"),
+  })
+  await assert.rejects(extractWatchHistoryJsonFromZip(htmlArchive), (error: unknown) => {
+    assert.ok(error instanceof YoutubeImportError)
+    return error.code === "html_format" && error.hasHtmlInZip
+  })
+})

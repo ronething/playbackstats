@@ -2,12 +2,20 @@
 
 import type React from "react"
 
+import Link from "next/link"
 import { useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { CheckCircle2, FileArchive, FileJson, Loader2, ShieldCheck, Upload, X } from "lucide-react"
+import { ArrowDown, ArrowUpRight, CheckCircle2, FileArchive, FileJson, Loader2, ShieldCheck, Upload, X } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
+import {
+  bucketDurationMs,
+  bucketFileSize,
+  bucketRecordCount,
+  getSafeFileExt,
+  trackEvent,
+} from "@/lib/analytics"
 import {
   DEFAULT_YOUTUBE_FILTERS,
   analyzeYoutubeDataset,
@@ -15,7 +23,7 @@ import {
   parseYoutubePeriodParam,
 } from "@/lib/youtube-analysis"
 import { saveYoutubeDashboard } from "@/lib/youtube-dashboard-storage"
-import { setYoutubeDatasetSession } from "@/lib/youtube-dataset-store"
+import { setYoutubeDatasetSession, type InMemoryYoutubeSession } from "@/lib/youtube-dataset-store"
 import {
   YOUTUBE_IMPORT_LIMITS,
   YoutubeImportError,
@@ -39,9 +47,17 @@ function nextFrame(): Promise<void> {
 
 interface FileUploadFormProps {
   locale?: Locale
+  surface?: "landing" | "dashboard_empty"
+  exportGuideHref?: string
+  onComplete?: (session: InMemoryYoutubeSession) => void
 }
 
-export default function FileUploadForm({ locale = "en" }: FileUploadFormProps) {
+export default function FileUploadForm({
+  locale = "en",
+  surface = "landing",
+  exportGuideHref = "#how-to-export",
+  onComplete,
+}: FileUploadFormProps) {
   const router = useRouter()
   const content = getLandingContent(locale).upload
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -52,8 +68,25 @@ export default function FileUploadForm({ locale = "en" }: FileUploadFormProps) {
   const [progressStage, setProgressStage] = useState("")
   const [error, setError] = useState<ImportErrorGuidance | null>(null)
 
-  const reportFailure = (code: YoutubeImportErrorCode) => {
+  const reportFailure = (
+    code: YoutubeImportErrorCode,
+    meta?: { file?: File; hasHtmlInZip?: boolean },
+  ) => {
     setError(content.errors[code])
+    trackEvent("upload_error", {
+      platform: "youtube",
+      locale,
+      surface,
+      error_code: code,
+      file_ext: meta?.file ? getSafeFileExt(meta.file.name) : "unknown",
+      size_bucket: meta?.file ? bucketFileSize(meta.file.size) : "0",
+      has_html_in_zip: Boolean(meta?.hasHtmlInZip),
+    })
+  }
+
+  const openFilePicker = () => {
+    trackEvent("upload_picker_open", { platform: "youtube", locale, surface })
+    fileInputRef.current?.click()
   }
 
   const validateAndSetFile = (file: File) => {
@@ -65,7 +98,7 @@ export default function FileUploadForm({ locale = "en" }: FileUploadFormProps) {
       const importError = asYoutubeImportError(validationError)
       setSelection(null)
       if (fileInputRef.current) fileInputRef.current.value = ""
-      reportFailure(importError.code)
+      reportFailure(importError.code, { file, hasHtmlInZip: importError.hasHtmlInZip })
       return
     }
 
@@ -75,10 +108,17 @@ export default function FileUploadForm({ locale = "en" }: FileUploadFormProps) {
     if (file.size > limit) {
       setSelection(null)
       if (fileInputRef.current) fileInputRef.current.value = ""
-      reportFailure("memory_exhaustion")
+      reportFailure("memory_exhaustion", { file })
       return
     }
     setSelection({ file, inputFormat })
+    trackEvent("upload_file_selected", {
+      platform: "youtube",
+      locale,
+      surface,
+      format: inputFormat,
+      size_bucket: bucketFileSize(file.size),
+    })
   }
 
   const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
@@ -99,6 +139,7 @@ export default function FileUploadForm({ locale = "en" }: FileUploadFormProps) {
   const processFile = async () => {
     if (!selection) return
     const { file, inputFormat } = selection
+    const startedAt = performance.now()
     setIsProcessing(true)
     setError(null)
     setProgress(8)
@@ -130,13 +171,14 @@ export default function FileUploadForm({ locale = "en" }: FileUploadFormProps) {
         throw new YoutubeImportError("empty_history", "No valid dated YouTube viewing records were found.")
       }
 
-      setYoutubeDatasetSession({ dataset, inputFormat })
+      const nextSession: InMemoryYoutubeSession = { dataset, inputFormat, locale }
+      setYoutubeDatasetSession(nextSession)
 
       setProgress(86)
       setProgressStage(content.progress.saving)
       await nextFrame()
       try {
-        saveYoutubeDashboard(defaultSnapshot, { inputFormat })
+        saveYoutubeDashboard(defaultSnapshot, { inputFormat, locale })
       } catch (storageError) {
         if (storageError instanceof DOMException && storageError.name === "QuotaExceededError") {
           throw new YoutubeImportError("memory_exhaustion", "The browser could not store the compact dashboard.")
@@ -144,9 +186,24 @@ export default function FileUploadForm({ locale = "en" }: FileUploadFormProps) {
         throw new YoutubeImportError("browser_failure", "The browser could not store the compact dashboard.")
       }
 
+      trackEvent("upload_analysis_complete", {
+        platform: "youtube",
+        locale,
+        surface,
+        format: inputFormat,
+        record_count_bucket: bucketRecordCount(dataset.summary.totalRecords),
+        duration_bucket: bucketDurationMs(performance.now() - startedAt),
+      })
+
       setProgress(100)
       setProgressStage(content.progress.opening)
       await nextFrame()
+
+      if (onComplete) {
+        onComplete(nextSession)
+        return
+      }
+
       const dashboardParams = new URLSearchParams()
       if (locale !== "en") dashboardParams.set("lang", locale)
       if (initialRange !== "all") {
@@ -156,7 +213,7 @@ export default function FileUploadForm({ locale = "en" }: FileUploadFormProps) {
       router.push(query ? `/dashboard?${query}` : "/dashboard")
     } catch (processingError) {
       const importError = asYoutubeImportError(processingError)
-      reportFailure(importError.code)
+      reportFailure(importError.code, { file, hasHtmlInZip: importError.hasHtmlInZip })
       setIsProcessing(false)
       setProgress(0)
       setProgressStage("")
@@ -165,6 +222,7 @@ export default function FileUploadForm({ locale = "en" }: FileUploadFormProps) {
 
   const file = selection?.file
   const isZip = selection?.inputFormat === "takeout_zip"
+  const isAnchorGuide = exportGuideHref.startsWith("#")
 
   return (
     <div className="w-full">
@@ -182,7 +240,7 @@ export default function FileUploadForm({ locale = "en" }: FileUploadFormProps) {
             role="button"
             tabIndex={0}
             aria-label={content.chooseAriaLabel}
-            className={`group relative cursor-pointer rounded-3xl border border-dashed p-7 text-center transition-all duration-300 sm:p-8 ${
+            className={`group relative cursor-pointer rounded-3xl border border-dashed p-6 text-center transition-all duration-300 sm:p-8 ${
               isDragging
                 ? "scale-[1.01] border-red-400 bg-red-500/10"
                 : "border-white/15 bg-white/[0.04] hover:border-white/25 hover:bg-white/[0.06]"
@@ -196,23 +254,23 @@ export default function FileUploadForm({ locale = "en" }: FileUploadFormProps) {
               if (!event.currentTarget.contains(event.relatedTarget as Node)) setIsDragging(false)
             }}
             onDrop={handleDrop}
-            onClick={() => fileInputRef.current?.click()}
+            onClick={openFilePicker}
             onKeyDown={(event) => {
               if (event.key === "Enter" || event.key === " ") {
                 event.preventDefault()
-                fileInputRef.current?.click()
+                openFilePicker()
               }
             }}
           >
-            <div className="flex flex-col items-center justify-center space-y-4">
-              <div className={`flex h-16 w-16 items-center justify-center rounded-2xl ring-1 ring-inset transition-all ${
+            <div className="flex flex-col items-center justify-center space-y-3.5 sm:space-y-4">
+              <div className={`flex h-14 w-14 items-center justify-center rounded-2xl ring-1 ring-inset transition-all sm:h-16 sm:w-16 ${
                 isDragging
                   ? "scale-105 bg-red-500/20 text-red-200 ring-red-400/35"
                   : "bg-red-500/15 text-red-300 ring-red-500/25"
               }`}>
-                <Upload className="h-8 w-8 transition-transform group-hover:-translate-y-0.5" aria-hidden="true" />
+                <Upload className="h-7 w-7 transition-transform group-hover:-translate-y-0.5 sm:h-8 sm:w-8" aria-hidden="true" />
               </div>
-              <div className="space-y-2">
+              <div className="space-y-1.5 sm:space-y-2">
                 <h2 className="text-xl font-semibold text-white">
                   {isDragging ? content.dropTitle : content.idleTitle}
                 </h2>
@@ -221,11 +279,11 @@ export default function FileUploadForm({ locale = "en" }: FileUploadFormProps) {
                 </p>
               </div>
               <div className="flex items-center gap-2 rounded-xl border border-white/[0.08] bg-black/20 px-3 py-2 text-xs text-zinc-500">
-                <FileArchive className="h-3.5 w-3.5 text-red-300" aria-hidden="true" />
+                <FileArchive className="h-3.5 w-3.5 shrink-0 text-red-300" aria-hidden="true" />
                 {content.formats}
               </div>
               <div className="flex items-center gap-2 text-xs text-zinc-500">
-                <ShieldCheck className="h-3.5 w-3.5 text-red-300" aria-hidden="true" />
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-red-300" aria-hidden="true" />
                 {content.localNote}
               </div>
             </div>
@@ -233,7 +291,7 @@ export default function FileUploadForm({ locale = "en" }: FileUploadFormProps) {
               ref={fileInputRef}
               id="file-upload"
               type="file"
-              accept=".json,.zip,application/json,application/zip,application/x-zip-compressed"
+              accept=".json,.zip,.html,.htm,application/json,application/zip,application/x-zip-compressed,text/html"
               className="hidden"
               onChange={(event) => {
                 const selectedFile = event.target.files?.[0]
@@ -242,6 +300,36 @@ export default function FileUploadForm({ locale = "en" }: FileUploadFormProps) {
             />
           </div>
 
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 px-2 text-xs text-zinc-400">
+            <span className="text-zinc-500">{content.noFilePrompt}</span>
+            <a
+              href="https://takeout.google.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[32px] items-center gap-1 font-medium text-red-200 underline-offset-4 transition-colors hover:text-red-100 hover:underline"
+            >
+              {content.openTakeout}
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </a>
+            <span className="text-zinc-700" aria-hidden="true">·</span>
+            {isAnchorGuide ? (
+              <a
+                href={exportGuideHref}
+                className="inline-flex min-h-[32px] items-center gap-1 font-medium text-zinc-300 underline-offset-4 transition-colors hover:text-white hover:underline"
+              >
+                {content.seeExportSteps}
+                <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+            ) : (
+              <Link
+                href={exportGuideHref}
+                className="inline-flex min-h-[32px] items-center gap-1 font-medium text-zinc-300 underline-offset-4 transition-colors hover:text-white hover:underline"
+              >
+                {content.seeExportSteps}
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            )}
+          </div>
         </>
       ) : (
         <Card className="animate-scale-in border-white/10 bg-zinc-900/80 p-5 text-white shadow-2xl shadow-black/20">

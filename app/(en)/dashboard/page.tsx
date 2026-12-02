@@ -12,9 +12,11 @@ import StatsOverview from "@/components/dashboard/stats-overview"
 import StoryRecapDialog from "@/components/dashboard/story-recap-dialog"
 import ViewingClock from "@/components/dashboard/viewing-clock"
 import YoutubeFilterBar from "@/components/dashboard/youtube-filter-bar"
+import FileUploadForm from "@/components/file-upload-form"
 import PlaybackFooter from "@/components/playback-footer"
 import PlaybackHeader from "@/components/playback-header"
 import { Button } from "@/components/ui/button"
+import { getLandingContent, isLocale, localizeHome, type Locale } from "@/lib/i18n"
 import {
   DEFAULT_YOUTUBE_FILTERS,
   analyzeYoutubeDataset,
@@ -29,8 +31,8 @@ import {
 import { loadYoutubeDashboard, saveYoutubeDashboard } from "@/lib/youtube-dashboard-storage"
 import { getYoutubeDatasetSession, type InMemoryYoutubeSession } from "@/lib/youtube-dataset-store"
 
-function formatMonthYearRange(oldestDate: string, newestDate: string): string {
-  const formatter = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric" })
+function formatMonthYearRange(oldestDate: string, newestDate: string, intlLocale: string): string {
+  const formatter = new Intl.DateTimeFormat(intlLocale, { month: "short", year: "numeric" })
   const start = formatter.format(new Date(oldestDate))
   const end = formatter.format(new Date(newestDate))
   return start === end ? start : `${start} – ${end}`
@@ -39,36 +41,48 @@ function formatMonthYearRange(oldestDate: string, newestDate: string): string {
 function buildEditorialHeadline(
   stats: YoutubeStats,
   advancedStats: YoutubeAdvancedStats | null,
+  intlLocale: string,
 ): string {
-  const total = stats.totalVideos.toLocaleString("en-US")
+  const total = stats.totalVideos.toLocaleString(intlLocale)
   if (!advancedStats) return `${total} videos in your local archive.`
   if (advancedStats.nightOwlScore >= 38) return `${total} videos, mostly late at night.`
   if (advancedStats.earlyBirdScore >= 28) return `${total} videos, starting with the sunrise.`
   if (advancedStats.weekendRatio >= 1.35) return `${total} videos, saved for the weekend.`
   if (advancedStats.topChannelPercentage >= 28) return `${total} videos, built around one favorite.`
-  return `${total} videos across ${stats.uniqueChannels.toLocaleString("en-US")} channels.`
+  return `${total} videos across ${stats.uniqueChannels.toLocaleString(intlLocale)} channels.`
 }
 
 function buildEditorialSubline(
   stats: YoutubeStats,
   advancedStats: YoutubeAdvancedStats | null,
   channelCounts: YoutubeChannelCount[],
+  intlLocale: string,
 ): string {
   const activeDays = advancedStats?.activeDays ?? stats.daysDifference
   const topCreator = channelCounts[0]?.name
   const peakHour = advancedStats ? `${String(advancedStats.peakHour).padStart(2, "0")}:00` : null
 
   if (topCreator && peakHour) {
-    return `Across ${stats.uniqueChannels.toLocaleString("en-US")} channels and ${activeDays.toLocaleString("en-US")} active days, you kept returning to ${topCreator} — peaking around ${peakHour}.`
+    return `Across ${stats.uniqueChannels.toLocaleString(intlLocale)} channels and ${activeDays.toLocaleString(intlLocale)} active days, you kept returning to ${topCreator} — peaking around ${peakHour}.`
   }
   if (topCreator) {
-    return `Across ${stats.uniqueChannels.toLocaleString("en-US")} channels and ${activeDays.toLocaleString("en-US")} active days, ${topCreator} led your watch history.`
+    return `Across ${stats.uniqueChannels.toLocaleString(intlLocale)} channels and ${activeDays.toLocaleString(intlLocale)} active days, ${topCreator} led your watch history.`
   }
-  return `Calculated locally from ${stats.totalVideos.toLocaleString("en-US")} watch events across ${activeDays.toLocaleString("en-US")} active days.`
+  return `Calculated locally from ${stats.totalVideos.toLocaleString(intlLocale)} watch events across ${activeDays.toLocaleString(intlLocale)} active days.`
+}
+
+function resolveDashboardLocale(
+  queryLang: string | null,
+  fallbackLocale?: Locale,
+): Locale {
+  if (isLocale(queryLang)) return queryLang
+  if (fallbackLocale && isLocale(fallbackLocale)) return fallbackLocale
+  return "en"
 }
 
 export default function DashboardPage() {
   const router = useRouter()
+  const [locale, setLocale] = useState<Locale>("en")
   const [session, setSession] = useState<InMemoryYoutubeSession | null>(null)
   const [snapshotData, setSnapshotData] = useState<YoutubeDashboardData | null>(null)
   const [defaultExcludeAds, setDefaultExcludeAds] = useState(true)
@@ -77,33 +91,51 @@ export default function DashboardPage() {
   const [error, setError] = useState<string | null>(null)
   const [storyOpen, setStoryOpen] = useState(false)
 
+  const activateMemorySession = (
+    memorySession: InMemoryYoutubeSession,
+    requestedPeriod: string | null,
+    resolvedLocale: Locale,
+  ) => {
+    const initialRange = parseYoutubePeriodParam(
+      requestedPeriod,
+      memorySession.dataset.summary.availableYears,
+    )
+    const hasNonAdRecords =
+      memorySession.dataset.summary.totalRecords > memorySession.dataset.summary.adAndNonVideoCount
+    const initialExcludeAds = hasNonAdRecords
+    setLocale(resolvedLocale)
+    setSession({ ...memorySession, locale: resolvedLocale })
+    setSnapshotData(null)
+    setError(null)
+    setDefaultExcludeAds(initialExcludeAds)
+    setFilters({
+      ...DEFAULT_YOUTUBE_FILTERS,
+      range: initialRange,
+      excludeAdsAndNonVideo: initialExcludeAds,
+    })
+    setIsLoading(false)
+  }
+
   useEffect(() => {
     const frameId = window.requestAnimationFrame(() => {
+      const searchParams = new URLSearchParams(window.location.search)
+      const queryLang = searchParams.get("lang")
+      const requestedPeriod = searchParams.get("period")
+
       try {
         const memorySession = getYoutubeDatasetSession()
         if (memorySession) {
-          const requestedPeriod = new URLSearchParams(window.location.search).get("period")
-          const initialRange = parseYoutubePeriodParam(
-            requestedPeriod,
-            memorySession.dataset.summary.availableYears,
-          )
-          const hasNonAdRecords =
-            memorySession.dataset.summary.totalRecords > memorySession.dataset.summary.adAndNonVideoCount
-          const initialExcludeAds = hasNonAdRecords
-          setSession(memorySession)
-          setDefaultExcludeAds(initialExcludeAds)
-          setFilters({
-            ...DEFAULT_YOUTUBE_FILTERS,
-            range: initialRange,
-            excludeAdsAndNonVideo: initialExcludeAds,
-          })
-          setIsLoading(false)
+          const resolvedLocale = resolveDashboardLocale(queryLang, memorySession.locale)
+          activateMemorySession(memorySession, requestedPeriod, resolvedLocale)
           return
         }
 
         const storedDashboard = loadYoutubeDashboard()
+        const resolvedLocale = resolveDashboardLocale(queryLang, storedDashboard?.metadata.locale)
+        setLocale(resolvedLocale)
+
         if (!storedDashboard) {
-          setError("No data found. Please upload your YouTube history file.")
+          setError(getLandingContent(resolvedLocale).dashboard.emptyDescription)
           setIsLoading(false)
           return
         }
@@ -111,6 +143,8 @@ export default function DashboardPage() {
         setIsLoading(false)
       } catch (err) {
         console.error("Error loading data:", err)
+        const resolvedLocale = resolveDashboardLocale(queryLang)
+        setLocale(resolvedLocale)
         setError("Failed to load the processed data. Please try uploading your file again.")
         setIsLoading(false)
       }
@@ -118,6 +152,10 @@ export default function DashboardPage() {
 
     return () => window.cancelAnimationFrame(frameId)
   }, [])
+
+  useEffect(() => {
+    document.documentElement.lang = locale
+  }, [locale])
 
   const filteredAnalysis = useMemo(() => {
     if (!session) return null
@@ -127,16 +165,18 @@ export default function DashboardPage() {
   const activeData = session ? filteredAnalysis?.data ?? null : snapshotData
   const excludedCount = session ? filteredAnalysis?.excludedCount ?? 0 : 0
   const periodLabel = session ? formatYoutubeRangeLabel(filters.range) : "All time"
+  const dashboardCopy = getLandingContent(locale).dashboard
+  const homeHref = localizeHome(locale)
 
   // Keep the compact sessionStorage snapshot synced with the active view so F5 reload preserves it.
   useEffect(() => {
     if (!session || !filteredAnalysis?.data) return
     try {
-      saveYoutubeDashboard(filteredAnalysis.data, { inputFormat: session.inputFormat })
+      saveYoutubeDashboard(filteredAnalysis.data, { inputFormat: session.inputFormat, locale })
     } catch {
       // Ignore storage quota errors during interactive filtering; memory state stays authoritative.
     }
-  }, [session, filteredAnalysis])
+  }, [session, filteredAnalysis, locale])
 
   // Keyboard shortcut: press R to launch Story Recap when stats are present
   useEffect(() => {
@@ -157,7 +197,12 @@ export default function DashboardPage() {
   }, [activeData?.stats, storyOpen])
 
   const handleBackToHome = () => {
-    router.push("/#upload")
+    router.push(`${homeHref}#upload`)
+  }
+
+  const handleDirectUploadComplete = (nextSession: InMemoryYoutubeSession) => {
+    const requestedPeriod = new URLSearchParams(window.location.search).get("period")
+    activateMemorySession(nextSession, requestedPeriod, locale)
   }
 
   const handleResetFilters = () => {
@@ -174,7 +219,7 @@ export default function DashboardPage() {
   if (isLoading) {
     return (
       <div className="dark flex min-h-screen flex-col bg-zinc-950 text-white">
-        <PlaybackHeader activePlatform="youtube" />
+        <PlaybackHeader activePlatform="youtube" locale={locale} />
         <main id="main-content" className="flex flex-1 items-center justify-center px-4 py-16">
           <div className="w-full max-w-md space-y-6 animate-fade-in" aria-live="polite">
             <div className="flex items-center gap-3">
@@ -190,12 +235,12 @@ export default function DashboardPage() {
             </div>
             <div className="h-44 animate-pulse rounded-2xl bg-white/[0.03]" />
             <div className="text-center">
-              <p className="text-sm font-medium text-white">Preparing your viewing archive</p>
-              <p className="mt-1 text-xs text-zinc-500">Loading your local session data</p>
+              <p className="text-sm font-medium text-white">{dashboardCopy.preparingTitle}</p>
+              <p className="mt-1 text-xs text-zinc-500">{dashboardCopy.preparingSubtitle}</p>
             </div>
           </div>
         </main>
-        <PlaybackFooter />
+        <PlaybackFooter locale={locale} />
       </div>
     )
   }
@@ -203,20 +248,38 @@ export default function DashboardPage() {
   if (error || (!session && !snapshotData)) {
     return (
       <div className="dark flex min-h-screen flex-col bg-zinc-950 text-white">
-        <PlaybackHeader activePlatform="youtube" />
-        <main id="main-content" className="flex flex-1 items-center justify-center px-4 py-16">
-          <div className="mx-auto max-w-md rounded-3xl border border-white/10 bg-[#111114] p-8 text-center animate-scale-in">
-            <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-2xl border border-red-500/20 bg-red-500/10 text-red-300">
-              <Film className="h-6 w-6" aria-hidden="true" />
+        <PlaybackHeader activePlatform="youtube" locale={locale} />
+        <main id="main-content" className="flex flex-1 items-center justify-center px-4 py-12 sm:py-16">
+          <div className="mx-auto w-full max-w-xl rounded-3xl border border-white/10 bg-[#111114] p-6 animate-scale-in sm:p-8">
+            <div className="mb-6 text-center">
+              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-red-500/20 bg-red-500/10 text-red-300">
+                <Film className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <h1 className="text-2xl font-semibold tracking-tight text-white">{dashboardCopy.emptyTitle}</h1>
+              <p className="mt-2 text-sm leading-6 text-zinc-400">{error ?? dashboardCopy.emptyDescription}</p>
             </div>
-            <h1 className="mb-3 text-2xl font-semibold tracking-tight">No dashboard data found</h1>
-            <p className="mb-6 text-sm leading-6 text-zinc-400">{error}</p>
-            <Button onClick={handleBackToHome} className="bg-red-500 text-white hover:bg-red-400">
-              <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" /> Choose a history file
-            </Button>
+
+            <FileUploadForm
+              locale={locale}
+              surface="dashboard_empty"
+              exportGuideHref={`${homeHref}#how-to-export`}
+              onComplete={handleDirectUploadComplete}
+            />
+
+            <div className="mt-5 text-center">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={handleBackToHome}
+                className="text-xs text-zinc-400 hover:bg-white/[0.06] hover:text-white"
+              >
+                <ArrowLeft className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                {dashboardCopy.backToHome}
+              </Button>
+            </div>
           </div>
         </main>
-        <PlaybackFooter />
+        <PlaybackFooter locale={locale} />
       </div>
     )
   }
@@ -230,7 +293,9 @@ export default function DashboardPage() {
   const monthlyChapters = activeData?.monthlyChapters
   const weekdayHours = activeData?.weekdayHours
   const comparison = activeData?.comparison
-  const dateRangeLabel = stats ? formatMonthYearRange(stats.oldestDate, stats.newestDate) : undefined
+  const dateRangeLabel = stats
+    ? formatMonthYearRange(stats.oldestDate, stats.newestDate, dashboardCopy.intlLocale)
+    : undefined
 
   const issueLabel =
     periodLabel === "All time"
@@ -240,11 +305,13 @@ export default function DashboardPage() {
         : `ISSUE ${periodLabel} · YOUTUBE RECAP`
 
   const playButtonLabel =
-    periodLabel === "All time" ? "Play Story Recap" : `Play ${periodLabel} Story`
+    periodLabel === "All time"
+      ? dashboardCopy.playStoryAllTime
+      : dashboardCopy.playStoryPeriod.replace("{period}", periodLabel)
 
   return (
     <div className="dark flex min-h-screen flex-col bg-zinc-950 text-white">
-      <PlaybackHeader activePlatform="youtube" />
+      <PlaybackHeader activePlatform="youtube" locale={locale} />
 
       <main id="main-content" className="relative flex-1 overflow-x-clip px-4 pb-20 pt-10 sm:px-6 sm:pt-12 lg:px-8">
         {/* Restrained ambient cinema light + film grain */}
@@ -272,19 +339,22 @@ export default function DashboardPage() {
                     <>
                       <span className="text-zinc-700">/</span>
                       <span className="font-mono tabular-nums text-zinc-500">
-                        {excludedCount.toLocaleString("en-US")} filtered
+                        {dashboardCopy.filteredLabel.replace(
+                          "{count}",
+                          excludedCount.toLocaleString(dashboardCopy.intlLocale),
+                        )}
                       </span>
                     </>
                   )}
                 </div>
 
                 <h1 className="mt-4 text-balance text-3xl font-semibold leading-[1.08] tracking-[-0.04em] text-white sm:text-5xl">
-                  {stats ? buildEditorialHeadline(stats, advancedStats) : "Your YouTube archive"}
+                  {stats ? buildEditorialHeadline(stats, advancedStats, dashboardCopy.intlLocale) : "Your YouTube archive"}
                 </h1>
 
                 <p className="mt-4 max-w-xl text-sm leading-7 text-zinc-400 sm:text-base">
                   {stats
-                    ? buildEditorialSubline(stats, advancedStats, channelCounts)
+                    ? buildEditorialSubline(stats, advancedStats, channelCounts, dashboardCopy.intlLocale)
                     : "Adjust your active filters to explore your local watch history."}
                 </p>
               </div>
@@ -308,7 +378,7 @@ export default function DashboardPage() {
                     className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-4 text-sm font-medium text-zinc-100 transition-all hover:border-white/25 hover:bg-white/[0.08] active:scale-[0.98]"
                   >
                     <ImageIcon className="h-4 w-4 text-zinc-300" aria-hidden="true" />
-                    <span>DNA Share Card</span>
+                    <span>{dashboardCopy.dnaShareCard}</span>
                   </a>
                 </div>
               )}
@@ -334,10 +404,9 @@ export default function DashboardPage() {
                   <div className="flex items-start gap-3">
                     <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-200" aria-hidden="true" />
                     <div>
-                      <p className="text-sm font-medium text-amber-100">Showing your saved session summary</p>
+                      <p className="text-sm font-medium text-amber-100">{dashboardCopy.snapshotTitle}</p>
                       <p className="mt-0.5 text-xs leading-5 text-zinc-400">
-                        Your full watch history stays in browser memory only and clears on page reload. Select your file
-                        again to filter by year or exclude YouTube Music.
+                        {dashboardCopy.snapshotDescription}
                       </p>
                     </div>
                   </div>
@@ -347,7 +416,7 @@ export default function DashboardPage() {
                     className="shrink-0 bg-red-500 text-white hover:bg-red-400"
                   >
                     <RotateCcw className="mr-2 h-4 w-4" aria-hidden="true" />
-                    Choose file again
+                    {dashboardCopy.chooseFileAgain}
                   </Button>
                 </section>
               )}
@@ -359,10 +428,9 @@ export default function DashboardPage() {
               <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-red-500/20 bg-red-500/10 text-red-300">
                 <Filter className="h-6 w-6" aria-hidden="true" />
               </div>
-              <h2 className="mt-5 text-xl font-semibold text-white">No videos match the current filters</h2>
+              <h2 className="mt-5 text-xl font-semibold text-white">{dashboardCopy.noMatchTitle}</h2>
               <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-zinc-400">
-                All records in this period were excluded by your active toggles. Turn off a filter or reset to inspect
-                your watch history again.
+                {dashboardCopy.noMatchDescription}
               </p>
               <Button
                 type="button"
@@ -370,7 +438,7 @@ export default function DashboardPage() {
                 className="mt-6 bg-red-500 text-white hover:bg-red-400"
               >
                 <RotateCcw className="mr-2 h-4 w-4" aria-hidden="true" />
-                Reset filters
+                {dashboardCopy.resetFilters}
               </Button>
             </section>
           ) : (
@@ -440,7 +508,7 @@ export default function DashboardPage() {
         </div>
       </main>
 
-      <PlaybackFooter />
+      <PlaybackFooter locale={locale} />
     </div>
   )
 }

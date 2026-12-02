@@ -21,18 +21,22 @@ interface RootDocumentProps {
   children: React.ReactNode
 }
 
+const isProduction = process.env.NODE_ENV === "production"
+
 export default function RootDocument({ locale, children }: RootDocumentProps) {
   const content = getLandingContent(locale)
 
   return (
     <html lang={locale}>
       <head>
-        <Script
-          id="rybbit-analytics"
-          data-site-id="a53780efe09d"
-          src="https://r.analytic.app/api/script.js?siteId=a53780efe09d"
-          strategy="afterInteractive"
-        />
+        {isProduction && (
+          <Script
+            id="rybbit-analytics"
+            data-site-id="a53780efe09d"
+            src="https://r.analytic.app/api/script.js?siteId=a53780efe09d"
+            strategy="afterInteractive"
+          />
+        )}
       </head>
       <body>
         <a

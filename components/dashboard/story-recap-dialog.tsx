@@ -1,10 +1,18 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { Pause, Play, X } from "lucide-react"
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
+import { ArrowUpRight, Check, Download, Loader2, Pause, Play, Share2, Sparkles, X } from "lucide-react"
 
 import YoutubeThumbnail from "@/components/dashboard/youtube-thumbnail"
 import { trackEvent } from "@/lib/analytics"
+import {
+  canNativeShareCardImage,
+  downloadShareCardBlob,
+  getDefaultShareCardOptions,
+  renderShareCardCanvas,
+  shareShareCardBlob,
+} from "@/lib/share-card-canvas"
+import { YOUTUBE_SHARE_CARD_FILENAME, buildYoutubeShareCardModel } from "@/lib/youtube-share-card"
 import type {
   YoutubeAdvancedStats,
   YoutubeChannelCount,
@@ -53,6 +61,8 @@ function canTransitionDisplay(): boolean {
 }
 
 const TOTAL_SLIDES = 6
+const STORY_NEWYEAR_PROMO_URL =
+  "https://newyear2027ai.video/?utm_source=playbackstats&utm_medium=story_end&utm_campaign=recap_2026&utm_content=yt_story_slide6"
 
 export default function StoryRecapDialog({
   open,
@@ -68,8 +78,21 @@ export default function StoryRecapDialog({
   monthlyChapters,
 }: StoryRecapDialogProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null)
+  const maxSlideRef = useRef(0)
   const [slideIndex, setSlideIndex] = useState(0)
   const [paused, setPaused] = useState(false)
+  const [exportState, setExportState] = useState<"idle" | "rendering" | "downloaded" | "shared" | "error">("idle")
+  const canNativeShare = useSyncExternalStore(
+    () => () => {},
+    canNativeShareCardImage,
+    () => false,
+  )
+
+  useEffect(() => {
+    if (open && slideIndex > maxSlideRef.current) {
+      maxSlideRef.current = slideIndex
+    }
+  }, [open, slideIndex])
 
   const closeAnimated = useCallback(async () => {
     const dialog = dialogRef.current
@@ -77,6 +100,13 @@ export default function StoryRecapDialog({
       onClose()
       return
     }
+    const maxSlideReached = maxSlideRef.current + 1
+    trackEvent("story_recap_close", {
+      period: periodLabel,
+      max_slide: maxSlideReached,
+      completed: maxSlideReached >= TOTAL_SLIDES,
+    })
+
     const supportsTopLayerExit =
       typeof window !== "undefined" &&
       Boolean(window.CSS?.supports?.("overlay", "auto")) &&
@@ -97,16 +127,19 @@ export default function StoryRecapDialog({
     }
 
     if (dialog.open) dialog.close()
+    maxSlideRef.current = 0
     setSlideIndex(0)
     setPaused(false)
+    setExportState("idle")
     onClose()
-  }, [onClose])
+  }, [onClose, periodLabel])
 
   useEffect(() => {
     const dialog = dialogRef.current
     if (!dialog) return
 
     if (open && !dialog.open) {
+      maxSlideRef.current = 0
       dialog.showModal()
       trackEvent("story_recap_open", { period: periodLabel })
     } else if (!open && dialog.open) {
@@ -220,6 +253,56 @@ export default function StoryRecapDialog({
       setSlideIndex((current) => Math.max(0, current - 1))
     } else if (slideIndex < TOTAL_SLIDES - 1) {
       setSlideIndex((current) => current + 1)
+    }
+  }
+
+  const renderDefaultStoryPosterBlob = async () => {
+    const shareCardModel = buildYoutubeShareCardModel({
+      advancedStats,
+      channelCounts,
+      hourlyViews,
+      topVideos,
+      stats,
+      periodLabel: periodLabel === "All time" ? undefined : periodLabel,
+    })
+    const canvas = document.createElement("canvas")
+    const options = getDefaultShareCardOptions(shareCardModel.defaultArtworkId)
+    return renderShareCardCanvas(canvas, shareCardModel, options)
+  }
+
+  const handleQuickDownload = async () => {
+    if (exportState === "rendering") return
+    setExportState("rendering")
+    try {
+      const rendered = await renderDefaultStoryPosterBlob()
+      downloadShareCardBlob(rendered.blob, YOUTUBE_SHARE_CARD_FILENAME)
+      setExportState("downloaded")
+      trackEvent("story_recap_download_png", { period: periodLabel })
+    } catch (error) {
+      console.error("Story quick PNG export failed:", error)
+      setExportState("error")
+    }
+  }
+
+  const handleQuickShare = async () => {
+    if (exportState === "rendering") return
+    setExportState("rendering")
+    try {
+      const rendered = await renderDefaultStoryPosterBlob()
+      const outcome = await shareShareCardBlob(
+        rendered.blob,
+        YOUTUBE_SHARE_CARD_FILENAME,
+        `My YouTube ${periodLabel} Recap`,
+      )
+      if (outcome === "shared") {
+        setExportState("shared")
+        trackEvent("story_recap_share_png", { period: periodLabel })
+      } else {
+        setExportState("idle")
+      }
+    } catch (error) {
+      console.error("Story quick PNG share failed:", error)
+      setExportState("error")
     }
   }
 
@@ -535,13 +618,81 @@ export default function StoryRecapDialog({
                 )}
               </div>
 
-              <button
-                type="button"
-                onClick={() => void handleFinishToDna()}
-                className="h-11 w-full rounded-xl bg-red-500 text-sm font-semibold text-white transition-colors hover:bg-red-400 active:scale-[0.98]"
+              <div className="space-y-2.5">
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={exportState === "rendering"}
+                    onClick={() => void handleQuickDownload()}
+                    className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-red-500 px-4 text-sm font-semibold text-white transition-colors hover:bg-red-400 active:scale-[0.98] disabled:opacity-60"
+                  >
+                    {exportState === "rendering" ? (
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    ) : exportState === "downloaded" ? (
+                      <Check className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Download className="h-4 w-4" aria-hidden="true" />
+                    )}
+                    <span>
+                      {exportState === "rendering"
+                        ? "Rendering PNG…"
+                        : exportState === "downloaded"
+                          ? "Saved Poster PNG"
+                          : "Download Poster PNG"}
+                    </span>
+                  </button>
+
+                  {canNativeShare && (
+                    <button
+                      type="button"
+                      disabled={exportState === "rendering"}
+                      onClick={() => void handleQuickShare()}
+                      className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-3.5 text-sm font-semibold text-white transition-colors hover:bg-white/10 active:scale-[0.98] disabled:opacity-60"
+                    >
+                      {exportState === "shared" ? (
+                        <Check className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <Share2 className="h-4 w-4" aria-hidden="true" />
+                      )}
+                      <span>{exportState === "shared" ? "Shared" : "Share"}</span>
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => void handleFinishToDna()}
+                  className="h-10 w-full rounded-xl border border-white/15 bg-white/[0.04] text-xs font-semibold text-zinc-200 transition-colors hover:bg-white/[0.09] hover:text-white active:scale-[0.98]"
+                >
+                  Customize Style &amp; Format in DNA Studio →
+                </button>
+
+                {exportState === "error" && (
+                  <p className="text-center text-xs text-red-300" aria-live="polite">
+                    Could not render the PNG here — try Customize in DNA Studio below.
+                  </p>
+                )}
+              </div>
+
+              <a
+                href={STORY_NEWYEAR_PROMO_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-rybbit-event="promo_card_click"
+                data-rybbit-prop-surface="youtube_story"
+                data-rybbit-prop-variant="story_end_strip"
+                data-rybbit-prop-area="cta"
+                data-rybbit-prop-destination="newyear2027ai"
+                className="flex items-center justify-between gap-3 rounded-xl border border-amber-400/25 bg-amber-400/[0.08] px-3.5 py-2.5 text-xs transition-colors hover:border-amber-300/40 hover:bg-amber-400/[0.14]"
               >
-                Customize &amp; Download PNG →
-              </button>
+                <span className="flex min-w-0 items-center gap-2 text-amber-100">
+                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
+                  <span className="truncate font-medium">
+                    New Year 2027 AI · Turn 1 photo into a 10s fireworks video
+                  </span>
+                </span>
+                <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-amber-200" aria-hidden="true" />
+              </a>
             </div>
           )}
         </div>

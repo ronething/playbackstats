@@ -2,12 +2,15 @@
 
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import {
+  ArrowDown,
   Check,
   Copy,
   Download,
   Expand,
   Image as ImageIcon,
   Loader2,
+  Share2,
+  Sparkles,
   Upload,
   X,
 } from "lucide-react"
@@ -17,11 +20,13 @@ import { trackEvent } from "@/lib/analytics"
 import {
   SHARE_CARD_ARTWORKS,
   canCopyShareCardImage,
+  canNativeShareCardImage,
   copyShareCardBlob,
   downloadShareCardBlob,
   getDefaultShareCardOptions,
   loadUserPhotoFile,
   renderShareCardCanvas,
+  shareShareCardBlob,
   type GeneratedShareCard,
   type ShareCardAspect,
   type ShareCardModel,
@@ -75,10 +80,15 @@ export default function ShareCardStudio({
   const [hasPickedArtwork, setHasPickedArtwork] = useState(false)
   const [preview, setPreview] = useState<GeneratedShareCard | null>(null)
   const [previewError, setPreviewError] = useState(false)
-  const [actionState, setActionState] = useState<"idle" | "downloading" | "downloaded" | "copied" | "error">("idle")
+  const [actionState, setActionState] = useState<"idle" | "downloading" | "downloaded" | "copied" | "shared" | "error">("idle")
   const canCopy = useSyncExternalStore(
     () => () => {},
     canCopyShareCardImage,
+    () => false,
+  )
+  const canNativeShare = useSyncExternalStore(
+    () => () => {},
+    canNativeShareCardImage,
     () => false,
   )
 
@@ -224,6 +234,20 @@ export default function ShareCardStudio({
     }
   }
 
+  const handleShare = async () => {
+    if (!preview) return
+    try {
+      const outcome = await shareShareCardBlob(preview.blob, buildDownloadFilename(), heading)
+      if (outcome === "shared") {
+        setActionState("shared")
+        trackEvent("share_card_share", buildExportTelemetry())
+      }
+    } catch (error) {
+      console.error("Share card native share failed:", error)
+      setActionState("error")
+    }
+  }
+
   const handleOpenPreview = () => {
     if (!preview || !dialogRef.current) return
     dialogRef.current.showModal()
@@ -293,12 +317,12 @@ export default function ShareCardStudio({
             )}
           </button>
 
-          <div className="flex w-full max-w-72 gap-2">
+          <div className="flex w-full max-w-72 flex-col gap-2">
             <Button
               type="button"
               onClick={handleDownload}
               disabled={!preview || actionState === "downloading"}
-              className="h-10 flex-1 bg-white text-zinc-950 hover:bg-zinc-200"
+              className="h-10 w-full bg-white text-zinc-950 hover:bg-zinc-200"
             >
               {actionState === "downloading" || !preview ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
@@ -310,21 +334,42 @@ export default function ShareCardStudio({
               {!preview ? "Preparing…" : actionState === "downloaded" ? "Saved PNG" : "Download PNG"}
             </Button>
 
-            {canCopy && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => void handleCopy()}
-                disabled={!preview}
-                className="h-10 shrink-0 border-white/15 bg-white/[0.05] text-white hover:bg-white/10 hover:text-white"
-              >
-                {actionState === "copied" ? (
-                  <Check className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                ) : (
-                  <Copy className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            {(canNativeShare || canCopy) && (
+              <div className={`grid gap-2 ${canNativeShare && canCopy ? "grid-cols-2" : "grid-cols-1"}`}>
+                {canNativeShare && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => void handleShare()}
+                    disabled={!preview}
+                    className="h-9 border-white/15 bg-white/[0.05] text-white hover:bg-white/10 hover:text-white"
+                  >
+                    {actionState === "shared" ? (
+                      <Check className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Share2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                    )}
+                    {actionState === "shared" ? "Shared" : "Share"}
+                  </Button>
                 )}
-                {actionState === "copied" ? "Copied" : "Copy"}
-              </Button>
+
+                {canCopy && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => void handleCopy()}
+                    disabled={!preview}
+                    className="h-9 border-white/15 bg-white/[0.05] text-white hover:bg-white/10 hover:text-white"
+                  >
+                    {actionState === "copied" ? (
+                      <Check className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Copy className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                    )}
+                    {actionState === "copied" ? "Copied" : "Copy"}
+                  </Button>
+                )}
+              </div>
             )}
           </div>
 
@@ -336,12 +381,25 @@ export default function ShareCardStudio({
           >
             {previewError || actionState === "error"
               ? "Could not export the image in this browser. Please try again."
-              : actionState === "copied"
-                ? "PNG copied to clipboard. Paste it anywhere you share."
-                : actionState === "downloaded"
-                  ? "PNG downloaded locally. Attach it anywhere you choose."
-                  : "100% local in this browser tab — never uploaded."}
+              : actionState === "shared"
+                ? "PNG shared from your device."
+                : actionState === "copied"
+                  ? "PNG copied to clipboard. Paste it anywhere you share."
+                  : actionState === "downloaded"
+                    ? "PNG downloaded locally. Attach it anywhere you choose."
+                    : "100% local in this browser tab — never uploaded."}
           </p>
+
+          {(actionState === "downloaded" || actionState === "copied" || actionState === "shared") && (
+            <a
+              href="#newyear-2027-promo"
+              className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/25 bg-amber-400/10 px-3 py-1 text-[11px] font-medium text-amber-200 transition-colors hover:bg-amber-400/20"
+            >
+              <Sparkles className="h-3 w-3 text-amber-300" aria-hidden="true" />
+              <span>Next: turn 1 photo into a 2027 fireworks video</span>
+              <ArrowDown className="h-3 w-3" aria-hidden="true" />
+            </a>
+          )}
         </div>
 
         {/* Right: Studio Controls */}
@@ -553,6 +611,63 @@ export default function ShareCardStudio({
               )}
             </div>
           )}
+
+          {/* Mobile bottom export bar so users don't need to scroll back up after tweaking controls */}
+          <div className="flex flex-col gap-2 border-t border-white/[0.08] pt-4 lg:hidden">
+            <Button
+              type="button"
+              onClick={handleDownload}
+              disabled={!preview || actionState === "downloading"}
+              className="h-11 w-full bg-white font-semibold text-zinc-950 hover:bg-zinc-200"
+            >
+              {actionState === "downloading" || !preview ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : actionState === "downloaded" ? (
+                <Check className="mr-2 h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Download className="mr-2 h-4 w-4" aria-hidden="true" />
+              )}
+              {!preview ? "Preparing…" : actionState === "downloaded" ? "Saved PNG" : "Download PNG"}
+            </Button>
+
+            {(canNativeShare || canCopy) && (
+              <div className={`grid gap-2 ${canNativeShare && canCopy ? "grid-cols-2" : "grid-cols-1"}`}>
+                {canNativeShare && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => void handleShare()}
+                    disabled={!preview}
+                    className="h-10 border-white/15 bg-white/[0.05] text-white hover:bg-white/10 hover:text-white"
+                  >
+                    {actionState === "shared" ? (
+                      <Check className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Share2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                    )}
+                    {actionState === "shared" ? "Shared" : "Share"}
+                  </Button>
+                )}
+
+                {canCopy && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => void handleCopy()}
+                    disabled={!preview}
+                    className="h-10 border-white/15 bg-white/[0.05] text-white hover:bg-white/10 hover:text-white"
+                  >
+                    {actionState === "copied" ? (
+                      <Check className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Copy className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                    )}
+                    {actionState === "copied" ? "Copied" : "Copy"}
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

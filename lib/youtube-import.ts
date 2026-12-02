@@ -1,4 +1,9 @@
-import { inflate } from "fflate"
+import {
+  ZipReaderError,
+  inspectZipArchive,
+  readZipEntryUtf8,
+  type ZipEntry,
+} from "./zip-reader.ts"
 
 export const YOUTUBE_IMPORT_LIMITS = {
   jsonBytes: 100 * 1024 * 1024,
@@ -10,6 +15,7 @@ export const YOUTUBE_IMPORT_LIMITS = {
 
 export type YoutubeInputFormat = "youtube_json" | "takeout_zip"
 export type YoutubeImportErrorCode =
+  | "html_format"
   | "unsupported_format"
   | "malformed_json"
   | "incorrect_takeout_path"
@@ -28,34 +34,31 @@ export interface ImportErrorGuidance {
   action: string
 }
 
-interface ZipEntry {
-  name: string
-  flags: number
-  compressionMethod: number
-  compressedSize: number
-  uncompressedSize: number
-  localHeaderOffset: number
-}
-
-const ZIP_LOCAL_FILE_HEADER = 0x04034b50
-const ZIP_CENTRAL_DIRECTORY_HEADER = 0x02014b50
-const ZIP_END_OF_CENTRAL_DIRECTORY = 0x06054b50
-const MAX_EOCD_SEARCH_BYTES = 65_557
 const JSON_FILE_PATH = /\.json$/i
+const HTML_FILE_PATH = /\.html?$/i
 const WATCH_HISTORY_FILENAME = /(^|\/)watch-history\.json$/i
+const WATCH_HISTORY_HTML_FILENAME =
+  /(^|\/)(watch-history|wiedergabeverlauf|historique[^/]*|再生履歴|观看记录|kijkgeschiedenis)\.html?$/i
 const YOUTUBE_PATH = /(^|\/)[^/]*youtube[^/]*(\/|$)/i
 
 export class YoutubeImportError extends Error {
   readonly code: YoutubeImportErrorCode
+  readonly hasHtmlInZip: boolean
 
-  constructor(code: YoutubeImportErrorCode, message: string) {
+  constructor(code: YoutubeImportErrorCode, message: string, options?: { hasHtmlInZip?: boolean }) {
     super(message)
     this.name = "YoutubeImportError"
     this.code = code
+    this.hasHtmlInZip = Boolean(options?.hasHtmlInZip)
   }
 }
 
 export const IMPORT_ERROR_GUIDANCE: Record<YoutubeImportErrorCode, ImportErrorGuidance> = {
+  html_format: {
+    title: "This export is in HTML format instead of JSON",
+    message: "Google Takeout defaults to watch-history.html, which does not include structured JSON timestamps.",
+    action: "In Google Takeout, open Multiple formats under YouTube and YouTube Music, switch history from HTML to JSON, then export again.",
+  },
   unsupported_format: {
     title: "This file type is not supported",
     message: "Choose a Google Takeout viewing-history JSON file or the original Takeout ZIP archive.",
@@ -86,6 +89,20 @@ export const IMPORT_ERROR_GUIDANCE: Record<YoutubeImportErrorCode, ImportErrorGu
     message: "A local browser or storage operation failed before the dashboard was ready.",
     action: "Try again in an up-to-date browser. Your selected file was not uploaded.",
   },
+}
+
+function mapZipReaderError(error: unknown): YoutubeImportError {
+  if (error instanceof YoutubeImportError) return error
+  if (error instanceof ZipReaderError) {
+    if (error.code === "invalid_utf8") {
+      return new YoutubeImportError("malformed_json", error.message)
+    }
+    return new YoutubeImportError(error.code, error.message)
+  }
+  if (error instanceof RangeError) {
+    return new YoutubeImportError("memory_exhaustion", "The browser ran out of memory while expanding the ZIP.")
+  }
+  return new YoutubeImportError("unsupported_format", "A JSON entry in the ZIP could not be decompressed.")
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -131,86 +148,12 @@ export function parseYoutubeJson(text: string): ParsedYoutubeImport {
   return { records, inputFormat: "youtube_json" }
 }
 
-function findEndOfCentralDirectory(bytes: Uint8Array): number {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  const firstOffset = Math.max(0, bytes.length - MAX_EOCD_SEARCH_BYTES)
-  for (let offset = bytes.length - 22; offset >= firstOffset; offset -= 1) {
-    if (view.getUint32(offset, true) !== ZIP_END_OF_CENTRAL_DIRECTORY) continue
-    const commentLength = view.getUint16(offset + 20, true)
-    if (offset + 22 + commentLength === bytes.length) return offset
-  }
-  throw new YoutubeImportError("unsupported_format", "The selected archive is not a supported ZIP file.")
-}
-
 export function inspectTakeoutZip(bytes: Uint8Array): ZipEntry[] {
-  if (bytes.byteLength > YOUTUBE_IMPORT_LIMITS.archiveBytes) {
-    throw new YoutubeImportError("memory_exhaustion", "The ZIP archive exceeds the 100 MB compressed-size limit.")
+  try {
+    return inspectZipArchive(bytes, YOUTUBE_IMPORT_LIMITS)
+  } catch (error) {
+    throw mapZipReaderError(error)
   }
-
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  const eocdOffset = findEndOfCentralDirectory(bytes)
-  const diskNumber = view.getUint16(eocdOffset + 4, true)
-  const centralDirectoryDisk = view.getUint16(eocdOffset + 6, true)
-  const entriesOnDisk = view.getUint16(eocdOffset + 8, true)
-  const entryCount = view.getUint16(eocdOffset + 10, true)
-  const centralDirectorySize = view.getUint32(eocdOffset + 12, true)
-  const centralDirectoryOffset = view.getUint32(eocdOffset + 16, true)
-
-  if (
-    diskNumber !== 0 ||
-    centralDirectoryDisk !== 0 ||
-    entriesOnDisk !== entryCount ||
-    entryCount === 0xffff ||
-    centralDirectorySize === 0xffffffff ||
-    centralDirectoryOffset === 0xffffffff
-  ) {
-    throw new YoutubeImportError("unsupported_format", "Multi-disk and ZIP64 archives are not supported.")
-  }
-  if (entryCount > YOUTUBE_IMPORT_LIMITS.fileCount) {
-    throw new YoutubeImportError("memory_exhaustion", "The ZIP archive contains too many files.")
-  }
-  if (centralDirectoryOffset + centralDirectorySize > bytes.length) {
-    throw new YoutubeImportError("unsupported_format", "The ZIP central directory is incomplete.")
-  }
-
-  const decoder = new TextDecoder("utf-8", { fatal: false })
-  const entries: ZipEntry[] = []
-  let totalUncompressedBytes = 0
-  let offset = centralDirectoryOffset
-
-  for (let index = 0; index < entryCount; index += 1) {
-    if (offset + 46 > bytes.length || view.getUint32(offset, true) !== ZIP_CENTRAL_DIRECTORY_HEADER) {
-      throw new YoutubeImportError("unsupported_format", "The ZIP central directory contains an invalid entry.")
-    }
-
-    const flags = view.getUint16(offset + 8, true)
-    const compressionMethod = view.getUint16(offset + 10, true)
-    const compressedSize = view.getUint32(offset + 20, true)
-    const uncompressedSize = view.getUint32(offset + 24, true)
-    const fileNameLength = view.getUint16(offset + 28, true)
-    const extraFieldLength = view.getUint16(offset + 30, true)
-    const commentLength = view.getUint16(offset + 32, true)
-    const localHeaderOffset = view.getUint32(offset + 42, true)
-    const entryEnd = offset + 46 + fileNameLength + extraFieldLength + commentLength
-
-    if (entryEnd > bytes.length || compressedSize === 0xffffffff || uncompressedSize === 0xffffffff) {
-      throw new YoutubeImportError("unsupported_format", "The ZIP contains an unsupported ZIP64 or truncated entry.")
-    }
-    if (uncompressedSize > YOUTUBE_IMPORT_LIMITS.entryBytes) {
-      throw new YoutubeImportError("memory_exhaustion", "A file inside the ZIP exceeds the 100 MB limit.")
-    }
-
-    totalUncompressedBytes += uncompressedSize
-    if (totalUncompressedBytes > YOUTUBE_IMPORT_LIMITS.totalUncompressedBytes) {
-      throw new YoutubeImportError("memory_exhaustion", "The ZIP expands beyond the 250 MB total limit.")
-    }
-
-    const name = decoder.decode(bytes.subarray(offset + 46, offset + 46 + fileNameLength)).replaceAll("\\", "/")
-    entries.push({ name, flags, compressionMethod, compressedSize, uncompressedSize, localHeaderOffset })
-    offset = entryEnd
-  }
-
-  return entries
 }
 
 function isYoutubeWatchUrl(value: unknown): boolean {
@@ -259,64 +202,11 @@ function looksLikeWatchHistory(text: string): boolean {
   }
 }
 
-async function extractZipEntry(bytes: Uint8Array, entry: ZipEntry): Promise<Uint8Array> {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  const offset = entry.localHeaderOffset
-  if (offset + 30 > bytes.length || view.getUint32(offset, true) !== ZIP_LOCAL_FILE_HEADER) {
-    throw new YoutubeImportError("unsupported_format", "The ZIP contains an invalid local file header.")
-  }
-  const localFlags = view.getUint16(offset + 6, true)
-  const localCompressionMethod = view.getUint16(offset + 8, true)
-  if ((entry.flags & 0x1) !== 0 || (localFlags & 0x1) !== 0) {
-    throw new YoutubeImportError("unsupported_format", "Encrypted ZIP entries are not supported.")
-  }
-  if (localCompressionMethod !== entry.compressionMethod) {
-    throw new YoutubeImportError("unsupported_format", "The ZIP entry headers disagree on the compression method.")
-  }
-
-  const fileNameLength = view.getUint16(offset + 26, true)
-  const extraFieldLength = view.getUint16(offset + 28, true)
-  const dataOffset = offset + 30 + fileNameLength + extraFieldLength
-  const dataEnd = dataOffset + entry.compressedSize
-  if (dataEnd > bytes.length) {
-    throw new YoutubeImportError("unsupported_format", "The ZIP entry is truncated.")
-  }
-
-  const compressed = bytes.subarray(dataOffset, dataEnd)
-  if (entry.compressionMethod === 0) return compressed.slice()
-  if (entry.compressionMethod !== 8) {
-    throw new YoutubeImportError("unsupported_format", "The ZIP uses an unsupported compression method.")
-  }
-
-  return new Promise<Uint8Array>((resolve, reject) => {
-    inflate(compressed, { size: entry.uncompressedSize }, (error, output) => {
-      if (error) {
-        reject(new YoutubeImportError("unsupported_format", "A JSON entry in the ZIP could not be decompressed."))
-        return
-      }
-      resolve(output)
-    })
-  }).catch((error) => {
-    if (error instanceof YoutubeImportError) throw error
-    if (error instanceof RangeError) {
-      throw new YoutubeImportError("memory_exhaustion", "The browser ran out of memory while expanding the ZIP.")
-    }
-    throw new YoutubeImportError("unsupported_format", "A JSON entry in the ZIP could not be decompressed.")
-  })
-}
-
 async function readZipEntryText(bytes: Uint8Array, entry: ZipEntry): Promise<string> {
-  const jsonBytes = await extractZipEntry(bytes, entry)
-  if (jsonBytes.byteLength !== entry.uncompressedSize) {
-    throw new YoutubeImportError("unsupported_format", "An extracted JSON entry size did not match the archive.")
-  }
   try {
-    return new TextDecoder("utf-8", { fatal: true }).decode(jsonBytes)
+    return await readZipEntryUtf8(bytes, entry)
   } catch (error) {
-    if (error instanceof RangeError) {
-      throw new YoutubeImportError("memory_exhaustion", "The browser ran out of memory while decoding the ZIP entry.")
-    }
-    throw new YoutubeImportError("malformed_json", "A JSON entry in the ZIP is not valid UTF-8 text.")
+    throw mapZipReaderError(error)
   }
 }
 
@@ -336,6 +226,14 @@ async function findWatchHistoryText(bytes: Uint8Array, entries: ZipEntry[]): Pro
   return matches[0]
 }
 
+function archiveContainsYoutubeHtml(entries: ZipEntry[]): boolean {
+  return entries.some(
+    (entry) =>
+      WATCH_HISTORY_HTML_FILENAME.test(entry.name) ||
+      (YOUTUBE_PATH.test(entry.name) && HTML_FILE_PATH.test(entry.name)),
+  )
+}
+
 export async function extractWatchHistoryJsonFromZip(bytes: Uint8Array): Promise<string> {
   const entries = inspectTakeoutZip(bytes)
   const jsonEntries = entries.filter((entry) => JSON_FILE_PATH.test(entry.name))
@@ -352,6 +250,14 @@ export async function extractWatchHistoryJsonFromZip(bytes: Uint8Array): Promise
   )
   if (fallback) return fallback
 
+  if (archiveContainsYoutubeHtml(entries)) {
+    throw new YoutubeImportError(
+      "html_format",
+      "The archive contains YouTube history in HTML format instead of JSON.",
+      { hasHtmlInZip: true },
+    )
+  }
+
   throw new YoutubeImportError(
     "incorrect_takeout_path",
     "The archive does not contain recognizable YouTube viewing-history JSON.",
@@ -362,8 +268,14 @@ export function getYoutubeInputFormat(file: Pick<File, "name" | "type">): Youtub
   const lowerName = file.name.toLowerCase()
   if (lowerName.endsWith(".zip")) return "takeout_zip"
   if (lowerName.endsWith(".json")) return "youtube_json"
+  if (lowerName.endsWith(".html") || lowerName.endsWith(".htm")) {
+    throw new YoutubeImportError("html_format", "HTML history exports need to be re-exported as JSON in Google Takeout.")
+  }
   if (file.type === "application/zip" || file.type === "application/x-zip-compressed") return "takeout_zip"
   if (file.type === "application/json") return "youtube_json"
+  if (file.type === "text/html") {
+    throw new YoutubeImportError("html_format", "HTML history exports need to be re-exported as JSON in Google Takeout.")
+  }
   throw new YoutubeImportError("unsupported_format", "Choose a JSON file or ZIP archive.")
 }
 
