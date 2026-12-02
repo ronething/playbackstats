@@ -219,6 +219,13 @@ export default function MostWatchedYouTubeChannelsGuide() {
                   If it says no recap is available yet—or you want your full all-time top channels and exact watch counts
                   beyond 2026—follow Steps 1 &amp; 2 on the left.
                 </p>
+                <Link
+                  href="/guides/youtube-recap-not-showing"
+                  className="mt-4 inline-flex items-center text-sm font-medium text-amber-200 underline-offset-4 hover:text-amber-100 hover:underline"
+                >
+                  YouTube Recap not showing up? Troubleshooting guide
+                  <ArrowRight className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
               </div>
             </div>
           </div>
@@ -417,12 +424,15 @@ export default function MostWatchedYouTubeChannelsGuide() {
                 Select your original Takeout JSON file and let the browser build your private dashboard. No sample
                 data is presented as yours—the results come only from the file you choose.
               </p>
-              <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+              <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                 <Button asChild className="bg-red-500 font-semibold text-white hover:bg-red-400">
                   <Link href="/#upload">
                     Analyze watch history
                     <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
                   </Link>
+                </Button>
+                <Button asChild variant="outline" className="border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.08] hover:text-white">
+                  <Link href="/guides/how-to-see-most-watched-youtube-videos">See most-watched videos guide</Link>
                 </Button>
                 <Button asChild variant="outline" className="border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.08] hover:text-white">
                   <Link href="/guides/youtube-watch-history-json">Read the JSON field guide</Link>

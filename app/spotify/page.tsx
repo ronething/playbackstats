@@ -239,6 +239,13 @@ export default function SpotifyPage() {
                   </Link>
                 </Button>
                 <Link
+                  href="/guides/spotify-extended-streaming-history"
+                  className="inline-flex items-center text-sm font-medium text-[#4ade80] underline-offset-4 hover:text-emerald-300 hover:underline"
+                >
+                  Read the Extended Streaming History guide
+                  <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+                <Link
                   href="https://support.spotify.com/article/understanding-your-data/"
                   target="_blank"
                   rel="noopener noreferrer"

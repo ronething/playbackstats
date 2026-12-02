@@ -79,6 +79,9 @@ interface LandingContent {
     privacyStatement: string
     jsonGuide: string
     topChannels: string
+    topVideos: string
+    recapFix: string
+    spotifyGuide: string
     privacy: string
     terms: string
   }
@@ -216,6 +219,9 @@ export const landingContent: Record<Locale, LandingContent> = {
       privacyStatement: "Your history stays on your device",
       jsonGuide: "JSON guide",
       topChannels: "Top channels",
+      topVideos: "Top videos",
+      recapFix: "YouTube Recap fix",
+      spotifyGuide: "Spotify export guide",
       privacy: "Privacy",
       terms: "Terms",
     },
@@ -345,6 +351,9 @@ export const landingContent: Record<Locale, LandingContent> = {
       privacyStatement: "Dein Verlauf bleibt auf deinem Gerät",
       jsonGuide: "JSON-Anleitung",
       topChannels: "Top-Kanäle",
+      topVideos: "Top-Videos",
+      recapFix: "YouTube-Recap-Hilfe",
+      spotifyGuide: "Spotify-Export-Guide",
       privacy: "Datenschutz",
       terms: "Bedingungen",
     },
@@ -474,6 +483,9 @@ export const landingContent: Record<Locale, LandingContent> = {
       privacyStatement: "Votre historique reste sur votre appareil",
       jsonGuide: "Guide JSON",
       topChannels: "Chaînes favorites",
+      topVideos: "Vidéos favorites",
+      recapFix: "Aide YouTube Recap",
+      spotifyGuide: "Guide d’export Spotify",
       privacy: "Confidentialité",
       terms: "Conditions",
     },
