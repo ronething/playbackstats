@@ -250,4 +250,26 @@ test("youtube thumbnail helper extracts valid 11-character video IDs and rejects
     getSafeYoutubeExternalUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ"),
     "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
   )
+
+  const multilingual = normalizeYoutubeHistory([
+    {
+      title: "Просмотрено видео System Design",
+      titleUrl: "https://www.youtube.com/watch?v=abc12345678",
+      time: "2026-11-01T10:00:00.000Z",
+    },
+    {
+      title: "Vous avez regardé French Documentary",
+      titleUrl: "https://www.youtube.com/watch?v=def12345678",
+      time: "2026-11-02T10:00:00.000Z",
+    },
+    {
+      title: "تمت مشاهدة Arabic Session",
+      titleUrl: "https://www.youtube.com/watch?v=ghi12345678",
+      time: "2026-11-03T10:00:00.000Z",
+    },
+  ])
+  assert.deepEqual(
+    multilingual.records.map((record) => record.title),
+    ["System Design", "French Documentary", "Arabic Session"],
+  )
 })

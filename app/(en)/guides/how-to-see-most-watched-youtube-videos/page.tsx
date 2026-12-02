@@ -15,6 +15,7 @@ import {
   Video,
 } from "lucide-react"
 
+import JsonLd, { buildGuideStructuredData } from "@/components/json-ld"
 import PlaybackFooter from "@/components/playback-footer"
 import PlaybackHeader from "@/components/playback-header"
 import { Button } from "@/components/ui/button"
@@ -33,12 +34,14 @@ export const metadata: Metadata = {
     title: "How to See Your Most-Watched YouTube Videos (Repeat Views) | Playback Stats",
     description:
       "Count how many times you rewatched your favorite YouTube videos by analyzing Google Takeout watch-history.json privately in your browser.",
+    images: [{ url: "/og-youtube.jpg", width: 1200, height: 630, alt: "Most-Watched YouTube Videos Guide" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "How to See Your Most-Watched YouTube Videos (Repeat Views) | Playback Stats",
     description:
       "Rank your most rewatched YouTube videos locally from Google Takeout without uploading your watch history.",
+    images: ["/og-youtube.jpg"],
   },
   robots: {
     index: true,
@@ -67,9 +70,9 @@ const steps = [
   },
   {
     icon: Repeat2,
-    title: "Open the Top Videos tab",
+    title: "Explore Creators & Replays",
     description:
-      "View your most frequently watched videos ranked by repeat count, alongside your top channels, daily timeline, and viewing hours.",
+      "See your most replayed videos ranked by repeat count inside Creators & Replays and Story Recap, alongside top channels, monthly chapters, and viewing hours.",
   },
 ]
 
@@ -133,8 +136,21 @@ const faqs = [
 ]
 
 export default function MostWatchedYouTubeVideosGuide() {
+  const structuredData = buildGuideStructuredData({
+    url: "https://playbackstats.com/guides/how-to-see-most-watched-youtube-videos",
+    headline: "How to See Your Most-Watched YouTube Videos (Repeat Views)",
+    description:
+      "Find the YouTube videos you rewatched the most using Google Takeout and watch-history.json locally in your browser.",
+    breadcrumbs: [
+      { name: "Playback Stats", url: "https://playbackstats.com" },
+      { name: "Most-Watched YouTube Videos", url: "https://playbackstats.com/guides/how-to-see-most-watched-youtube-videos" },
+    ],
+    faqs,
+  })
+
   return (
     <div className="dark flex min-h-screen flex-col bg-zinc-950 text-white">
+      <JsonLd data={structuredData} />
       <PlaybackHeader activePlatform="youtube" guideHref="/#how-to-export" />
 
       <main id="main-content" className="flex-1">
@@ -175,15 +191,16 @@ export default function MostWatchedYouTubeVideosGuide() {
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-red-200">Quick answer</p>
               <p className="mt-4 max-w-4xl text-base leading-8 text-zinc-200 sm:text-lg">
                 Export your Takeout ZIP or <code className="font-mono text-red-200">watch-history.json</code> from
-                Google Takeout, upload it locally on Playback Stats, and switch to the{" "}
-                <strong className="font-medium text-white">Top Videos</strong> tab. Videos are ranked by repeat watch
-                events using <code className="font-mono text-red-200">titleUrl</code>—not invented watch-time estimates.
+                Google Takeout and open it locally on Playback Stats to inspect the{" "}
+                <strong className="font-medium text-white">Creators &amp; Replays</strong> ledger. Videos are ranked by
+                repeat watch events using <code className="font-mono text-red-200">titleUrl</code>—not invented
+                watch-time estimates.
               </p>
               <div className="mt-6 flex flex-col gap-3 sm:flex-row">
                 <Button asChild className="h-11 bg-red-500 font-semibold text-white hover:bg-red-400">
-                  <Link href="https://takeout.google.com/" target="_blank" rel="noopener noreferrer">
-                    Step 1: Export on Google Takeout
-                    <ExternalLink className="ml-2 h-4 w-4" aria-hidden="true" />
+                  <Link href="/#upload">
+                    Analyze your history
+                    <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
                   </Link>
                 </Button>
                 <Button
@@ -191,9 +208,9 @@ export default function MostWatchedYouTubeVideosGuide() {
                   variant="outline"
                   className="h-11 border-white/15 bg-white/[0.05] text-white hover:bg-white/[0.1] hover:text-white"
                 >
-                  <Link href="/#upload">
-                    Step 2: Upload ZIP or JSON
-                    <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
+                  <Link href="https://takeout.google.com/" target="_blank" rel="noopener noreferrer">
+                    Open Google Takeout
+                    <ExternalLink className="ml-2 h-4 w-4" aria-hidden="true" />
                   </Link>
                 </Button>
               </div>
@@ -330,6 +347,9 @@ export default function MostWatchedYouTubeVideosGuide() {
                 </Button>
                 <Button asChild variant="outline" className="h-11 border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.08] hover:text-white">
                   <Link href="/guides/how-to-see-most-watched-youtube-channels">Most-watched channels guide</Link>
+                </Button>
+                <Button asChild variant="outline" className="h-11 border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.08] hover:text-white">
+                  <Link href="/guides/youtube-recap-not-showing">YouTube Recap not showing fix</Link>
                 </Button>
                 <Button asChild variant="outline" className="h-11 border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.08] hover:text-white">
                   <Link href="/guides/youtube-watch-history-json">watch-history.json field guide</Link>

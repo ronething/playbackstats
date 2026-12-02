@@ -12,10 +12,11 @@ import {
 } from "lucide-react"
 
 import FileUploadForm from "@/components/file-upload-form"
+import JsonLd from "@/components/json-ld"
 import PlaybackFooter from "@/components/playback-footer"
 import PlaybackHeader from "@/components/playback-header"
 import { Button } from "@/components/ui/button"
-import { getLandingContent, type Locale } from "@/lib/i18n"
+import { getLandingContent, localizeHome, type Locale } from "@/lib/i18n"
 
 const promiseIcons = [CalendarDays, Users, Clock3]
 const discoveryIcons = [BarChart3, Repeat2, Sparkles, ShieldCheck]
@@ -27,9 +28,33 @@ interface LandingPageProps {
 export default function LandingPage({ locale }: LandingPageProps) {
   const content = getLandingContent(locale)
   const [methodBeforeJson, methodAfterJson] = content.method.description.split("watch-history.json")
+  const pageUrl = `https://playbackstats.com${localizeHome(locale)}`
+  const structuredData = [
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      name: "Playback Stats",
+      url: pageUrl,
+      inLanguage: locale,
+      applicationCategory: "UtilitiesApplication",
+      operatingSystem: "Any",
+      description: content.meta.description,
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: content.faq.items.map((item) => ({
+        "@type": "Question",
+        name: item.question,
+        acceptedAnswer: { "@type": "Answer", text: item.answer },
+      })),
+    },
+  ]
 
   return (
     <div className="dark min-h-screen bg-zinc-950 text-white">
+      <JsonLd data={structuredData} />
       <PlaybackHeader
         activePlatform="youtube"
         guideHref="#how-to-export"
@@ -149,15 +174,20 @@ export default function LandingPage({ locale }: LandingPageProps) {
                       {content.method.channelGuide}
                       <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
                     </Link>
-                    {locale === "ja" && (
-                      <Link
-                        href="/ja/guides/youtube-recap-not-showing"
-                        className="inline-flex items-center text-sm font-medium text-red-200 underline-offset-4 transition-colors hover:text-red-100 hover:underline"
-                      >
-                        {content.footer.recapFix}ガイドを読む
-                        <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                      </Link>
-                    )}
+                    <Link
+                      href="/guides/how-to-see-most-watched-youtube-videos"
+                      className="inline-flex items-center text-sm font-medium text-red-200 underline-offset-4 transition-colors hover:text-red-100 hover:underline"
+                    >
+                      {content.footer.topVideos}
+                      <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                    <Link
+                      href={locale === "ja" ? "/ja/guides/youtube-recap-not-showing" : "/guides/youtube-recap-not-showing"}
+                      className="inline-flex items-center text-sm font-medium text-red-200 underline-offset-4 transition-colors hover:text-red-100 hover:underline"
+                    >
+                      {content.footer.recapFix}
+                      <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
                   </div>
                 </div>
 
@@ -244,6 +274,28 @@ export default function LandingPage({ locale }: LandingPageProps) {
                   <p className="mt-2 text-sm leading-6 text-zinc-400">{faq.answer}</p>
                 </article>
               ))}
+            </div>
+
+            <div className="mt-14 flex flex-col items-start justify-between gap-4 rounded-3xl border border-[#1DB954]/20 bg-[#1DB954]/[0.05] p-6 sm:flex-row sm:items-center sm:p-7">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#4ade80]">Spotify</p>
+                <p className="mt-1.5 text-base font-semibold text-white">
+                  {content.footer.spotifyGuide}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-3">
+                <Button asChild className="bg-[#1DB954] font-semibold text-zinc-950 hover:bg-[#1ed760]">
+                  <Link href="/spotify">
+                    Spotify Analyzer
+                    <ArrowUpRight className="ml-1.5 h-4 w-4" aria-hidden="true" />
+                  </Link>
+                </Button>
+                <Button asChild variant="outline" className="border-white/15 bg-white/[0.04] text-white hover:bg-white/10 hover:text-white">
+                  <Link href="/guides/spotify-extended-streaming-history">
+                    {content.footer.spotifyGuide}
+                  </Link>
+                </Button>
+              </div>
             </div>
           </div>
         </section>

@@ -10,6 +10,7 @@ import {
   TriangleAlert,
 } from "lucide-react"
 
+import JsonLd, { buildGuideStructuredData } from "@/components/json-ld"
 import PlaybackFooter from "@/components/playback-footer"
 import PlaybackHeader from "@/components/playback-header"
 import { Button } from "@/components/ui/button"
@@ -28,12 +29,14 @@ export const metadata: Metadata = {
     title: "YouTube watch-history.json Format & Fields | Playback Stats",
     description:
       "Understand the fields in a Google Takeout YouTube watch-history.json file and how Playback Stats turns them into private viewing statistics.",
+    images: [{ url: "/og-youtube.jpg", width: 1200, height: 630, alt: "YouTube watch-history.json Format Guide" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "YouTube watch-history.json Format & Fields | Playback Stats",
     description:
       "A practical guide to the title, titleUrl, subtitles, and time fields in a YouTube watch-history.json export.",
+    images: ["/og-youtube.jpg"],
   },
   robots: {
     index: true,
@@ -116,8 +119,20 @@ const variations = [
 ]
 
 export default function YouTubeWatchHistoryJsonGuide() {
+  const structuredData = buildGuideStructuredData({
+    url: "https://playbackstats.com/guides/youtube-watch-history-json",
+    headline: "YouTube watch-history.json Format & Fields",
+    description:
+      "Learn the Google Takeout YouTube watch-history.json format, including title, titleUrl, subtitles, and time fields.",
+    breadcrumbs: [
+      { name: "Playback Stats", url: "https://playbackstats.com" },
+      { name: "watch-history.json Format & Fields", url: "https://playbackstats.com/guides/youtube-watch-history-json" },
+    ],
+  })
+
   return (
     <div className="dark flex min-h-screen flex-col bg-zinc-950 text-white">
+      <JsonLd data={structuredData} />
       <PlaybackHeader activePlatform="youtube" guideHref="/#how-to-export" />
 
       <main id="main-content" className="flex-1">
@@ -305,8 +320,8 @@ export default function YouTubeWatchHistoryJsonGuide() {
                   Ready to analyze your export?
                 </h2>
                 <p className="mt-4 max-w-xl text-sm leading-7 text-zinc-300 sm:text-base">
-                  Select the original watch-history.json file on Playback Stats. Parsing and analysis happen locally,
-                  with no YouTube login, API key, or file upload to a server.
+                  Select your Google Takeout ZIP or original watch-history.json file on Playback Stats. Parsing and
+                  analysis happen locally, with no YouTube login, API key, or file upload to a server.
                 </p>
                 <div className="mt-7 flex flex-col gap-3 sm:flex-row">
                   <Button asChild className="bg-red-500 font-semibold text-white hover:bg-red-400">
@@ -332,6 +347,13 @@ export default function YouTubeWatchHistoryJsonGuide() {
                     className="inline-flex items-center text-sm font-medium text-red-200 underline-offset-4 hover:text-red-100 hover:underline"
                   >
                     See your most-watched videos
+                    <ArrowRight className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                  <Link
+                    href="/guides/youtube-recap-not-showing"
+                    className="inline-flex items-center text-sm font-medium text-red-200 underline-offset-4 hover:text-red-100 hover:underline"
+                  >
+                    YouTube Recap not showing fix
                     <ArrowRight className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
                   </Link>
                 </div>

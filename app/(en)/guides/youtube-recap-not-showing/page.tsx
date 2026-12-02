@@ -15,6 +15,7 @@ import {
   UserCheck,
 } from "lucide-react"
 
+import JsonLd, { buildGuideStructuredData } from "@/components/json-ld"
 import PlaybackFooter from "@/components/playback-footer"
 import PlaybackHeader from "@/components/playback-header"
 import { Button } from "@/components/ui/button"
@@ -40,12 +41,14 @@ export const metadata: Metadata = {
     title: "YouTube Recap Not Showing Up (2026)? Fixes & Full-History Alternative | Playback Stats",
     description:
       "Check why your 2026 YouTube Recap says no recap available—and see your top channels and repeat videos right away from your Google Takeout export.",
+    images: [{ url: "/og-youtube.jpg", width: 1200, height: 630, alt: "YouTube Recap Not Showing Guide" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "YouTube Recap Not Showing Up (2026)? Fixes & Full-History Alternative | Playback Stats",
     description:
       "Checklist for a missing 2026 YouTube Recap, plus a private browser-based way to rank your YouTube top channels anytime.",
+    images: ["/og-youtube.jpg"],
   },
   robots: {
     index: true,
@@ -158,8 +161,21 @@ const faqs = [
 ]
 
 export default function YouTubeRecapNotShowingGuide() {
+  const structuredData = buildGuideStructuredData({
+    url: "https://playbackstats.com/guides/youtube-recap-not-showing",
+    headline: "YouTube Recap Not Showing Up (2026)? Fixes & Full-History Alternative",
+    description:
+      "Fix a missing 2026 YouTube Recap or export Google Takeout to see your top channels locally in your browser.",
+    breadcrumbs: [
+      { name: "Playback Stats", url: "https://playbackstats.com" },
+      { name: "YouTube Recap Not Showing", url: "https://playbackstats.com/guides/youtube-recap-not-showing" },
+    ],
+    faqs,
+  })
+
   return (
     <div className="dark flex min-h-screen flex-col bg-zinc-950 text-white">
+      <JsonLd data={structuredData} />
       <PlaybackHeader activePlatform="youtube" guideHref="/#how-to-export" />
 
       <main id="main-content" className="flex-1">
@@ -171,13 +187,21 @@ export default function YouTubeRecapNotShowingGuide() {
           </div>
 
           <div className="relative mx-auto w-full max-w-5xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8 lg:py-24">
-            <nav aria-label="Breadcrumb">
+            <nav aria-label="Breadcrumb" className="flex items-center justify-between gap-4">
               <Link
                 href="/"
                 className="inline-flex items-center gap-2 text-sm text-zinc-500 transition-colors hover:text-white"
               >
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                 Playback Stats
+              </Link>
+              <Link
+                href="/ja/guides/youtube-recap-not-showing"
+                hrefLang="ja"
+                lang="ja"
+                className="text-xs font-medium text-zinc-500 transition-colors hover:text-white"
+              >
+                日本語ガイド
               </Link>
             </nav>
 
@@ -390,6 +414,9 @@ export default function YouTubeRecapNotShowingGuide() {
                 </Button>
                 <Button asChild variant="outline" className="h-11 border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.08] hover:text-white">
                   <Link href="/guides/how-to-see-most-watched-youtube-videos">Most-watched videos guide</Link>
+                </Button>
+                <Button asChild variant="outline" className="h-11 border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.08] hover:text-white">
+                  <Link href="/guides/youtube-watch-history-json">watch-history.json field guide</Link>
                 </Button>
               </div>
             </div>

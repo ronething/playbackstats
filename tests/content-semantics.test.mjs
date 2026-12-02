@@ -77,8 +77,6 @@ test("Sitemap uses stable page-specific modification dates", () => {
   assert.doesNotMatch(sitemap, /new Date|currentDate/)
   assert.equal((sitemap.match(/lastModified:/g) ?? []).length, 13)
   assert.match(sitemap, /lastModified: "2026-12-02"/)
-  assert.match(sitemap, /lastModified: "2026-08-22"/)
-  assert.match(sitemap, /lastModified: "2026-08-11"/)
   assert.match(sitemap, /lastModified: "2025-05-04"/)
   assert.match(sitemap, /guides\/youtube-recap-not-showing/)
   assert.match(sitemap, /ja\/guides\/youtube-recap-not-showing/)

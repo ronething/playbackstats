@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { Github, Globe2, Music2, Youtube } from "lucide-react"
+import { BookOpen, Globe2, Music2, Youtube } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { getLandingContent, localeNames, locales, localizeHome, type Locale } from "@/lib/i18n"
@@ -20,6 +20,18 @@ export default function PlaybackHeader({
   showLanguageSwitcher = false,
 }: PlaybackHeaderProps) {
   const content = getLandingContent(locale)
+  const featuredGuideHref =
+    activePlatform === "spotify"
+      ? "/guides/spotify-extended-streaming-history"
+      : locale === "ja"
+        ? "/ja/guides/youtube-recap-not-showing"
+        : "/guides/how-to-see-most-watched-youtube-channels"
+  const featuredGuideLabel =
+    activePlatform === "spotify"
+      ? content.footer.spotifyGuide
+      : locale === "ja"
+        ? content.footer.recapFix
+        : content.footer.topChannels
   const platformLinks = [
     {
       id: "youtube" as const,
@@ -84,6 +96,14 @@ export default function PlaybackHeader({
             </Link>
           )}
 
+          <Link
+            href={featuredGuideHref}
+            className="hidden items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:bg-white/[0.08] hover:text-white md:inline-flex"
+          >
+            <BookOpen className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
+            <span>{featuredGuideLabel}</span>
+          </Link>
+
           {showLanguageSwitcher && (
             <div
               className="flex items-center rounded-xl border border-white/[0.08] bg-white/[0.035] p-1"
@@ -108,16 +128,6 @@ export default function PlaybackHeader({
               ))}
             </div>
           )}
-
-          <Link
-            href="https://github.com/ronething/yt-history"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hidden rounded-xl p-2 text-zinc-400 transition-colors hover:bg-white/[0.07] hover:text-white md:block"
-            aria-label={content.nav.github}
-          >
-            <Github className="h-4 w-4" aria-hidden="true" />
-          </Link>
         </nav>
       </div>
     </header>

@@ -157,9 +157,11 @@ export const DEFAULT_YOUTUBE_FILTERS: Required<YoutubeFilterOptions> = {
   excludeShortsUrl: false,
 }
 
-const GOOGLE_ADS_DETAIL_PATTERN = /\bgoogle\s+ads\b|google\s*(?:广告|広告)|google-anzeigen|annonces\s+google/i
-const WATCHED_PREFIX_PATTERN = /^Watched (?!(?:a|this) video\b)/
-const JAPANESE_WATCHED_SUFFIX_PATTERN = /\s+を視聴しました$/
+const GOOGLE_ADS_DETAIL_PATTERN =
+  /\bgoogle\s+ads\b|google\s*(?:广告|広告)|google-anzeigen|annonces\s+google|anuncios\s+de\s+google|anúncios\s+do\s+google|реклам\w*\s+google|reklamy\s+google|إعلانات\s+google/i
+const WATCHED_PREFIX_PATTERN =
+  /^(?:Watched (?!(?:a|this) video\b)|Vous avez regardé |Angesehen:\s*|Просмотрено(?:\s+видео)?\s+|Has visto |Viste |Assistiu a |Obejrzano:\s*|Hai guardato |Menonton |İzlenen:\s*|تمت مشاهدة )/
+const WATCHED_SUFFIX_PATTERN = /(?:\s+を視聴しました|\s+angesehen)$/
 
 function pad(value: number): string {
   return String(value).padStart(2, "0")
@@ -184,7 +186,7 @@ function normalizedString(value: unknown): string | undefined {
 function cleanVideoTitle(rawTitle: string): string {
   const cleaned = rawTitle
     .replace(WATCHED_PREFIX_PATTERN, "")
-    .replace(JAPANESE_WATCHED_SUFFIX_PATTERN, "")
+    .replace(WATCHED_SUFFIX_PATTERN, "")
     .trim()
   return cleaned || rawTitle
 }

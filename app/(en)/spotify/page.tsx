@@ -9,6 +9,7 @@ import {
   Sparkles,
 } from "lucide-react"
 
+import JsonLd from "@/components/json-ld"
 import PlaybackFooter from "@/components/playback-footer"
 import PlaybackHeader from "@/components/playback-header"
 import SpotifyAnalyzer from "@/components/spotify/spotify-analyzer"
@@ -29,11 +30,20 @@ export const metadata: Metadata = {
     title: "Spotify Listening History Analyzer & Stats | Playback Stats",
     description:
       "Turn your Spotify streaming history into private charts and personal listening insights — all in your browser.",
+    images: [
+      {
+        url: "/og-spotify.jpg",
+        width: 1200,
+        height: 630,
+        alt: "Playback Stats Spotify Listening History Analyzer",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
     title: "Spotify Listening History Analyzer & Stats | Playback Stats",
     description: "Private, local Spotify listening analysis with charts, rankings, and personal insights.",
+    images: ["/og-spotify.jpg"],
   },
   robots: {
     index: true,
@@ -155,8 +165,32 @@ const faqs = [
 ]
 
 export default function SpotifyPage() {
+  const structuredData = [
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      name: "Playback Stats — Spotify Listening History Analyzer",
+      url: "https://playbackstats.com/spotify",
+      applicationCategory: "UtilitiesApplication",
+      operatingSystem: "Any",
+      description:
+        "Analyze your Spotify streaming history locally. Explore listening time, top artists, tracks, trends, and playback habits without uploading your data.",
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: faqs.map((item) => ({
+        "@type": "Question",
+        name: item.question,
+        acceptedAnswer: { "@type": "Answer", text: item.answer },
+      })),
+    },
+  ]
+
   return (
     <div className="dark min-h-screen bg-zinc-950 text-white">
+      <JsonLd data={structuredData} />
       <PlaybackHeader activePlatform="spotify" guideHref="#how-to-export" />
 
       <main id="main-content">
@@ -245,15 +279,6 @@ export default function SpotifyPage() {
                   Read the Extended Streaming History guide
                   <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
-                <Link
-                  href="https://support.spotify.com/article/understanding-your-data/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center text-sm text-zinc-400 underline-offset-4 hover:text-white hover:underline"
-                >
-                  Read Spotify&apos;s data guide
-                  <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                </Link>
               </div>
             </div>
 
@@ -314,6 +339,28 @@ export default function SpotifyPage() {
                   </CardContent>
                 </Card>
               ))}
+            </div>
+
+            <div className="mt-14 flex flex-col items-start justify-between gap-4 rounded-3xl border border-red-500/20 bg-red-500/[0.06] p-6 sm:flex-row sm:items-center sm:p-7">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-red-300">YouTube</p>
+                <p className="mt-1.5 text-base font-semibold text-white">
+                  Also want your YouTube watch history stats and top channels?
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-3">
+                <Button asChild className="bg-red-500 font-semibold text-white hover:bg-red-400">
+                  <Link href="/">
+                    YouTube Analyzer
+                    <ArrowUpRight className="ml-1.5 h-4 w-4" aria-hidden="true" />
+                  </Link>
+                </Button>
+                <Button asChild variant="outline" className="border-white/15 bg-white/[0.04] text-white hover:bg-white/10 hover:text-white">
+                  <Link href="/guides/how-to-see-most-watched-youtube-channels">
+                    Top channels guide
+                  </Link>
+                </Button>
+              </div>
             </div>
           </div>
         </section>

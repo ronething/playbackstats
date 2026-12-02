@@ -15,6 +15,7 @@ import {
   Video,
 } from "lucide-react"
 
+import JsonLd, { buildGuideStructuredData } from "@/components/json-ld"
 import PlaybackFooter from "@/components/playback-footer"
 import PlaybackHeader from "@/components/playback-header"
 import { Button } from "@/components/ui/button"
@@ -33,12 +34,14 @@ export const metadata: Metadata = {
     title: "How to See Your Most-Watched YouTube Channels (2026) | Playback Stats",
     description:
       "See your top YouTube channels and repeat videos across 2026 and your full history—even when YouTube Recap is missing.",
+    images: [{ url: "/og-youtube.jpg", width: 1200, height: 630, alt: "Most-Watched YouTube Channels Guide" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "How to See Your Most-Watched YouTube Channels (2026) | Playback Stats",
     description:
       "A private, browser-based way to rank your top YouTube channels and repeat videos beyond YouTube Recap.",
+    images: ["/og-youtube.jpg"],
   },
   robots: {
     index: true,
@@ -55,15 +58,15 @@ const steps = [
   },
   {
     icon: FolderArchive,
-    title: "Download and unzip the archive",
+    title: "Download your Takeout archive",
     description:
-      "When Google finishes preparing the export, download it and open the YouTube and YouTube Music/history folder.",
+      "When Google finishes preparing the export, download the ZIP file to your device. Playback Stats reads the Takeout ZIP directly—no unzipping needed—or you can pick history/watch-history.json.",
   },
   {
     icon: FileJson2,
-    title: "Select watch-history.json",
+    title: "Select the ZIP or watch-history.json",
     description:
-      "Choose the original JSON file in Playback Stats. The file is read locally in the current browser tab and is not sent to a server.",
+      "Choose your Takeout ZIP or original JSON file in Playback Stats. The file is read locally in the current browser tab and is not sent to a server.",
   },
   {
     icon: BarChart3,
@@ -134,8 +137,21 @@ const faqs = [
 ]
 
 export default function MostWatchedYouTubeChannelsGuide() {
+  const structuredData = buildGuideStructuredData({
+    url: "https://playbackstats.com/guides/how-to-see-most-watched-youtube-channels",
+    headline: "How to See Your Most-Watched YouTube Channels (2026)",
+    description:
+      "Check your top YouTube channels for 2026 and all-time using Google Takeout privately in your browser.",
+    breadcrumbs: [
+      { name: "Playback Stats", url: "https://playbackstats.com" },
+      { name: "Most-Watched YouTube Channels", url: "https://playbackstats.com/guides/how-to-see-most-watched-youtube-channels" },
+    ],
+    faqs,
+  })
+
   return (
     <div className="dark flex min-h-screen flex-col bg-zinc-950 text-white">
+      <JsonLd data={structuredData} />
       <PlaybackHeader activePlatform="youtube" guideHref="/#how-to-export" />
 
       <main id="main-content" className="flex-1">
@@ -215,17 +231,15 @@ export default function MostWatchedYouTubeChannelsGuide() {
                 <Video className="h-6 w-6 text-zinc-300" aria-hidden="true" />
                 <h3 className="mt-5 text-lg font-semibold text-white">Find a specific history event</h3>
                 <p className="mt-3 text-sm leading-7 text-zinc-400">
-                  Use Google&apos;s YouTube History controls to review, search, or filter individual events by date. This
-                  is useful when you already know roughly what you are looking for.
+                  Use Google&apos;s YouTube History controls to review, search, or filter individual events by date. If
+                  you expected YouTube&apos;s built-in annual summary instead, check our Recap troubleshooting guide.
                 </p>
                 <Link
-                  href="https://support.google.com/youtube/answer/95725"
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href="/guides/youtube-recap-not-showing"
                   className="mt-5 inline-flex items-center text-sm font-medium text-zinc-300 underline-offset-4 hover:text-white hover:underline"
                 >
-                  Read YouTube&apos;s history instructions
-                  <ExternalLink className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                  YouTube Recap not showing up? Read the fix
+                  <ArrowRight className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </section>
 
@@ -278,17 +292,8 @@ export default function MostWatchedYouTubeChannelsGuide() {
             </ol>
 
             <p className="mt-6 text-sm leading-6 text-zinc-500">
-              Google notes that an export may not include changes made between the time you request the download and
-              the time the archive is created. See the{" "}
-              <Link
-                href="https://support.google.com/accounts/answer/3024190"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-zinc-300 underline underline-offset-4 hover:text-white"
-              >
-                official Takeout instructions
-              </Link>
-              .
+              Google notes that a Takeout archive may not include changes made between the time you request the download
+              and the time the archive is created. Make sure watch history format is set to JSON under Multiple formats.
             </p>
           </section>
 
@@ -399,6 +404,9 @@ export default function MostWatchedYouTubeChannelsGuide() {
                 </Button>
                 <Button asChild variant="outline" className="border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.08] hover:text-white">
                   <Link href="/guides/how-to-see-most-watched-youtube-videos">See most-watched videos guide</Link>
+                </Button>
+                <Button asChild variant="outline" className="border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.08] hover:text-white">
+                  <Link href="/guides/youtube-recap-not-showing">YouTube Recap not showing fix</Link>
                 </Button>
                 <Button asChild variant="outline" className="border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.08] hover:text-white">
                   <Link href="/guides/youtube-watch-history-json">Read the JSON field guide</Link>

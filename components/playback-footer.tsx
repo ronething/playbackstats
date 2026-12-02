@@ -33,7 +33,7 @@ export default function PlaybackFooter({ locale = "en" }: PlaybackFooterProps) {
           <Link href="/privacy" className="transition-colors hover:text-white">{content.footer.privacy}</Link>
           <Link href="/terms" className="transition-colors hover:text-white">{content.footer.terms}</Link>
           <Link
-            href="https://github.com/ronething/yt-history"
+            href="https://github.com/ronething/playbackstats"
             target="_blank"
             rel="noopener noreferrer"
             className="transition-colors hover:text-white"

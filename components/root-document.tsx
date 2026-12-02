@@ -8,6 +8,12 @@ export const ROOT_METADATA: Metadata = {
   metadataBase: new URL("https://playbackstats.com"),
   authors: [{ name: "Playback Stats" }],
   generator: "Next.js",
+  openGraph: {
+    images: [{ url: "/og-youtube.jpg", width: 1200, height: 630, alt: "Playback Stats" }],
+  },
+  twitter: {
+    images: ["/og-youtube.jpg"],
+  },
 }
 
 interface RootDocumentProps {

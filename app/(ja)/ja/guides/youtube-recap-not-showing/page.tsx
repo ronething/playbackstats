@@ -15,6 +15,7 @@ import {
   UserCheck,
 } from "lucide-react"
 
+import JsonLd, { buildGuideStructuredData } from "@/components/json-ld"
 import PlaybackFooter from "@/components/playback-footer"
 import PlaybackHeader from "@/components/playback-header"
 import { Button } from "@/components/ui/button"
@@ -43,12 +44,14 @@ export const metadata: Metadata = {
     title: "YouTube ハイライトが見れない・出ない対処法（2026） | Playback Stats",
     description:
       "YouTube ハイライト（Recap）が表示されない4つの原因と確認手順。Google Takeout を使えば、よく見るチャンネルや視聴ランキングをブラウザ内だけで今すぐ確認できます。",
+    images: [{ url: "/og-youtube.jpg", width: 1200, height: 630, alt: "YouTube ハイライト対処法ガイド" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "YouTube ハイライトが見れない・出ない対処法（2026） | Playback Stats",
     description:
       "2026年 YouTube ハイライトが見れない時のチェックリストと、ログイン不要で視聴ランキングを確認できるローカル分析手順。",
+    images: ["/og-youtube.jpg"],
   },
   robots: {
     index: true,
@@ -161,8 +164,22 @@ const faqs = [
 ]
 
 export default function JapaneseYouTubeRecapNotShowingGuide() {
+  const structuredData = buildGuideStructuredData({
+    url: canonicalUrl,
+    headline: "YouTube ハイライトが見れない・出ない対処法（2026）",
+    description:
+      "2026年の YouTube ハイライトが見れない原因と対処法、Google Takeout を使ったローカル分析手順を解説。",
+    inLanguage: "ja",
+    breadcrumbs: [
+      { name: "Playback Stats（日本語）", url: "https://playbackstats.com/ja" },
+      { name: "YouTube ハイライト対処法", url: canonicalUrl },
+    ],
+    faqs,
+  })
+
   return (
     <div className="dark flex min-h-screen flex-col bg-zinc-950 text-white">
+      <JsonLd data={structuredData} />
       <PlaybackHeader activePlatform="youtube" guideHref="/ja#how-to-export" locale="ja" />
 
       <main id="main-content" className="flex-1">
@@ -391,6 +408,12 @@ export default function JapaneseYouTubeRecapNotShowingGuide() {
                 </Button>
                 <Button asChild variant="outline" className="h-11 border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.08] hover:text-white">
                   <Link href="/ja">日本語トップページへ戻る</Link>
+                </Button>
+                <Button asChild variant="outline" className="h-11 border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.08] hover:text-white">
+                  <Link href="/spotify">Spotify 再生履歴を分析</Link>
+                </Button>
+                <Button asChild variant="outline" className="h-11 border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.08] hover:text-white">
+                  <Link href="/guides/how-to-see-most-watched-youtube-channels">Top Channels Guide (EN)</Link>
                 </Button>
               </div>
             </div>

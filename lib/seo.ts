@@ -31,11 +31,20 @@ export function buildLandingMetadata(locale: Locale): Metadata {
       alternateLocale: locales
         .filter((alternateLocale) => alternateLocale !== locale)
         .map((alternateLocale) => getLandingContent(alternateLocale).meta.ogLocale),
+      images: [
+        {
+          url: "/og-youtube.jpg",
+          width: 1200,
+          height: 630,
+          alt: "Playback Stats YouTube Watch History Analyzer",
+        },
+      ],
     },
     twitter: {
       card: "summary_large_image",
       title: content.meta.title,
       description: content.meta.socialDescription,
+      images: ["/og-youtube.jpg"],
     },
     robots: {
       index: true,

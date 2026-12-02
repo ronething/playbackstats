@@ -15,6 +15,7 @@ import {
   TriangleAlert,
 } from "lucide-react"
 
+import JsonLd, { buildGuideStructuredData } from "@/components/json-ld"
 import PlaybackFooter from "@/components/playback-footer"
 import PlaybackHeader from "@/components/playback-header"
 import { Button } from "@/components/ui/button"
@@ -33,12 +34,14 @@ export const metadata: Metadata = {
     title: "How to Export & Analyze Spotify Extended Streaming History | Playback Stats",
     description:
       "Step-by-step guide to downloading Spotify Extended Streaming History and exploring lifetime top artists, tracks, and playback habits locally.",
+    images: [{ url: "/og-spotify.jpg", width: 1200, height: 630, alt: "Spotify Extended Streaming History Guide" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "How to Export & Analyze Spotify Extended Streaming History | Playback Stats",
     description:
       "Request Spotify Extended Streaming History and analyze your lifetime listening data privately in your browser.",
+    images: ["/og-spotify.jpg"],
   },
   robots: {
     index: true,
@@ -146,8 +149,25 @@ const faqs = [
 ]
 
 export default function SpotifyExtendedStreamingHistoryGuide() {
+  const structuredData = buildGuideStructuredData({
+    url: "https://playbackstats.com/guides/spotify-extended-streaming-history",
+    headline: "How to Export & Analyze Spotify Extended Streaming History",
+    description:
+      "Request Spotify Extended Streaming History (Streaming_History_Audio_*.json) and analyze it privately in your browser.",
+    imagePath: "/og-spotify.jpg",
+    breadcrumbs: [
+      { name: "Spotify Analyzer", url: "https://playbackstats.com/spotify" },
+      {
+        name: "Spotify Extended Streaming History",
+        url: "https://playbackstats.com/guides/spotify-extended-streaming-history",
+      },
+    ],
+    faqs,
+  })
+
   return (
     <div className="dark flex min-h-screen flex-col bg-zinc-950 text-white">
+      <JsonLd data={structuredData} />
       <PlaybackHeader activePlatform="spotify" guideHref="/spotify#how-to-export" />
 
       <main id="main-content" className="flex-1">
@@ -194,9 +214,9 @@ export default function SpotifyExtendedStreamingHistoryGuide() {
               </p>
               <div className="mt-6 flex flex-col gap-3 sm:flex-row">
                 <Button asChild className="h-11 bg-[#1DB954] font-semibold text-zinc-950 hover:bg-[#1ed760]">
-                  <Link href="https://www.spotify.com/account/privacy/" target="_blank" rel="noopener noreferrer">
-                    Step 1: Open Spotify Account Privacy
-                    <ExternalLink className="ml-2 h-4 w-4" aria-hidden="true" />
+                  <Link href="/spotify">
+                    Open Spotify Analyzer
+                    <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
                   </Link>
                 </Button>
                 <Button
@@ -204,9 +224,9 @@ export default function SpotifyExtendedStreamingHistoryGuide() {
                   variant="outline"
                   className="h-11 border-white/15 bg-white/[0.05] text-white hover:bg-white/[0.1] hover:text-white"
                 >
-                  <Link href="/spotify">
-                    Step 2: Open Spotify Analyzer
-                    <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
+                  <Link href="https://www.spotify.com/account/privacy/" target="_blank" rel="noopener noreferrer">
+                    Open Spotify Account Privacy
+                    <ExternalLink className="ml-2 h-4 w-4" aria-hidden="true" />
                   </Link>
                 </Button>
               </div>
@@ -350,6 +370,9 @@ export default function SpotifyExtendedStreamingHistoryGuide() {
                     Open Spotify Analyzer
                     <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
                   </Link>
+                </Button>
+                <Button asChild variant="outline" className="h-11 border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.08] hover:text-white">
+                  <Link href="/">YouTube Watch History Analyzer</Link>
                 </Button>
                 <Button asChild variant="outline" className="h-11 border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.08] hover:text-white">
                   <Link href="/guides/how-to-see-most-watched-youtube-channels">YouTube top channels guide</Link>

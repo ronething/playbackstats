@@ -19,21 +19,21 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     {
       url: baseUrl,
-      lastModified: "2026-08-22",
+      lastModified: "2026-12-02",
       changeFrequency: "monthly",
       priority: 1.0,
       alternates: { languages: homeLanguages },
     },
     {
       url: `${baseUrl}/de`,
-      lastModified: "2026-08-22",
+      lastModified: "2026-12-02",
       changeFrequency: "monthly",
       priority: 0.9,
       alternates: { languages: homeLanguages },
     },
     {
       url: `${baseUrl}/fr`,
-      lastModified: "2026-08-22",
+      lastModified: "2026-12-02",
       changeFrequency: "monthly",
       priority: 0.9,
       alternates: { languages: homeLanguages },
@@ -47,13 +47,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
     {
       url: `${baseUrl}/spotify`,
-      lastModified: "2026-08-11",
+      lastModified: "2026-12-02",
       changeFrequency: "monthly",
       priority: 0.9,
     },
     {
       url: `${baseUrl}/guides/youtube-watch-history-json`,
-      lastModified: "2026-08-11",
+      lastModified: "2026-12-02",
       changeFrequency: "yearly",
       priority: 0.8,
     },
