@@ -5,7 +5,10 @@ import type React from "react"
 import { useRef, useState } from "react"
 import {
   AlertCircle,
+  ArrowDown,
+  ArrowUpRight,
   CheckCircle2,
+  FileArchive,
   FileJson,
   Files,
   FolderOpen,
@@ -18,12 +21,24 @@ import {
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import {
+  bucketDurationMs,
+  bucketFileSize,
+  bucketRecordCount,
+  getSafeFileExt,
+  trackEvent,
+} from "@/lib/analytics"
+import {
   analyzeSpotifyStreams,
   mergeSpotifyStreams,
   parseSpotifyExport,
   type SpotifyDataset,
   type SpotifyStream,
 } from "@/lib/spotify-analysis"
+import {
+  SPOTIFY_STREAMING_FILE_PATTERN,
+  extractSpotifyStreamsFromZip,
+} from "@/lib/spotify-import"
+import { ZipReaderError } from "@/lib/zip-reader"
 
 interface SpotifyUploadProps {
   onComplete: (dataset: SpotifyDataset) => void
@@ -45,15 +60,29 @@ const directoryInputProps: DirectoryInputProps = {
 }
 
 const MAX_TOTAL_BYTES = 250 * 1024 * 1024
-const STREAMING_FILE_PATTERN = /(streaming[_-]?history[_-]?(audio|music)|endsong)/i
+
+function isZipFile(file: File): boolean {
+  return (
+    file.name.toLowerCase().endsWith(".zip") ||
+    file.type === "application/zip" ||
+    file.type === "application/x-zip-compressed"
+  )
+}
+
+function isJsonFile(file: File): boolean {
+  return file.name.toLowerCase().endsWith(".json") || file.type === "application/json"
+}
 
 function selectStreamingFiles(fileList: FileList | File[]): SelectedFiles {
   const allFiles = Array.from(fileList)
-  const jsonFiles = allFiles.filter((file) => file.name.toLocaleLowerCase().endsWith(".json"))
+  const zipFiles = allFiles.filter(isZipFile)
+  const jsonFiles = allFiles.filter((file) => !isZipFile(file) && isJsonFile(file))
   const likelyStreamingFiles = jsonFiles.filter((file) =>
-    STREAMING_FILE_PATTERN.test(file.webkitRelativePath || file.name),
+    SPOTIFY_STREAMING_FILE_PATTERN.test(file.webkitRelativePath || file.name),
   )
-  const candidates = likelyStreamingFiles.length > 0 ? likelyStreamingFiles : jsonFiles
+  const jsonCandidates = likelyStreamingFiles.length > 0 ? likelyStreamingFiles : jsonFiles
+  const candidates = [...zipFiles, ...jsonCandidates]
+
   const seenFiles = new Set<string>()
   const files = candidates.filter((file) => {
     const identity = [file.webkitRelativePath || file.name, file.size, file.lastModified].join("|")
@@ -66,6 +95,13 @@ function selectStreamingFiles(fileList: FileList | File[]): SelectedFiles {
     files,
     ignoredCount: allFiles.length - files.length,
   }
+}
+
+function describeSpotifyFormat(files: File[]): "spotify_zip" | "spotify_json" | "spotify_mixed" {
+  const hasZip = files.some(isZipFile)
+  const hasJson = files.some((file) => !isZipFile(file))
+  if (hasZip && hasJson) return "spotify_mixed"
+  return hasZip ? "spotify_zip" : "spotify_json"
 }
 
 function formatBytes(bytes: number): string {
@@ -87,24 +123,51 @@ export default function SpotifyUpload({ onComplete }: SpotifyUploadProps) {
   const [stage, setStage] = useState("")
   const [error, setError] = useState<string | null>(null)
 
+  const reportError = (message: string, errorCode: string, sampleFiles?: File[]) => {
+    setError(message)
+    const firstFile = sampleFiles?.[0]
+    const bytes = sampleFiles?.reduce((sum, file) => sum + file.size, 0) ?? 0
+    trackEvent("upload_error", {
+      platform: "spotify",
+      error_code: errorCode,
+      file_ext: firstFile ? getSafeFileExt(firstFile.name) : "none",
+      size_bucket: bucketFileSize(bytes),
+    })
+  }
+
   const setFiles = (files: FileList | File[]) => {
-    const nextSelection = selectStreamingFiles(files)
+    const rawFiles = Array.from(files)
+    const nextSelection = selectStreamingFiles(rawFiles)
     setError(null)
 
     if (nextSelection.files.length === 0) {
       setSelection({ files: [], ignoredCount: 0 })
-      setError("No JSON files were found. Choose your unzipped Spotify Account Data folder or its streaming-history JSON files.")
+      reportError(
+        "No Spotify ZIP or JSON files were found. Choose your Spotify export ZIP, its streaming-history JSON files, or the unzipped folder.",
+        "unsupported_format",
+        rawFiles,
+      )
       return
     }
 
     const totalBytes = nextSelection.files.reduce((sum, file) => sum + file.size, 0)
     if (totalBytes > MAX_TOTAL_BYTES) {
       setSelection({ files: [], ignoredCount: 0 })
-      setError("The selected streaming-history files exceed the 250 MB local processing limit.")
+      reportError(
+        "The selected streaming-history files exceed the 250 MB local processing limit.",
+        "memory_exhaustion",
+        nextSelection.files,
+      )
       return
     }
 
     setSelection(nextSelection)
+    trackEvent("upload_file_selected", {
+      platform: "spotify",
+      format: describeSpotifyFormat(nextSelection.files),
+      file_count: nextSelection.files.length,
+      size_bucket: bucketFileSize(totalBytes),
+    })
   }
 
   const clearSelection = () => {
@@ -125,6 +188,8 @@ export default function SpotifyUpload({ onComplete }: SpotifyUploadProps) {
   const processFiles = async () => {
     if (selection.files.length === 0) return
 
+    const startedAt = performance.now()
+    const inputFormat = describeSpotifyFormat(selection.files)
     setIsProcessing(true)
     setError(null)
     setProgress(3)
@@ -136,9 +201,18 @@ export default function SpotifyUpload({ onComplete }: SpotifyUploadProps) {
     try {
       for (let index = 0; index < selection.files.length; index += 1) {
         const file = selection.files[index]
-        setStage(`Reading ${file.name}`)
+        setStage(isZipFile(file) ? `Extracting ${file.name}` : `Reading ${file.name}`)
         setProgress(Math.round(5 + (index / selection.files.length) * 72))
         await nextFrame()
+
+        if (isZipFile(file)) {
+          const extracted = await extractSpotifyStreamsFromZip(new Uint8Array(await file.arrayBuffer()))
+          recognizedFiles += extracted.recognizedFiles
+          ignoredFiles += extracted.ignoredFiles
+          extended.push(...extracted.extended)
+          standard.push(...extracted.standard)
+          continue
+        }
 
         try {
           const data: unknown = JSON.parse(await file.text())
@@ -156,9 +230,12 @@ export default function SpotifyUpload({ onComplete }: SpotifyUploadProps) {
       }
 
       if (extended.length + standard.length === 0) {
-        throw new Error(
-          "No music streaming history was found. Spotify Technical Log Information is not a listening-history export; choose Spotify Account Data instead.",
+        reportError(
+          "No music streaming history was found. Spotify Technical Log Information is not a listening-history export; choose Spotify Account Data or Extended Streaming History instead.",
+          "empty_history",
+          selection.files,
         )
+        return
       }
 
       setProgress(82)
@@ -171,114 +248,162 @@ export default function SpotifyUpload({ onComplete }: SpotifyUploadProps) {
       await nextFrame()
       analyzeSpotifyStreams(dataset)
 
+      trackEvent("upload_analysis_complete", {
+        platform: "spotify",
+        format: inputFormat,
+        source_format: dataset.source.format,
+        record_count_bucket: bucketRecordCount(dataset.streams.length),
+        duration_bucket: bucketDurationMs(performance.now() - startedAt),
+      })
+
       setProgress(100)
       setStage("Your dashboard is ready")
       await nextFrame()
       onComplete(dataset)
     } catch (processingError) {
-      const message = processingError instanceof Error
-        ? processingError.message
-        : "We could not analyze those files. Check that they are unmodified Spotify JSON exports."
-      setError(message)
+      if (processingError instanceof ZipReaderError) {
+        reportError(
+          processingError.code === "memory_exhaustion"
+            ? "This Spotify ZIP archive exceeds the local safety limit. Unzip it and select the streaming-history JSON files directly."
+            : "This ZIP archive could not be read locally. Try selecting the unzipped streaming-history JSON files instead.",
+          processingError.code,
+          selection.files,
+        )
+      } else {
+        const message = processingError instanceof Error
+          ? processingError.message
+          : "We could not analyze those files. Check that they are unmodified Spotify ZIP or JSON exports."
+        reportError(message, "browser_failure", selection.files)
+      }
     } finally {
       setIsProcessing(false)
     }
   }
 
   const totalBytes = selection.files.reduce((sum, file) => sum + file.size, 0)
+  const hasZip = selection.files.some(isZipFile)
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3.5">
       {error && (
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+          className="flex items-start gap-3 rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-red-100"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-300" aria-hidden="true" />
           <p>{error}</p>
         </div>
       )}
 
       {selection.files.length === 0 ? (
-        <div
-          className={`rounded-3xl border border-dashed p-6 transition-all sm:p-8 ${
-            isDragging
-              ? "scale-[1.01] border-[#1DB954] bg-[#1DB954]/10"
-              : "border-white/15 bg-white/[0.04] hover:border-white/25 hover:bg-white/[0.06]"
-          }`}
-          onDragEnter={(event) => {
-            event.preventDefault()
-            setIsDragging(true)
-          }}
-          onDragOver={(event) => event.preventDefault()}
-          onDragLeave={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget as Node)) setIsDragging(false)
-          }}
-          onDrop={handleDrop}
-        >
-          <div className="mx-auto flex max-w-md flex-col items-center text-center">
-            <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#1DB954]/15 text-[#4ade80] ring-1 ring-inset ring-[#1DB954]/25">
-              <UploadCloud className="h-8 w-8" aria-hidden="true" />
-            </div>
-            <h2 className="text-xl font-semibold text-white">Bring your Spotify history</h2>
-            <p className="mt-2 text-sm leading-6 text-zinc-400">
-              Drop one or more JSON files here, or choose the complete unzipped export folder.
-            </p>
+        <>
+          <div
+            className={`rounded-3xl border border-dashed p-6 transition-all sm:p-8 ${
+              isDragging
+                ? "scale-[1.01] border-[#1DB954] bg-[#1DB954]/10"
+                : "border-white/15 bg-white/[0.04] hover:border-white/25 hover:bg-white/[0.06]"
+            }`}
+            onDragEnter={(event) => {
+              event.preventDefault()
+              setIsDragging(true)
+            }}
+            onDragOver={(event) => event.preventDefault()}
+            onDragLeave={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node)) setIsDragging(false)
+            }}
+            onDrop={handleDrop}
+          >
+            <div className="mx-auto flex max-w-md flex-col items-center text-center">
+              <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#1DB954]/15 text-[#4ade80] ring-1 ring-inset ring-[#1DB954]/25 sm:mb-5 sm:h-16 sm:w-16">
+                <UploadCloud className="h-7 w-7 sm:h-8 sm:w-8" aria-hidden="true" />
+              </div>
+              <h2 className="text-xl font-semibold text-white">Bring your Spotify history</h2>
+              <p className="mt-2 text-sm leading-6 text-zinc-400">
+                Drop your Spotify export <span className="font-medium text-emerald-200">.zip</span> or JSON files here, or choose an unzipped folder.
+              </p>
 
-            <div className="mt-6 flex w-full flex-col gap-3 sm:flex-row">
-              <Button
-                type="button"
-                className="h-11 flex-1 bg-[#1DB954] font-semibold text-zinc-950 hover:bg-[#1ed760]"
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <Files className="mr-2 h-4 w-4" aria-hidden="true" />
-                Choose JSON files
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                className="h-11 flex-1 border-white/15 bg-white/[0.04] text-white hover:bg-white/10 hover:text-white"
-                onClick={() => directoryInputRef.current?.click()}
-              >
-                <FolderOpen className="mr-2 h-4 w-4" aria-hidden="true" />
-                Choose export folder
-              </Button>
-            </div>
+              <div className="mt-5 flex w-full flex-col gap-3 sm:mt-6 sm:flex-row">
+                <Button
+                  type="button"
+                  className="h-11 flex-1 bg-[#1DB954] font-semibold text-zinc-950 hover:bg-[#1ed760]"
+                  onClick={() => {
+                    trackEvent("upload_picker_open", { platform: "spotify", source: "files" })
+                    fileInputRef.current?.click()
+                  }}
+                >
+                  <Files className="mr-2 h-4 w-4" aria-hidden="true" />
+                  Choose ZIP or JSON
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-11 flex-1 border-white/15 bg-white/[0.04] text-white hover:bg-white/10 hover:text-white"
+                  onClick={() => {
+                    trackEvent("upload_picker_open", { platform: "spotify", source: "folder" })
+                    directoryInputRef.current?.click()
+                  }}
+                >
+                  <FolderOpen className="mr-2 h-4 w-4" aria-hidden="true" />
+                  Choose export folder
+                </Button>
+              </div>
 
-            <input
-              ref={fileInputRef}
-              className="hidden"
-              type="file"
-              accept=".json,application/json"
-              multiple
-              onChange={(event) => event.target.files && setFiles(event.target.files)}
-            />
-            <input
-              ref={directoryInputRef}
-              className="hidden"
-              type="file"
-              multiple
-              {...directoryInputProps}
-              onChange={(event) => event.target.files && setFiles(event.target.files)}
-            />
+              <input
+                ref={fileInputRef}
+                className="hidden"
+                type="file"
+                accept=".zip,.json,application/zip,application/x-zip-compressed,application/json"
+                multiple
+                onChange={(event) => event.target.files && setFiles(event.target.files)}
+              />
+              <input
+                ref={directoryInputRef}
+                className="hidden"
+                type="file"
+                multiple
+                {...directoryInputProps}
+                onChange={(event) => event.target.files && setFiles(event.target.files)}
+              />
 
-            <div className="mt-5 flex items-center gap-2 text-xs text-zinc-500">
-              <ShieldCheck className="h-3.5 w-3.5 text-[#4ade80]" aria-hidden="true" />
-              Files stay in this browser tab and are never uploaded
+              <div className="mt-5 flex items-center gap-2 text-xs text-zinc-500">
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#4ade80]" aria-hidden="true" />
+                Files stay in this browser tab and are never uploaded
+              </div>
             </div>
           </div>
-        </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 px-2 text-xs text-zinc-400">
+            <span className="text-zinc-500">Need your Spotify data?</span>
+            <a
+              href="https://www.spotify.com/account/privacy/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[32px] items-center gap-1 font-medium text-emerald-200 underline-offset-4 transition-colors hover:text-emerald-100 hover:underline"
+            >
+              Open Spotify Privacy
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </a>
+            <span className="text-zinc-700" aria-hidden="true">·</span>
+            <a
+              href="#how-to-export"
+              className="inline-flex min-h-[32px] items-center gap-1 font-medium text-zinc-300 underline-offset-4 transition-colors hover:text-white hover:underline"
+            >
+              Export steps
+              <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+            </a>
+          </div>
+        </>
       ) : (
         <Card className="border-white/10 bg-zinc-900/80 text-white shadow-2xl shadow-black/20">
           <CardContent className="p-5 sm:p-6">
             <div className="flex items-start justify-between gap-4">
               <div className="flex min-w-0 items-start gap-3">
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#1DB954]/15 text-[#4ade80]">
-                  <FileJson className="h-5 w-5" aria-hidden="true" />
+                  {hasZip ? <FileArchive className="h-5 w-5" aria-hidden="true" /> : <FileJson className="h-5 w-5" aria-hidden="true" />}
                 </div>
                 <div className="min-w-0">
                   <p className="font-semibold">
-                    {selection.files.length} streaming {selection.files.length === 1 ? "file" : "files"}
+                    {selection.files.length} Spotify {selection.files.length === 1 ? "file" : "files"}
                   </p>
                   <p className="mt-1 text-sm text-zinc-400">
                     {formatBytes(totalBytes)} selected
@@ -343,7 +468,8 @@ export default function SpotifyUpload({ onComplete }: SpotifyUploadProps) {
       )}
 
       <p className="text-center text-xs leading-5 text-zinc-500">
-        Best results: <strong className="font-medium text-zinc-400">Streaming_History_Audio_*.json</strong> from
+        Best results: <strong className="font-medium text-zinc-400">my_spotify_data.zip</strong> or{" "}
+        <strong className="font-medium text-zinc-400">Streaming_History_Audio_*.json</strong> from
         Extended Streaming History. Standard <strong className="font-medium text-zinc-400">StreamingHistory_music_*.json</strong> files also work.
       </p>
     </div>

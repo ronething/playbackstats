@@ -4,6 +4,7 @@ import test from "node:test"
 
 const localImportFiles = [
   "../components/file-upload-form.tsx",
+  "../lib/zip-reader.ts",
   "../lib/youtube-import.ts",
   "../lib/youtube-analysis.ts",
   "../lib/youtube-thumbnails.ts",

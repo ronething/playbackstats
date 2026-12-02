@@ -1,8 +1,10 @@
+import type { Locale } from "@/lib/i18n"
 import type { YoutubeDashboardData } from "@/lib/youtube-analysis"
 import type { YoutubeInputFormat } from "@/lib/youtube-import"
 
 export interface YoutubeDashboardMetadata {
   inputFormat: YoutubeInputFormat
+  locale?: Locale
 }
 
 interface StoredYoutubeDashboard {

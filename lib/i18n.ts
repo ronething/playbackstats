@@ -95,6 +95,9 @@ interface LandingContent {
     chooseFile: string
     formats: string
     localNote: string
+    noFilePrompt: string
+    openTakeout: string
+    seeExportSteps: string
     processedLocally: string
     removeFile: string
     analyze: string
@@ -106,6 +109,24 @@ interface LandingContent {
       opening: string
     }
     errors: Record<YoutubeImportErrorCode, ImportErrorGuidance>
+  }
+  dashboard: {
+    intlLocale: string
+    preparingTitle: string
+    preparingSubtitle: string
+    emptyTitle: string
+    emptyDescription: string
+    backToHome: string
+    snapshotTitle: string
+    snapshotDescription: string
+    chooseFileAgain: string
+    playStoryAllTime: string
+    playStoryPeriod: string
+    dnaShareCard: string
+    filteredLabel: string
+    noMatchTitle: string
+    noMatchDescription: string
+    resetFilters: string
   }
 }
 
@@ -235,6 +256,9 @@ export const landingContent: Record<Locale, LandingContent> = {
       chooseFile: "choose a file",
       formats: "Takeout .zip or watch-history.json · up to 100 MB",
       localNote: "Archive checks, extraction, and analysis stay in this tab",
+      noFilePrompt: "Need your file first?",
+      openTakeout: "Open Google Takeout",
+      seeExportSteps: "3-step guide",
       processedLocally: "processed locally",
       removeFile: "Remove file",
       analyze: "Analyze my watch history",
@@ -246,6 +270,7 @@ export const landingContent: Record<Locale, LandingContent> = {
         opening: "Opening your dashboard...",
       },
       errors: {
+        html_format: { title: "This export is in HTML format instead of JSON", message: "Google Takeout defaults to watch-history.html, which does not include structured JSON timestamps.", action: "In Google Takeout, open Multiple formats under YouTube and YouTube Music, switch history from HTML to JSON, then export again." },
         unsupported_format: { title: "This file type is not supported", message: "Choose a Google Takeout viewing-history JSON file or the original Takeout ZIP archive.", action: "Use a .json or .zip file and keep the export unmodified." },
         malformed_json: { title: "The history JSON is damaged", message: "The file could not be decoded as valid JSON.", action: "Download the Takeout export again, or choose the original ZIP so Playback Stats can locate the file." },
         incorrect_takeout_path: { title: "YouTube watch history was not found", message: "This looks like a different export file, or the ZIP does not contain recognizable YouTube viewing history.", action: "In Takeout, include YouTube and YouTube Music history, then import the ZIP or its viewing-history JSON file." },
@@ -253,6 +278,24 @@ export const landingContent: Record<Locale, LandingContent> = {
         memory_exhaustion: { title: "This export is too large to process safely", message: "The file or archive exceeds a local safety limit, or this browser ran out of memory.", action: "Create a smaller Takeout export, close other tabs, or use a desktop browser with more available memory." },
         browser_failure: { title: "The browser could not read this export", message: "A local browser or storage operation failed before the dashboard was ready.", action: "Try again in an up-to-date browser. Your selected file was not uploaded." },
       },
+    },
+    dashboard: {
+      intlLocale: "en-US",
+      preparingTitle: "Preparing your viewing archive",
+      preparingSubtitle: "Loading your local session data",
+      emptyTitle: "Import your YouTube history to open your dashboard",
+      emptyDescription: "No saved session was found in this tab. Drop your Takeout ZIP or watch-history.json below to generate your private recap right here.",
+      backToHome: "Back to home",
+      snapshotTitle: "Showing your saved session summary",
+      snapshotDescription: "Your full watch history stays in browser memory only and clears on page reload. Select your file again to filter by year or exclude YouTube Music.",
+      chooseFileAgain: "Choose file again",
+      playStoryAllTime: "Play Story Recap",
+      playStoryPeriod: "Play {period} Story",
+      dnaShareCard: "DNA Share Card",
+      filteredLabel: "{count} filtered",
+      noMatchTitle: "No videos match the current filters",
+      noMatchDescription: "All records in this period were excluded by your active toggles. Turn off a filter or reset to inspect your watch history again.",
+      resetFilters: "Reset filters",
     },
   },
   de: {
@@ -367,6 +410,9 @@ export const landingContent: Record<Locale, LandingContent> = {
       chooseFile: "Datei auswählen",
       formats: "Takeout .zip oder watch-history.json · bis 100 MB",
       localNote: "Prüfung, Entpacken und Analyse bleiben in diesem Tab",
+      noFilePrompt: "Noch keine Datei?",
+      openTakeout: "Google Takeout öffnen",
+      seeExportSteps: "Kurzanleitung",
       processedLocally: "lokal verarbeitet",
       removeFile: "Datei entfernen",
       analyze: "Wiedergabeverlauf analysieren",
@@ -378,6 +424,7 @@ export const landingContent: Record<Locale, LandingContent> = {
         opening: "Dashboard wird geöffnet...",
       },
       errors: {
+        html_format: { title: "Dieser Export ist im HTML- statt JSON-Format", message: "Google Takeout exportiert standardmäßig watch-history.html ohne strukturierte JSON-Zeitstempel.", action: "Öffne in Google Takeout unter YouTube und YouTube Music „Mehrere Formate“, stelle den Verlauf von HTML auf JSON um und exportiere erneut." },
         unsupported_format: { title: "Dieser Dateityp wird nicht unterstützt", message: "Wähle eine YouTube-Verlaufsdatei aus Google Takeout als JSON oder das ursprüngliche ZIP-Archiv.", action: "Verwende eine unveränderte .json- oder .zip-Datei." },
         malformed_json: { title: "Die Verlaufsdatei ist beschädigt", message: "Die Datei konnte nicht als gültiges JSON gelesen werden.", action: "Lade den Takeout-Export erneut herunter oder wähle die ursprüngliche ZIP-Datei." },
         incorrect_takeout_path: { title: "Kein YouTube-Wiedergabeverlauf gefunden", message: "Die Datei gehört offenbar zu einem anderen Export oder die ZIP enthält keinen erkennbaren YouTube-Verlauf.", action: "Nimm in Takeout den Verlauf von YouTube und YouTube Music auf und importiere ZIP oder JSON erneut." },
@@ -385,6 +432,24 @@ export const landingContent: Record<Locale, LandingContent> = {
         memory_exhaustion: { title: "Dieser Export ist für eine sichere Verarbeitung zu groß", message: "Die Datei überschreitet ein lokales Limit oder der Browser hat nicht genug Speicher.", action: "Erstelle einen kleineren Export, schließe andere Tabs oder nutze einen Desktop-Browser mit mehr Speicher." },
         browser_failure: { title: "Der Browser konnte den Export nicht lesen", message: "Ein lokaler Browser- oder Speichervorgang ist vor dem Dashboard fehlgeschlagen.", action: "Versuche es in einem aktuellen Browser erneut. Die Datei wurde nicht hochgeladen." },
       },
+    },
+    dashboard: {
+      intlLocale: "de-DE",
+      preparingTitle: "Dein Wiedergabearchiv wird vorbereitet",
+      preparingSubtitle: "Lokale Sitzungsdaten werden geladen",
+      emptyTitle: "YouTube-Verlauf importieren",
+      emptyDescription: "In diesem Tab wurde keine aktive Sitzung gefunden. Wähle unten deine Takeout-ZIP oder watch-history.json, um dein privates Dashboard direkt hier zu erstellen.",
+      backToHome: "Zur Startseite",
+      snapshotTitle: "Gespeicherte Sitzungszusammenfassung",
+      snapshotDescription: "Der vollständige Verlauf bleibt nur im Arbeitsspeicher und wird beim Neuladen gelöscht. Wähle deine Datei erneut, um nach Jahr zu filtern oder YouTube Music auszuschließen.",
+      chooseFileAgain: "Datei erneut wählen",
+      playStoryAllTime: "Story Recap abspielen",
+      playStoryPeriod: "{period} Story abspielen",
+      dnaShareCard: "DNA-Share-Card",
+      filteredLabel: "{count} gefiltert",
+      noMatchTitle: "Keine Videos entsprechen den aktuellen Filtern",
+      noMatchDescription: "Alle Einträge in diesem Zeitraum wurden durch aktive Filter ausgeblendet. Schalte einen Filter aus oder setze alles zurück.",
+      resetFilters: "Filter zurücksetzen",
     },
   },
   fr: {
@@ -499,6 +564,9 @@ export const landingContent: Record<Locale, LandingContent> = {
       chooseFile: "choisissez un fichier",
       formats: "Takeout .zip ou watch-history.json · 100 Mo maximum",
       localNote: "Vérification, extraction et analyse restent dans cet onglet",
+      noFilePrompt: "Pas encore de fichier ?",
+      openTakeout: "Ouvrir Google Takeout",
+      seeExportSteps: "Guide rapide",
       processedLocally: "traité localement",
       removeFile: "Retirer le fichier",
       analyze: "Analyser mon historique",
@@ -510,6 +578,7 @@ export const landingContent: Record<Locale, LandingContent> = {
         opening: "Ouverture de votre tableau de bord...",
       },
       errors: {
+        html_format: { title: "Cet export est au format HTML au lieu de JSON", message: "Par défaut, Google Takeout génère watch-history.html sans horodatages JSON structurés.", action: "Dans Google Takeout, ouvrez « Plusieurs formats » sous YouTube et YouTube Music, passez l’historique de HTML à JSON, puis exportez à nouveau." },
         unsupported_format: { title: "Ce type de fichier n’est pas pris en charge", message: "Choisissez l’historique Google Takeout au format JSON ou l’archive ZIP originale.", action: "Utilisez un fichier .json ou .zip non modifié." },
         malformed_json: { title: "Le fichier d’historique est endommagé", message: "Le fichier n’a pas pu être décodé comme un JSON valide.", action: "Téléchargez de nouveau l’export Takeout ou choisissez l’archive ZIP originale." },
         incorrect_takeout_path: { title: "Historique YouTube introuvable", message: "Ce fichier semble provenir d’un autre export ou l’archive ne contient aucun historique YouTube reconnu.", action: "Incluez l’historique YouTube et YouTube Music dans Takeout, puis importez l’archive ou son JSON." },
@@ -517,6 +586,24 @@ export const landingContent: Record<Locale, LandingContent> = {
         memory_exhaustion: { title: "Cet export est trop volumineux pour être traité en toute sécurité", message: "Le fichier dépasse une limite locale ou le navigateur manque de mémoire.", action: "Créez un export plus petit, fermez d’autres onglets ou utilisez un navigateur de bureau disposant de plus de mémoire." },
         browser_failure: { title: "Le navigateur n’a pas pu lire cet export", message: "Une opération locale du navigateur ou du stockage a échoué avant l’ouverture du tableau de bord.", action: "Réessayez dans un navigateur à jour. Le fichier sélectionné n’a pas été téléversé." },
       },
+    },
+    dashboard: {
+      intlLocale: "fr-FR",
+      preparingTitle: "Préparation de votre archive",
+      preparingSubtitle: "Chargement des données locales de cette session",
+      emptyTitle: "Importez votre historique YouTube",
+      emptyDescription: "Aucune session enregistrée n’a été trouvée dans cet onglet. Sélectionnez votre archive Takeout ZIP ou watch-history.json ci-dessous pour générer votre récapitulatif ici.",
+      backToHome: "Retour à l’accueil",
+      snapshotTitle: "Résumé de session enregistré",
+      snapshotDescription: "Votre historique complet reste uniquement en mémoire et disparaît à l’actualisation. Sélectionnez de nouveau votre fichier pour filtrer par année ou exclure YouTube Music.",
+      chooseFileAgain: "Choisir le fichier",
+      playStoryAllTime: "Lancer le Story Recap",
+      playStoryPeriod: "Voir la Story {period}",
+      dnaShareCard: "Carte ADN",
+      filteredLabel: "{count} filtrés",
+      noMatchTitle: "Aucune vidéo ne correspond aux filtres actifs",
+      noMatchDescription: "Toutes les entrées de cette période ont été exclues par vos filtres. Désactivez un filtre ou réinitialisez l’affichage.",
+      resetFilters: "Réinitialiser les filtres",
     },
   },
   ja: {
@@ -707,6 +794,9 @@ export const landingContent: Record<Locale, LandingContent> = {
       chooseFile: "ファイルを選択",
       formats: "Takeout .zip または watch-history.json · 最大 100 MB",
       localNote: "検証・解凍・分析まですべてこのタブ内で処理されます",
+      noFilePrompt: "まだファイルをお持ちでないですか？",
+      openTakeout: "Google Takeout を開く",
+      seeExportSteps: "エクスポート手順",
       processedLocally: "ローカル処理",
       removeFile: "ファイルを削除",
       analyze: "視聴履歴を分析する",
@@ -718,6 +808,11 @@ export const landingContent: Record<Locale, LandingContent> = {
         opening: "ダッシュボードを開いています...",
       },
       errors: {
+        html_format: {
+          title: "JSON ではなく HTML 形式でエクスポートされています",
+          message: "Google Takeout の初期設定は HTML 形式（watch-history.html）のため、JSON の構造化データが含まれていません。",
+          action: "Google Takeout の「YouTube と YouTube Music」で「複数の形式」を開き、履歴を HTML から JSON に変更して再度エクスポートしてください。",
+        },
         unsupported_format: {
           title: "対応していないファイル形式です",
           message: "Google Takeout の再生履歴 JSON ファイル、または元の Takeout ZIP アーカイブを選択してください。",
@@ -749,6 +844,24 @@ export const landingContent: Record<Locale, LandingContent> = {
           action: "最新版のブラウザで再度お試しください。選択したファイルはアップロードされていません。",
         },
       },
+    },
+    dashboard: {
+      intlLocale: "ja-JP",
+      preparingTitle: "視聴アーカイブを準備しています",
+      preparingSubtitle: "このタブ内のローカルデータを読み込み中",
+      emptyTitle: "YouTube 視聴履歴を読み込んで表示",
+      emptyDescription: "このタブには保存済みの分析データがありません。下のフォームから Takeout の ZIP または watch-history.json を選択すると、その場でダッシュボードを作成できます。",
+      backToHome: "ホームに戻る",
+      snapshotTitle: "保存済みのサマリーを表示中",
+      snapshotDescription: "元の全履歴データはブラウザのメモリ内のみに保持され、再読み込み時に消去されます。年別フィルターや YouTube Music 除外を使うにはファイルを再選択してください。",
+      chooseFileAgain: "ファイルを再選択",
+      playStoryAllTime: "ストーリー再生",
+      playStoryPeriod: "{period} ストーリー再生",
+      dnaShareCard: "DNA シェアカード",
+      filteredLabel: "{count} 件を除外",
+      noMatchTitle: "現在のフィルター条件に一致する動画がありません",
+      noMatchDescription: "選択した期間のすべての記録がフィルターで除外されています。条件を緩めるかリセットしてください。",
+      resetFilters: "フィルターをリセット",
     },
   },
 }

@@ -4,6 +4,23 @@ import type {
   SpotifySourceFormat,
   SpotifyStream,
 } from "./spotify-analysis.ts"
+import { inspectZipArchive, readZipEntryUtf8 } from "./zip-reader.ts"
+
+export const SPOTIFY_ZIP_LIMITS = {
+  archiveBytes: 250 * 1024 * 1024,
+  fileCount: 5_000,
+  entryBytes: 100 * 1024 * 1024,
+  totalUncompressedBytes: 400 * 1024 * 1024,
+} as const
+
+export const SPOTIFY_STREAMING_FILE_PATTERN = /(streaming[_-]?history[_-]?(audio|music)|endsong)/i
+
+export interface ExtractedSpotifyZip {
+  extended: SpotifyStream[]
+  standard: SpotifyStream[]
+  recognizedFiles: number
+  ignoredFiles: number
+}
 
 interface MergeSpotifyOptions {
   recognizedFiles: number
@@ -112,6 +129,38 @@ export function parseSpotifyExport(data: unknown): ParsedSpotifyExport {
   })
 
   return { extended, standard }
+}
+
+export async function extractSpotifyStreamsFromZip(bytes: Uint8Array): Promise<ExtractedSpotifyZip> {
+  const entries = inspectZipArchive(bytes, SPOTIFY_ZIP_LIMITS)
+  const jsonEntries = entries.filter(
+    (entry) => entry.name.toLowerCase().endsWith(".json") && !entry.name.startsWith("__MACOSX/"),
+  )
+  const likelyStreaming = jsonEntries.filter((entry) => SPOTIFY_STREAMING_FILE_PATTERN.test(entry.name))
+  const candidates = likelyStreaming.length > 0 ? likelyStreaming : jsonEntries
+
+  const extended: SpotifyStream[] = []
+  const standard: SpotifyStream[] = []
+  let recognizedFiles = 0
+  let ignoredFiles = entries.length - candidates.length
+
+  for (const entry of candidates) {
+    try {
+      const text = await readZipEntryUtf8(bytes, entry)
+      const parsed = parseSpotifyExport(JSON.parse(text))
+      if (parsed.extended.length + parsed.standard.length === 0) {
+        ignoredFiles += 1
+      } else {
+        recognizedFiles += 1
+        extended.push(...parsed.extended)
+        standard.push(...parsed.standard)
+      }
+    } catch {
+      ignoredFiles += 1
+    }
+  }
+
+  return { extended, standard, recognizedFiles, ignoredFiles }
 }
 
 export function mergeSpotifyStreams(

@@ -1345,3 +1345,40 @@ export async function copyShareCardBlob(blob: Blob): Promise<void> {
   }
   await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })])
 }
+
+export function canNativeShareCardImage(): boolean {
+  if (
+    typeof navigator === "undefined" ||
+    typeof navigator.share !== "function" ||
+    typeof navigator.canShare !== "function" ||
+    typeof File === "undefined"
+  ) {
+    return false
+  }
+  try {
+    const probe = new File([new Uint8Array(1)], "share-card.png", { type: "image/png" })
+    return navigator.canShare({ files: [probe] })
+  } catch {
+    return false
+  }
+}
+
+export async function shareShareCardBlob(
+  blob: Blob,
+  filename: string,
+  title: string,
+): Promise<"shared" | "cancelled"> {
+  if (!canNativeShareCardImage()) {
+    throw new Error("Native image sharing is not supported in this browser.")
+  }
+  const file = new File([blob], filename, { type: "image/png" })
+  try {
+    await navigator.share({ files: [file], title })
+    return "shared"
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      return "cancelled"
+    }
+    throw error
+  }
+}

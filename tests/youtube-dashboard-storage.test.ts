@@ -31,11 +31,12 @@ test("dashboard storage writes and reads one versioned payload", () => {
     },
   ])
 
-  saveYoutubeDashboard(data, { inputFormat: "takeout_zip" })
+  saveYoutubeDashboard(data, { inputFormat: "takeout_zip", locale: "de" })
   const stored = loadYoutubeDashboard()
 
   assert.equal(stored?.version, 1)
   assert.equal(stored?.metadata.inputFormat, "takeout_zip")
+  assert.equal(stored?.metadata.locale, "de")
   assert.deepEqual(stored?.data, data)
   Reflect.deleteProperty(globalThis, "sessionStorage")
 })

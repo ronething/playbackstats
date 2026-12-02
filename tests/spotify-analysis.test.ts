@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import { zipSync } from "fflate"
 
 import {
   analyzeSpotifyStreams,
@@ -8,6 +9,7 @@ import {
   parseSpotifyExport,
   type SpotifyStream,
 } from "../lib/spotify-analysis.ts"
+import { extractSpotifyStreamsFromZip } from "../lib/spotify-import.ts"
 
 function stream(
   timestamp: string,
@@ -139,4 +141,26 @@ test("range analysis compares the latest 12 months with the preceding period", (
   assert.equal(analysis.comparison?.totalHoursChange, 300)
   assert.equal(analysis.artistMovements.rising[0].name, "Current Artist")
   assert.equal(analysis.artistMovements.cooling[0].name, "Past Artist")
+})
+
+test("extractSpotifyStreamsFromZip extracts extended and standard streaming JSONs from a ZIP", async () => {
+  const archive = zipSync({
+    "Spotify Extended Streaming History/Streaming_History_Audio_2025_0.json": new TextEncoder().encode(
+      JSON.stringify([
+        {
+          ts: "2025-11-01T12:00:00Z",
+          ms_played: 195_000,
+          master_metadata_track_name: "Midnight Signal",
+          master_metadata_album_artist_name: "Synth Wave",
+          spotify_track_uri: "spotify:track:0123456789ABCDEFGHIJKL",
+        },
+      ]),
+    ),
+    "Spotify Extended Streaming History/ReadMeFirst_ExtendedStreamingHistory.pdf": new TextEncoder().encode("%PDF-1.4"),
+  })
+
+  const extracted = await extractSpotifyStreamsFromZip(archive)
+  assert.equal(extracted.recognizedFiles, 1)
+  assert.equal(extracted.extended.length, 1)
+  assert.equal(extracted.extended[0].track, "Midnight Signal")
 })

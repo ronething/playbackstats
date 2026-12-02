@@ -70,15 +70,15 @@ export default function LandingPage({ locale }: LandingPageProps) {
             <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.025)_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:linear-gradient(to_bottom,black,transparent_82%)]" />
           </div>
 
-          <div className="relative mx-auto grid min-h-[720px] w-full max-w-7xl items-center gap-12 px-4 py-16 sm:px-6 sm:py-20 lg:grid-cols-[1.02fr_0.98fr] lg:px-8 lg:py-24">
-            <div className="max-w-2xl">
+          <div className="relative mx-auto grid w-full max-w-7xl items-center gap-7 px-4 py-8 sm:px-6 sm:py-14 lg:min-h-[720px] lg:grid-cols-[1.02fr_0.98fr] lg:gap-x-12 lg:gap-y-8 lg:px-8 lg:py-24">
+            <div className="max-w-2xl lg:col-start-1 lg:row-start-1 lg:self-end">
               <div className="inline-flex items-center gap-2 rounded-full border border-red-500/25 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-200">
                 <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                 {content.hero.badge}
               </div>
 
               <h1
-                className={`mt-7 text-balance text-4xl font-bold text-white sm:text-5xl lg:text-6xl ${
+                className={`mt-5 text-balance text-4xl font-bold text-white sm:mt-7 sm:text-5xl lg:text-6xl ${
                   locale === "ja"
                     ? "leading-[1.2] tracking-[-0.02em] sm:leading-[1.18] lg:leading-[1.15]"
                     : "tracking-[-0.04em]"
@@ -90,11 +90,20 @@ export default function LandingPage({ locale }: LandingPageProps) {
                 </span>
                 {content.hero.titleSuffix ?? null}
               </h1>
-              <p className="mt-6 max-w-xl text-base leading-7 text-zinc-400 sm:text-lg sm:leading-8">
+              <p className="mt-4 max-w-xl text-base leading-7 text-zinc-400 sm:mt-6 sm:text-lg sm:leading-8">
                 {content.hero.description}
               </p>
+            </div>
 
-              <div className="mt-9 grid gap-3 sm:grid-cols-3">
+            <div className="relative lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:pl-4">
+              <div className="absolute -inset-6 rounded-[2rem] bg-red-500/[0.1] blur-2xl" />
+              <div className="relative rounded-[2rem] border border-white/10 bg-zinc-950/70 p-3 shadow-2xl shadow-black/30 backdrop-blur-xl sm:p-5">
+                <FileUploadForm locale={locale} />
+              </div>
+            </div>
+
+            <div className="max-w-2xl lg:col-start-1 lg:row-start-2 lg:self-start">
+              <div className="grid gap-3 sm:grid-cols-3">
                 {content.promises.map((item, index) => {
                   const Icon = promiseIcons[index]
                   return (
@@ -107,16 +116,9 @@ export default function LandingPage({ locale }: LandingPageProps) {
                 })}
               </div>
 
-              <div className="mt-8 flex items-start gap-3 text-sm leading-6 text-zinc-500">
+              <div className="mt-6 flex items-start gap-3 text-sm leading-6 text-zinc-500 sm:mt-8">
                 <History className="mt-1 h-4 w-4 shrink-0 text-red-300" aria-hidden="true" />
                 <p>{content.hero.trustLine}</p>
-              </div>
-            </div>
-
-            <div className="relative lg:pl-4">
-              <div className="absolute -inset-6 rounded-[2rem] bg-red-500/[0.1] blur-2xl" />
-              <div className="relative rounded-[2rem] border border-white/10 bg-zinc-950/70 p-3 shadow-2xl shadow-black/30 backdrop-blur-xl sm:p-5">
-                <FileUploadForm locale={locale} />
               </div>
             </div>
           </div>
