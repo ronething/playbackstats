@@ -1,0 +1,168 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+
+import {
+  DEFAULT_YOUTUBE_FILTERS,
+  analyzeYoutubeDataset,
+  normalizeYoutubeHistory,
+  parseYoutubePeriodParam,
+} from "../lib/youtube-analysis.ts"
+import { buildYoutubeShareCardData } from "../lib/youtube-share-card.ts"
+
+const sampleRecords = [
+  {
+    header: "YouTube",
+    title: "Watched Systems Design Deep Dive",
+    titleUrl: "https://www.youtube.com/watch?v=vid-1",
+    subtitles: [{ name: "Core Engineering" }],
+    time: "2026-06-15T14:00:00.000Z",
+    products: ["YouTube"],
+  },
+  {
+    header: "YouTube",
+    title: "Watched Systems Design Deep Dive",
+    titleUrl: "https://www.youtube.com/watch?v=vid-1",
+    subtitles: [{ name: "Core Engineering" }],
+    time: "2025-02-10T10:00:00.000Z",
+    products: ["YouTube"],
+  },
+  {
+    header: "YouTube Music",
+    title: "Watched Midnight Track",
+    titleUrl: "https://music.youtube.com/watch?v=music-1",
+    subtitles: [{ name: "Artist A - Topic" }],
+    time: "2026-06-16T09:00:00.000Z",
+    products: ["YouTube"],
+  },
+  {
+    header: "YouTube",
+    title: "Watched Synth Wave",
+    titleUrl: "https://www.youtube.com/watch?v=music-2",
+    subtitles: [{ name: "Artist B - Topic" }],
+    time: "2025-09-01T11:00:00.000Z",
+    products: ["YouTube Music"],
+  },
+  {
+    header: "YouTube",
+    title: "Watched Promo Ad Spot",
+    titleUrl: "https://www.youtube.com/watch?v=ad-1",
+    time: "2026-06-17T12:00:00.000Z",
+    details: [{ name: "From Google Ads" }],
+    products: ["YouTube"],
+  },
+  {
+    header: "YouTube",
+    title: "Visited https://example.com/offer",
+    titleUrl: "https://www.google.com/url?q=https://example.com/offer",
+    time: "2026-06-17T12:05:00.000Z",
+    products: ["YouTube"],
+  },
+  {
+    header: "YouTube",
+    title: "Viewed Community update",
+    titleUrl: "https://www.youtube.com/post/UgkxExample",
+    subtitles: [{ name: "Core Engineering" }],
+    time: "2026-06-18T12:00:00.000Z",
+    products: ["YouTube"],
+  },
+  {
+    header: "YouTube",
+    title: "Played Table Tennis",
+    titleUrl: "https://www.youtube.com/playables/UgkxPlayable",
+    time: "2026-06-18T13:00:00.000Z",
+    products: ["YouTube"],
+  },
+  {
+    header: "YouTube",
+    title: "Watched Explicit Short Link",
+    titleUrl: "https://www.youtube.com/shorts/short-1",
+    subtitles: [{ name: "Quick Clips" }],
+    time: "2026-06-19T12:00:00.000Z",
+    products: ["YouTube"],
+  },
+  {
+    header: "YouTube",
+    title: "Watched a video that has been removed",
+    time: "2026-06-20T12:00:00.000Z",
+    products: ["YouTube"],
+  },
+]
+
+test("normalizeYoutubeHistory classifies YouTube Music, Ads, non-video, Shorts URLs, and cleans Watched prefix", () => {
+  const dataset = normalizeYoutubeHistory(sampleRecords)
+
+  assert.equal(dataset.summary.totalRecords, 10)
+  assert.equal(dataset.summary.youtubeMusicCount, 2)
+  assert.equal(dataset.summary.adAndNonVideoCount, 4)
+  assert.equal(dataset.summary.shortsUrlCount, 1)
+  assert.deepEqual(dataset.summary.availableYears, [2026, 2025])
+
+  assert.equal(dataset.records[0].title, "Systems Design Deep Dive")
+  assert.equal(dataset.records[9].title, "Watched a video that has been removed")
+})
+
+test("analyzeYoutubeDataset filters by period and exclusion toggles accurately", () => {
+  const dataset = normalizeYoutubeHistory(sampleRecords)
+
+  const defaultResult = analyzeYoutubeDataset(dataset, DEFAULT_YOUTUBE_FILTERS)
+  assert.equal(defaultResult.data?.stats.totalVideos, 6)
+  assert.equal(defaultResult.excludedCount, 4)
+
+  const year2026NoMusic = analyzeYoutubeDataset(dataset, {
+    range: "year:2026",
+    excludeYoutubeMusic: true,
+    excludeAdsAndNonVideo: true,
+    excludeShortsUrl: true,
+  })
+  assert.equal(year2026NoMusic.counts.totalInRange, 8)
+  assert.equal(year2026NoMusic.counts.youtubeMusicCount, 1)
+  assert.equal(year2026NoMusic.counts.adAndNonVideoCount, 4)
+  assert.equal(year2026NoMusic.counts.shortsUrlCount, 1)
+  assert.equal(year2026NoMusic.data?.stats.totalVideos, 2)
+  assert.equal(year2026NoMusic.excludedCount, 6)
+
+  const last12Months = analyzeYoutubeDataset(dataset, {
+    range: "last12Months",
+    excludeAdsAndNonVideo: true,
+  })
+  // Latest record is 2026-06-20, so 2025-09-01 is inside the latest 12 months while 2025-02-10 is excluded.
+  assert.equal(last12Months.data?.stats.totalVideos, 5)
+})
+
+test("analyzeYoutubeDataset returns null data without throwing when filters exclude all records", () => {
+  const musicOnlyDataset = normalizeYoutubeHistory([sampleRecords[2]])
+  const result = analyzeYoutubeDataset(musicOnlyDataset, { excludeYoutubeMusic: true })
+
+  assert.equal(result.data, null)
+  assert.equal(result.excludedCount, 1)
+  assert.equal(result.counts.youtubeMusicCount, 1)
+})
+
+test("parseYoutubePeriodParam resolves valid years and falls back to all", () => {
+  assert.equal(parseYoutubePeriodParam("2026", [2026, 2025]), "year:2026")
+  assert.equal(parseYoutubePeriodParam("year:2025", [2026, 2025]), "year:2025")
+  assert.equal(parseYoutubePeriodParam("last12Months", [2026, 2025]), "last12Months")
+  assert.equal(parseYoutubePeriodParam("2020", [2026, 2025]), "all")
+  assert.equal(parseYoutubePeriodParam(null, [2026, 2025]), "all")
+})
+
+test("share card caption adapts to selected period label", () => {
+  const dataset = normalizeYoutubeHistory(sampleRecords)
+  const analysis = analyzeYoutubeDataset(dataset, { range: "year:2026", excludeAdsAndNonVideo: true })
+  assert.ok(analysis.data)
+
+  const yearlyCard = buildYoutubeShareCardData({
+    stats: analysis.data.stats,
+    advancedStats: analysis.data.advancedStats,
+    channelCounts: analysis.data.channelCounts,
+    periodLabel: "2026",
+  })
+  assert.equal(yearlyCard.viewsCaption, "watch events in 2026")
+
+  const allTimeCard = buildYoutubeShareCardData({
+    stats: analysis.data.stats,
+    advancedStats: analysis.data.advancedStats,
+    channelCounts: analysis.data.channelCounts,
+  })
+  assert.equal(allTimeCard.viewsCaption, "watch events in my history")
+})

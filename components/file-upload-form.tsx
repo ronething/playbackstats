@@ -8,8 +8,14 @@ import { CheckCircle2, FileArchive, FileJson, Loader2, ShieldCheck, Upload, X } 
 
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { analyzeYoutubeHistory } from "@/lib/youtube-analysis"
+import {
+  DEFAULT_YOUTUBE_FILTERS,
+  analyzeYoutubeDataset,
+  normalizeYoutubeHistory,
+  parseYoutubePeriodParam,
+} from "@/lib/youtube-analysis"
 import { saveYoutubeDashboard } from "@/lib/youtube-dashboard-storage"
+import { setYoutubeDatasetSession } from "@/lib/youtube-dataset-store"
 import {
   YOUTUBE_IMPORT_LIMITS,
   YoutubeImportError,
@@ -104,9 +110,9 @@ export default function FileUploadForm({ locale = "en" }: FileUploadFormProps) {
       setProgressStage(content.progress.summaries)
       await nextFrame()
 
-      let data
+      let dataset
       try {
-        data = analyzeYoutubeHistory(parsed.records)
+        dataset = normalizeYoutubeHistory(parsed.records)
       } catch (analysisError) {
         if (analysisError instanceof Error && analysisError.message === "No valid dated YouTube viewing records were found.") {
           throw new YoutubeImportError("empty_history", analysisError.message)
@@ -114,11 +120,23 @@ export default function FileUploadForm({ locale = "en" }: FileUploadFormProps) {
         throw analysisError
       }
 
+      const requestedPeriod = new URLSearchParams(window.location.search).get("period")
+      const initialRange = parseYoutubePeriodParam(requestedPeriod, dataset.summary.availableYears)
+      const defaultSnapshot =
+        analyzeYoutubeDataset(dataset, { ...DEFAULT_YOUTUBE_FILTERS, range: initialRange }).data
+        ?? analyzeYoutubeDataset(dataset, { range: initialRange }).data
+        ?? analyzeYoutubeDataset(dataset).data
+      if (!defaultSnapshot) {
+        throw new YoutubeImportError("empty_history", "No valid dated YouTube viewing records were found.")
+      }
+
+      setYoutubeDatasetSession({ dataset, inputFormat })
+
       setProgress(86)
       setProgressStage(content.progress.saving)
       await nextFrame()
       try {
-        saveYoutubeDashboard(data, { inputFormat })
+        saveYoutubeDashboard(defaultSnapshot, { inputFormat })
       } catch (storageError) {
         if (storageError instanceof DOMException && storageError.name === "QuotaExceededError") {
           throw new YoutubeImportError("memory_exhaustion", "The browser could not store the compact dashboard.")
@@ -129,7 +147,13 @@ export default function FileUploadForm({ locale = "en" }: FileUploadFormProps) {
       setProgress(100)
       setProgressStage(content.progress.opening)
       await nextFrame()
-      router.push(locale === "en" ? "/dashboard" : `/dashboard?lang=${locale}`)
+      const dashboardParams = new URLSearchParams()
+      if (locale !== "en") dashboardParams.set("lang", locale)
+      if (initialRange !== "all") {
+        dashboardParams.set("period", initialRange.startsWith("year:") ? initialRange.slice(5) : initialRange)
+      }
+      const query = dashboardParams.toString()
+      router.push(query ? `/dashboard?${query}` : "/dashboard")
     } catch (processingError) {
       const importError = asYoutubeImportError(processingError)
       reportFailure(importError.code)

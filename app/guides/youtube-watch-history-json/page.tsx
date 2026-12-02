@@ -86,14 +86,14 @@ const fields = [
   {
     name: "header",
     shape: "string",
-    purpose: "The Google product heading for the activity entry.",
-    behavior: "Not needed for Playback Stats calculations.",
+    purpose: "The Google product heading for the activity entry (such as YouTube or YouTube Music).",
+    behavior: "Used alongside music.youtube.com URLs and products metadata to power the optional Exclude YouTube Music filter.",
   },
   {
-    name: "products / activityControls",
+    name: "products / details",
     shape: "arrays",
-    purpose: "Google product and activity-setting metadata included with some records.",
-    behavior: "Not needed for Playback Stats calculations.",
+    purpose: "Google product tags and optional source details (such as From Google Ads).",
+    behavior: "Used locally to detect YouTube Music entries and optionally filter out Google Ads activity.",
   },
 ]
 
@@ -272,8 +272,10 @@ export default function YouTubeWatchHistoryJsonGuide() {
                 </h2>
                 <p className="mt-5 text-sm leading-7 text-zinc-400 sm:text-base">
                   YouTube watch-history.json does not include reliable minutes watched, completion percentage, or
-                  resume position for each event. It can support viewing counts and patterns, but not an accurate
-                  lifetime watch-time total.
+                  resume position for each event, and Google Takeout usually logs YouTube Shorts as standard{" "}
+                  <code className="font-mono text-zinc-300">/watch?v=</code> links without a Shorts flag. It can
+                  support viewing counts and patterns, but not an accurate lifetime watch-time total or complete Shorts
+                  separation offline.
                 </p>
               </div>
               <div className="bg-zinc-950/90 p-7 sm:p-9">

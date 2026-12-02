@@ -15,6 +15,7 @@ export interface YoutubeShareCardInput {
   stats: YoutubeStats
   advancedStats: YoutubeAdvancedStats | null
   channelCounts: YoutubeChannelCount[]
+  periodLabel?: string
 }
 
 export interface YoutubeShareCardTrait {
@@ -42,6 +43,7 @@ export interface YoutubeShareCardData {
   traits: YoutubeShareCardTrait[]
   uniqueChannels: string
   viewingRhythm: YoutubeShareCardRhythm[]
+  viewsCaption: string
 }
 
 export interface GeneratedYoutubeShareCard {
@@ -104,10 +106,17 @@ function buildTraits(
   return [timeTrait, intensityTrait, loyaltyTrait]
 }
 
+function buildViewsCaption(periodLabel?: string): string {
+  if (!periodLabel || periodLabel === "All time") return "watch events in my history"
+  if (periodLabel === "Latest 12 months") return "watch events in the last 12 months"
+  return `watch events in ${periodLabel}`
+}
+
 export function buildYoutubeShareCardData({
   stats,
   advancedStats,
   channelCounts,
+  periodLabel,
 }: YoutubeShareCardInput): YoutubeShareCardData {
   const historyDays = Math.max(1, stats.daysDifference)
   const dailyAverage = stats.totalVideos / historyDays
@@ -138,6 +147,7 @@ export function buildYoutubeShareCardData({
         value: advancedStats ? `${advancedStats.longestStreak.toLocaleString("en-US")} days` : "—",
       },
     ],
+    viewsCaption: buildViewsCaption(periodLabel),
   }
 }
 
@@ -335,7 +345,7 @@ export function renderYoutubeShareCard(
   context.fillText(card.totalViews, 54, 330)
   context.fillStyle = "#a1a1aa"
   setFont(context, 600, 25)
-  context.fillText("watch events in my history", 62, 374)
+  context.fillText(card.viewsCaption, 62, 374)
 
   context.fillStyle = "#71717a"
   setFont(context, 550, 20)

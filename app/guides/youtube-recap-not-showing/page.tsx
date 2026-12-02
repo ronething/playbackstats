@@ -82,7 +82,7 @@ const comparisonRows = [
   {
     dimension: "Time span",
     recap: "Mostly Jan–Nov of the current year (plus select multi-year highlights)",
-    playback: "Every valid record still present in your Google Takeout archive",
+    playback: "All-time Takeout archive plus one-click 2026, latest-12-month, and per-year filters",
   },
   {
     dimension: "Top channels & repeat videos",
@@ -141,7 +141,7 @@ const faqs = [
   {
     question: "Does this also work for YouTube Music history?",
     answer:
-      "Google Takeout exports YouTube and YouTube Music under the same product entry. Records present in watch-history.json with channel metadata are counted alongside regular YouTube watches.",
+      "Google Takeout exports YouTube and YouTube Music under the same product entry. Records present in watch-history.json are included by default, and you can toggle Exclude YouTube Music in the dashboard to inspect videos on their own.",
   },
   {
     question: "Does Playback Stats upload my YouTube watch history?",
@@ -216,7 +216,7 @@ export default function YouTubeRecapNotShowingGuide() {
                   variant="outline"
                   className="h-11 border-white/15 bg-white/[0.05] text-white hover:bg-white/[0.1] hover:text-white"
                 >
-                  <Link href="/#upload">
+                  <Link href="/?period=2026#upload">
                     Step 2: Upload ZIP or JSON
                     <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
                   </Link>
@@ -380,7 +380,7 @@ export default function YouTubeRecapNotShowingGuide() {
               </p>
               <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                 <Button asChild className="h-11 bg-red-500 font-semibold text-white hover:bg-red-400">
-                  <Link href="/#upload">
+                  <Link href="/?period=2026#upload">
                     Analyze your YouTube history
                     <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
                   </Link>
