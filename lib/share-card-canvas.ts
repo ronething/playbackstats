@@ -1,5 +1,5 @@
 export type ShareCardPlatform = "youtube" | "spotify"
-export type ShareCardTemplate = "poster" | "ticket" | "editorial"
+export type ShareCardTemplate = "poster" | "ticket" | "editorial" | "receipt"
 export type ShareCardAspect = "4:5" | "9:16"
 export type ShareCardTopCount = 5 | 3 | 0
 export type BuiltInArtworkId =
@@ -53,6 +53,8 @@ export interface ShareCardOptions {
   brightness: number
   signature: string
   customImage?: HTMLImageElement | null
+  hideWatermark?: boolean
+  roastVerdict?: string
 }
 
 export interface ShareCardPalette {
@@ -850,16 +852,22 @@ function renderPosterTemplate(
   ctx.fillStyle = "rgba(255, 255, 255, 0.08)"
   ctx.fillRect(62, fy - 34, W - 124, 1)
 
-  ctx.fillStyle = "#ffffff"
-  setFont(ctx, 700, 17, FONT_MONO)
-  ctx.fillText(model.footerUrl, 62, fy)
-  const uw = ctx.measureText(model.footerUrl).width
-
-  ctx.fillStyle = "#71717a"
-  setFont(ctx, 500, 15, FONT_SANS)
   const cleanSig = opts.signature.trim().slice(0, 24)
-  const sigText = cleanSig ? `  ·  ${cleanSig}` : "  ·  100% local in browser"
-  ctx.fillText(truncateText(ctx, sigText, W - 124 - uw - 140), 62 + uw + 6, fy - 1)
+  if (opts.hideWatermark) {
+    ctx.fillStyle = "#a1a1aa"
+    setFont(ctx, 600, 15, FONT_MONO)
+    ctx.fillText(cleanSig || model.dateRange, 62, fy)
+  } else {
+    ctx.fillStyle = "#ffffff"
+    setFont(ctx, 700, 17, FONT_MONO)
+    ctx.fillText(model.footerUrl, 62, fy)
+    const uw = ctx.measureText(model.footerUrl).width
+
+    ctx.fillStyle = "#71717a"
+    setFont(ctx, 500, 15, FONT_SANS)
+    const sigText = cleanSig ? `  ·  ${cleanSig}` : "  ·  100% local in browser"
+    ctx.fillText(truncateText(ctx, sigText, W - 124 - uw - 140), 62 + uw + 6, fy - 1)
+  }
 
   drawBarcode(ctx, W - 62 - 118, fy - 17, 118, 20, `${model.serial}${cleanSig}`, 0.28)
 }
@@ -1071,7 +1079,7 @@ function renderTicketTemplate(
   ctx.fillText(truncateText(ctx, sigTxt, innerW - 260), innerX, barTop + 68)
   ctx.textAlign = "right"
   ctx.fillStyle = "#ffffff"
-  ctx.fillText(model.footerUrl.toUpperCase(), innerX + innerW, barTop + 68)
+  ctx.fillText(opts.hideWatermark ? model.editionLabel.toUpperCase() : model.footerUrl.toUpperCase(), innerX + innerW, barTop + 68)
   ctx.textAlign = "left"
 
   ctx.restore()
@@ -1270,11 +1278,250 @@ function renderEditorialTemplate(
   ctx.fillRect(ix, fy - 28, iw, 1)
   ctx.fillStyle = "#ffffff"
   setFont(ctx, 700, 15, FONT_MONO)
-  ctx.fillText(model.footerUrl, ix, fy)
+  ctx.fillText(opts.hideWatermark ? model.periodBadge.toUpperCase() : model.footerUrl, ix, fy)
   ctx.textAlign = "right"
   ctx.fillStyle = "#a1a1aa"
   const cleanSig = opts.signature.trim().slice(0, 24)
   ctx.fillText(cleanSig || "100% LOCAL · PRIVATE", ix + iw, fy)
+  ctx.textAlign = "left"
+}
+
+function renderReceiptTemplate(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  model: ShareCardModel,
+  img: HTMLImageElement | null,
+  opts: ShareCardOptions,
+): void {
+  const isStory = H > 1500
+  const palette = model.palette
+
+  // Subtle blurred dark studio backdrop
+  ctx.fillStyle = "#09090b"
+  ctx.fillRect(0, 0, W, H)
+  if (img) {
+    ctx.save()
+    ctx.globalAlpha = 0.22
+    const scale = Math.max(W / img.width, H / img.height)
+    const dw = img.width * scale
+    const dh = img.height * scale
+    ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh)
+    ctx.restore()
+  }
+  const vignette = ctx.createRadialGradient(W / 2, H / 2, 120, W / 2, H / 2, H * 0.72)
+  vignette.addColorStop(0, "rgba(9,9,11,0.35)")
+  vignette.addColorStop(1, "rgba(9,9,11,0.92)")
+  ctx.fillStyle = vignette
+  ctx.fillRect(0, 0, W, H)
+
+  // Paper dimensions with serrated zig-zag top and bottom edges
+  const paperW = 860
+  const paperX = Math.round((W - paperW) / 2)
+  const paperY = isStory ? 140 : 72
+  const paperH = H - paperY * 2
+  const toothW = 20
+  const toothH = 14
+  const teeth = Math.floor(paperW / toothW)
+
+  const tracePaper = () => {
+    ctx.beginPath()
+    ctx.moveTo(paperX, paperY + toothH)
+    for (let i = 0; i < teeth; i += 1) {
+      const tx = paperX + i * toothW
+      ctx.lineTo(tx + toothW / 2, paperY)
+      ctx.lineTo(tx + toothW, paperY + toothH)
+    }
+    ctx.lineTo(paperX + paperW, paperY + paperH - toothH)
+    for (let i = teeth - 1; i >= 0; i -= 1) {
+      const tx = paperX + i * toothW
+      ctx.lineTo(tx + toothW / 2, paperY + paperH)
+      ctx.lineTo(tx, paperY + paperH - toothH)
+    }
+    ctx.closePath()
+  }
+
+  ctx.save()
+  ctx.shadowColor = "rgba(0,0,0,0.65)"
+  ctx.shadowBlur = 64
+  ctx.shadowOffsetY = 24
+  tracePaper()
+  const paperGrad = ctx.createLinearGradient(paperX, paperY, paperX, paperY + paperH)
+  paperGrad.addColorStop(0, "#faf6ef")
+  paperGrad.addColorStop(0.5, "#f5f0e6")
+  paperGrad.addColorStop(1, "#eee7da")
+  ctx.fillStyle = paperGrad
+  ctx.fill()
+  ctx.restore()
+
+  const ix = paperX + 64
+  const iw = paperW - 128
+  let y = paperY + 86
+
+  const drawDashedRule = (lineY: number) => {
+    ctx.save()
+    ctx.strokeStyle = "rgba(24, 24, 27, 0.25)"
+    ctx.lineWidth = 2
+    ctx.setLineDash([7, 7])
+    ctx.beginPath()
+    ctx.moveTo(ix, lineY)
+    ctx.lineTo(ix + iw, lineY)
+    ctx.stroke()
+    ctx.restore()
+  }
+
+  // Receipt Header
+  ctx.textAlign = "center"
+  ctx.fillStyle = "#18181b"
+  setFont(ctx, 800, 38, FONT_MONO)
+  ctx.fillText(model.platform === "spotify" ? "SPOTIFY RECEIPT" : "YOUTUBE RECEIPT", W / 2, y)
+  y += 34
+  ctx.fillStyle = "#52525b"
+  setFont(ctx, 600, 17, FONT_MONO)
+  ctx.fillText(`${model.editionLabel.toUpperCase()}  ·  ORDER #${model.serial.slice(-6)}`, W / 2, y)
+  y += 28
+  ctx.fillText(model.dateRange.toUpperCase(), W / 2, y)
+  ctx.textAlign = "left"
+
+  y += 28
+  drawDashedRule(y)
+  y += 38
+
+  // Table header
+  ctx.fillStyle = "#52525b"
+  setFont(ctx, 700, 15, FONT_MONO)
+  ctx.fillText("QTY   ITEM / CREATOR", ix, y)
+  ctx.textAlign = "right"
+  ctx.fillText("COUNT", ix + iw, y)
+  ctx.textAlign = "left"
+  y += 18
+  drawDashedRule(y)
+  y += 42
+
+  // Itemized top rows
+  const count = opts.topCount === 0 ? 5 : Math.min(opts.topCount, 5)
+  const items = model.topItems.slice(0, count)
+  items.forEach((item, idx) => {
+    ctx.fillStyle = "#18181b"
+    setFont(ctx, 700, 21, FONT_MONO)
+    ctx.fillText(String(idx + 1).padStart(2, "0"), ix, y)
+    ctx.fillText(truncateText(ctx, item.name.toUpperCase(), iw - 230), ix + 56, y)
+    ctx.textAlign = "right"
+    ctx.fillText(item.metricLabel.toUpperCase(), ix + iw, y)
+    ctx.textAlign = "left"
+    y += isStory ? 60 : 48
+  })
+
+  if (opts.showRepeat && model.repeatItem) {
+    y += 6
+    ctx.fillStyle = "#3f3f46"
+    setFont(ctx, 600, 16, FONT_MONO)
+    ctx.fillText(
+      truncateText(ctx, `REPLAY: ${model.repeatItem.title.toUpperCase()}`, iw - 110),
+      ix,
+      y,
+    )
+    ctx.textAlign = "right"
+    ctx.fillText(model.repeatItem.countLabel.toUpperCase(), ix + iw, y)
+    ctx.textAlign = "left"
+    y += 34
+  }
+
+  y += 12
+  drawDashedRule(y)
+  y += 44
+
+  // Totals block
+  ctx.fillStyle = "#18181b"
+  setFont(ctx, 800, 26, FONT_MONO)
+  ctx.fillText("TOTAL ACTIVITY", ix, y)
+  ctx.textAlign = "right"
+  ctx.fillText(model.heroValue, ix + iw, y)
+  ctx.textAlign = "left"
+  y += 34
+
+  ctx.fillStyle = "#52525b"
+  setFont(ctx, 600, 16, FONT_MONO)
+  model.rhythm.forEach((entry) => {
+    ctx.fillText(entry.label.toUpperCase(), ix, y)
+    ctx.textAlign = "right"
+    ctx.fillText(entry.value.toUpperCase(), ix + iw, y)
+    ctx.textAlign = "left"
+    y += 30
+  })
+
+  y += 12
+  drawDashedRule(y)
+  y += 38
+
+  // AI Roast Verdict Stamp Box
+  const verdict =
+    opts.roastVerdict?.trim() ||
+    `${model.archetypeTitle}: ${model.archetypeDetail}.`
+  const boxH = isStory ? 180 : 148
+  roundRect(ctx, ix, y, iw, boxH, 14)
+  ctx.fillStyle = "rgba(24, 24, 27, 0.055)"
+  ctx.fill()
+  ctx.strokeStyle = palette.accent
+  ctx.lineWidth = 2.5
+  ctx.stroke()
+
+  ctx.fillStyle = palette.accent
+  setFont(ctx, 800, 14, FONT_MONO)
+  ctx.fillText("AI DIAGNOSIS STAMP", ix + 24, y + 34)
+
+  ctx.fillStyle = "#18181b"
+  setFont(ctx, 700, isStory ? 23 : 20, FONT_MONO)
+  const words = verdict.split(/\s+/).filter(Boolean)
+  const lines: string[] = []
+  let line = ""
+  for (const w of words) {
+    const candidate = line ? `${line} ${w}` : w
+    if (ctx.measureText(candidate).width <= iw - 48) {
+      line = candidate
+    } else {
+      if (line) lines.push(line)
+      line = w
+      if (lines.length >= 3) break
+    }
+  }
+  if (line && lines.length < 3) lines.push(line)
+  lines.forEach((l, i) => ctx.fillText(l, ix + 24, y + 72 + i * (isStory ? 34 : 30)))
+
+  // Footer barcode & customer signature
+  const footerBottom = paperY + paperH - 54
+  const cleanSig = opts.signature.trim().slice(0, 24)
+  ctx.save()
+  ctx.fillStyle = "#18181b"
+  const barX = ix + Math.round((iw - 420) / 2)
+  const barY = footerBottom - 98
+  let seed = 7
+  const seedStr = `${model.serial}${cleanSig}${model.heroValue}`
+  for (let i = 0; i < seedStr.length; i += 1) {
+    seed = (seed * 31 + seedStr.charCodeAt(i)) % 997
+  }
+  let bx = barX
+  while (bx < barX + 420) {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff
+    const bw = 2 + (seed % 5)
+    ctx.fillRect(bx, barY, Math.min(bw, barX + 420 - bx), 54)
+    bx += bw + 2 + ((seed >> 4) % 4)
+  }
+  ctx.restore()
+
+  ctx.textAlign = "center"
+  ctx.fillStyle = "#3f3f46"
+  setFont(ctx, 700, 15, FONT_MONO)
+  ctx.fillText(
+    cleanSig ? `CARDHOLDER: ${cleanSig.toUpperCase()}` : "THANK YOU FOR WATCHING",
+    W / 2,
+    footerBottom - 20,
+  )
+  if (!opts.hideWatermark) {
+    ctx.fillStyle = "#71717a"
+    setFont(ctx, 600, 14, FONT_MONO)
+    ctx.fillText(model.footerUrl.toUpperCase(), W / 2, footerBottom + 4)
+  }
   ctx.textAlign = "left"
 }
 
@@ -1305,7 +1552,9 @@ export async function renderShareCardCanvas(
     }
   }
 
-  if (options.template === "ticket") {
+  if (options.template === "receipt") {
+    renderReceiptTemplate(ctx, width, height, model, artworkImage, options)
+  } else if (options.template === "ticket") {
     renderTicketTemplate(ctx, width, height, model, artworkImage, options)
   } else if (options.template === "editorial") {
     renderEditorialTemplate(ctx, width, height, model, artworkImage, options)

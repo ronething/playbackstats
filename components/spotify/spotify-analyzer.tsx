@@ -1,11 +1,16 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { BarChart3, Clock3, Music2, ShieldCheck, Sparkles } from "lucide-react"
 
 import SpotifyDashboard from "@/components/spotify/spotify-dashboard"
 import SpotifyUpload from "@/components/spotify/spotify-upload"
 import { bucketRecordCount, trackEvent } from "@/lib/analytics"
+import {
+  clearPendingDataset,
+  loadPendingDataset,
+} from "@/lib/recap-plus-client"
+import { createSampleSpotifyDataset } from "@/lib/sample-datasets"
 import type { SpotifyDataset } from "@/lib/spotify-analysis"
 
 const promises = [
@@ -16,6 +21,25 @@ const promises = [
 
 export default function SpotifyAnalyzer() {
   const [dataset, setDataset] = useState<SpotifyDataset | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    void (async () => {
+      const persisted = await loadPendingDataset<SpotifyDataset>("spotify")
+      if (!cancelled && persisted?.streams?.length) {
+        await clearPendingDataset("spotify")
+        setDataset(persisted)
+        return
+      }
+      const params = new URLSearchParams(window.location.search)
+      if (!cancelled && params.get("sample") === "1") {
+        setDataset(createSampleSpotifyDataset())
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const handleComplete = (nextDataset: SpotifyDataset) => {
     trackEvent("spotify_dashboard_view", {
@@ -93,7 +117,7 @@ export default function SpotifyAnalyzer() {
           <div className="mt-6 flex items-start gap-3 text-sm leading-6 text-zinc-500 sm:mt-8">
             <Sparkles className="mt-1 h-4 w-4 shrink-0 text-[#4ade80]" aria-hidden="true" />
             <p>
-              No Spotify login, API key, or server upload. Insights are generated deterministically in your tab — no AI sees your track history. Optional track players connect to Spotify only after you click Play.
+              No Spotify login, API key, or server upload. Core insights are generated deterministically in your tab without AI. Optional AI Roast and track players run only after you explicitly click them.
             </p>
           </div>
         </div>

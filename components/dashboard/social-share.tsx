@@ -15,6 +15,7 @@ import { Coffee, Heart } from "lucide-react"
 import NewYearPromoCard from "@/components/new-year-promo-card"
 import ShareCardStudio from "@/components/share-card-studio"
 import { Button } from "@/components/ui/button"
+import type { ShareCardTemplate } from "@/lib/share-card-canvas"
 import type {
   YoutubeAdvancedStats,
   YoutubeChannelCount,
@@ -57,6 +58,10 @@ interface SocialShareProps {
   topVideos?: YoutubeTopVideo[]
   stats: YoutubeStats
   periodLabel?: string
+  isPlus?: boolean
+  roastVerdict?: string
+  requestedTemplate?: ShareCardTemplate | null
+  onRequestPlusUpgrade?: () => void
 }
 
 export default function SocialShare({
@@ -66,6 +71,10 @@ export default function SocialShare({
   topVideos,
   stats,
   periodLabel,
+  isPlus = false,
+  roastVerdict,
+  requestedTemplate,
+  onRequestPlusUpgrade,
 }: SocialShareProps) {
   const shareCardModel = useMemo(
     () =>
@@ -97,13 +106,17 @@ export default function SocialShare({
         </p>
       </div>
 
-      {/* Full interactive ShareCardStudio (all 3 templates, 4 artworks, photo upload, toggles, zoom) */}
+      {/* Full interactive ShareCardStudio (all 4 templates incl. Plus Receipt, 4 artworks, photo upload, toggles, zoom) */}
       <ShareCardStudio
         model={shareCardModel}
         heading="Your YouTube DNA card"
         headingId="youtube-dna-title"
         description="Customize style, aspect ratio, backdrop artwork, or visible sections—then download or copy a crisp PNG."
         defaultFilename={YOUTUBE_SHARE_CARD_FILENAME}
+        isPlus={isPlus}
+        roastVerdict={roastVerdict}
+        requestedTemplate={requestedTemplate}
+        onRequestPlusUpgrade={onRequestPlusUpgrade}
       />
 
       {/* Existing 2027 New Year AI video promo card (preserved intact with Rybbit tracking) */}

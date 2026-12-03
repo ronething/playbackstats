@@ -6,6 +6,7 @@ export interface InMemoryYoutubeSession {
   dataset: YoutubeDataset
   inputFormat: YoutubeInputFormat
   locale?: Locale
+  isSample?: boolean
 }
 
 let activeSession: InMemoryYoutubeSession | null = null

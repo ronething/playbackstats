@@ -1,6 +1,15 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useMemo, useState, useSyncExternalStore } from "react"
+import {
+  FacebookIcon,
+  FacebookShareButton,
+  RedditIcon,
+  TwitterShareButton,
+  WhatsappIcon,
+  WhatsappShareButton,
+  XIcon,
+} from "react-share"
 import {
   Area,
   AreaChart,
@@ -17,9 +26,11 @@ import {
   CalendarDays,
   CheckCircle2,
   Clock3,
+  Coffee,
   Database,
   Disc3,
   Headphones,
+  Heart,
   Info,
   ListMusic,
   Mic2,
@@ -32,12 +43,29 @@ import {
   WifiOff,
 } from "lucide-react"
 
+import CopyDesktopLinkButton from "@/components/copy-desktop-link-button"
+import AiRoastCard from "@/components/dashboard/ai-roast-card"
+import DataExportCard from "@/components/dashboard/data-export-card"
+import StoryVideoExportControls from "@/components/dashboard/story-video-export-controls"
 import NewYearPromoCard from "@/components/new-year-promo-card"
 import SpotifyDnaCard from "@/components/spotify/spotify-dna-card"
 import SpotifyInsightsExplorer from "@/components/spotify/spotify-insights-explorer"
 import SpotifyTrackRankingRow from "@/components/spotify/spotify-track-ranking-row"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  downloadSpotifyCsv,
+  downloadSpotifyHistoryCsv,
+  getSpotifyHistoryPreview,
+  getSpotifySummaryPreview,
+} from "@/lib/csv-export"
+import {
+  getPlusStatusSnapshot,
+  savePendingDataset,
+  subscribePlusStatus,
+} from "@/lib/recap-plus-client"
+import type { RoastSummaryInput } from "@/lib/roast-schema"
+import type { ShareCardTemplate } from "@/lib/share-card-canvas"
 import {
   analyzeSpotifyStreams,
   getSpotifyAvailableYears,
@@ -168,8 +196,62 @@ function RankingRow({
 export default function SpotifyDashboard({ dataset, onReset }: SpotifyDashboardProps) {
   const [range, setRange] = useState<SpotifyAnalysisRange>("all")
   const [activeTrackId, setActiveTrackId] = useState<string | null>(null)
+  const isPlus = useSyncExternalStore(subscribePlusStatus, getPlusStatusSnapshot, () => false)
+  const [roastVerdict, setRoastVerdict] = useState<string | undefined>(undefined)
+  const [requestedTemplate, setRequestedTemplate] = useState<ShareCardTemplate | null>(null)
   const availableYears = useMemo(() => getSpotifyAvailableYears(dataset), [dataset])
   const analysis = useMemo(() => analyzeSpotifyStreams(dataset, range), [dataset, range])
+  const activeRangeStreams = useMemo(
+    () =>
+      dataset.streams.filter(
+        (stream) => stream.timestamp >= analysis.range.startAt && stream.timestamp <= analysis.range.endAt,
+      ),
+    [analysis.range.endAt, analysis.range.startAt, dataset.streams],
+  )
+  const spotifySummaryCsvPreview = useMemo(() => getSpotifySummaryPreview(analysis, 5), [analysis])
+  const spotifyHistoryCsvPreview = useMemo(
+    () => getSpotifyHistoryPreview(activeRangeStreams, 5),
+    [activeRangeStreams],
+  )
+
+  const roastSummary = useMemo<RoastSummaryInput>(() => {
+    const peakHourEntry = analysis.hourly.reduce(
+      (best, cur) => (cur.minutes > best.minutes ? cur : best),
+      analysis.hourly[0] ?? { hour: 21, minutes: 0 },
+    )
+    const favWeekday = analysis.weekdays.reduce(
+      (best, cur) => (cur.minutes > best.minutes ? cur : best),
+      analysis.weekdays[0] ?? { day: "Saturday", minutes: 0 },
+    )
+    const h = peakHourEntry.hour
+    const suffix = h >= 12 ? "PM" : "AM"
+    const peakHourLabel = `${h % 12 || 12}:00 ${suffix}`
+    return {
+      platform: "spotify",
+      locale: "en",
+      periodLabel: range === "all" ? "All time" : range === "last12Months" ? "Latest 12 months" : range.replace("year:", ""),
+      totalEvents: analysis.summary.totalPlays,
+      totalHours: Number(analysis.summary.totalHours.toFixed(1)),
+      uniqueCreators: analysis.summary.uniqueArtists,
+      dailyAverage: Number(analysis.summary.averageMinutesPerActiveDay.toFixed(1)),
+      peakHourLabel,
+      favoriteDay: favWeekday.day,
+      longestStreak: analysis.summary.longestStreak,
+      busiestDay: {
+        date: analysis.peakDay.date,
+        metric: `${analysis.peakDay.hours.toFixed(1)} hours`,
+      },
+      topCreators: analysis.topArtists.slice(0, 12).map((artist) => ({
+        name: artist.name,
+        metric: `${artist.hours.toFixed(1)} hr (${artist.plays} plays)`,
+      })),
+      topRepeats: analysis.topTracks.slice(0, 8).map((track) => ({
+        title: track.name,
+        creator: track.artist,
+        plays: track.plays,
+      })),
+    }
+  }, [analysis, range])
   const { summary, source, behavior } = analysis
   const maxArtistHours = analysis.topArtists[0]?.hours || 1
   const maxTrackPlays = Math.max(1, ...analysis.topTracks.map((track) => track.plays))
@@ -225,6 +307,38 @@ export default function SpotifyDashboard({ dataset, onReset }: SpotifyDashboardP
 
   return (
     <div id="spotify-dashboard" className="scroll-mt-28 space-y-8 pb-20">
+      {dataset.isSample && (
+        <div
+          role="region"
+          aria-label="Sample Spotify recap preview notice"
+          className="flex flex-col gap-3 rounded-2xl border border-[#1DB954]/30 bg-[#1DB954]/[0.08] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="flex items-start gap-2.5 text-sm text-emerald-100">
+            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#4ade80]" aria-hidden="true" />
+            <div>
+              <span className="font-semibold text-white">Interactive sample Spotify recap</span>
+              <span className="text-zinc-300"> — explore every chart, AI Roast preview, and DNA card. Ready for your own export?</span>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <CopyDesktopLinkButton
+              url="https://playbackstats.com/spotify"
+              surface="spotify_sample_banner"
+              label="Copy link for desktop"
+              showNativeShare
+            />
+            <Button
+              type="button"
+              size="sm"
+              onClick={onReset}
+              className="h-8 bg-[#1DB954] text-xs font-semibold text-zinc-950 hover:bg-[#1ed760]"
+            >
+              Upload my files
+            </Button>
+          </div>
+        </div>
+      )}
+
       <section className="flex flex-col justify-between gap-5 border-b border-white/10 pb-8 lg:flex-row lg:items-end">
         <div>
           <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -535,9 +649,135 @@ export default function SpotifyDashboard({ dataset, onReset }: SpotifyDashboardP
         </ChartCard>
       </section>
 
-      <SpotifyDnaCard analysis={analysis} />
+      <AiRoastCard
+        summary={roastSummary}
+        returnPath={dataset.isSample ? "/spotify?sample=1" : "/spotify"}
+        isPlus={isPlus}
+        onPlusUnlocked={() => {}}
+        onBeforeCheckout={async () => {
+          await savePendingDataset("spotify", dataset)
+        }}
+        onVerdictReady={setRoastVerdict}
+        onApplyToReceipt={(verdict) => {
+          setRoastVerdict(verdict)
+          setRequestedTemplate("receipt")
+          document.getElementById("spotify-dna-studio")?.scrollIntoView({ behavior: "smooth" })
+        }}
+        onDownloadCsv={() => downloadSpotifyHistoryCsv(activeRangeStreams, analysis.range.label)}
+      />
+
+      <div id="spotify-dna-studio" className="scroll-mt-24">
+        <SpotifyDnaCard
+          analysis={analysis}
+          isPlus={isPlus}
+          roastVerdict={roastVerdict}
+          requestedTemplate={requestedTemplate}
+          onRequestPlusUpgrade={() =>
+            document.getElementById("ai-roast-studio")?.scrollIntoView({ behavior: "smooth" })
+          }
+        />
+      </div>
+
+      <section id="spotify-plus-exports" aria-label="Spotify Story Video and CSV Exports" className="scroll-mt-24 space-y-6">
+        <StoryVideoExportControls
+          platform="spotify"
+          isPlus={isPlus}
+          onRequestPlusUpgrade={() =>
+            document.getElementById("ai-roast-studio")?.scrollIntoView({ behavior: "smooth" })
+          }
+          spotifyInput={{
+            analysis,
+            roastVerdict,
+          }}
+        />
+        <DataExportCard
+          platform="spotify"
+          periodLabel={analysis.range.label}
+          isPlus={isPlus}
+          summaryPreview={spotifySummaryCsvPreview}
+          historyPreview={spotifyHistoryCsvPreview}
+          onDownloadSummary={() => downloadSpotifyCsv(analysis)}
+          onDownloadHistory={() => downloadSpotifyHistoryCsv(activeRangeStreams, analysis.range.label)}
+          onRequestPlusUpgrade={() =>
+            document.getElementById("ai-roast-studio")?.scrollIntoView({ behavior: "smooth" })
+          }
+        />
+      </section>
 
       <NewYearPromoCard surface="spotify" />
+
+      <div className="grid gap-4 lg:grid-cols-[0.9fr_1.1fr]">
+        <div className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-white/[0.08] bg-white/[0.02] px-5 py-4 sm:flex-row">
+          <div className="text-center sm:text-left">
+            <h3 className="text-sm font-semibold text-white">Share Playback Stats</h3>
+            <p className="mt-0.5 text-xs leading-5 text-zinc-400">
+              Shares the public website link only. Attach your Spotify DNA card if you want.
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2.5">
+            <FacebookShareButton url="https://playbackstats.com/spotify" className="transition-transform hover:scale-110">
+              <FacebookIcon size={36} round />
+            </FacebookShareButton>
+            <TwitterShareButton
+              url="https://playbackstats.com/spotify"
+              title="I analyzed my Spotify listening history privately with Playback Stats!"
+              className="transition-transform hover:scale-110"
+            >
+              <XIcon size={36} round />
+            </TwitterShareButton>
+            <WhatsappShareButton
+              url="https://playbackstats.com/spotify"
+              title="I analyzed my Spotify listening history privately with Playback Stats!"
+              className="transition-transform hover:scale-110"
+            >
+              <WhatsappIcon size={36} round />
+            </WhatsappShareButton>
+            <button
+              type="button"
+              onClick={() =>
+                window.open(
+                  `https://www.reddit.com/submit?url=${encodeURIComponent("https://playbackstats.com/spotify")}&title=${encodeURIComponent("I analyzed my Spotify listening history privately with Playback Stats!")}`,
+                  "_blank",
+                  "noopener,noreferrer,width=600,height=600",
+                )
+              }
+              className="cursor-pointer transition-transform hover:scale-110"
+              aria-label="Share on Reddit"
+            >
+              <RedditIcon size={36} round />
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-white/[0.08] bg-white/[0.02] px-5 py-4 sm:flex-row">
+          <div className="flex items-center gap-3 text-center sm:text-left">
+            <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-zinc-300 sm:flex">
+              <Coffee className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div>
+              <h4 className="text-sm font-semibold text-white">Enjoying Playback Stats?</h4>
+              <p className="mt-0.5 text-xs leading-5 text-zinc-400">
+                Core analysis is free, open source, and 100% local. Support ongoing development on Ko-fi.
+              </p>
+            </div>
+          </div>
+          <Button
+            asChild
+            variant="outline"
+            className="h-10 shrink-0 border-white/15 bg-white/[0.04] text-zinc-100 hover:bg-white/10 hover:text-white"
+          >
+            <a
+              href="https://ko-fi.com/ashing"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2"
+            >
+              <Heart className="h-4 w-4 fill-current text-[#4ade80]" aria-hidden="true" />
+              Support on Ko-fi
+            </a>
+          </Button>
+        </div>
+      </div>
 
       <section className="grid gap-3 rounded-2xl border border-white/10 bg-white/[0.025] p-5 text-sm text-zinc-400 sm:grid-cols-3">
         <div className="flex items-start gap-3">

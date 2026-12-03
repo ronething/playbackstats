@@ -1,6 +1,8 @@
 import assert from "node:assert/strict"
-import { existsSync, readFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
+import { join } from "node:path"
 import test from "node:test"
+import { fileURLToPath } from "node:url"
 
 const localImportFiles = [
   "../components/file-upload-form.tsx",
@@ -31,6 +33,27 @@ test("history import and analysis paths contain no network transmission primitiv
   }
 })
 
-test("the application has no server-side file upload route", () => {
-  assert.equal(existsSync(new URL("../app/api", import.meta.url)), false)
+function collectRouteFiles(dir) {
+  const results = []
+  for (const entry of readdirSync(dir)) {
+    const fullPath = join(dir, entry)
+    if (statSync(fullPath).isDirectory()) {
+      results.push(...collectRouteFiles(fullPath))
+    } else if (/route\.(ts|js|mjs)$/.test(entry)) {
+      results.push(fullPath)
+    }
+  }
+  return results
+}
+
+test("server API routes contain no file-upload endpoints or raw history ingestion", () => {
+  const apiDir = fileURLToPath(new URL("../app/api", import.meta.url))
+  if (!existsSync(apiDir)) return
+  const routes = collectRouteFiles(apiDir)
+  for (const routeFile of routes) {
+    const source = readFileSync(routeFile, "utf8")
+    assert.doesNotMatch(source, /\bformData\s*\(/, `${routeFile} must not accept multipart file uploads`)
+    assert.doesNotMatch(source, /multipart\/form-data/i, `${routeFile} must not accept multipart/form-data`)
+    assert.doesNotMatch(source, /watch-history/i, `${routeFile} must not ingest raw watch-history files`)
+  }
 })
