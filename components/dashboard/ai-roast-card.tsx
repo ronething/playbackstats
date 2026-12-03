@@ -24,7 +24,7 @@ import {
   requestRoastFull,
   requestRoastPreview,
 } from "@/lib/recap-plus-client"
-import { getRecapPlusCopy } from "@/lib/recap-plus-i18n"
+import { getRecapPlusCopy, type PlusUpgradeRequest } from "@/lib/recap-plus-i18n"
 import type {
   RoastFullResult,
   RoastPreviewResult,
@@ -44,7 +44,7 @@ interface AiRoastCardProps {
   isPlus: boolean
   isSample?: boolean
   receiptModel?: ShareCardModel | null
-  onOpenPlusModal: (view?: "upgrade" | "restore") => void
+  onOpenPlusModal: (view?: "upgrade" | "restore", request?: PlusUpgradeRequest) => void
   onVerdictReady?: (verdict: string) => void
   onApplyToReceipt?: (verdict: string) => void
   onJumpToVideo?: () => void
@@ -240,6 +240,10 @@ export default function AiRoastCard({
           trigger,
         })
       } catch (err) {
+        trackEvent("ai_roast_preview_error", {
+          platform: summary.platform,
+          trigger,
+        })
         if (trigger === "click") {
           setError(err instanceof Error ? err.message : "Could not generate AI roast right now.")
         }
@@ -309,8 +313,9 @@ export default function AiRoastCard({
     trackEvent("recap_plus_gate_click", {
       platform: summary.platform,
       feature,
+      surface: "ai_roast",
     })
-    onOpenPlusModal("upgrade")
+    onOpenPlusModal("upgrade", { previewCardUrl: receiptPreviewUrl })
   }
 
   return (
@@ -711,7 +716,14 @@ export default function AiRoastCard({
 
                 <button
                   type="button"
-                  onClick={() => onOpenPlusModal("restore")}
+                  onClick={() => {
+                    trackEvent("recap_plus_gate_click", {
+                      platform: summary.platform,
+                      feature: "ai_roast_restore_link",
+                      surface: "ai_roast",
+                    })
+                    onOpenPlusModal("restore")
+                  }}
                   className="text-center text-xs font-medium text-amber-200/90 underline decoration-amber-300/35 underline-offset-4 transition-colors hover:text-amber-100"
                 >
                   {copy.restoreLink}

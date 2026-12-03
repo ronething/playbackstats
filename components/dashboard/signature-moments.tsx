@@ -177,6 +177,7 @@ export default function SignatureMoments({
                   href={firstHref}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
                   className="mt-3 inline-flex items-start gap-1 text-sm font-semibold leading-snug text-white transition-colors hover:text-red-300"
                 >
                   <span className="line-clamp-2">{firstVideo.title}</span>
@@ -208,6 +209,7 @@ export default function SignatureMoments({
                     href={latestHref}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
                     className="mt-3 inline-flex items-start gap-1 text-sm font-semibold leading-snug text-white transition-colors hover:text-red-300"
                   >
                     <span className="line-clamp-2">{latestVideo.title}</span>

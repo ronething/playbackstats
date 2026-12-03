@@ -1,3 +1,5 @@
+import { getYoutubeThumbnailUrl } from "./youtube-thumbnails.ts"
+
 export type ShareCardPlatform = "youtube" | "spotify"
 export type ShareCardTemplate = "poster" | "ticket" | "editorial" | "receipt"
 export type ShareCardAspect = "4:5" | "9:16"
@@ -7,7 +9,7 @@ export type BuiltInArtworkId =
   | "yt-cinema-prism"
   | "sp-evening-vinyl"
   | "sp-midnight-audio"
-export type ShareCardArtworkId = BuiltInArtworkId | "custom"
+export type ShareCardArtworkId = BuiltInArtworkId | "collage" | "custom"
 
 export interface ShareCardArtwork {
   id: BuiltInArtworkId
@@ -51,6 +53,7 @@ export interface ShareCardOptions {
   showRhythm: boolean
   showRepeat: boolean
   brightness: number
+  blur?: number
   signature: string
   customImage?: HTMLImageElement | null
   hideWatermark?: boolean
@@ -106,6 +109,7 @@ export interface ShareCardModel {
   topTitle: string
   topEmptyLabel: string
   topItems: readonly ShareCardRankedItem[]
+  collageVideoUrls?: readonly string[]
   repeatItem: ShareCardRepeatItem | null
   rhythm: readonly { label: string; value: string }[]
   footerUrl: string
@@ -139,9 +143,136 @@ export function getDefaultShareCardOptions(defaultArtworkId: BuiltInArtworkId): 
     showRhythm: true,
     showRepeat: true,
     brightness: 100,
+    blur: 0,
     signature: "",
     customImage: null,
   }
+}
+
+export function isFreeShareCardConfig(
+  platform: ShareCardPlatform,
+  options: Pick<ShareCardOptions, "template" | "artworkId" | "hideWatermark">,
+): boolean {
+  if (options.template !== "poster") return false
+  if (options.hideWatermark) return false
+  if (options.artworkId === "custom" || options.artworkId === "collage") return false
+  const art = SHARE_CARD_ARTWORKS.find((item) => item.id === options.artworkId)
+  return art ? art.platform === platform : false
+}
+
+const remoteThumbCache = new Map<string, Promise<HTMLImageElement | null>>()
+
+function loadRemoteThumbnail(rawUrl: string): Promise<HTMLImageElement | null> {
+  if (typeof window === "undefined") return Promise.resolve(null)
+  const thumbUrl = getYoutubeThumbnailUrl(rawUrl, "mqdefault")
+  if (!thumbUrl) return Promise.resolve(null)
+  const cached = remoteThumbCache.get(thumbUrl)
+  if (cached) return cached
+
+  const promise = new Promise<HTMLImageElement | null>((resolve) => {
+    const img = new window.Image()
+    img.crossOrigin = "anonymous"
+    img.decoding = "async"
+    const timer = window.setTimeout(() => resolve(null), 3500)
+    img.onload = () => {
+      window.clearTimeout(timer)
+      // Reject YouTube's 120x90 gray placeholder returned for deleted/unavailable videos
+      resolve(img.naturalWidth > 160 ? img : null)
+    }
+    img.onerror = () => {
+      window.clearTimeout(timer)
+      resolve(null)
+    }
+    img.src = thumbUrl
+  })
+  remoteThumbCache.set(thumbUrl, promise)
+  return promise
+}
+
+async function buildCollageBackdropCanvas(model: ShareCardModel): Promise<HTMLCanvasElement | null> {
+  if (typeof document === "undefined") return null
+  const W = 1080
+  const H = 1350
+  const off = document.createElement("canvas")
+  off.width = W
+  off.height = H
+  const ctx = off.getContext("2d")
+  if (!ctx) return null
+
+  ctx.fillStyle = model.palette.bgBase
+  ctx.fillRect(0, 0, W, H)
+
+  const urls = (model.collageVideoUrls ?? []).slice(0, 12)
+  const loaded = (await Promise.all(urls.map((u) => loadRemoteThumbnail(u)))).filter(
+    (item): item is HTMLImageElement => Boolean(item),
+  )
+
+  ctx.save()
+  ctx.translate(W / 2, H / 2)
+  ctx.rotate(-0.11)
+
+  const cols = 3
+  const rows = 5
+  const tileW = 410
+  const tileH = 232
+  const gap = 18
+  const gridW = cols * tileW + (cols - 1) * gap
+  const gridH = rows * tileH + (rows - 1) * gap
+  const startX = -gridW / 2
+  const startY = -gridH / 2
+
+  for (let r = 0; r < rows; r += 1) {
+    const rowShift = r % 2 === 1 ? -70 : 30
+    for (let c = 0; c < cols; c += 1) {
+      const idx = r * cols + c
+      const tx = startX + c * (tileW + gap) + rowShift
+      const ty = startY + r * (tileH + gap)
+
+      ctx.save()
+      roundRect(ctx, tx, ty, tileW, tileH, 20)
+      ctx.clip()
+
+      if (loaded.length > 0) {
+        const thumb = loaded[idx % loaded.length]
+        ctx.drawImage(thumb, tx, ty, tileW, tileH)
+        ctx.fillStyle = "rgba(8, 8, 12, 0.24)"
+        ctx.fillRect(tx, ty, tileW, tileH)
+      } else {
+        const item = model.topItems[idx % Math.max(1, model.topItems.length)]
+        const grad = ctx.createLinearGradient(tx, ty, tx + tileW, ty + tileH)
+        grad.addColorStop(0, idx % 2 === 0 ? `${model.palette.accent}55` : "#18181b")
+        grad.addColorStop(1, "#09090b")
+        ctx.fillStyle = grad
+        ctx.fillRect(tx, ty, tileW, tileH)
+        if (item) {
+          ctx.fillStyle = "rgba(255,255,255,0.22)"
+          setFont(ctx, 800, 56, FONT_MONO)
+          ctx.fillText(`#${String((idx % model.topItems.length) + 1).padStart(2, "0")}`, tx + 26, ty + 82)
+          ctx.fillStyle = "rgba(255,255,255,0.85)"
+          setFont(ctx, 700, 26, FONT_SANS)
+          ctx.fillText(truncateText(ctx, item.name, tileW - 52), tx + 26, ty + 148)
+          ctx.fillStyle = model.palette.accentLight
+          setFont(ctx, 600, 18, FONT_MONO)
+          ctx.fillText(item.metricLabel, tx + 26, ty + 184)
+        }
+      }
+      ctx.restore()
+
+      roundRect(ctx, tx, ty, tileW, tileH, 20)
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.14)"
+      ctx.lineWidth = 2
+      ctx.stroke()
+    }
+  }
+  ctx.restore()
+
+  const vignette = ctx.createRadialGradient(W / 2, H * 0.36, 80, W / 2, H * 0.5, H * 0.8)
+  vignette.addColorStop(0, "rgba(8, 8, 12, 0.08)")
+  vignette.addColorStop(1, "rgba(8, 8, 12, 0.72)")
+  ctx.fillStyle = vignette
+  ctx.fillRect(0, 0, W, H)
+
+  return off
 }
 
 export function loadLocalImage(src: string): Promise<HTMLImageElement | null> {
@@ -243,9 +374,11 @@ function getInitials(name: string): string {
   return `${words[0][0]}${words[1][0]}`.toUpperCase()
 }
 
+type BackdropDrawable = HTMLImageElement | HTMLCanvasElement
+
 function drawCoverImage(
   ctx: CanvasRenderingContext2D,
-  img: HTMLImageElement | null,
+  img: BackdropDrawable | null,
   x: number,
   y: number,
   w: number,
@@ -253,6 +386,7 @@ function drawCoverImage(
   focalY: number,
   brightness: number,
   fallbackAccent: string,
+  blurPx = 0,
 ): void {
   if (!img || img.width === 0 || img.height === 0) {
     const fallback = ctx.createRadialGradient(x + w * 0.65, y + h * 0.3, 20, x + w * 0.65, y + h * 0.3, Math.max(w, h) * 0.75)
@@ -278,11 +412,62 @@ function drawCoverImage(
   }
 
   ctx.save()
-  if (brightness !== 100 && "filter" in ctx) {
-    ctx.filter = `brightness(${brightness}%)`
+  const filters: string[] = []
+  if (brightness !== 100) filters.push(`brightness(${brightness}%)`)
+  if (blurPx > 0) filters.push(`blur(${blurPx}px)`)
+  if (filters.length > 0 && "filter" in ctx) {
+    ctx.filter = filters.join(" ")
   }
-  ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h)
+  const bleed = blurPx > 0 ? Math.ceil(blurPx * 2) : 0
+  ctx.drawImage(img, sx, sy, sw, sh, x - bleed, y - bleed, w + bleed * 2, h + bleed * 2)
   ctx.restore()
+}
+
+function drawBrandBadgeWatermark(
+  ctx: CanvasRenderingContext2D,
+  rightX: number,
+  centerY: number,
+  urlText: string,
+  accentColor: string,
+): number {
+  ctx.save()
+  const label = `MADE AT ${urlText.toUpperCase()}`
+  setFont(ctx, 700, 14.5, FONT_MONO)
+  setLetterSpacing(ctx, "0.6px")
+  const textW = ctx.measureText(label).width
+  const pillH = 38
+  const pillW = Math.round(textW + 52)
+  const px = rightX - pillW
+  const py = Math.round(centerY - pillH / 2)
+
+  roundRect(ctx, px, py, pillW, pillH, 19)
+  ctx.fillStyle = "rgba(9, 9, 12, 0.88)"
+  ctx.fill()
+  ctx.strokeStyle = accentColor
+  ctx.lineWidth = 1.6
+  ctx.stroke()
+
+  const dotX = px + 21
+  const dotY = py + pillH / 2
+  ctx.beginPath()
+  ctx.arc(dotX, dotY, 9, 0, Math.PI * 2)
+  ctx.fillStyle = accentColor
+  ctx.fill()
+
+  ctx.beginPath()
+  ctx.moveTo(dotX - 2.5, dotY - 4.2)
+  ctx.lineTo(dotX - 2.5, dotY + 4.2)
+  ctx.lineTo(dotX + 4.5, dotY)
+  ctx.closePath()
+  ctx.fillStyle = "#09090b"
+  ctx.fill()
+
+  ctx.fillStyle = "#ffffff"
+  ctx.textAlign = "left"
+  ctx.fillText(label, px + 37, py + 24)
+  setLetterSpacing(ctx, "0px")
+  ctx.restore()
+  return pillW
 }
 
 function drawGrain(ctx: CanvasRenderingContext2D, w: number, h: number): void {
@@ -709,7 +894,7 @@ function renderPosterTemplate(
   W: number,
   H: number,
   model: ShareCardModel,
-  img: HTMLImageElement | null,
+  img: BackdropDrawable | null,
   opts: ShareCardOptions,
 ): void {
   const { palette } = model
@@ -739,7 +924,7 @@ function renderPosterTemplate(
   roundRect(ctx, 26, 26, W - 52, H - 52, 34)
   ctx.clip()
 
-  drawCoverImage(ctx, img, 26, 26, W - 52, artBottomY - 26, 0.3, opts.brightness, palette.accent)
+  drawCoverImage(ctx, img, 26, 26, W - 52, artBottomY - 26, 0.3, opts.brightness, palette.accent, opts.blur ?? 0)
 
   const veil = ctx.createLinearGradient(0, 26, 0, artBottomY + 10)
   veil.addColorStop(0, "rgba(8, 8, 10, 0.52)")
@@ -764,15 +949,27 @@ function renderPosterTemplate(
   ctx.lineWidth = 1.5
   ctx.stroke()
 
-  drawLogo(ctx, 60, 58, 44, palette.logoRing)
-  ctx.fillStyle = "#ffffff"
-  setFont(ctx, 700, 20)
-  ctx.fillText("Playback Stats", 118, 79)
-  setFont(ctx, 700, 11.5, FONT_MONO)
-  setLetterSpacing(ctx, "1.4px")
-  ctx.fillStyle = palette.accentLight
-  ctx.fillText(model.editionLabel, 118, 98)
-  setLetterSpacing(ctx, "0px")
+  const cleanSig = opts.signature.trim().slice(0, 24)
+  if (opts.hideWatermark) {
+    ctx.fillStyle = "#ffffff"
+    setFont(ctx, 700, 21)
+    ctx.fillText(cleanSig || model.eyebrow, 62, 79)
+    setFont(ctx, 700, 11.5, FONT_MONO)
+    setLetterSpacing(ctx, "1.4px")
+    ctx.fillStyle = palette.accentLight
+    ctx.fillText(model.editionLabel, 62, 98)
+    setLetterSpacing(ctx, "0px")
+  } else {
+    drawLogo(ctx, 60, 58, 44, palette.logoRing)
+    ctx.fillStyle = "#ffffff"
+    setFont(ctx, 700, 20)
+    ctx.fillText("Playback Stats", 118, 79)
+    setFont(ctx, 700, 11.5, FONT_MONO)
+    setLetterSpacing(ctx, "1.4px")
+    ctx.fillStyle = palette.accentLight
+    ctx.fillText(model.editionLabel, 118, 98)
+    setLetterSpacing(ctx, "0px")
+  }
 
   setFont(ctx, 700, 13.5, FONT_MONO)
   const periodLabel = `${model.periodBadge} · ${model.dateRange}`
@@ -849,28 +1046,22 @@ function renderPosterTemplate(
 
   drawRepeatAndRhythmBento(ctx, model, 62, y, W - 124, showRepeat)
 
-  const fy = H - 62
+  const fy = H - 58
   ctx.fillStyle = "rgba(255, 255, 255, 0.08)"
   ctx.fillRect(62, fy - 34, W - 124, 1)
 
-  const cleanSig = opts.signature.trim().slice(0, 24)
   if (opts.hideWatermark) {
     ctx.fillStyle = "#a1a1aa"
     setFont(ctx, 600, 15, FONT_MONO)
-    ctx.fillText(cleanSig || model.dateRange, 62, fy)
+    ctx.fillText(cleanSig ? `${cleanSig}  ·  ${model.dateRange}` : model.dateRange, 62, fy)
+    drawBarcode(ctx, W - 62 - 118, fy - 17, 118, 20, `${model.serial}${cleanSig}`, 0.28)
   } else {
-    ctx.fillStyle = "#ffffff"
-    setFont(ctx, 700, 17, FONT_MONO)
-    ctx.fillText(model.footerUrl, 62, fy)
-    const uw = ctx.measureText(model.footerUrl).width
-
-    ctx.fillStyle = "#71717a"
-    setFont(ctx, 500, 15, FONT_SANS)
-    const sigText = cleanSig ? `  ·  ${cleanSig}` : "  ·  100% local in browser"
-    ctx.fillText(truncateText(ctx, sigText, W - 124 - uw - 140), 62 + uw + 6, fy - 1)
+    const badgeW = drawBrandBadgeWatermark(ctx, W - 58, fy - 6, model.footerUrl, palette.accent)
+    ctx.fillStyle = "#a1a1aa"
+    setFont(ctx, 600, 15, FONT_MONO)
+    const leftNote = cleanSig ? `${cleanSig}  ·  100% LOCAL` : `NO. ${model.serial}  ·  100% LOCAL`
+    ctx.fillText(truncateText(ctx, leftNote, W - 130 - badgeW), 62, fy)
   }
-
-  drawBarcode(ctx, W - 62 - 118, fy - 17, 118, 20, `${model.serial}${cleanSig}`, 0.28)
 }
 
 function renderTicketTemplate(
@@ -878,7 +1069,7 @@ function renderTicketTemplate(
   W: number,
   H: number,
   model: ShareCardModel,
-  img: HTMLImageElement | null,
+  img: BackdropDrawable | null,
   opts: ShareCardOptions,
 ): void {
   const { palette } = model
@@ -941,7 +1132,7 @@ function renderTicketTemplate(
   ctx.clip()
 
   const stubH = tearY - py
-  drawCoverImage(ctx, img, px, py, pw, stubH, 0.28, opts.brightness, palette.accent)
+  drawCoverImage(ctx, img, px, py, pw, stubH, 0.28, opts.brightness, palette.accent, opts.blur ?? 0)
 
   const stubVeil = ctx.createLinearGradient(0, py, 0, tearY)
   stubVeil.addColorStop(0, "rgba(8, 8, 10, 0.58)")
@@ -1096,14 +1287,14 @@ function renderEditorialTemplate(
   W: number,
   H: number,
   model: ShareCardModel,
-  img: HTMLImageElement | null,
+  img: BackdropDrawable | null,
   opts: ShareCardOptions,
 ): void {
   const { palette } = model
   ctx.fillStyle = "#060608"
   ctx.fillRect(0, 0, W, H)
 
-  drawCoverImage(ctx, img, 0, 0, W, H, 0.24, opts.brightness, palette.accent)
+  drawCoverImage(ctx, img, 0, 0, W, H, 0.24, opts.brightness, palette.accent, opts.blur ?? 0)
 
   const vg = ctx.createLinearGradient(0, 0, 0, H)
   vg.addColorStop(0, "rgba(6, 6, 8, 0.58)")
@@ -1121,10 +1312,15 @@ function renderEditorialTemplate(
   ctx.lineWidth = 1
   ctx.strokeRect(m, m, W - m * 2, H - m * 2)
 
+  const cleanSigTop = opts.signature.trim().slice(0, 24)
   ctx.fillStyle = "#ffffff"
   setFont(ctx, 700, 15, FONT_MONO)
   setLetterSpacing(ctx, "3px")
-  ctx.fillText("PLAYBACK STATS", 64, 80)
+  ctx.fillText(
+    opts.hideWatermark ? (cleanSigTop ? cleanSigTop.toUpperCase() : model.eyebrow) : "PLAYBACK STATS",
+    64,
+    80,
+  )
   ctx.textAlign = "right"
   ctx.fillStyle = palette.accentLight
   ctx.fillText(`${model.periodBadge}  //  ${model.editionLabel}`, W - 64, 80)
@@ -1292,7 +1488,7 @@ function renderReceiptTemplate(
   W: number,
   H: number,
   model: ShareCardModel,
-  img: HTMLImageElement | null,
+  img: BackdropDrawable | null,
   opts: ShareCardOptions,
 ): void {
   const isStory = H > 1500
@@ -1303,11 +1499,8 @@ function renderReceiptTemplate(
   ctx.fillRect(0, 0, W, H)
   if (img) {
     ctx.save()
-    ctx.globalAlpha = 0.22
-    const scale = Math.max(W / img.width, H / img.height)
-    const dw = img.width * scale
-    const dh = img.height * scale
-    ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh)
+    ctx.globalAlpha = 0.28
+    drawCoverImage(ctx, img, 0, 0, W, H, 0.3, opts.brightness, palette.accent, Math.max(2, opts.blur ?? 0))
     ctx.restore()
   }
   const vignette = ctx.createRadialGradient(W / 2, H / 2, 120, W / 2, H / 2, H * 0.72)
@@ -1541,9 +1734,11 @@ export async function renderShareCardCanvas(
   const ctx = canvas.getContext("2d")
   if (!ctx) throw new Error("This browser could not create the share card.")
 
-  let artworkImage: HTMLImageElement | null = null
+  let artworkImage: BackdropDrawable | null = null
   if (options.artworkId === "custom" && options.customImage) {
     artworkImage = options.customImage
+  } else if (options.artworkId === "collage") {
+    artworkImage = await buildCollageBackdropCanvas(model)
   } else {
     const artwork =
       SHARE_CARD_ARTWORKS.find((item) => item.id === options.artworkId) ??

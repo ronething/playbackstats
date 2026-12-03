@@ -1,13 +1,13 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
-import { ArrowUpRight, Check, Download, Loader2, Pause, Play, Share2, Sparkles, X } from "lucide-react"
+import { Check, Download, Flame, Loader2, Lock, Pause, Play, Share2, X } from "lucide-react"
 
 import StoryVideoExportControls from "@/components/dashboard/story-video-export-controls"
 import YoutubeThumbnail from "@/components/dashboard/youtube-thumbnail"
 import { trackEvent } from "@/lib/analytics"
 import type { Locale } from "@/lib/i18n"
-import { getActivePromoOffer } from "@/lib/promo-config"
+import { getRecapPlusCopy, type PlusFeatureSource, type PlusUpgradeRequest } from "@/lib/recap-plus-i18n"
 import {
   canNativeShareCardImage,
   downloadShareCardBlob,
@@ -32,7 +32,7 @@ interface StoryRecapDialogProps {
   locale?: Locale
   isPlus?: boolean
   roastVerdict?: string
-  onRequestPlusUpgrade?: () => void
+  onRequestPlusUpgrade?: (source?: PlusFeatureSource, request?: PlusUpgradeRequest) => void
   periodLabel: string
   dateRangeLabel?: string
   stats: YoutubeStats
@@ -67,7 +67,7 @@ function canTransitionDisplay(): boolean {
   return cachedSupportsDisplayTransition
 }
 
-const TOTAL_SLIDES = 6
+const TOTAL_SLIDES = 7
 
 export default function StoryRecapDialog({
   open,
@@ -86,12 +86,12 @@ export default function StoryRecapDialog({
   hourlyViews,
   monthlyChapters,
 }: StoryRecapDialogProps) {
+  const roastCopy = getRecapPlusCopy(locale).roast
   const dialogRef = useRef<HTMLDialogElement | null>(null)
   const maxSlideRef = useRef(0)
   const [slideIndex, setSlideIndex] = useState(0)
   const [paused, setPaused] = useState(false)
   const [exportState, setExportState] = useState<"idle" | "rendering" | "downloaded" | "shared" | "error">("idle")
-  const storyPromo = useMemo(() => getActivePromoOffer("youtube_story"), [])
   const canNativeShare = useSyncExternalStore(
     () => () => {},
     canNativeShareCardImage,
@@ -279,15 +279,37 @@ export default function StoryRecapDialog({
       periodLabel: periodLabel === "All time" ? undefined : periodLabel,
     })
     const canvas = document.createElement("canvas")
-    const options = getDefaultShareCardOptions(shareCardModel.defaultArtworkId)
+    const options = {
+      ...getDefaultShareCardOptions(shareCardModel.defaultArtworkId),
+      hideWatermark: isPlus,
+    }
     return renderShareCardCanvas(canvas, shareCardModel, options)
   }
 
   const handleQuickDownload = async () => {
     if (exportState === "rendering") return
+    setPaused(true)
     setExportState("rendering")
     try {
       const rendered = await renderDefaultStoryPosterBlob()
+      if (!isPlus && onRequestPlusUpgrade) {
+        setExportState("idle")
+        trackEvent("recap_plus_gate_click", {
+          platform: "youtube",
+          feature: "story_export_check_poster",
+          surface: "story_dialog",
+        })
+        onRequestPlusUpgrade("receipt_card", {
+          previewCardUrl: rendered.previewUrl,
+          freeDownloadFallback: () => {
+            trackEvent("recap_plus_export_check_free", { platform: "youtube" })
+            downloadShareCardBlob(rendered.blob, YOUTUBE_SHARE_CARD_FILENAME)
+            setExportState("downloaded")
+            trackEvent("story_recap_download_png", { period: periodLabel })
+          },
+        })
+        return
+      }
       downloadShareCardBlob(rendered.blob, YOUTUBE_SHARE_CARD_FILENAME)
       setExportState("downloaded")
       trackEvent("story_recap_download_png", { period: periodLabel })
@@ -338,7 +360,7 @@ export default function StoryRecapDialog({
 
         {/* Top Progress Bars + Controls */}
         <div className="relative z-20 px-5 pt-4">
-          <div className="grid grid-cols-6 gap-1.5">
+          <div className="grid grid-cols-7 gap-1.5">
             {Array.from({ length: TOTAL_SLIDES }, (_, index) => (
               <button
                 key={index}
@@ -589,7 +611,66 @@ export default function StoryRecapDialog({
           )}
 
           {slideIndex === 5 && (
-            <div key="slide-5" className="story-slide-enter space-y-4">
+            <div key="slide-5" className="story-slide-enter space-y-5">
+              <div>
+                <span className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.18em] text-red-400">
+                  <Flame className="h-3.5 w-3.5" aria-hidden="true" />
+                  {roastCopy.eyebrow}
+                </span>
+                <h2 className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-white sm:text-3xl">
+                  {roastCopy.titleYoutube}
+                </h2>
+              </div>
+
+              <div className="space-y-3.5 rounded-2xl border border-red-400/25 bg-gradient-to-br from-red-500/15 via-[#131116] to-amber-500/10 p-4">
+                <p className="text-sm font-medium leading-6 text-white">
+                  {topCreator
+                    ? `“${topCreator.count.toLocaleString("en-US")} plays on ${topCreator.name} (${topCreatorShare}%) and peaking around ${peakHourLabel} isn't casual browsing —”`
+                    : `“${stats.totalVideos.toLocaleString("en-US")} videos peaking around ${peakHourLabel} isn't casual browsing —”`}
+                </p>
+                <p className="rounded-xl border border-white/[0.08] bg-black/35 p-3 text-xs leading-5 text-zinc-200">
+                  <span>Your comfort-loop diagnosis points straight to </span>
+                  {isPlus ? (
+                    <span className="text-zinc-200">
+                      {roastVerdict || "late-night algorithmic loyalty and familiar dopamine."}
+                    </span>
+                  ) : (
+                    <span aria-hidden="true" inert className="select-none text-zinc-400 blur-[4.5px]">
+                      late-night algorithmic loyalty, repeat-video negotiations, and zero queue discipline after 10 PM.
+                    </span>
+                  )}
+                </p>
+
+                {roastVerdict && (
+                  <p className="border-t border-white/10 pt-2.5 font-mono text-[11px] text-amber-200">
+                    {roastCopy.receiptStamp}: {roastVerdict}
+                  </p>
+                )}
+
+                {!isPlus && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPaused(true)
+                      trackEvent("recap_plus_gate_click", {
+                        platform: "youtube",
+                        feature: "story_slide_roast",
+                        surface: "story_dialog",
+                      })
+                      onRequestPlusUpgrade?.("ai_roast")
+                    }}
+                    className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-amber-300 px-3 text-xs font-semibold text-zinc-950 transition-colors hover:bg-amber-200"
+                  >
+                    <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{roastCopy.unlockChapterCta}</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {slideIndex === 6 && (
+            <div key="slide-6" className="story-slide-enter space-y-4">
               <div>
                 <span className="font-mono text-xs uppercase tracking-[0.18em] text-red-400">
                   Your YouTube DNA
@@ -633,7 +714,7 @@ export default function StoryRecapDialog({
                   onBeforeExport={() => setPaused(true)}
                   onRequestPlusUpgrade={() => {
                     setPaused(true)
-                    onRequestPlusUpgrade?.()
+                    onRequestPlusUpgrade?.("story_video")
                   }}
                   youtubeInput={{
                     periodLabel,
@@ -666,7 +747,9 @@ export default function StoryRecapDialog({
                         ? "Rendering…"
                         : exportState === "downloaded"
                           ? "Saved Poster PNG"
-                          : "Free Poster PNG"}
+                          : isPlus
+                            ? "Clean Poster PNG"
+                            : "Poster PNG"}
                     </span>
                   </button>
 
@@ -679,7 +762,7 @@ export default function StoryRecapDialog({
                   </button>
                 </div>
 
-                {canNativeShare && (
+                {isPlus && canNativeShare && (
                   <button
                     type="button"
                     disabled={exportState === "rendering"}
@@ -691,7 +774,7 @@ export default function StoryRecapDialog({
                     ) : (
                       <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
                     )}
-                    <span>{exportState === "shared" ? "Shared Poster" : "Share Free Poster"}</span>
+                    <span>{exportState === "shared" ? "Shared Poster" : "Share Poster"}</span>
                   </button>
                 )}
 
@@ -701,57 +784,6 @@ export default function StoryRecapDialog({
                   </p>
                 )}
               </div>
-
-              <a
-                href={storyPromo.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                data-rybbit-event="promo_card_click"
-                data-rybbit-prop-surface="youtube_story"
-                data-rybbit-prop-variant="story_end_strip"
-                data-rybbit-prop-area="cta"
-                data-rybbit-prop-destination={storyPromo.destination}
-                className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-2 text-xs transition-colors ${
-                  storyPromo.accent === "amber"
-                    ? "border-amber-400/25 bg-amber-400/[0.08] hover:border-amber-300/40 hover:bg-amber-400/[0.14]"
-                    : "border-violet-400/25 bg-violet-400/[0.08] hover:border-violet-300/40 hover:bg-violet-400/[0.14]"
-                }`}
-              >
-                <span
-                  className={`flex min-w-0 items-center gap-2.5 ${
-                    storyPromo.accent === "amber" ? "text-amber-100" : "text-violet-100"
-                  }`}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={storyPromo.posters.center}
-                    alt=""
-                    aria-hidden="true"
-                    width={28}
-                    height={50}
-                    className="h-10 w-6 shrink-0 rounded border border-white/20 object-cover"
-                  />
-                  <span className="min-w-0">
-                    <span
-                      className={`flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider ${
-                        storyPromo.accent === "amber" ? "text-amber-300" : "text-violet-300"
-                      }`}
-                    >
-                      <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
-                      {storyPromo.badge}
-                    </span>
-                    <span className="block truncate font-medium text-white">
-                      {storyPromo.compactText}
-                    </span>
-                  </span>
-                </span>
-                <ArrowUpRight
-                  className={`h-4 w-4 shrink-0 ${
-                    storyPromo.accent === "amber" ? "text-amber-200" : "text-violet-200"
-                  }`}
-                  aria-hidden="true"
-                />
-              </a>
             </div>
           )}
         </div>

@@ -46,8 +46,8 @@ import {
 import CopyDesktopLinkButton from "@/components/copy-desktop-link-button"
 import AiRoastCard from "@/components/dashboard/ai-roast-card"
 import DataExportCard from "@/components/dashboard/data-export-card"
+import DeepRankingsVault from "@/components/dashboard/deep-rankings-vault"
 import StoryVideoExportControls from "@/components/dashboard/story-video-export-controls"
-import NewYearPromoCard from "@/components/new-year-promo-card"
 import RecapPlusModal, { type RecapPlusModalView } from "@/components/recap-plus-modal"
 import SpotifyDnaCard from "@/components/spotify/spotify-dna-card"
 import SpotifyInsightsExplorer from "@/components/spotify/spotify-insights-explorer"
@@ -66,7 +66,7 @@ import {
   savePendingDataset,
   subscribePlusStatus,
 } from "@/lib/recap-plus-client"
-import { getRecapPlusCopy, type PlusFeatureSource } from "@/lib/recap-plus-i18n"
+import { getRecapPlusCopy, type PlusFeatureSource, type PlusUpgradeRequest } from "@/lib/recap-plus-i18n"
 import type { RoastSummaryInput } from "@/lib/roast-schema"
 import type { ShareCardTemplate } from "@/lib/share-card-canvas"
 import { buildSpotifyShareCardModel } from "@/lib/spotify-share-card"
@@ -207,13 +207,21 @@ export default function SpotifyDashboard({ dataset, onReset }: SpotifyDashboardP
     open: boolean
     view: RecapPlusModalView
     source: PlusFeatureSource
+    previewCardUrl?: string | null
+    freeDownloadFallback?: (() => void) | null
   }>({ open: false, view: "upgrade", source: "general" })
 
-  const openPlusModal = (source: PlusFeatureSource, view?: RecapPlusModalView) => {
+  const openPlusModal = (
+    source: PlusFeatureSource,
+    view?: RecapPlusModalView,
+    request?: PlusUpgradeRequest,
+  ) => {
     setPlusModal({
       open: true,
       view: view ?? (isPlus ? "status" : "upgrade"),
       source,
+      previewCardUrl: request?.previewCardUrl ?? null,
+      freeDownloadFallback: request?.freeDownloadFallback ?? null,
     })
   }
 
@@ -478,6 +486,87 @@ export default function SpotifyDashboard({ dataset, onReset }: SpotifyDashboardP
         </div>
       </section>
 
+      <AiRoastCard
+        summary={roastSummary}
+        locale="en"
+        isPlus={isPlus}
+        isSample={Boolean(dataset.isSample)}
+        receiptModel={spotifyShareCardModel}
+        onOpenPlusModal={(view, req) => openPlusModal("ai_roast", view, req)}
+        onVerdictReady={setRoastVerdict}
+        onApplyToReceipt={(verdict) => {
+          setRoastVerdict(verdict)
+          setRequestedTemplate("receipt")
+          document.getElementById("spotify-dna-studio")?.scrollIntoView({ behavior: "smooth" })
+        }}
+        onJumpToVideo={() =>
+          document.getElementById("spotify-plus-exports")?.scrollIntoView({ behavior: "smooth" })
+        }
+        onDownloadCsv={() => downloadSpotifyHistoryCsv(activeRangeStreams, analysis.range.label)}
+      />
+
+      <section className="space-y-4">
+        <div className="grid gap-4 lg:grid-cols-2">
+          <ChartCard
+            title="Artists that stayed"
+            description="Ranked by total listening time, not raw event count."
+          >
+            <div className="space-y-2">
+              {analysis.topArtists.slice(0, 10).map((artist, index) => (
+                <RankingRow
+                  key={artist.name}
+                  rank={index + 1}
+                  title={artist.name}
+                  subtitle={`${artist.plays.toLocaleString()} qualified plays · ${artist.uniqueTracks.toLocaleString()} tracks`}
+                  value={formatHours(artist.hours)}
+                  percentage={(artist.hours / maxArtistHours) * 100}
+                />
+              ))}
+            </div>
+          </ChartCard>
+
+          <ChartCard
+            title="Tracks on repeat"
+            description="Ranked by qualified plays of 30 seconds or longer. Play buttons load Spotify only after you click."
+          >
+            <div className="space-y-2">
+              {analysis.topTracks.slice(0, 10).map((track, index) => (
+                <SpotifyTrackRankingRow
+                  key={`${track.artist}-${track.name}`}
+                  rank={index + 1}
+                  track={track}
+                  maxPlays={maxTrackPlays}
+                  activeTrackId={activeTrackId}
+                  onActiveTrackChange={setActiveTrackId}
+                />
+              ))}
+            </div>
+          </ChartCard>
+        </div>
+
+        <DeepRankingsVault
+          platform="spotify"
+          locale="en"
+          isPlus={isPlus}
+          onRequestPlusUpgrade={() => openPlusModal("top_rankings", "upgrade")}
+          spotifyData={{
+            topArtists: analysis.topArtists,
+            topTracks: analysis.topTracks,
+            activeStreams: activeRangeStreams,
+          }}
+        />
+      </section>
+
+      <div id="spotify-dna-studio" className="scroll-mt-24">
+        <SpotifyDnaCard
+          analysis={analysis}
+          isPlus={isPlus}
+          roastVerdict={roastVerdict}
+          requestedTemplate={requestedTemplate}
+          onRequestPlusUpgrade={(req) => openPlusModal("receipt_card", "upgrade", req)}
+        />
+      </div>
+
       <section className="grid gap-4 lg:grid-cols-3">
         <ChartCard
           className="lg:col-span-2"
@@ -606,44 +695,6 @@ export default function SpotifyDashboard({ dataset, onReset }: SpotifyDashboardP
 
       <SpotifyInsightsExplorer analysis={analysis} />
 
-      <section className="grid gap-4 lg:grid-cols-2">
-        <ChartCard
-          title="Artists that stayed"
-          description="Ranked by total listening time, not raw event count."
-        >
-          <div className="space-y-2">
-            {analysis.topArtists.map((artist, index) => (
-              <RankingRow
-                key={artist.name}
-                rank={index + 1}
-                title={artist.name}
-                subtitle={`${artist.plays.toLocaleString()} qualified plays · ${artist.uniqueTracks.toLocaleString()} tracks`}
-                value={formatHours(artist.hours)}
-                percentage={(artist.hours / maxArtistHours) * 100}
-              />
-            ))}
-          </div>
-        </ChartCard>
-
-        <ChartCard
-          title="Tracks on repeat"
-          description="Ranked by qualified plays of 30 seconds or longer. Play buttons load Spotify only after you click."
-        >
-          <div className="space-y-2">
-            {analysis.topTracks.map((track, index) => (
-              <SpotifyTrackRankingRow
-                key={`${track.artist}-${track.name}`}
-                rank={index + 1}
-                track={track}
-                maxPlays={maxTrackPlays}
-                activeTrackId={activeTrackId}
-                onActiveTrackChange={setActiveTrackId}
-              />
-            ))}
-          </div>
-        </ChartCard>
-      </section>
-
       <section className="grid gap-4 lg:grid-cols-3">
         <ChartCard
           className="lg:col-span-2"
@@ -706,35 +757,6 @@ export default function SpotifyDashboard({ dataset, onReset }: SpotifyDashboardP
         </ChartCard>
       </section>
 
-      <AiRoastCard
-        summary={roastSummary}
-        locale="en"
-        isPlus={isPlus}
-        isSample={Boolean(dataset.isSample)}
-        receiptModel={spotifyShareCardModel}
-        onOpenPlusModal={(view) => openPlusModal("ai_roast", view)}
-        onVerdictReady={setRoastVerdict}
-        onApplyToReceipt={(verdict) => {
-          setRoastVerdict(verdict)
-          setRequestedTemplate("receipt")
-          document.getElementById("spotify-dna-studio")?.scrollIntoView({ behavior: "smooth" })
-        }}
-        onJumpToVideo={() =>
-          document.getElementById("spotify-plus-exports")?.scrollIntoView({ behavior: "smooth" })
-        }
-        onDownloadCsv={() => downloadSpotifyHistoryCsv(activeRangeStreams, analysis.range.label)}
-      />
-
-      <div id="spotify-dna-studio" className="scroll-mt-24">
-        <SpotifyDnaCard
-          analysis={analysis}
-          isPlus={isPlus}
-          roastVerdict={roastVerdict}
-          requestedTemplate={requestedTemplate}
-          onRequestPlusUpgrade={() => openPlusModal("receipt_card", "upgrade")}
-        />
-      </div>
-
       <section id="spotify-plus-exports" aria-label="Spotify Story Video and CSV Exports" className="scroll-mt-24 space-y-6">
         <StoryVideoExportControls
           platform="spotify"
@@ -759,8 +781,6 @@ export default function SpotifyDashboard({ dataset, onReset }: SpotifyDashboardP
         />
       </section>
 
-      <NewYearPromoCard surface="spotify" />
-
       <div className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-white/[0.08] bg-white/[0.02] px-5 py-4 sm:flex-row">
         <div className="text-center sm:text-left">
           <h3 className="text-sm font-semibold text-white">Share Playback Stats</h3>
@@ -769,12 +789,17 @@ export default function SpotifyDashboard({ dataset, onReset }: SpotifyDashboardP
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2.5">
-          <FacebookShareButton url="https://playbackstats.com/spotify" className="transition-transform hover:scale-110">
+          <FacebookShareButton
+            url="https://playbackstats.com/spotify"
+            onClick={() => trackEvent("social_link_share", { platform: "spotify", network: "facebook" })}
+            className="transition-transform hover:scale-110"
+          >
             <FacebookIcon size={36} round />
           </FacebookShareButton>
           <TwitterShareButton
             url="https://playbackstats.com/spotify"
             title="I analyzed my Spotify listening history privately with Playback Stats!"
+            onClick={() => trackEvent("social_link_share", { platform: "spotify", network: "twitter" })}
             className="transition-transform hover:scale-110"
           >
             <XIcon size={36} round />
@@ -782,19 +807,21 @@ export default function SpotifyDashboard({ dataset, onReset }: SpotifyDashboardP
           <WhatsappShareButton
             url="https://playbackstats.com/spotify"
             title="I analyzed my Spotify listening history privately with Playback Stats!"
+            onClick={() => trackEvent("social_link_share", { platform: "spotify", network: "whatsapp" })}
             className="transition-transform hover:scale-110"
           >
             <WhatsappIcon size={36} round />
           </WhatsappShareButton>
           <button
             type="button"
-            onClick={() =>
+            onClick={() => {
+              trackEvent("social_link_share", { platform: "spotify", network: "reddit" })
               window.open(
                 `https://www.reddit.com/submit?url=${encodeURIComponent("https://playbackstats.com/spotify")}&title=${encodeURIComponent("I analyzed my Spotify listening history privately with Playback Stats!")}`,
                 "_blank",
                 "noopener,noreferrer,width=600,height=600",
               )
-            }
+            }}
             className="cursor-pointer transition-transform hover:scale-110"
             aria-label="Share on Reddit"
           >
@@ -805,13 +832,21 @@ export default function SpotifyDashboard({ dataset, onReset }: SpotifyDashboardP
 
       <RecapPlusModal
         open={plusModal.open}
-        onClose={() => setPlusModal((prev) => ({ ...prev, open: false }))}
+        onClose={() =>
+          setPlusModal((prev) => ({
+            ...prev,
+            open: false,
+            freeDownloadFallback: null,
+          }))
+        }
         platform="spotify"
         returnPath={dataset.isSample ? "/spotify?sample=1" : "/spotify"}
         locale="en"
         isPlus={isPlus}
         initialView={plusModal.view}
         sourceFeature={plusModal.source}
+        previewCardUrl={plusModal.previewCardUrl}
+        onContinueFreeDownload={plusModal.freeDownloadFallback}
         onBeforeCheckout={async () => {
           await savePendingDataset("spotify", dataset)
         }}

@@ -9,6 +9,10 @@ import { signPlusToken, verifyPlusToken } from "../lib/plus-token.ts"
 import { buildRoastPreviewCacheKey, decodePlusTokenMeta } from "../lib/recap-plus-client.ts"
 import { RECAP_PLUS_AMOUNT_CENTS, RECAP_PLUS_PRICE_LABEL } from "../lib/recap-plus-config.ts"
 import { getRecapPlusCopy } from "../lib/recap-plus-i18n.ts"
+import { isFreeShareCardConfig } from "../lib/share-card-canvas.ts"
+import { createSampleSpotifyDataset, createSampleYoutubeSession } from "../lib/sample-datasets.ts"
+import { analyzeSpotifyStreams } from "../lib/spotify-analysis.ts"
+import { analyzeYoutubeDataset, DEFAULT_YOUTUBE_FILTERS } from "../lib/youtube-analysis.ts"
 
 test("Plus token signs, verifies, includes email/expiry, and rejects expired tokens", async () => {
   const futureExp = Math.floor(Date.now() / 1000) + 3600
@@ -107,6 +111,10 @@ test("All 5 locales have complete Recap Plus copy without leaking self-hosting p
     assert.ok(copy.modal.verifyCodeCta.length > 0)
     assert.doesNotMatch(copy.shareCard.unlockToExport, /\$\d/)
     assert.doesNotMatch(copy.shareCard.unlockReceiptCta, /\$\d/)
+    assert.doesNotMatch(copy.shareCard.unlockStyleCta, /\$\d/)
+    assert.ok(copy.rankings.unlockVaultCta.length > 0)
+    assert.ok(copy.modal.freeDownloadCta.length > 0)
+    assert.ok(copy.modal.paymentMethodsNote.length > 0)
     assert.doesNotMatch(copy.video.unlockCtaPrefix, /\$\d/)
     assert.doesNotMatch(copy.csv.unlockHistory, /\$\d/)
     assert.doesNotMatch(copy.video.silentBadge, /\bSilent MP4\b/)
@@ -138,4 +146,32 @@ test("Ko-fi is removed, Feishu webhook is never hardcoded, and legal/API respons
   assert.doesNotMatch(roastSchema, /\bmodel\s*:/)
   assert.doesNotMatch(roastRoute, /Response\.json\(\s*\{\s*error:\s*message\b/)
   assert.doesNotMatch(restoreRequest, /cooldown\s*:\s*true/)
+})
+
+test("Share card free/Plus boundary gates advanced styles, collage, custom photos, and clean exports", () => {
+  assert.equal(isFreeShareCardConfig("youtube", { template: "poster", artworkId: "yt-night-owl", hideWatermark: false }), true)
+  assert.equal(isFreeShareCardConfig("youtube", { template: "poster", artworkId: "yt-cinema-prism", hideWatermark: false }), true)
+  assert.equal(isFreeShareCardConfig("youtube", { template: "poster", artworkId: "sp-evening-vinyl", hideWatermark: false }), false)
+  assert.equal(isFreeShareCardConfig("youtube", { template: "poster", artworkId: "collage", hideWatermark: false }), false)
+  assert.equal(isFreeShareCardConfig("youtube", { template: "poster", artworkId: "custom", hideWatermark: false }), false)
+  assert.equal(isFreeShareCardConfig("youtube", { template: "poster", artworkId: "yt-night-owl", hideWatermark: true }), false)
+  assert.equal(isFreeShareCardConfig("youtube", { template: "ticket", artworkId: "yt-night-owl", hideWatermark: false }), false)
+  assert.equal(isFreeShareCardConfig("youtube", { template: "editorial", artworkId: "yt-night-owl", hideWatermark: false }), false)
+  assert.equal(isFreeShareCardConfig("youtube", { template: "receipt", artworkId: "yt-night-owl", hideWatermark: false }), false)
+  assert.equal(isFreeShareCardConfig("spotify", { template: "poster", artworkId: "sp-evening-vinyl", hideWatermark: false }), true)
+})
+
+test("YouTube and Spotify analyses expose >10 ranked items with first/last dates for Top 100 vault", () => {
+  const ytSample = createSampleYoutubeSession()
+  const ytAnalysis = analyzeYoutubeDataset(ytSample.dataset, DEFAULT_YOUTUBE_FILTERS)
+  assert.ok(ytAnalysis.data)
+  assert.ok(ytAnalysis.data.channelCounts.length > 10)
+  assert.ok(ytAnalysis.data.channelCounts[0].firstWatchedDate)
+  assert.ok(ytAnalysis.data.topVideos[0].firstWatchedDate)
+
+  const spSample = createSampleSpotifyDataset()
+  const spAnalysis = analyzeSpotifyStreams(spSample)
+  assert.ok(spAnalysis.topArtists.length > 10)
+  assert.ok(spAnalysis.topArtists[0].firstPlayedDate)
+  assert.ok(spAnalysis.topTracks[0].firstPlayedDate)
 })

@@ -1,8 +1,8 @@
-import type { Locale } from "@/lib/i18n"
-import type { RoastPreviewResult } from "@/lib/roast-schema"
-import { normalizeYoutubeHistory } from "@/lib/youtube-analysis"
-import type { InMemoryYoutubeSession } from "@/lib/youtube-dataset-store"
-import type { SpotifyDataset, SpotifyStream } from "@/lib/spotify-analysis"
+import type { Locale } from "./i18n.ts"
+import type { RoastPreviewResult } from "./roast-schema.ts"
+import { normalizeYoutubeHistory } from "./youtube-analysis.ts"
+import type { InMemoryYoutubeSession } from "./youtube-dataset-store.ts"
+import type { SpotifyDataset, SpotifyStream } from "./spotify-analysis.ts"
 
 const SAMPLE_YOUTUBE_CHANNELS: ReadonlyArray<{
   name: string
@@ -78,6 +78,46 @@ const SAMPLE_YOUTUBE_CHANNELS: ReadonlyArray<{
       { id: "QrR_gm6RqCo", title: "Mac Miller: NPR Music Tiny Desk Concert" },
       { id: "vJJ-5fH598k", title: "Fred again..: Tiny Desk Concert" },
     ],
+  },
+  {
+    name: "Wendover Productions",
+    weight: 5,
+    videos: [{ id: "85scx16BBjs", title: "How Overnight Shipping Actually Works" }],
+  },
+  {
+    name: "The PrimeTime",
+    weight: 4.5,
+    videos: [{ id: "t4TICayf0iQ", title: "Why Simple Code Scales Better" }],
+  },
+  {
+    name: "Technology Connections",
+    weight: 4,
+    videos: [{ id: "6jjJOSIO1CY", title: "The Clever Engineering Inside Everyday Appliances" }],
+  },
+  {
+    name: "Stuff Made Here",
+    weight: 3.5,
+    videos: [{ id: "09_2qA_SJkk", title: "Building a Robotic Basketball Hoop That Never Misses" }],
+  },
+  {
+    name: "Every Frame a Painting",
+    weight: 3,
+    videos: [{ id: "3FOzD4Sfgag", title: "How Visual Comedy Works in Cinema" }],
+  },
+  {
+    name: "Simone Giertz",
+    weight: 2.5,
+    videos: [{ id: "cpB2ZMzXrss", title: "Designing Furniture Out of Unexpected Materials" }],
+  },
+  {
+    name: "Lemmino",
+    weight: 2,
+    videos: [{ id: "ViXSzU8UjbI", title: "The Unsolved Mystery of the Vanishing Cipher" }],
+  },
+  {
+    name: "NileRed",
+    weight: 1.8,
+    videos: [{ id: "aF-ybs2EXYE", title: "Turning Plastic Gloves Into Grape Soda" }],
   },
 ]
 
@@ -234,6 +274,78 @@ const SAMPLE_SPOTIFY_TRACKS: ReadonlyArray<{
     uri: "spotify:track:6dOtVTDdiauQNBQEDOtlAB",
     avgMs: 210_000,
     weight: 8,
+  },
+  {
+    artist: "ODESZA",
+    track: "The Last Goodbye",
+    album: "The Last Goodbye",
+    uri: "spotify:track:4XeIi1NfFB8ta9KDbdgfOa",
+    avgMs: 358_000,
+    weight: 7,
+  },
+  {
+    artist: "Kaytranada",
+    track: "10%",
+    album: "BUBBA",
+    uri: "spotify:track:41SwdQIX8Hy2u6fuEDgvWr",
+    avgMs: 186_000,
+    weight: 6,
+  },
+  {
+    artist: "Bon Iver",
+    track: "Holocene",
+    album: "Bon Iver",
+    uri: "spotify:track:35KiiILklye1JRRctaLUb4",
+    avgMs: 336_000,
+    weight: 5,
+  },
+  {
+    artist: "Mitski",
+    track: "My Love Mine All Mine",
+    album: "The Land Is Inhospitable and So Are We",
+    uri: "spotify:track:3vkCueOmm7xQDoJ17W1Pm3",
+    avgMs: 138_000,
+    weight: 4.5,
+  },
+  {
+    artist: "LCD Soundsystem",
+    track: "Dance Yrself Clean",
+    album: "This Is Happening",
+    uri: "spotify:track:2cmRpmO04TLaKPzmAzySYZ",
+    avgMs: 536_000,
+    weight: 4,
+  },
+  {
+    artist: "Four Tet",
+    track: "Two Thousand and Seventeen",
+    album: "New Energy",
+    uri: "spotify:track:2ZIaH69kaz55RM4Pjx6KXl",
+    avgMs: 252_000,
+    weight: 3.5,
+  },
+  {
+    artist: "Japanese Breakfast",
+    track: "Be Sweet",
+    album: "Jubilee",
+    uri: "spotify:track:0dpyzcT7RMNNSd2xKBf35I",
+    avgMs: 195_000,
+    weight: 3,
+  },
+  {
+    artist: "Bicep",
+    track: "Glue",
+    album: "Bicep",
+    uri: "spotify:track:2aJDlirz6v2a4HREki98cP",
+    avgMs: 269_000,
+    weight: 2.5,
+  },
+  {
+    artist: "Beach House",
+    track: "Space Song",
+    album: "Depression Cherry",
+    uri: "spotify:track:7H0ya83CMmgFcOhw0UB6ow",
+    avgMs: 320_000,
+    weight: 2,
   },
 ]
 
