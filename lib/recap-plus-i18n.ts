@@ -1,7 +1,18 @@
 import type { Locale } from "./i18n.ts"
 import { RECAP_PLUS_PRICE_LABEL } from "./recap-plus-config.ts"
 
-export type PlusFeatureSource = "ai_roast" | "story_video" | "receipt_card" | "csv_export" | "general"
+export type PlusFeatureSource =
+  | "ai_roast"
+  | "story_video"
+  | "receipt_card"
+  | "csv_export"
+  | "top_rankings"
+  | "general"
+
+export interface PlusUpgradeRequest {
+  previewCardUrl?: string | null
+  freeDownloadFallback?: (() => void) | null
+}
 
 export interface RecapPlusCopy {
   badgeIdle: string
@@ -21,6 +32,7 @@ export interface RecapPlusCopy {
     plusPrice: string
     plusSub: string
     plusItems: readonly string[]
+    pricingCta?: string
     plusNote: string
   }
   modal: {
@@ -42,6 +54,9 @@ export interface RecapPlusCopy {
     checkoutEmailNote: string
     checkoutCta: string
     checkoutBusy: string
+    freeDownloadCta: string
+    cancelledNotice: string
+    paymentMethodsNote: string
     verifyPendingCta: string
     verifyingPending: string
     reopenCheckout: string
@@ -137,10 +152,33 @@ export interface RecapPlusCopy {
   shareCard: {
     unlockToExport: string
     unlockReceiptCta: string
+    unlockStyleCta: string
     previewEnabledHint: string
     previewBadge: string
     hideWatermark: string
     plusStyleLabel: string
+    collageYoutubeLabel: string
+    collageSpotifyLabel: string
+    brightnessLabel: string
+    blurLabel: string
+  }
+  rankings: {
+    eyebrow: string
+    titleYoutube: string
+    titleSpotify: string
+    subtitle: string
+    searchPlaceholderYoutube: string
+    searchPlaceholderSpotify: string
+    channelsTab: string
+    videosTab: string
+    artistsTab: string
+    tracksTab: string
+    lockedMatchBanner: string
+    lockedNoMatchBanner: string
+    unlockVaultCta: string
+    firstWatchedPrefix: string
+    lastWatchedPrefix: string
+    showMoreLabel: string
   }
 }
 
@@ -150,24 +188,24 @@ const COPY: Record<Locale, RecapPlusCopy> = {
     badgeActive: "Recap Plus Active",
     perks: [
       "Full 4-chapter AI diagnosis in 3 tones (Savage, Therapist, Awards Hype; fair-use limits apply)",
-      "3 animated 9:16 Story Recap video templates (Editorial, Receipt Roll, Neon Kinetic — silent for your Reels/TikTok audio)",
-      "Thermal Receipt share card with your AI verdict stamp + watermark-free PNG exports",
-      "Dual cleaned CSV exports (Full History + Summary Rankings) across both YouTube & Spotify",
+      "Clean watermark-free PNGs, Ticket/Cover/Receipt cards, Top-Videos Collage & custom photo backdrops",
+      "Top 100 full rankings + instant channel, video & artist history search with first-watched dates",
+      "3 animated 9:16 Story Recap videos (silent for Reels/TikTok audio) + dual cleaned CSV exports",
     ],
     pricingSection: {
       eyebrow: "Simple & transparent",
       title: "Core analysis is free forever. Recap Plus is optional.",
       subtitle:
-        "Every chart, filter, Story Recap, and base share card works free and privately in your browser—no login required. Unlock Plus once at coffee price if you want the full creative & export toolkit.",
+        "Every chart, filter, Top 10 ranking, Story Recap, and base Poster card works free and privately in your browser—no login required. Unlock Plus once at coffee price if you want clean exports, deep Top 100 search & the full creative kit.",
       freeTag: "Always free",
       freeTitle: "Core Analyzer",
       freePrice: "$0",
       freeSub: "No account, no subscription, 100% local",
       freeItems: [
         "Unlimited YouTube & Spotify file parsing in your browser",
-        "All charts, rankings, streaks, heatmaps, and year filters",
-        "Interactive 6-slide Story Recap playback",
-        "3 customizable DNA share cards (Poster, Ticket, Cover PNG)",
+        "Core charts, Top 10 rankings, streaks, heatmaps & year filters",
+        "Interactive Story Recap playback",
+        "Base DNA Poster share card (with playbackstats.com badge)",
         "Instant 2-line AI Roast teaser preview",
       ],
       plusTag: "One-Time Unlock",
@@ -175,12 +213,13 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       plusPrice: RECAP_PLUS_PRICE_LABEL,
       plusSub: "Buy once · Coffee-price unlock · No subscription · Instant export",
       plusItems: [
+        "Clean watermark-free cards + Ticket, Cover & Thermal Receipt styles",
+        "Top-Videos Collage & custom photo backdrops (brightness & blur controls)",
+        "Top 100 full rankings + instant search across any channel, video or artist",
         "Full 4-chapter AI diagnosis in 3 tones (fair-use limits apply)",
-        "3 animated 9:16 vertical Story video templates (MP4 / WebM)",
-        "Thermal Receipt card with AI verdict + watermark-free PNGs",
-        "Full Cleaned History CSV + Summary Rankings CSV exports",
-        "Works across YouTube & Spotify + email code restore for 30 days",
+        "3 animated 9:16 Story videos + dual cleaned CSV exports (30-day restore)",
       ],
+      pricingCta: "Upload history above to preview & unlock →",
       plusNote:
         "Buy once, export immediately — no subscription or auto-renewal. Also stays active for 30 days across multiple uploads and devices.",
     },
@@ -189,21 +228,22 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       eyebrow: "RECAP PLUS · ONE-TIME UNLOCK",
       upgradeTitle: `Buy once · ${RECAP_PLUS_PRICE_LABEL} Coffee-Price Unlock`,
       upgradeSubtitle:
-        "No subscription, no auto-renewal — unlock and export immediately. Includes 30-day multi-upload access across YouTube & Spotify.",
+        "No subscription, no auto-renewal — unlock clean HD exports, Top 100 search & full AI diagnosis immediately across YouTube & Spotify.",
       activeTitle: "Your Recap Plus Unlock is active",
-      activeSubtitle: "All 4 Plus features are unlocked across YouTube and Spotify in this browser.",
+      activeSubtitle: "All Plus features are unlocked across YouTube and Spotify in this browser.",
       restoreTitle: "Restore your Recap Plus Pass",
       restoreSubtitle:
         "Enter the email you used at checkout. We will send a 6-digit code so you can unlock right here without losing your dashboard.",
       contextLabel: {
-        ai_roast: "Unlocking full 3-tone AI diagnosis also includes 9:16 Story videos, Receipt/clean PNGs & CSV exports.",
-        story_video: "Unlocking 9:16 Story videos also includes full 3-tone AI diagnosis, Receipt/clean PNGs & CSV exports.",
-        receipt_card: "Unlocking Receipt & watermark-free PNGs also includes full 3-tone AI diagnosis, 9:16 Story videos & CSV exports.",
-        csv_export: "Unlocking cleaned CSV exports also includes full 3-tone AI diagnosis, 9:16 Story videos & Receipt/clean PNGs.",
-        general: "Core analysis stays free forever. One coffee-price unlock gives you all 4 creative & export upgrades together.",
+        ai_roast: "Unlocking full 3-tone AI diagnosis also includes clean cards, Top 100 search, 9:16 videos & CSV exports.",
+        story_video: "Unlocking 9:16 Story videos also includes clean cards, Top 100 search, full AI diagnosis & CSV exports.",
+        receipt_card: "Unlocking clean watermark-free cards, custom/collage backdrops & all 4 styles also includes Top 100 search, AI Roast & 9:16 videos.",
+        csv_export: "Unlocking cleaned CSV exports also includes Top 100 search, clean cards, full AI diagnosis & 9:16 videos.",
+        top_rankings: "Unlocking Top 100 rankings & instant history search also includes clean share cards, full AI diagnosis, 9:16 videos & CSVs.",
+        general: "Core analysis stays free forever. One coffee-price unlock activates all creative, search & export upgrades together.",
       },
       oneTimePill: `Buy once · ${RECAP_PLUS_PRICE_LABEL} · No subscription`,
-      allIncludedNote: "All 4 upgrades unlocked immediately together (YouTube & Spotify):",
+      allIncludedNote: "Everything unlocked immediately together (YouTube & Spotify):",
       emailLabel: "Email for receipt & instant restore",
       emailHint: "Used only to send your receipt and 6-digit restore codes — never marketing, never linked to your history.",
       emailPlaceholder: "you@example.com",
@@ -211,6 +251,9 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       checkoutEmailNote: "Instant unlock after payment · receipt & 30-day restore code go to your checkout email.",
       checkoutCta: `Instant Unlock — ${RECAP_PLUS_PRICE_LABEL}`,
       checkoutBusy: "Preparing checkout…",
+      freeDownloadCta: "Continue with watermarked Poster PNG (Free)",
+      cancelledNotice: "Checkout was cancelled — your local dashboard is still right here whenever you are ready.",
+      paymentMethodsNote: "Apple Pay · Google Pay · Card · Encrypted one-time checkout",
       verifyPendingCta: "I finished paying — Verify & Unlock",
       verifyingPending: "Checking payment…",
       reopenCheckout: "Re-open checkout tab",
@@ -311,10 +354,33 @@ const COPY: Record<Locale, RecapPlusCopy> = {
     shareCard: {
       unlockToExport: "Unlock Clean PNG →",
       unlockReceiptCta: "Unlock Receipt PNG →",
-      previewEnabledHint: `Live preview — one-time coffee-price unlock (${RECAP_PLUS_PRICE_LABEL}, no subscription) exports Receipt & clean PNGs plus AI Roast, 9:16 videos & CSV.`,
+      unlockStyleCta: "Unlock Plus Card →",
+      previewEnabledHint: `Live preview — one-time coffee-price unlock (${RECAP_PLUS_PRICE_LABEL}, no subscription) exports clean watermark-free PNGs, custom/collage backdrops, Top 100 search, AI Roast & 9:16 videos.`,
       previewBadge: "RECAP PLUS PREVIEW",
-      hideWatermark: "Hide watermark",
+      hideWatermark: "Clean export (remove watermark & header)",
       plusStyleLabel: "Plus style",
+      collageYoutubeLabel: "Top Videos Wall",
+      collageSpotifyLabel: "Top Artists Wall",
+      brightnessLabel: "Backdrop brightness",
+      blurLabel: "Backdrop blur",
+    },
+    rankings: {
+      eyebrow: "DEEP ARCHIVE · TOP 100 & INSTANT SEARCH",
+      titleYoutube: "Search any channel or video & explore Ranks #11–#100",
+      titleSpotify: "Search any artist or track & explore Ranks #11–#100",
+      subtitle: "Find exact play counts, share of history, and your very first watch date across your archive.",
+      searchPlaceholderYoutube: "Search any channel or video in your history…",
+      searchPlaceholderSpotify: "Search any artist or track in your history…",
+      channelsTab: "Channels #11–100",
+      videosTab: "Videos #11–100",
+      artistsTab: "Artists #11–100",
+      tracksTab: "Tracks #11–100",
+      lockedMatchBanner: "Found {count} matching entries in your local history — unlock Recap Plus to reveal exact counts & first-watched dates.",
+      lockedNoMatchBanner: "No matches in this filtered period — try switching period to All time or unlock Top 100 rankings.",
+      unlockVaultCta: "Unlock Top 100 & Full History Search →",
+      firstWatchedPrefix: "First:",
+      lastWatchedPrefix: "Latest:",
+      showMoreLabel: "Show all up to #100",
     },
   },
   de: {
@@ -322,24 +388,24 @@ const COPY: Record<Locale, RecapPlusCopy> = {
     badgeActive: "Recap Plus aktiv",
     perks: [
       "Vollständige 4-Kapitel-KI-Diagnose in 3 Tönen (Savage, Therapeut, Awards-Hype; Fair-Use-Limit)",
-      "3 animierte 9:16-Story-Videovorlagen (Editorial, Kassenbon, Neon Kinetic — stumm für eigene Reels/TikTok-Musik)",
-      "Thermobon-Share-Card mit KI-Urteil + PNG-Exporte ohne Wasserzeichen",
-      "Doppelter bereinigter CSV-Export (Gesamtverlauf + Zusammenfassung) für YouTube & Spotify",
+      "PNGs ohne Wasserzeichen, Ticket-/Cover-/Bon-Karten, Top-Video-Collage & eigenes Hintergrundfoto",
+      "Top-100-Rankings + Sofortsuche nach jedem Kanal, Video & Artist inklusive erstem Wiedergabedatum",
+      "3 animierte 9:16-Story-Videos (stumm für eigene Reels/TikTok-Musik) + doppelter CSV-Export",
     ],
     pricingSection: {
       eyebrow: "Klar & transparent",
       title: "Die Kernanalyse ist dauerhaft kostenlos. Recap Plus ist optional.",
       subtitle:
-        "Alle Diagramme, Filter, Story Recap und Basis-Karten laufen kostenlos und privat im Browser – ohne Login. Einmalig zum Kaffeepreis freischalten, wenn du das volle Kreativ- & Export-Paket möchtest.",
+        "Alle Diagramme, Filter, Top-10-Rankings, Story Recap und das Basis-Poster laufen kostenlos und privat im Browser – ohne Login. Einmalig zum Kaffeepreis freischalten für saubere Exporte, Top-100-Suche & alle Vorlagen.",
       freeTag: "Dauerhaft kostenlos",
       freeTitle: "Basis-Analyse",
       freePrice: "$0",
       freeSub: "Kein Konto, kein Abo, 100 % lokal",
       freeItems: [
         "Unbegrenzte lokale Analyse von YouTube- & Spotify-Dateien",
-        "Alle Diagramme, Rankings, Serien, Heatmaps und Jahresfilter",
-        "Interaktiver 6-Folien Story Recap",
-        "3 anpassbare DNA-Karten (Poster, Ticket, Cover als PNG)",
+        "Diagramme, Top-10-Rankings, Serien, Heatmaps & Jahresfilter",
+        "Interaktiver Story Recap",
+        "Basis-DNA-Poster (mit playbackstats.com-Badge)",
         "Sofortige 2-Zeilen KI-Roast-Vorschau",
       ],
       plusTag: "Einmalig freischalten",
@@ -347,12 +413,13 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       plusPrice: RECAP_PLUS_PRICE_LABEL,
       plusSub: "Einmal kaufen · Kaffeepreis · Kein Abo · Sofortiger Export",
       plusItems: [
+        "Karten ohne Wasserzeichen + Ticket-, Cover- & Thermobon-Stile",
+        "Top-Video-Collage & eigene Foto-Hintergründe (Helligkeit & Unschärfe)",
+        "Top-100-Rankings + Sofortsuche nach jedem Kanal, Video oder Artist",
         "Vollständige 4-Kapitel-KI-Diagnose in 3 Tönen (Fair-Use-Limit)",
-        "3 animierte 9:16-Story-Videovorlagen (MP4 / WebM)",
-        "Thermobon-Karte mit KI-Stempel + PNGs ohne Wasserzeichen",
-        "Bereinigter Gesamtverlauf & Zusammenfassung als CSV",
-        "Für YouTube & Spotify + 30 Tage Geräte-Wiederherstellung per E-Mail",
+        "3 animierte 9:16-Story-Videos + bereinigter CSV-Export (30 Tage Wiederherstellung)",
       ],
+      pricingCta: "Verlauf oben hochladen & Vorschau testen →",
       plusNote: "Einmal zahlen, sofort exportieren — kein Abo, keine Verlängerung. Inklusive 30 Tage Zugriff für weitere Uploads.",
     },
     modal: {
@@ -365,14 +432,15 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       restoreTitle: "Recap Plus Pass wiederherstellen",
       restoreSubtitle: "Gib die E-Mail-Adresse vom Kauf ein. Wir senden einen 6-stelligen Code zum sofortigen Entsperren direkt hier.",
       contextLabel: {
-        ai_roast: "Schaltet neben der 3-Ton-KI-Diagnose auch 9:16-Videos, Bon-/wasserzeichenfreie PNGs & CSV frei.",
-        story_video: "Schaltet neben 9:16-Videos auch 3-Ton-KI-Diagnose, Bon-/wasserzeichenfreie PNGs & CSV frei.",
-        receipt_card: "Schaltet neben Bon-/wasserzeichenfreien PNGs auch 3-Ton-KI-Diagnose, 9:16-Videos & CSV frei.",
-        csv_export: "Schaltet neben CSV-Exporten auch 3-Ton-KI-Diagnose, 9:16-Videos & Bon-PNGs frei.",
-        general: "Die Basis-Analyse bleibt kostenlos. Einmal freischalten aktiviert alle 4 Extras sofort gemeinsam.",
+        ai_roast: "Schaltet neben der 3-Ton-KI-Diagnose auch saubere Karten, Top-100-Suche, 9:16-Videos & CSV frei.",
+        story_video: "Schaltet neben 9:16-Videos auch saubere Karten, Top-100-Suche, KI-Diagnose & CSV frei.",
+        receipt_card: "Schaltet saubere PNGs ohne Wasserzeichen, Foto-/Collage-Hintergründe, alle 4 Stile, Top-100-Suche, KI-Roast & 9:16-Videos frei.",
+        csv_export: "Schaltet neben CSV-Exporten auch Top-100-Suche, saubere Karten, KI-Diagnose & 9:16-Videos frei.",
+        top_rankings: "Schaltet Top-100-Rankings & Verlaufssuche sowie saubere Karten, KI-Diagnose, 9:16-Videos & CSV frei.",
+        general: "Die Basis-Analyse bleibt kostenlos. Einmal freischalten aktiviert alle Kreativ-, Such- & Export-Extras gemeinsam.",
       },
       oneTimePill: `Einmalig ${RECAP_PLUS_PRICE_LABEL} · Kein Abo`,
-      allIncludedNote: "Alle 4 Extras sofort gemeinsam freigeschaltet (YouTube & Spotify):",
+      allIncludedNote: "Alle Extras sofort gemeinsam freigeschaltet (YouTube & Spotify):",
       emailLabel: "E-Mail für Beleg & Wiederherstellung",
       emailHint: "Nur für Kaufbeleg und 6-stellige Wiederherstellungscodes – kein Marketing, nicht mit deinem Verlauf verknüpft.",
       emailPlaceholder: "du@beispiel.de",
@@ -380,6 +448,9 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       checkoutEmailNote: "Sofortige Freischaltung nach Zahlung · Beleg & 30-Tage-Code gehen an deine Checkout-E-Mail.",
       checkoutCta: `Sofort freischalten — ${RECAP_PLUS_PRICE_LABEL}`,
       checkoutBusy: "Kasse wird vorbereitet…",
+      freeDownloadCta: "Poster-PNG mit Wasserzeichen kostenlos laden",
+      cancelledNotice: "Zahlung abgebrochen – dein lokales Dashboard bleibt hier jederzeit bereit.",
+      paymentMethodsNote: "Apple Pay · Google Pay · Karte · Verschlüsselter Einmalkauf",
       verifyPendingCta: "Zahlung abgeschlossen — Prüfen & Freischalten",
       verifyingPending: "Zahlung wird geprüft…",
       reopenCheckout: "Checkout-Tab erneut öffnen",
@@ -480,10 +551,33 @@ const COPY: Record<Locale, RecapPlusCopy> = {
     shareCard: {
       unlockToExport: "PNG ohne Wasserzeichen →",
       unlockReceiptCta: "Thermobon-PNG freischalten →",
-      previewEnabledHint: `Live-Vorschau – einmalig ${RECAP_PLUS_PRICE_LABEL} (kein Abo) schaltet Bon- & saubere PNGs sowie KI-Roast, 9:16-Videos & CSV frei.`,
+      unlockStyleCta: "Plus-Karte freischalten →",
+      previewEnabledHint: `Live-Vorschau – einmalig ${RECAP_PLUS_PRICE_LABEL} (kein Abo) schaltet saubere PNGs, Collage-/Foto-Hintergründe, Top-100-Suche, KI-Roast & 9:16-Videos frei.`,
       previewBadge: "RECAP PLUS VORSCHAU",
-      hideWatermark: "Wasserzeichen ausblenden",
+      hideWatermark: "Sauberer Export (ohne Wasserzeichen & Header)",
       plusStyleLabel: "Plus-Stil",
+      collageYoutubeLabel: "Top-Video-Wand",
+      collageSpotifyLabel: "Top-Artist-Wand",
+      brightnessLabel: "Hintergrund-Helligkeit",
+      blurLabel: "Hintergrund-Unschärfe",
+    },
+    rankings: {
+      eyebrow: "VOLLARCHIV · TOP 100 & SOFORTSUCHE",
+      titleYoutube: "Jeden Kanal oder jedes Video suchen & Plätze #11–#100 entdecken",
+      titleSpotify: "Jeden Artist oder Track suchen & Plätze #11–#100 entdecken",
+      subtitle: "Exakte Aufrufe, Anteil am Verlauf und dein allererstes Wiedergabedatum im Archiv.",
+      searchPlaceholderYoutube: "Kanal oder Video im Verlauf suchen…",
+      searchPlaceholderSpotify: "Artist oder Track im Verlauf suchen…",
+      channelsTab: "Kanäle #11–100",
+      videosTab: "Videos #11–100",
+      artistsTab: "Artists #11–100",
+      tracksTab: "Tracks #11–100",
+      lockedMatchBanner: "{count} Treffer in deinem Verlauf gefunden — schalte Recap Plus frei für genaue Zahlen & erstes Datum.",
+      lockedNoMatchBanner: "Keine Treffer im aktuellen Zeitraum — wechsle auf Gesamtverlauf oder schalte Top 100 frei.",
+      unlockVaultCta: "Top 100 & Vollsuche freischalten →",
+      firstWatchedPrefix: "Zuerst:",
+      lastWatchedPrefix: "Zuletzt:",
+      showMoreLabel: "Alle bis #100 anzeigen",
     },
   },
   fr: {
@@ -491,24 +585,24 @@ const COPY: Record<Locale, RecapPlusCopy> = {
     badgeActive: "Recap Plus actif",
     perks: [
       "Diagnostic IA complet en 4 chapitres et 3 tons (Savage, Psy, Cérémonie ; usage raisonnable)",
-      "3 modèles vidéo Story 9:16 animés (Editorial, Ticket de caisse, Neon Kinetic — muets pour votre son Reels/TikTok)",
-      "Carte Ticket thermique avec verdict IA + exports PNG sans filigrane",
-      "Double export CSV nettoyé (Historique complet + Classements) pour YouTube & Spotify",
+      "PNG sans filigrane, styles Ticket/Cover/Reçu, mur Top Vidéos & photo personnalisée",
+      "Classements Top 100 + recherche instantanée par chaîne, vidéo ou artiste avec 1re date",
+      "3 vidéos Story 9:16 animées (muettes pour Reels/TikTok) + double export CSV nettoyé",
     ],
     pricingSection: {
       eyebrow: "Simple et transparent",
       title: "L’analyse principale est gratuite à vie. Recap Plus est optionnel.",
       subtitle:
-        "Tous les graphiques, filtres, Story Recap et cartes de base sont gratuits et locaux dans votre navigateur, sans compte. Débloquez Plus une seule fois au prix d’un café pour le pack créatif & export.",
+        "Tous les graphiques, filtres, Top 10, Story Recap et le Poster de base sont gratuits et locaux dans votre navigateur, sans compte. Débloquez Plus une seule fois au prix d’un café pour les exports sans filigrane, le Top 100 et le pack créatif.",
       freeTag: "Toujours gratuit",
       freeTitle: "Analyse principale",
       freePrice: "$0",
       freeSub: "Sans compte, sans abonnement, 100 % local",
       freeItems: [
         "Analyse locale illimitée de vos fichiers YouTube & Spotify",
-        "Tous les graphiques, classements, séries et filtres par année",
-        "Lecture interactive du Story Recap en 6 slides",
-        "3 cartes ADN personnalisables (Poster, Ticket, Cover PNG)",
+        "Graphiques, Top 10, séries, heatmaps et filtres par année",
+        "Lecture interactive du Story Recap",
+        "Carte ADN Poster de base (avec badge playbackstats.com)",
         "Aperçu instantané du Roast IA en 2 lignes",
       ],
       plusTag: "Déblocage unique",
@@ -516,12 +610,13 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       plusPrice: RECAP_PLUS_PRICE_LABEL,
       plusSub: "Achat unique · Prix d’un café · Sans abonnement · Export immédiat",
       plusItems: [
+        "Cartes sans filigrane + styles Ticket, Cover & Ticket thermique",
+        "Fonds Mur Top Vidéos & photo perso (luminosité & flou réglables)",
+        "Classements Top 100 + recherche instantanée de chaînes, vidéos ou artistes",
         "Diagnostic IA complet en 4 chapitres et 3 tons (usage raisonnable)",
-        "3 vidéos Story verticales 9:16 animées (MP4 / WebM)",
-        "Carte Ticket thermique avec tampon IA + PNG sans filigrane",
-        "Exports CSV nettoyés (Historique complet + Classements)",
-        "Valable sur YouTube & Spotify + restauration par e-mail pendant 30 jours",
+        "3 vidéos Story 9:16 animées + exports CSV nettoyés (restauration 30 jours)",
       ],
+      pricingCta: "Importer mon historique ci-dessus →",
       plusNote: "Payez une fois, exportez tout de suite — aucun abonnement ni renouvellement automatique.",
     },
     modal: {
@@ -534,14 +629,15 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       restoreTitle: "Restaurer votre pass Recap Plus",
       restoreSubtitle: "Saisissez l’adresse e-mail utilisée lors de l’achat pour recevoir un code à 6 chiffres et débloquer ici même.",
       contextLabel: {
-        ai_roast: "Débloque aussi les vidéos Story 9:16, les PNG Ticket/sans filigrane et les exports CSV.",
-        story_video: "Débloque aussi le diagnostic IA 3 tons, les PNG Ticket/sans filigrane et les exports CSV.",
-        receipt_card: "Débloque aussi le diagnostic IA 3 tons, les vidéos Story 9:16 et les exports CSV.",
-        csv_export: "Débloque aussi le diagnostic IA 3 tons, les vidéos Story 9:16 et les cartes sans filigrane.",
-        general: "L’analyse principale reste gratuite. Un seul achat au prix d’un café débloque les 4 outils.",
+        ai_roast: "Débloque aussi les cartes sans filigrane, la recherche Top 100, les vidéos Story 9:16 et les CSV.",
+        story_video: "Débloque aussi les cartes sans filigrane, la recherche Top 100, le diagnostic IA 3 tons et les CSV.",
+        receipt_card: "Débloque les PNG sans filigrane, fonds photo/collage, 4 styles, recherche Top 100, Roast IA & vidéos 9:16.",
+        csv_export: "Débloque aussi la recherche Top 100, les cartes sans filigrane, le diagnostic IA 3 tons et les vidéos 9:16.",
+        top_rankings: "Débloque le Top 100 & la recherche complète ainsi que les cartes propres, le diagnostic IA, les vidéos 9:16 et CSV.",
+        general: "L’analyse principale reste gratuite. Un seul achat débloque tous les outils créatifs, de recherche et d’export.",
       },
       oneTimePill: `Achat unique · ${RECAP_PLUS_PRICE_LABEL} · Sans abonnement`,
-      allIncludedNote: "Les 4 avantages débloqués immédiatement ensemble (YouTube & Spotify) :",
+      allIncludedNote: "Tous les avantages débloqués immédiatement ensemble (YouTube & Spotify) :",
       emailLabel: "E-mail pour le reçu et la restauration",
       emailHint: "Utilisé uniquement pour le reçu et le code de restauration — aucun marketing, jamais lié à votre historique.",
       emailPlaceholder: "vous@exemple.com",
@@ -549,6 +645,9 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       checkoutEmailNote: "Activation immédiate après paiement · reçu et code 30 jours envoyés à l’e-mail du paiement.",
       checkoutCta: `Débloquer maintenant — ${RECAP_PLUS_PRICE_LABEL}`,
       checkoutBusy: "Préparation du paiement…",
+      freeDownloadCta: "Télécharger le Poster avec filigrane (Gratuit)",
+      cancelledNotice: "Paiement annulé — votre tableau local reste disponible ici quand vous le souhaitez.",
+      paymentMethodsNote: "Apple Pay · Google Pay · Carte · Paiement unique chiffré",
       verifyPendingCta: "J’ai payé — Vérifier et débloquer",
       verifyingPending: "Vérification en cours…",
       reopenCheckout: "Rouvrir l’onglet de paiement",
@@ -649,10 +748,33 @@ const COPY: Record<Locale, RecapPlusCopy> = {
     shareCard: {
       unlockToExport: "Débloquer PNG sans filigrane →",
       unlockReceiptCta: "Débloquer le Ticket PNG →",
-      previewEnabledHint: `Aperçu en direct — achat unique (${RECAP_PLUS_PRICE_LABEL}, sans abonnement) pour exporter Ticket/sans filigrane, IA, vidéos 9:16 & CSV.`,
+      unlockStyleCta: "Débloquer la carte Plus →",
+      previewEnabledHint: `Aperçu en direct — achat unique (${RECAP_PLUS_PRICE_LABEL}, sans abonnement) pour exporter PNG propres, fonds collage/photo, Top 100, IA & vidéos 9:16.`,
       previewBadge: "APERÇU RECAP PLUS",
-      hideWatermark: "Masquer le filigrane",
+      hideWatermark: "Export propre (sans filigrane ni en-tête)",
       plusStyleLabel: "Style Plus",
+      collageYoutubeLabel: "Mur Top Vidéos",
+      collageSpotifyLabel: "Mur Top Artistes",
+      brightnessLabel: "Luminosité du fond",
+      blurLabel: "Flou du fond",
+    },
+    rankings: {
+      eyebrow: "ARCHIVE COMPLÈTE · TOP 100 & RECHERCHE",
+      titleYoutube: "Recherchez n’importe quelle chaîne ou vidéo & explorez #11–#100",
+      titleSpotify: "Recherchez n’importe quel artiste ou titre & explorez #11–#100",
+      subtitle: "Retrouvez le nombre exact de lectures, la part d’écoute et votre toute première date de lecture.",
+      searchPlaceholderYoutube: "Rechercher une chaîne ou une vidéo…",
+      searchPlaceholderSpotify: "Rechercher un artiste ou un titre…",
+      channelsTab: "Chaînes #11–100",
+      videosTab: "Vidéos #11–100",
+      artistsTab: "Artistes #11–100",
+      tracksTab: "Titres #11–100",
+      lockedMatchBanner: "{count} résultats trouvés dans votre historique — débloquez Recap Plus pour voir les chiffres exacts.",
+      lockedNoMatchBanner: "Aucun résultat sur cette période — passez sur Tout l’historique ou débloquez le Top 100.",
+      unlockVaultCta: "Débloquer le Top 100 & la recherche →",
+      firstWatchedPrefix: "1re lecture :",
+      lastWatchedPrefix: "Dernière :",
+      showMoreLabel: "Afficher jusqu’au #100",
     },
   },
   es: {
@@ -660,24 +782,24 @@ const COPY: Record<Locale, RecapPlusCopy> = {
     badgeActive: "Recap Plus activo",
     perks: [
       "Diagnóstico IA completo de 4 capítulos en 3 tonos (Ácido, Terapeuta, Premios; uso razonable)",
-      "3 plantillas de video Story 9:16 animadas (Editorial, Recibo, Neón — sin audio para usar tu música en Reels/TikTok)",
-      "Tarjeta Recibo térmico con veredicto IA + PNGs sin marca de agua",
-      "Doble exportación CSV limpia (Historial completo + Resumen) para YouTube y Spotify",
+      "PNGs sin marca de agua, estilos Ticket/Cover/Recibo, Muro Top Videos y foto propia",
+      "Rankings Top 100 + búsqueda instantánea de cualquier canal, video o artista con primera fecha",
+      "3 videos Story 9:16 animados (sin audio para Reels/TikTok) + doble exportación CSV limpia",
     ],
     pricingSection: {
       eyebrow: "Claro y transparente",
       title: "El análisis principal es gratis para siempre. Recap Plus es opcional.",
       subtitle:
-        "Todos los gráficos, filtros, Story Recap y tarjetas base funcionan gratis y en privado en tu navegador, sin cuenta. Desbloquea Plus con un pago único a precio de café si quieres el kit completo.",
+        "Todos los gráficos, filtros, Top 10, Story Recap y el Poster base funcionan gratis y en privado en tu navegador, sin cuenta. Desbloquea Plus con un pago único para exportaciones sin marca de agua, Top 100 y el kit creativo.",
       freeTag: "Siempre gratis",
       freeTitle: "Analizador Base",
       freePrice: "$0",
       freeSub: "Sin cuenta, sin suscripción, 100 % local",
       freeItems: [
         "Análisis local ilimitado de archivos de YouTube y Spotify",
-        "Todos los gráficos, rankings, rachas y filtros por año",
-        "Story Recap interactivo de 6 diapositivas",
-        "3 tarjetas ADN personalizables (Poster, Ticket, Cover PNG)",
+        "Gráficos, rankings Top 10, rachas, mapas de calor y filtros por año",
+        "Story Recap interactivo",
+        "Tarjeta ADN Poster base (con insignia playbackstats.com)",
         "Avance instantáneo del Roast IA de 2 líneas",
       ],
       plusTag: "Pago único",
@@ -685,12 +807,13 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       plusPrice: RECAP_PLUS_PRICE_LABEL,
       plusSub: "Compra una vez · Precio de café · Sin suscripción · Exportación al instante",
       plusItems: [
+        "Tarjetas sin marca de agua + estilos Ticket, Cover y Recibo térmico",
+        "Fondos Muro Top Videos y foto propia (control de brillo y desenfoque)",
+        "Rankings Top 100 + búsqueda instantánea de canales, videos o artistas",
         "Diagnóstico IA completo de 4 capítulos en 3 tonos (uso razonable)",
-        "3 plantillas animadas de video Story 9:16 (MP4 / WebM)",
-        "Tarjeta Recibo térmico con sello IA + PNGs sin marca de agua",
-        "Exportación CSV del historial limpio y resumen de rankings",
-        "Válido en YouTube y Spotify + restauración por correo durante 30 días",
+        "3 videos Story 9:16 animados + exportación CSV limpia (restauración 30 días)",
       ],
+      pricingCta: "Sube tu historial arriba para probar →",
       plusNote: "Paga una sola vez y exporta al instante — sin suscripción ni renovación automática.",
     },
     modal: {
@@ -703,14 +826,15 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       restoreTitle: "Restaurar tu pase Recap Plus",
       restoreSubtitle: "Ingresa el correo usado en tu compra. Te enviaremos un código de 6 dígitos para activar aquí mismo.",
       contextLabel: {
-        ai_roast: "También incluye videos Story 9:16, tarjetas Recibo/sin marca de agua y exportación CSV.",
-        story_video: "También incluye diagnóstico IA en 3 tonos, tarjetas Recibo/sin marca de agua y CSV.",
-        receipt_card: "También incluye diagnóstico IA en 3 tonos, videos Story 9:16 y exportación CSV.",
-        csv_export: "También incluye diagnóstico IA en 3 tonos, videos Story 9:16 y tarjetas sin marca de agua.",
-        general: "El análisis principal siempre es gratis. Un pago único a precio de café desbloquea los 4 extras.",
+        ai_roast: "También incluye tarjetas limpias sin marca de agua, búsqueda Top 100, videos Story 9:16 y CSV.",
+        story_video: "También incluye tarjetas limpias, búsqueda Top 100, diagnóstico IA en 3 tonos y CSV.",
+        receipt_card: "Desbloquea PNGs sin marca de agua, fondos foto/collage, 4 estilos, búsqueda Top 100, Roast IA y videos 9:16.",
+        csv_export: "También incluye búsqueda Top 100, tarjetas sin marca de agua, diagnóstico IA en 3 tonos y videos 9:16.",
+        top_rankings: "Desbloquea el Top 100 y búsqueda instantánea además de tarjetas limpias, diagnóstico IA, videos 9:16 y CSV.",
+        general: "El análisis principal siempre es gratis. Un pago único activa todas las mejoras creativas, de búsqueda y exportación.",
       },
       oneTimePill: `Pago único · ${RECAP_PLUS_PRICE_LABEL} · Sin suscripción`,
-      allIncludedNote: "Los 4 extras desbloqueados al instante juntos (YouTube y Spotify):",
+      allIncludedNote: "Todos los extras desbloqueados al instante juntos (YouTube y Spotify):",
       emailLabel: "Correo para recibo y restauración",
       emailHint: "Solo se usa para enviar tu recibo y códigos de 6 dígitos — cero spam y nunca ligado a tu historial.",
       emailPlaceholder: "tu@ejemplo.com",
@@ -718,6 +842,9 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       checkoutEmailNote: "Desbloqueo inmediato tras pagar · recibo y código de 30 días enviados al correo del pago.",
       checkoutCta: `Desbloquear al instante — ${RECAP_PLUS_PRICE_LABEL}`,
       checkoutBusy: "Preparando pago…",
+      freeDownloadCta: "Descargar Poster con marca de agua (Gratis)",
+      cancelledNotice: "Pago cancelado — tu panel local sigue aquí listo cuando quieras.",
+      paymentMethodsNote: "Apple Pay · Google Pay · Tarjeta · Pago único cifrado",
       verifyPendingCta: "Ya pagué — Verificar y desbloquear",
       verifyingPending: "Verificando pago…",
       reopenCheckout: "Reabrir pestaña de pago",
@@ -818,10 +945,33 @@ const COPY: Record<Locale, RecapPlusCopy> = {
     shareCard: {
       unlockToExport: "Desbloquear PNG limpio →",
       unlockReceiptCta: "Desbloquear Recibo PNG →",
-      previewEnabledHint: `Vista previa en vivo — pago único (${RECAP_PLUS_PRICE_LABEL}, sin suscripción) para exportar Recibo/PNG limpio, IA, videos 9:16 y CSV.`,
+      unlockStyleCta: "Desbloquear tarjeta Plus →",
+      previewEnabledHint: `Vista previa en vivo — pago único (${RECAP_PLUS_PRICE_LABEL}, sin suscripción) para exportar PNG limpio, fondos collage/foto, Top 100, IA y videos 9:16.`,
       previewBadge: "VISTA PREVIA PLUS",
-      hideWatermark: "Ocultar marca de agua",
+      hideWatermark: "Exportación limpia (sin marca de agua ni encabezado)",
       plusStyleLabel: "Estilo Plus",
+      collageYoutubeLabel: "Muro Top Videos",
+      collageSpotifyLabel: "Muro Top Artistas",
+      brightnessLabel: "Brillo del fondo",
+      blurLabel: "Desenfoque del fondo",
+    },
+    rankings: {
+      eyebrow: "ARCHIVO COMPLETO · TOP 100 Y BÚSQUEDA",
+      titleYoutube: "Busca cualquier canal o video y explora los puestos #11–#100",
+      titleSpotify: "Busca cualquier artista o canción y explora los puestos #11–#100",
+      subtitle: "Consulta reproducciones exactas, porcentaje del historial y la primera fecha en que lo viste.",
+      searchPlaceholderYoutube: "Buscar cualquier canal o video en tu historial…",
+      searchPlaceholderSpotify: "Buscar cualquier artista o canción en tu historial…",
+      channelsTab: "Canales #11–100",
+      videosTab: "Videos #11–100",
+      artistsTab: "Artistas #11–100",
+      tracksTab: "Canciones #11–100",
+      lockedMatchBanner: "Se encontraron {count} coincidencias en tu historial — desbloquea Recap Plus para ver cifras y fechas exactas.",
+      lockedNoMatchBanner: "Sin coincidencias en este periodo — cambia a Todo el historial o desbloquea el Top 100.",
+      unlockVaultCta: "Desbloquear Top 100 y búsqueda →",
+      firstWatchedPrefix: "1.ª vez:",
+      lastWatchedPrefix: "Última:",
+      showMoreLabel: "Ver todos hasta el #100",
     },
   },
   ja: {
@@ -829,24 +979,24 @@ const COPY: Record<Locale, RecapPlusCopy> = {
     badgeActive: "Recap Plus 有効",
     perks: [
       "3つのトーンで楽しめる全4章のAI詳細診断（辛口・セラピスト・表彰式／フェアユース上限あり）",
-      "縦型9:16アニメーション動画テンプレート3種（Reels/TikTokで好きなBGMを合わせられる無音書き出し）",
-      "AI総評スタンプ入りレシート風シェアカード＋透かしなしPNG書き出し",
-      "広告除外済みのクリーンCSV 2種（全履歴＋ランキング集計）YouTube & Spotify 両対応",
+      "透かしなしクリーンPNG・Ticket/Cover/レシートカード・人気動画サムネ壁＆カスタム写真背景",
+      "Top 100 全ランキング＋任意のチャンネル・動画・アーティスト履歴検索（初回視聴日つき）",
+      "縦型9:16アニメーション動画3種（BGM後付け用の無音書き出し）＋クリーンCSV 2種",
     ],
     pricingSection: {
       eyebrow: "シンプル＆透明",
       title: "基本分析はずっと無料。Recap Plus は必要な方だけの買い切りオプションです。",
       subtitle:
-        "グラフ、絞り込み、6スライドのストーリー再生、基本シェアカードはすべてログイン不要・ブラウザ完結で無料です。動画書き出しやAI詳細診断を使いたい場合だけ、コーヒー1杯分の買い切りで解放できます。",
+        "グラフ、絞り込み、Top 10ランキング、ストーリー再生、基本Posterカードはすべてログイン不要・ブラウザ完結で無料です。透かしなし書き出し・Top 100検索・AI詳細診断を使いたい場合だけ、コーヒー1杯分の買い切りで解放できます。",
       freeTag: "ずっと無料",
       freeTitle: "基本アナライザー",
       freePrice: "$0",
       freeSub: "登録不要・サブスクなし・100%ローカル処理",
       freeItems: [
         "YouTube・Spotify 履歴ファイルの無制限ローカル解析",
-        "すべてのグラフ、ランキング、連続記録、ヒートマップ、年別フィルター",
-        "インタラクティブな6スライド Story Recap 再生",
-        "カスタマイズ可能な基本DNAカード3種（Poster / Ticket / Cover PNG）",
+        "グラフ、Top 10ランキング、連続記録、ヒートマップ、年別フィルター",
+        "インタラクティブな Story Recap 再生",
+        "基本DNA Posterカード（playbackstats.com バッジ入り）",
         "AIローストの2行プレビュー",
       ],
       plusTag: "買い切りアンロック",
@@ -854,12 +1004,13 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       plusPrice: RECAP_PLUS_PRICE_LABEL,
       plusSub: "1回買い切り・コーヒー1杯分・サブスクなし・すぐ書き出し可能",
       plusItems: [
+        "透かしなしクリーンPNG＋Ticket / Cover / レシート風カード",
+        "人気動画サムネ壁＆自分の写真背景（明るさ・ぼかし調整つき）",
+        "Top 100 全ランキング＋チャンネル・動画・アーティストの即時検索",
         "3トーン切替の4章AI詳細診断（フェアユース上限あり）",
-        "縦型9:16ストーリー動画テンプレート3種（MP4 / WebM）",
-        "AIスタンプ付きレシートカード＋透かしなしPNG",
-        "クリーン済み全履歴CSV＋サマリーCSV書き出し",
-        "YouTube & Spotify 両対応＋30日間メールコードで別端末でも復元",
+        "縦型9:16ストーリー動画3種＋クリーンCSV書き出し（30日間メール復元）",
       ],
+      pricingCta: "上から履歴ファイルを読み込んで試す →",
       plusNote: "1回の購入ですぐに書き出し可能（自動更新・サブスクなし）。30日間は複数ファイルの再解析にも対応します。",
     },
     modal: {
@@ -872,11 +1023,12 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       restoreTitle: "Recap Plus パスを復元する",
       restoreSubtitle: "購入時のメールアドレスを入力すると6桁の確認コードが届き、画面を移動せずそのまま復元できます。",
       contextLabel: {
-        ai_roast: "AI詳細診断に加え、9:16動画・レシート/透かしなしPNG・CSV書き出しもまとめて解放されます。",
-        story_video: "9:16動画に加え、3トーンAI診断・レシート/透かしなしPNG・CSV書き出しもまとめて解放されます。",
-        receipt_card: "レシート/透かしなしPNGに加え、3トーンAI診断・9:16動画・CSV書き出しもまとめて解放されます。",
-        csv_export: "CSV書き出しに加え、3トーンAI診断・9:16動画・レシート/透かしなしPNGもまとめて解放されます。",
-        general: "基本分析はずっと無料です。コーヒー1杯分の買い切りで4つの特典がすべて同時に解放されます。",
+        ai_roast: "AI詳細診断に加え、透かしなしPNG・Top 100検索・9:16動画・CSV書き出しもまとめて解放されます。",
+        story_video: "9:16動画に加え、透かしなしPNG・Top 100検索・3トーンAI診断・CSV書き出しもまとめて解放されます。",
+        receipt_card: "透かしなしPNG・動画サムネ壁/写真背景・全4スタイルに加え、Top 100検索・AI診断・9:16動画もまとめて解放されます。",
+        csv_export: "CSV書き出しに加え、Top 100検索・透かしなしPNG・3トーンAI診断・9:16動画もまとめて解放されます。",
+        top_rankings: "Top 100ランキング＆履歴検索に加え、透かしなしPNG・AI詳細診断・9:16動画・CSVもまとめて解放されます。",
+        general: "基本分析はずっと無料です。コーヒー1杯分の買い切りでカード・検索・AI・動画特典がすべて同時に解放されます。",
       },
       oneTimePill: `1回買い切り · ${RECAP_PLUS_PRICE_LABEL} · サブスクなし`,
       allIncludedNote: "1回のアンロックですべて同時に解放されます（YouTube & Spotify）：",
@@ -887,6 +1039,9 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       checkoutEmailNote: "決済後すぐに解放 · 領収書と30日間復元コードは決済時のメールに届きます。",
       checkoutCta: `今すぐ解放する — ${RECAP_PLUS_PRICE_LABEL}`,
       checkoutBusy: "決済画面を準備中…",
+      freeDownloadCta: "透かし入りPoster PNGのまま保存（無料）",
+      cancelledNotice: "決済はキャンセルされました。集計データはこのブラウザにそのまま残っています。",
+      paymentMethodsNote: "Apple Pay · Google Pay · カード決済対応 · 1回買い切り",
       verifyPendingCta: "支払い完了 — 確認して解放する",
       verifyingPending: "支払い状況を確認中…",
       reopenCheckout: "決済タブをもう一度開く",
@@ -987,10 +1142,33 @@ const COPY: Record<Locale, RecapPlusCopy> = {
     shareCard: {
       unlockToExport: "透かしなしPNGを解放 →",
       unlockReceiptCta: "レシートPNGを解放 →",
-      previewEnabledHint: `ライブプレビュー中 — 1回買い切り (${RECAP_PLUS_PRICE_LABEL}・サブスクなし) でレシート・透かしなしPNG、AI診断、9:16動画、CSVがすべて解放されます。`,
+      unlockStyleCta: "Plusカードを解放 →",
+      previewEnabledHint: `ライブプレビュー中 — 1回買い切り (${RECAP_PLUS_PRICE_LABEL}・サブスクなし) で透かしなしPNG・動画サムネ壁/写真背景・Top 100検索・AI診断・9:16動画がすべて解放されます。`,
       previewBadge: "RECAP PLUS プレビュー",
-      hideWatermark: "透かしを非表示",
+      hideWatermark: "クリーン書き出し（透かし＆ヘッダー非表示）",
       plusStyleLabel: "Plus限定",
+      collageYoutubeLabel: "人気動画サムネ壁",
+      collageSpotifyLabel: "人気アーティスト壁",
+      brightnessLabel: "背景の明るさ",
+      blurLabel: "背景のぼかし",
+    },
+    rankings: {
+      eyebrow: "ディープアーカイブ · TOP 100 ＆ 履歴検索",
+      titleYoutube: "任意のチャンネル・動画を検索＆11位〜100位を表示",
+      titleSpotify: "任意のアーティスト・楽曲を検索＆11位〜100位を表示",
+      subtitle: "再生回数・割合・最初に視聴した日付をあなたの履歴から瞬時に検索できます。",
+      searchPlaceholderYoutube: "履歴内のチャンネル名・動画タイトルを検索…",
+      searchPlaceholderSpotify: "履歴内のアーティスト名・曲名を検索…",
+      channelsTab: "チャンネル #11–100",
+      videosTab: "動画 #11–100",
+      artistsTab: "アーティスト #11–100",
+      tracksTab: "楽曲 #11–100",
+      lockedMatchBanner: "履歴内に {count} 件一致しました — Recap Plus を解放すると正確な回数と初回視聴日を確認できます。",
+      lockedNoMatchBanner: "現在の期間では一致がありません —「全期間」に切り替えるかTop 100を解放してください。",
+      unlockVaultCta: "Top 100＆履歴検索を解放 →",
+      firstWatchedPrefix: "初回:",
+      lastWatchedPrefix: "最新:",
+      showMoreLabel: "100位まですべて表示",
     },
   },
 }

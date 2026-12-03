@@ -23,6 +23,8 @@ export interface YoutubeTopVideo {
   count: number
   activeMonths?: number
   monthlyCounts?: number[]
+  firstWatchedDate?: string
+  lastWatchedDate?: string
 }
 
 export interface YoutubeChannelCount {
@@ -30,6 +32,8 @@ export interface YoutubeChannelCount {
   count: number
   uniqueVideos?: number
   activeMonths?: number
+  firstWatchedDate?: string
+  lastWatchedDate?: string
 }
 
 export interface YoutubeMonthlyChapter {
@@ -399,7 +403,10 @@ function aggregateVideos(videos: YoutubeNormalizedRecord[]): YoutubeDashboardDat
   const hourCounts = Array.from({ length: 24 }, (_, hour) => ({ hour, count: 0 }))
   const weekdayHourGrid = Array.from({ length: 7 }, () => Array<number>(24).fill(0))
   const videoMap = new Map<string, YoutubeTopVideo>()
-  const channelMap = new Map<string, { count: number; videos: Set<string>; months: Set<string> }>()
+  const channelMap = new Map<
+    string,
+    { count: number; videos: Set<string>; months: Set<string>; firstDate: string; lastDate: string }
+  >()
   const monthMap = new Map<
     string,
     { count: number; channels: Map<string, number>; days: Map<string, number> }
@@ -441,18 +448,42 @@ function aggregateVideos(videos: YoutubeNormalizedRecord[]): YoutubeDashboardDat
     newestTimestamp = Math.max(newestTimestamp, video.timestamp)
 
     const countedVideo = videoMap.get(video.id)
-    if (countedVideo) countedVideo.count += 1
-    else videoMap.set(video.id, { id: video.id, title: video.title, channel: video.channel, count: 1 })
+    if (countedVideo) {
+      countedVideo.count += 1
+      if (!countedVideo.firstWatchedDate || dateKey < countedVideo.firstWatchedDate) {
+        countedVideo.firstWatchedDate = dateKey
+      }
+      if (!countedVideo.lastWatchedDate || dateKey > countedVideo.lastWatchedDate) {
+        countedVideo.lastWatchedDate = dateKey
+      }
+    } else {
+      videoMap.set(video.id, {
+        id: video.id,
+        title: video.title,
+        channel: video.channel,
+        count: 1,
+        firstWatchedDate: dateKey,
+        lastWatchedDate: dateKey,
+      })
+    }
 
     if (video.channel) {
       let channelEntry = channelMap.get(video.channel)
       if (!channelEntry) {
-        channelEntry = { count: 0, videos: new Set<string>(), months: new Set<string>() }
+        channelEntry = {
+          count: 0,
+          videos: new Set<string>(),
+          months: new Set<string>(),
+          firstDate: dateKey,
+          lastDate: dateKey,
+        }
         channelMap.set(video.channel, channelEntry)
       }
       channelEntry.count += 1
       channelEntry.videos.add(video.id)
       channelEntry.months.add(monthKey)
+      if (dateKey < channelEntry.firstDate) channelEntry.firstDate = dateKey
+      if (dateKey > channelEntry.lastDate) channelEntry.lastDate = dateKey
     }
 
     let monthEntry = monthMap.get(monthKey)
@@ -476,12 +507,14 @@ function aggregateVideos(videos: YoutubeNormalizedRecord[]): YoutubeDashboardDat
       count: entry.count,
       uniqueVideos: entry.videos.size,
       activeMonths: entry.months.size,
+      firstWatchedDate: entry.firstDate,
+      lastWatchedDate: entry.lastDate,
     }))
     .sort((left, right) => right.count - left.count || left.name.localeCompare(right.name))
-  const channelCounts = allChannelCounts.slice(0, 10)
+  const channelCounts = allChannelCounts.slice(0, 100)
   const topVideos = [...videoMap.values()]
     .sort((left, right) => right.count - left.count || left.title.localeCompare(right.title))
-    .slice(0, 10)
+    .slice(0, 100)
 
   const monthlyChapters: YoutubeMonthlyChapter[] = [...monthMap.entries()]
     .sort(([left], [right]) => left.localeCompare(right))
@@ -537,8 +570,8 @@ function aggregateVideos(videos: YoutubeNormalizedRecord[]): YoutubeDashboardDat
   const weekendAverage = weekendDates.size > 0 ? weekendViews / weekendDates.size : 0
   const weekendRatio = weekdayAverage > 0 ? weekendAverage / weekdayAverage : 0
 
-  // Lightweight single pass to enrich top video cadence + busiest day's top channel
-  const topVideoIds = new Set(topVideos.map((v) => v.id))
+  // Lightweight single pass to enrich top-10 video cadence + busiest day's top channel
+  const topVideoIds = new Set(topVideos.slice(0, 10).map((v) => v.id))
   const topVideoMonths = new Map<string, Map<string, number>>()
   const maxDailyChannels = new Map<string, number>()
 

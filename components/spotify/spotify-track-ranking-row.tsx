@@ -65,6 +65,7 @@ export default function SpotifyTrackRankingRow({
             href={searchUrl}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
             className="inline-flex h-8 shrink-0 items-center rounded-md border border-white/10 bg-white/[0.04] px-2.5 text-xs text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
           >
             Search
@@ -91,6 +92,7 @@ export default function SpotifyTrackRankingRow({
               href={links.spotifyUrl}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
               className="inline-flex items-center text-zinc-400 underline-offset-4 hover:text-white hover:underline"
             >
               Open in Spotify

@@ -20,7 +20,7 @@ import {
 
 import { Button } from "@/components/ui/button"
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp"
-import { trackEvent } from "@/lib/analytics"
+import { bucketDurationMs, trackEvent } from "@/lib/analytics"
 import type { Locale } from "@/lib/i18n"
 import {
   decodePlusTokenMeta,
@@ -46,6 +46,8 @@ interface RecapPlusModalProps {
   isPlus: boolean
   initialView?: RecapPlusModalView
   sourceFeature?: PlusFeatureSource
+  previewCardUrl?: string | null
+  onContinueFreeDownload?: (() => void) | null
   onBeforeCheckout?: () => Promise<void>
   onUnlocked?: () => void
   onJumpSection?: (section: "ai_roast" | "video" | "dna" | "csv") => void
@@ -72,6 +74,8 @@ export default function RecapPlusModal({
   isPlus,
   initialView = "upgrade",
   sourceFeature = "general",
+  previewCardUrl = null,
+  onContinueFreeDownload = null,
   onBeforeCheckout,
   onUnlocked,
   onJumpSection,
@@ -79,6 +83,7 @@ export default function RecapPlusModal({
   const copy = getRecapPlusCopy(locale).modal
   const perks = getRecapPlusCopy(locale).perks
   const dialogRef = useRef<HTMLDialogElement | null>(null)
+  const openedAtRef = useRef<number>(0)
   const titleId = useId()
   const restoreEmailId = useId()
   const restoreHintId = useId()
@@ -113,6 +118,7 @@ export default function RecapPlusModal({
       setStatusMessage(null)
       setView(isPlus ? "status" : initialView)
       if (!dialog.open) {
+        openedAtRef.current = Date.now()
         dialog.showModal()
         trackEvent("recap_plus_modal_open", {
           platform,
@@ -131,6 +137,15 @@ export default function RecapPlusModal({
     if (!dialog) return
 
     const handleClose = () => {
+      if (openedAtRef.current > 0) {
+        trackEvent("recap_plus_modal_close", {
+          platform,
+          source: sourceFeature,
+          view,
+          dwell_bucket: bucketDurationMs(Date.now() - openedAtRef.current),
+        })
+        openedAtRef.current = 0
+      }
       onClose()
     }
     dialog.addEventListener("close", handleClose)
@@ -162,7 +177,7 @@ export default function RecapPlusModal({
       dialog.removeEventListener("close", handleClose)
       removeFallback?.()
     }
-  }, [onClose])
+  }, [onClose, platform, sourceFeature, view])
 
   const checkPendingSession = useCallback(
     async (target: string | { sessionId?: string; orderNo?: string }, silent = false) => {
@@ -206,12 +221,22 @@ export default function RecapPlusModal({
     [copy.unlockedSuccess, onUnlocked, platform, setError, setStatusMessage, setView],
   )
 
-  // Auto-verify returning checkout even before modal opens
+  // Auto-verify returning checkout or track cancelled return even before modal opens
   useEffect(() => {
     if (isPlus) return
     const pending = getPendingCheckout()
     const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null
-    const returnedOrderNo = params?.get("checkout") === "success" ? params.get("order_no") : null
+    const checkoutState = params?.get("checkout")
+    const returnedOrderNo = checkoutState === "success" ? params?.get("order_no") ?? null : null
+
+    if (checkoutState === "cancelled" && typeof window !== "undefined") {
+      trackEvent("recap_plus_checkout_cancelled", { platform })
+      setStatusMessage(copy.cancelledNotice)
+      const url = new URL(window.location.href)
+      url.searchParams.delete("checkout")
+      url.searchParams.delete("order_no")
+      window.history.replaceState({}, "", url.pathname + url.search + url.hash)
+    }
 
     if (pending) {
       setPendingSessionId(pending.sessionId)
@@ -226,7 +251,7 @@ export default function RecapPlusModal({
     }
     window.addEventListener("focus", onFocus)
     return () => window.removeEventListener("focus", onFocus)
-  }, [checkPendingSession, isPlus])
+  }, [checkPendingSession, copy.cancelledNotice, isPlus, platform])
 
   const handleInstantCheckout = async () => {
     if (checkoutBusy) return
@@ -262,6 +287,10 @@ export default function RecapPlusModal({
         setStatusMessage(copy.popupHint)
       }
     } catch (err) {
+      trackEvent("recap_plus_checkout_error", {
+        platform,
+        source: sourceFeature,
+      })
       setError(err instanceof Error ? err.message : "Could not start checkout.")
     } finally {
       setCheckoutBusy(false)
@@ -380,10 +409,29 @@ export default function RecapPlusModal({
 
           {view === "upgrade" && (
             <>
-              {/* Contextual bundle reminder */}
-              <div className="rounded-2xl border border-amber-400/20 bg-amber-400/[0.07] px-4 py-3 text-xs leading-5 text-amber-100">
-                {copy.contextLabel[sourceFeature]}
-              </div>
+              {/* Contextual bundle reminder + Live Personalized Card Preview when available */}
+              {previewCardUrl ? (
+                <div className="flex items-center gap-3.5 rounded-2xl border border-amber-400/25 bg-amber-400/[0.08] p-3">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={previewCardUrl}
+                    alt=""
+                    aria-hidden="true"
+                    width={72}
+                    height={90}
+                    draggable={false}
+                    onContextMenu={(e) => e.preventDefault()}
+                    className="h-20 w-16 shrink-0 select-none rounded-lg border border-white/20 object-cover shadow-md shadow-black/50"
+                  />
+                  <p className="text-xs leading-5 text-amber-100">
+                    {copy.contextLabel[sourceFeature]}
+                  </p>
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-amber-400/20 bg-amber-400/[0.07] px-4 py-3 text-xs leading-5 text-amber-100">
+                  {copy.contextLabel[sourceFeature]}
+                </div>
+              )}
 
               {/* All 4 included perks */}
               <div className="space-y-2 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3.5">
@@ -403,7 +451,7 @@ export default function RecapPlusModal({
                 </ul>
               </div>
 
-              {/* One-click instant Checkout CTA */}
+              {/* One-click instant Checkout CTA + Payment Trust Badges + Optional Free Poster Fallback */}
               <div className="space-y-2">
                 <Button
                   type="button"
@@ -424,6 +472,24 @@ export default function RecapPlusModal({
                     </>
                   )}
                 </Button>
+
+                <p className="text-center font-mono text-[10.5px] tracking-wide text-zinc-300">
+                  {copy.paymentMethodsNote}
+                </p>
+
+                {onContinueFreeDownload && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onContinueFreeDownload()
+                      closeDialog()
+                    }}
+                    className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-center text-xs font-medium text-zinc-300 transition-colors hover:bg-white/[0.08] hover:text-white"
+                  >
+                    {copy.freeDownloadCta}
+                  </button>
+                )}
+
                 <p className="text-center text-[11px] leading-4 text-zinc-400">
                   {copy.checkoutEmailNote}
                 </p>

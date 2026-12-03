@@ -211,11 +211,13 @@ export default function StoryVideoExportControls({
 
   const handleExport = async () => {
     if (videoState === "recording") return
+    const surface = compact ? "story_dialog" : "dashboard_studio"
     if (!isPlus) {
       trackEvent("recap_plus_gate_click", {
         platform,
         feature: "story_video",
         template,
+        surface,
       })
       onRequestPlusUpgrade?.()
       return
@@ -229,6 +231,7 @@ export default function StoryVideoExportControls({
     trackEvent("story_recap_video_export", {
       platform,
       template,
+      surface,
       include_thumbnails: platform === "youtube" ? includeThumbnails : false,
       hide_watermark: hideWatermark,
     })
@@ -263,12 +266,15 @@ export default function StoryVideoExportControls({
             : null
 
       if (!result) {
+        trackEvent("story_recap_video_error", { platform, template, surface })
         setVideoState("error")
         return
       }
       setSavedFilename(result.filename)
       setVideoState("done")
+      trackEvent("story_recap_video_complete", { platform, template, surface })
     } catch {
+      trackEvent("story_recap_video_error", { platform, template, surface })
       setVideoState("error")
     }
   }

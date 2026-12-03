@@ -11,9 +11,10 @@ import {
   RedditIcon,
 } from "react-share"
 
-import NewYearPromoCard from "@/components/new-year-promo-card"
 import ShareCardStudio from "@/components/share-card-studio"
+import { trackEvent } from "@/lib/analytics"
 import type { Locale } from "@/lib/i18n"
+import type { PlusUpgradeRequest } from "@/lib/recap-plus-i18n"
 import type { ShareCardTemplate } from "@/lib/share-card-canvas"
 import type {
   YoutubeAdvancedStats,
@@ -33,6 +34,7 @@ const SHARE_TITLE = "I found my YouTube viewing personality with Playback Stats.
 // Custom Reddit share button since react-share uses wrong URL (web/submit instead of reddit.com/submit)
 function CustomRedditShareButton({ url, title, children }: { url: string; title: string; children: React.ReactNode }) {
   const handleClick = () => {
+    trackEvent("social_link_share", { platform: "youtube", network: "reddit" })
     const redditUrl = `https://www.reddit.com/submit?url=${encodeURIComponent(url)}&title=${encodeURIComponent(title)}`
     window.open(redditUrl, "_blank", "noopener,noreferrer,width=600,height=600")
   }
@@ -60,7 +62,7 @@ interface SocialShareProps {
   isPlus?: boolean
   roastVerdict?: string
   requestedTemplate?: ShareCardTemplate | null
-  onRequestPlusUpgrade?: () => void
+  onRequestPlusUpgrade?: (request?: PlusUpgradeRequest) => void
 }
 
 export default function SocialShare({
@@ -106,12 +108,12 @@ export default function SocialShare({
         </p>
       </div>
 
-      {/* Full interactive ShareCardStudio (all 4 templates incl. Plus Receipt, 4 artworks, photo upload, toggles, zoom) */}
+      {/* Full interactive ShareCardStudio (Poster free w/ badge; Ticket, Cover, Receipt, Video Collage & Custom Photo in Plus) */}
       <ShareCardStudio
         model={shareCardModel}
         heading="Your YouTube DNA card"
         headingId="youtube-dna-title"
-        description="Customize style, aspect ratio, backdrop artwork, or visible sections—then download or copy a crisp PNG."
+        description="Customize style, aspect ratio, video collage or custom photo backdrop—then export a crisp PNG."
         defaultFilename={YOUTUBE_SHARE_CARD_FILENAME}
         locale={locale}
         isPlus={isPlus}
@@ -119,9 +121,6 @@ export default function SocialShare({
         requestedTemplate={requestedTemplate}
         onRequestPlusUpgrade={onRequestPlusUpgrade}
       />
-
-      {/* Existing 2027 New Year AI video promo card (preserved intact with Rybbit tracking) */}
-      <NewYearPromoCard surface="youtube" />
 
       {/* Social Share Strip */}
       <div className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-white/[0.08] bg-white/[0.02] px-5 py-4 sm:flex-row">
@@ -132,15 +131,29 @@ export default function SocialShare({
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2.5">
-          <FacebookShareButton url={SHARE_URL} className="transition-transform hover:scale-110">
+          <FacebookShareButton
+            url={SHARE_URL}
+            onClick={() => trackEvent("social_link_share", { platform: "youtube", network: "facebook" })}
+            className="transition-transform hover:scale-110"
+          >
             <FacebookIcon size={36} round />
           </FacebookShareButton>
 
-          <TwitterShareButton url={SHARE_URL} title={SHARE_TITLE} className="transition-transform hover:scale-110">
+          <TwitterShareButton
+            url={SHARE_URL}
+            title={SHARE_TITLE}
+            onClick={() => trackEvent("social_link_share", { platform: "youtube", network: "twitter" })}
+            className="transition-transform hover:scale-110"
+          >
             <XIcon size={36} round />
           </TwitterShareButton>
 
-          <WhatsappShareButton url={SHARE_URL} title={SHARE_TITLE} className="transition-transform hover:scale-110">
+          <WhatsappShareButton
+            url={SHARE_URL}
+            title={SHARE_TITLE}
+            onClick={() => trackEvent("social_link_share", { platform: "youtube", network: "whatsapp" })}
+            className="transition-transform hover:scale-110"
+          >
             <WhatsappIcon size={36} round />
           </WhatsappShareButton>
 

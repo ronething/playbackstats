@@ -39,6 +39,8 @@ export interface SpotifyRankedArtist {
   plays: number
   uniqueTracks: number
   share: number
+  firstPlayedDate?: string
+  lastPlayedDate?: string
 }
 
 export interface SpotifyRankedTrack {
@@ -48,6 +50,8 @@ export interface SpotifyRankedTrack {
   trackUri?: string
   hours: number
   plays: number
+  firstPlayedDate?: string
+  lastPlayedDate?: string
 }
 
 export interface SpotifyRankedAlbum {
@@ -323,10 +327,22 @@ function analyzeSpotifyStreamList(
     Array.from({ length: 24 }, () => ({ ms: 0, plays: 0 })),
   )
   const yearlyMap = new Map<string, { ms: number; plays: number; artists: Set<string> }>()
-  const artistMap = new Map<string, { displayName: string; ms: number; plays: number; tracks: Set<string> }>()
+  const artistMap = new Map<
+    string,
+    { displayName: string; ms: number; plays: number; tracks: Set<string>; firstDate: string; lastDate: string }
+  >()
   const trackMap = new Map<
     string,
-    { name: string; artist: string; album?: string; trackUri?: string; ms: number; plays: number }
+    {
+      name: string
+      artist: string
+      album?: string
+      trackUri?: string
+      ms: number
+      plays: number
+      firstDate: string
+      lastDate: string
+    }
   >()
   const albumMap = new Map<
     string,
@@ -378,10 +394,14 @@ function analyzeSpotifyStreamList(
       ms: 0,
       plays: 0,
       tracks: new Set<string>(),
+      firstDate: day,
+      lastDate: day,
     }
     artistEntry.ms += stream.msPlayed
     artistEntry.plays += Number(isPlay)
     if (isPlay) artistEntry.tracks.add(stream.track.toLocaleLowerCase())
+    if (day < artistEntry.firstDate) artistEntry.firstDate = day
+    if (day > artistEntry.lastDate) artistEntry.lastDate = day
     artistMap.set(artistKey, artistEntry)
 
     const trackKey = stream.trackUri || `${artistKey}::${stream.track.toLocaleLowerCase()}`
@@ -392,10 +412,14 @@ function analyzeSpotifyStreamList(
       trackUri: stream.trackUri,
       ms: 0,
       plays: 0,
+      firstDate: day,
+      lastDate: day,
     }
     trackEntry.ms += stream.msPlayed
     trackEntry.plays += Number(isPlay)
     if (!trackEntry.trackUri && stream.trackUri) trackEntry.trackUri = stream.trackUri
+    if (day < trackEntry.firstDate) trackEntry.firstDate = day
+    if (day > trackEntry.lastDate) trackEntry.lastDate = day
     trackMap.set(trackKey, trackEntry)
 
     if (stream.album) {
@@ -460,18 +484,20 @@ function analyzeSpotifyStreamList(
 
   const topArtists = [...artistMap.values()]
     .sort((left, right) => right.ms - left.ms)
-    .slice(0, 10)
+    .slice(0, 100)
     .map((entry) => ({
       name: entry.displayName,
       hours: round(entry.ms / HOUR_MS, 1),
       plays: entry.plays,
       uniqueTracks: entry.tracks.size,
       share: totalMs > 0 ? round((entry.ms / totalMs) * 100, 1) : 0,
+      firstPlayedDate: entry.firstDate,
+      lastPlayedDate: entry.lastDate,
     }))
 
   const topTracks = [...trackMap.values()]
     .sort((left, right) => right.plays - left.plays || right.ms - left.ms)
-    .slice(0, 10)
+    .slice(0, 100)
     .map((entry) => ({
       name: entry.name,
       artist: entry.artist,
@@ -479,6 +505,8 @@ function analyzeSpotifyStreamList(
       trackUri: entry.trackUri,
       hours: round(entry.ms / HOUR_MS, 1),
       plays: entry.plays,
+      firstPlayedDate: entry.firstDate,
+      lastPlayedDate: entry.lastDate,
     }))
 
   const topAlbums = [...albumMap.values()]

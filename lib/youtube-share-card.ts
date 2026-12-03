@@ -233,6 +233,7 @@ export function buildYoutubeShareCardModel(input: YoutubeShareCardInput): ShareC
       value: channel.count,
       metricLabel: `${channel.count.toLocaleString("en-US")} · ${channel.percentage}%`,
     })),
+    collageVideoUrls: (input.topVideos ?? []).slice(0, 12).map((video) => video.id),
     repeatItem: topVideo
       ? {
           eyebrow: "MOST REPLAYED",

@@ -36,7 +36,7 @@ import {
   savePendingDataset,
   subscribePlusStatus,
 } from "@/lib/recap-plus-client"
-import { getRecapPlusCopy, type PlusFeatureSource } from "@/lib/recap-plus-i18n"
+import { getRecapPlusCopy, type PlusFeatureSource, type PlusUpgradeRequest } from "@/lib/recap-plus-i18n"
 import type { RoastSummaryInput } from "@/lib/roast-schema"
 import { createSampleYoutubeSession } from "@/lib/sample-datasets"
 import type { ShareCardTemplate } from "@/lib/share-card-canvas"
@@ -127,6 +127,8 @@ export default function DashboardPage() {
     open: boolean
     view: RecapPlusModalView
     source: PlusFeatureSource
+    previewCardUrl?: string | null
+    freeDownloadFallback?: (() => void) | null
   }>({ open: false, view: "upgrade", source: "general" })
 
   const activateMemorySession = (
@@ -319,11 +321,17 @@ export default function DashboardPage() {
     document.getElementById("plus-export-studio")?.scrollIntoView({ behavior: "smooth" })
   }
 
-  const openPlusModal = (source: PlusFeatureSource, view?: RecapPlusModalView) => {
+  const openPlusModal = (
+    source: PlusFeatureSource,
+    view?: RecapPlusModalView,
+    request?: PlusUpgradeRequest,
+  ) => {
     setPlusModal({
       open: true,
       view: view ?? (isPlus ? "status" : "upgrade"),
       source,
+      previewCardUrl: request?.previewCardUrl ?? null,
+      freeDownloadFallback: request?.freeDownloadFallback ?? null,
     })
   }
 
@@ -708,11 +716,15 @@ export default function DashboardPage() {
                 comparison={comparison}
               />
 
-              {/* Chapter 01: Creators Spotlight + On-Repeat Video Stub & Thumbnail Ledger */}
+              {/* Chapter 01: Creators Spotlight + On-Repeat Video Stub + Top 100 & Search Vault */}
               <CreatorsAndReplays
                 channelCounts={channelCounts}
                 topVideos={topVideos}
                 totalVideos={stats.totalVideos}
+                locale={locale}
+                isPlus={isPlus}
+                retainedRecords={retainedRecords}
+                onRequestPlusUpgrade={() => openPlusModal("top_rankings", "upgrade")}
               />
 
               {/* AI Roast + Recap Plus ($3.99 One-Time Unlock) */}
@@ -723,7 +735,7 @@ export default function DashboardPage() {
                   isPlus={isPlus}
                   isSample={Boolean(session?.isSample)}
                   receiptModel={youtubeShareCardModel}
-                  onOpenPlusModal={(view) => openPlusModal("ai_roast", view)}
+                  onOpenPlusModal={(view, req) => openPlusModal("ai_roast", view, req)}
                   onVerdictReady={setRoastVerdict}
                   onApplyToReceipt={(verdict) => {
                     setRoastVerdict(verdict)
@@ -810,7 +822,7 @@ export default function DashboardPage() {
                 </section>
               )}
 
-              {/* Chapter 05: Flush DNA Share Card Studio + Matrix Promo Card + Social Share */}
+              {/* Chapter 05: Flush DNA Share Card Studio + Social Share */}
               <div className="dashboard-section-deferred">
                 <SocialShare
                   stats={stats}
@@ -823,11 +835,11 @@ export default function DashboardPage() {
                   isPlus={isPlus}
                   roastVerdict={roastVerdict}
                   requestedTemplate={requestedCardTemplate}
-                  onRequestPlusUpgrade={() => openPlusModal("receipt_card", "upgrade")}
+                  onRequestPlusUpgrade={(req) => openPlusModal("receipt_card", "upgrade", req)}
                 />
               </div>
 
-              {/* Interactive 6-Slide Story Recap Modal */}
+              {/* Interactive 7-Slide Story Recap Modal */}
               <StoryRecapDialog
                 open={storyOpen}
                 onClose={() => setStoryOpen(false)}
@@ -835,7 +847,7 @@ export default function DashboardPage() {
                 locale={locale}
                 isPlus={isPlus}
                 roastVerdict={roastVerdict}
-                onRequestPlusUpgrade={() => openPlusModal("story_video", "upgrade")}
+                onRequestPlusUpgrade={(src, req) => openPlusModal(src ?? "story_video", "upgrade", req)}
                 periodLabel={periodLabel}
                 dateRangeLabel={dateRangeLabel}
                 stats={stats}
@@ -849,13 +861,21 @@ export default function DashboardPage() {
               {/* Unified Recap Plus Upgrade, Status & Email OTP Restore Modal */}
               <RecapPlusModal
                 open={plusModal.open}
-                onClose={() => setPlusModal((prev) => ({ ...prev, open: false }))}
+                onClose={() =>
+                  setPlusModal((prev) => ({
+                    ...prev,
+                    open: false,
+                    freeDownloadFallback: null,
+                  }))
+                }
                 platform="youtube"
                 returnPath={session?.isSample ? "/dashboard?sample=1" : "/dashboard"}
                 locale={locale}
                 isPlus={isPlus}
                 initialView={plusModal.view}
                 sourceFeature={plusModal.source}
+                previewCardUrl={plusModal.previewCardUrl}
+                onContinueFreeDownload={plusModal.freeDownloadFallback}
                 onBeforeCheckout={handleBeforeCheckout}
                 onJumpSection={handleJumpFromPlusModal}
               />

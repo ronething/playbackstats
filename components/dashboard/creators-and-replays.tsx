@@ -2,20 +2,34 @@
 
 import { ArrowUpRight } from "lucide-react"
 
+import DeepRankingsVault from "@/components/dashboard/deep-rankings-vault"
 import YoutubeThumbnail from "@/components/dashboard/youtube-thumbnail"
-import type { YoutubeChannelCount, YoutubeTopVideo } from "@/lib/youtube-analysis"
+import type { Locale } from "@/lib/i18n"
+import type {
+  YoutubeChannelCount,
+  YoutubeNormalizedRecord,
+  YoutubeTopVideo,
+} from "@/lib/youtube-analysis"
 import { getSafeYoutubeExternalUrl } from "@/lib/youtube-thumbnails"
 
 interface CreatorsAndReplaysProps {
   channelCounts: YoutubeChannelCount[]
   topVideos: YoutubeTopVideo[]
   totalVideos: number
+  locale?: Locale
+  isPlus?: boolean
+  retainedRecords?: YoutubeNormalizedRecord[]
+  onRequestPlusUpgrade?: () => void
 }
 
 export default function CreatorsAndReplays({
   channelCounts,
   topVideos,
   totalVideos,
+  locale = "en",
+  isPlus = false,
+  retainedRecords,
+  onRequestPlusUpgrade,
 }: CreatorsAndReplaysProps) {
   const safeTotal = Math.max(1, totalVideos)
   const topCreator = channelCounts[0]
@@ -183,6 +197,7 @@ export default function CreatorsAndReplays({
                       href={featuredVideoUrl}
                       target="_blank"
                       rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
                       className="inline-flex items-start gap-1.5 text-lg font-semibold leading-snug tracking-[-0.02em] text-white transition-colors hover:text-red-300 sm:text-xl"
                     >
                       <span className="line-clamp-2">{featuredVideo.title}</span>
@@ -290,6 +305,7 @@ export default function CreatorsAndReplays({
                             href={href}
                             target="_blank"
                             rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
                             className="group flex items-center gap-3 px-2.5 py-2.5 transition-colors hover:bg-white/[0.03]"
                           >
                             {content}
@@ -314,6 +330,21 @@ export default function CreatorsAndReplays({
           )}
         </div>
       </div>
+
+      {onRequestPlusUpgrade && (
+        <DeepRankingsVault
+          platform="youtube"
+          locale={locale}
+          isPlus={isPlus}
+          onRequestPlusUpgrade={onRequestPlusUpgrade}
+          youtubeData={{
+            channelCounts,
+            topVideos,
+            totalVideos,
+            retainedRecords,
+          }}
+        />
+      )}
     </section>
   )
 }

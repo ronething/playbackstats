@@ -3,6 +3,7 @@
 import { useMemo } from "react"
 
 import ShareCardStudio from "@/components/share-card-studio"
+import type { PlusUpgradeRequest } from "@/lib/recap-plus-i18n"
 import type { ShareCardTemplate } from "@/lib/share-card-canvas"
 import type { SpotifyAnalysis } from "@/lib/spotify-analysis"
 import {
@@ -15,7 +16,7 @@ interface SpotifyDnaCardProps {
   isPlus?: boolean
   roastVerdict?: string
   requestedTemplate?: ShareCardTemplate | null
-  onRequestPlusUpgrade?: () => void
+  onRequestPlusUpgrade?: (request?: PlusUpgradeRequest) => void
 }
 
 export default function SpotifyDnaCard({

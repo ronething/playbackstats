@@ -81,9 +81,22 @@ export default function FreeVsPlusSection({ locale = "en", platform }: FreeVsPlu
               </ul>
             </div>
 
-            <p className="mt-6 border-t border-white/10 pt-4 text-xs leading-5 text-zinc-400">
-              {copy.plusNote}
-            </p>
+            <div className="mt-6 space-y-3 border-t border-white/10 pt-5">
+              {copy.pricingCta && (
+                <a
+                  href="#upload"
+                  data-rybbit-event="pricing_plus_cta_click"
+                  data-rybbit-prop-platform={platform}
+                  data-rybbit-prop-locale={locale}
+                  className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-amber-300 px-4 text-sm font-semibold text-zinc-950 transition-colors hover:bg-amber-200"
+                >
+                  {copy.pricingCta}
+                </a>
+              )}
+              <p className="text-xs leading-5 text-zinc-400">
+                {copy.plusNote}
+              </p>
+            </div>
           </article>
         </div>
       </div>

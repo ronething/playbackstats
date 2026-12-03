@@ -6,10 +6,12 @@ import {
   Copy,
   Download,
   Expand,
+  Grid2x2,
   Image as ImageIcon,
   Loader2,
   Lock,
   Share2,
+  SlidersHorizontal,
   Upload,
   X,
 } from "lucide-react"
@@ -17,7 +19,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { trackEvent } from "@/lib/analytics"
 import type { Locale } from "@/lib/i18n"
-import { getRecapPlusCopy } from "@/lib/recap-plus-i18n"
+import { getRecapPlusCopy, type PlusUpgradeRequest } from "@/lib/recap-plus-i18n"
 import {
   SHARE_CARD_ARTWORKS,
   canCopyShareCardImage,
@@ -25,10 +27,12 @@ import {
   copyShareCardBlob,
   downloadShareCardBlob,
   getDefaultShareCardOptions,
+  isFreeShareCardConfig,
   loadUserPhotoFile,
   renderShareCardCanvas,
   shareShareCardBlob,
   type GeneratedShareCard,
+  type ShareCardArtworkId,
   type ShareCardAspect,
   type ShareCardModel,
   type ShareCardOptions,
@@ -46,13 +50,13 @@ interface ShareCardStudioProps {
   isPlus?: boolean
   roastVerdict?: string
   requestedTemplate?: ShareCardTemplate | null
-  onRequestPlusUpgrade?: () => void
+  onRequestPlusUpgrade?: (request?: PlusUpgradeRequest) => void
 }
 
 const TEMPLATE_OPTIONS: readonly { value: ShareCardTemplate; label: string; plus?: boolean }[] = [
   { value: "poster", label: "Poster" },
-  { value: "ticket", label: "Ticket" },
-  { value: "editorial", label: "Cover" },
+  { value: "ticket", label: "Ticket", plus: true },
+  { value: "editorial", label: "Cover", plus: true },
   { value: "receipt", label: "Receipt", plus: true },
 ]
 
@@ -84,6 +88,8 @@ export default function ShareCardStudio({
   const titleId = headingId ?? generatedHeadingId
   const uploadInputId = useId()
   const signatureInputId = useId()
+  const brightnessSliderId = useId()
+  const blurSliderId = useId()
   const dialogRef = useRef<HTMLDialogElement | null>(null)
   const uploadInputRef = useRef<HTMLInputElement | null>(null)
 
@@ -118,21 +124,37 @@ export default function ShareCardStudio({
   const activeTemplate: ShareCardTemplate =
     !hasPickedTemplate && requestedTemplate ? requestedTemplate : options.template
 
-  const requiresPlusExport = !isPlus && (activeTemplate === "receipt" || Boolean(options.hideWatermark))
+  const activeArtworkId: ShareCardArtworkId = hasPickedArtwork ? options.artworkId : model.defaultArtworkId
+
+  const requiresPlusExport =
+    !isPlus &&
+    !isFreeShareCardConfig(model.platform, {
+      template: activeTemplate,
+      artworkId: activeArtworkId,
+      hideWatermark: options.hideWatermark,
+    })
 
   const resolvedOptions = useMemo<ShareCardOptions>(
     () => ({
-      ...(hasPickedArtwork ? options : { ...options, artworkId: model.defaultArtworkId }),
+      ...options,
+      artworkId: activeArtworkId,
       template: activeTemplate,
       roastVerdict,
       previewWatermark: requiresPlusExport,
     }),
-    [activeTemplate, hasPickedArtwork, model.defaultArtworkId, options, requiresPlusExport, roastVerdict],
+    [activeArtworkId, activeTemplate, options, requiresPlusExport, roastVerdict],
   )
 
   const hasHourlyData = useMemo(() => model.hourly.some((v) => v > 0), [model.hourly])
   const hasRepeatItem = Boolean(model.repeatItem)
   const isYoutube = model.platform === "youtube"
+  const orderedArtworks = useMemo(
+    () => [
+      ...SHARE_CARD_ARTWORKS.filter((art) => art.platform === model.platform),
+      ...SHARE_CARD_ARTWORKS.filter((art) => art.platform !== model.platform),
+    ],
+    [model.platform],
+  )
 
   useEffect(() => {
     let cancelled = false
@@ -184,6 +206,7 @@ export default function ShareCardStudio({
     show_rhythm: String(resolvedOptions.showRhythm && hasHourlyData),
     show_repeat: String(resolvedOptions.showRepeat && hasRepeatItem),
     has_signature: String(resolvedOptions.signature.trim().length > 0),
+    clean_export: String(Boolean(resolvedOptions.hideWatermark)),
   })
 
   const buildDownloadFilename = () => {
@@ -199,6 +222,7 @@ export default function ShareCardStudio({
     value: ShareCardOptions[K],
     controlName: string,
     telemetryValue: string,
+    isPlusLockedOption = false,
   ) => {
     if (key === "artworkId") setHasPickedArtwork(true)
     if (key === "template") setHasPickedTemplate(true)
@@ -208,6 +232,13 @@ export default function ShareCardStudio({
       control: controlName,
       value: telemetryValue,
     })
+    if (isPlusLockedOption && !isPlus) {
+      trackEvent("recap_plus_gate_click", {
+        platform: model.platform,
+        feature: `preview_${controlName}_${telemetryValue}`,
+        surface: "dna_studio",
+      })
+    }
   }
 
   const handlePhotoSelect = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -216,12 +247,19 @@ export default function ShareCardStudio({
     try {
       const image = await loadUserPhotoFile(file)
       setHasPickedArtwork(true)
-      setOptions((prev) => ({ ...prev, artworkId: "custom", customImage: image }))
+      setOptions((prev) => ({ ...prev, artworkId: "custom", customImage: image, brightness: 92, blur: 0 }))
       trackEvent("share_card_customize", {
         platform: model.platform,
         control: "custom_photo",
         value: "uploaded",
       })
+      if (!isPlus) {
+        trackEvent("recap_plus_gate_click", {
+          platform: model.platform,
+          feature: "preview_custom_photo",
+          surface: "dna_studio",
+        })
+      }
     } catch (error) {
       console.error("Custom share card photo failed:", error)
       setActionState("error")
@@ -235,6 +273,8 @@ export default function ShareCardStudio({
       ...prev,
       artworkId: model.defaultArtworkId,
       customImage: null,
+      brightness: 100,
+      blur: 0,
     }))
     trackEvent("share_card_customize", {
       platform: model.platform,
@@ -243,7 +283,7 @@ export default function ShareCardStudio({
     })
   }
 
-  const handleDownload = () => {
+  const executeDirectDownload = () => {
     if (!preview) return
     setActionState("downloading")
     try {
@@ -254,6 +294,50 @@ export default function ShareCardStudio({
       console.error("Share card download failed:", error)
       setActionState("error")
     }
+  }
+
+  const handleDownloadClick = () => {
+    if (!preview) return
+    if (!isPlus && onRequestPlusUpgrade) {
+      trackEvent("recap_plus_gate_click", {
+        platform: model.platform,
+        feature: "export_check_poster",
+        surface: "dna_studio",
+      })
+      onRequestPlusUpgrade({
+        previewCardUrl: preview.previewUrl,
+        freeDownloadFallback: () => {
+          trackEvent("recap_plus_export_check_free", { platform: model.platform })
+          executeDirectDownload()
+        },
+      })
+      return
+    }
+    executeDirectDownload()
+  }
+
+  const handleLockedExportClick = (surfaceSuffix = "") => {
+    const featureBase =
+      resolvedOptions.template === "receipt"
+        ? "receipt_template"
+        : resolvedOptions.template !== "poster"
+          ? `${resolvedOptions.template}_template`
+          : resolvedOptions.artworkId === "collage"
+            ? "collage_backdrop"
+            : resolvedOptions.artworkId === "custom"
+              ? "custom_photo"
+              : resolvedOptions.hideWatermark
+                ? "hide_watermark"
+                : "theme_backdrop"
+    trackEvent("recap_plus_gate_click", {
+      platform: model.platform,
+      feature: `${featureBase}${surfaceSuffix}`,
+      surface: "dna_studio",
+    })
+    onRequestPlusUpgrade?.({
+      previewCardUrl: preview?.previewUrl ?? null,
+      freeDownloadFallback: null,
+    })
   }
 
   const handleCopy = async () => {
@@ -287,9 +371,13 @@ export default function ShareCardStudio({
     if (requiresPlusExport) {
       trackEvent("recap_plus_gate_click", {
         platform: model.platform,
-        feature: resolvedOptions.template === "receipt" ? "receipt_preview_zoom" : "watermark_preview_zoom",
+        feature: resolvedOptions.template === "receipt" ? "receipt_preview_zoom" : "plus_card_preview_zoom",
+        surface: "dna_studio",
       })
-      onRequestPlusUpgrade?.()
+      onRequestPlusUpgrade?.({
+        previewCardUrl: preview.previewUrl,
+        freeDownloadFallback: null,
+      })
       return
     }
     if (!dialogRef.current) return
@@ -297,12 +385,16 @@ export default function ShareCardStudio({
     trackEvent("share_card_customize", {
       platform: model.platform,
       control: "zoom",
-      value: options.template,
+      value: resolvedOptions.template,
     })
   }
 
   const plusUnlockLabel =
-    resolvedOptions.template === "receipt" ? plusCardCopy.unlockReceiptCta : plusCardCopy.unlockToExport
+    resolvedOptions.template === "receipt"
+      ? plusCardCopy.unlockReceiptCta
+      : resolvedOptions.hideWatermark
+        ? plusCardCopy.unlockToExport
+        : plusCardCopy.unlockStyleCta
 
   const accentActiveClass = isYoutube
     ? "border-rose-300/35 bg-rose-500/20 text-rose-100"
@@ -315,6 +407,8 @@ export default function ShareCardStudio({
   const iconBadgeClass = isYoutube
     ? "border-red-300/20 bg-red-500/15 text-red-200"
     : "border-[#1DB954]/25 bg-[#1DB954]/15 text-[#4ade80]"
+
+  const showBackdropSliders = activeArtworkId === "custom" || activeArtworkId === "collage"
 
   return (
     <section
@@ -341,9 +435,9 @@ export default function ShareCardStudio({
                   alt={`Preview of your locally generated ${model.platform === "youtube" ? "YouTube" : "Spotify"} DNA card`}
                   width={preview.width}
                   height={preview.height}
-                  draggable={!requiresPlusExport}
-                  onContextMenu={requiresPlusExport ? (e) => e.preventDefault() : undefined}
-                  className={`block h-auto w-full ${requiresPlusExport ? "select-none" : ""}`}
+                  draggable={isPlus}
+                  onContextMenu={!isPlus ? (e) => e.preventDefault() : undefined}
+                  className={`block h-auto w-full ${!isPlus ? "select-none" : ""}`}
                 />
                 {requiresPlusExport ? (
                   <span className="pointer-events-none absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full border border-amber-300/35 bg-zinc-950/85 px-2.5 py-1 font-mono text-[10px] font-semibold text-amber-200 backdrop-blur">
@@ -351,7 +445,7 @@ export default function ShareCardStudio({
                     {plusCardCopy.previewBadge}
                   </span>
                 ) : (
-                  <span className="pointer-events-none absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full border border-white/20 bg-zinc-950/75 px-2.5 py-1 text-[11px] font-medium text-zinc-100 opacity-0 backdrop-blur transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                  <span className="pointer-events-none absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-full border border-white/20 bg-zinc-950/75 px-2.5 py-1 text-[11px] font-medium text-zinc-100 opacity-0 backdrop-blur transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
                     <Expand className="h-3 w-3" aria-hidden="true" />
                     Zoom
                   </span>
@@ -376,13 +470,7 @@ export default function ShareCardStudio({
             {requiresPlusExport ? (
               <Button
                 type="button"
-                onClick={() => {
-                  trackEvent("recap_plus_gate_click", {
-                    platform: model.platform,
-                    feature: resolvedOptions.template === "receipt" ? "receipt_template" : "hide_watermark",
-                  })
-                  onRequestPlusUpgrade?.()
-                }}
+                onClick={() => handleLockedExportClick()}
                 className="min-h-10 h-auto w-full whitespace-normal bg-amber-300 px-3 py-2 text-center text-xs font-semibold leading-tight text-zinc-950 hover:bg-amber-200 sm:text-[13px]"
               >
                 <Lock className="mr-2 h-4 w-4" aria-hidden="true" />
@@ -391,7 +479,7 @@ export default function ShareCardStudio({
             ) : (
               <Button
                 type="button"
-                onClick={handleDownload}
+                onClick={handleDownloadClick}
                 disabled={!preview || actionState === "downloading"}
                 className="h-10 w-full bg-white text-zinc-950 hover:bg-zinc-200"
               >
@@ -406,7 +494,7 @@ export default function ShareCardStudio({
               </Button>
             )}
 
-            {!requiresPlusExport && (canNativeShare || canCopy) && (
+            {!requiresPlusExport && isPlus && (canNativeShare || canCopy) && (
               <div className={`grid gap-2 ${canNativeShare && canCopy ? "grid-cols-2" : "grid-cols-1"}`}>
                 {canNativeShare && (
                   <Button
@@ -442,6 +530,22 @@ export default function ShareCardStudio({
                   </Button>
                 )}
               </div>
+            )}
+
+            {!requiresPlusExport && !isPlus && (
+              <button
+                type="button"
+                onClick={() =>
+                  onRequestPlusUpgrade?.({
+                    previewCardUrl: preview?.previewUrl ?? null,
+                    freeDownloadFallback: null,
+                  })
+                }
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-300/30 bg-amber-400/10 px-3 py-2 text-xs font-semibold text-amber-200 transition-colors hover:bg-amber-400/20"
+              >
+                <Lock className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                <span>{plusCardCopy.unlockToExport}</span>
+              </button>
             )}
           </div>
 
@@ -491,7 +595,9 @@ export default function ShareCardStudio({
                     <button
                       key={item.value}
                       type="button"
-                      onClick={() => updateOption("template", item.value, "template", item.value)}
+                      onClick={() =>
+                        updateOption("template", item.value, "template", item.value, Boolean(item.plus))
+                      }
                       className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors ${
                         active
                           ? `border ${accentActiveClass}`
@@ -534,19 +640,25 @@ export default function ShareCardStudio({
             </div>
           </div>
 
-          {/* Artwork Selector + Local Photo Upload */}
-          <div>
-            <div className="mb-2 flex items-center justify-between gap-2">
+          {/* Backdrop Selector: Video/Artist Collage + 2 Free Default + 2 Plus Themes + Custom Photo */}
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
                 Backdrop artwork
               </span>
               <div className="flex items-center gap-2">
                 <label
                   htmlFor={uploadInputId}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] px-2.5 py-1 text-xs font-medium text-zinc-200 transition-colors hover:bg-white/10"
+                  onClick={() =>
+                    trackEvent("custom_photo_picker_open", {
+                      platform: model.platform,
+                    })
+                  }
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-amber-300/30 bg-amber-400/10 px-2.5 py-1 text-xs font-medium text-amber-100 transition-colors hover:bg-amber-400/20"
                 >
-                  <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-                  {resolvedOptions.artworkId === "custom" ? "Change photo" : "Use my photo"}
+                  <Upload className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                  <span>{resolvedOptions.artworkId === "custom" ? "Change photo" : "Use my photo"}</span>
+                  {!isPlus && <Lock className="h-3 w-3 text-amber-300" aria-hidden="true" />}
                 </label>
                 <input
                   ref={uploadInputRef}
@@ -569,14 +681,40 @@ export default function ShareCardStudio({
               </div>
             </div>
 
-            <div className="grid max-w-md grid-cols-4 gap-2.5">
-              {SHARE_CARD_ARTWORKS.map((art) => {
-                const active = resolvedOptions.artworkId === art.id
+            <div className="grid max-w-xl grid-cols-5 gap-2">
+              {/* Personalized Top Videos / Top Artists Collage Tile */}
+              <button
+                type="button"
+                onClick={() => updateOption("artworkId", "collage", "artwork", "collage", true)}
+                className={`group relative flex aspect-[3/4] flex-col items-center justify-center overflow-hidden rounded-xl border bg-gradient-to-br p-2 text-center transition-all ${
+                  isYoutube
+                    ? "from-red-500/30 via-zinc-900 to-amber-500/20"
+                    : "from-[#1DB954]/30 via-zinc-900 to-emerald-500/20"
+                } ${
+                  activeArtworkId === "collage"
+                    ? "border-amber-300 ring-2 ring-amber-300/30"
+                    : "border-amber-300/25 opacity-90 hover:border-amber-300/55 hover:opacity-100"
+                }`}
+              >
+                {!isPlus && (
+                  <span className="absolute right-1 top-1 inline-flex items-center rounded-full border border-amber-300/40 bg-zinc-950/85 p-1 text-amber-200">
+                    <Lock className="h-2.5 w-2.5" aria-hidden="true" />
+                  </span>
+                )}
+                <Grid2x2 className="h-5 w-5 text-amber-200" aria-hidden="true" />
+                <span className="mt-1.5 line-clamp-2 text-[10px] font-semibold leading-tight text-white">
+                  {isYoutube ? plusCardCopy.collageYoutubeLabel : plusCardCopy.collageSpotifyLabel}
+                </span>
+              </button>
+
+              {orderedArtworks.map((art) => {
+                const active = activeArtworkId === art.id
+                const isPlusArt = art.platform !== model.platform
                 return (
                   <button
                     key={art.id}
                     type="button"
-                    onClick={() => updateOption("artworkId", art.id, "artwork", art.id)}
+                    onClick={() => updateOption("artworkId", art.id, "artwork", art.id, isPlusArt)}
                     className={`group relative aspect-[3/4] overflow-hidden rounded-xl border transition-all ${
                       active
                         ? "border-white ring-2 ring-white/25"
@@ -592,6 +730,11 @@ export default function ShareCardStudio({
                       loading="lazy"
                       className="h-full w-full object-cover"
                     />
+                    {isPlusArt && !isPlus && (
+                      <span className="absolute right-1 top-1 inline-flex items-center rounded-full border border-amber-300/40 bg-zinc-950/85 p-1 text-amber-200">
+                        <Lock className="h-2.5 w-2.5" aria-hidden="true" />
+                      </span>
+                    )}
                     <span className="absolute inset-x-1 bottom-1 truncate rounded-md bg-zinc-950/75 px-1.5 py-0.5 text-center text-[10px] font-medium text-zinc-100 backdrop-blur">
                       {art.label}
                     </span>
@@ -599,6 +742,54 @@ export default function ShareCardStudio({
                 )
               })}
             </div>
+
+            {showBackdropSliders && (
+              <div className="grid gap-3 rounded-xl border border-white/[0.08] bg-black/30 p-3 sm:grid-cols-2">
+                <div>
+                  <div className="mb-1 flex items-center justify-between text-[11px] text-zinc-300">
+                    <label htmlFor={brightnessSliderId} className="inline-flex items-center gap-1 font-medium">
+                      <SlidersHorizontal className="h-3 w-3 text-amber-300" aria-hidden="true" />
+                      {plusCardCopy.brightnessLabel}
+                    </label>
+                    <span className="font-mono text-zinc-400">{options.brightness}%</span>
+                  </div>
+                  <input
+                    id={brightnessSliderId}
+                    type="range"
+                    min={45}
+                    max={125}
+                    step={5}
+                    value={options.brightness}
+                    aria-valuetext={`${options.brightness}%`}
+                    onChange={(e) =>
+                      setOptions((prev) => ({ ...prev, brightness: Number(e.target.value) }))
+                    }
+                    className="h-6 w-full cursor-pointer accent-amber-300"
+                  />
+                </div>
+                <div>
+                  <div className="mb-1 flex items-center justify-between text-[11px] text-zinc-300">
+                    <label htmlFor={blurSliderId} className="font-medium">
+                      {plusCardCopy.blurLabel}
+                    </label>
+                    <span className="font-mono text-zinc-400">{options.blur ?? 0}px</span>
+                  </div>
+                  <input
+                    id={blurSliderId}
+                    type="range"
+                    min={0}
+                    max={14}
+                    step={1}
+                    value={options.blur ?? 0}
+                    aria-valuetext={`${options.blur ?? 0} pixels`}
+                    onChange={(e) =>
+                      setOptions((prev) => ({ ...prev, blur: Number(e.target.value) }))
+                    }
+                    className="h-6 w-full cursor-pointer accent-amber-300"
+                  />
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Dynamic Module Toggles + Signature */}
@@ -647,61 +838,53 @@ export default function ShareCardStudio({
             </div>
           </div>
 
-          {(hasHourlyData || hasRepeatItem) && (
-            <div className="flex flex-wrap gap-2">
-              {hasHourlyData && (
-                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-xs font-medium text-zinc-200 select-none">
-                  <input
-                    type="checkbox"
-                    checked={options.showRhythm}
-                    onChange={(e) =>
-                      updateOption("showRhythm", e.target.checked, "rhythm", e.target.checked ? "on" : "off")
-                    }
-                    className="h-3.5 w-3.5 rounded accent-white"
-                  />
-                  24h DNA rhythm
-                </label>
-              )}
-              {hasRepeatItem && (
-                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-xs font-medium text-zinc-200 select-none">
-                  <input
-                    type="checkbox"
-                    checked={options.showRepeat}
-                    onChange={(e) =>
-                      updateOption("showRepeat", e.target.checked, "repeat", e.target.checked ? "on" : "off")
-                    }
-                    className="h-3.5 w-3.5 rounded accent-white"
-                  />
-                  {model.platform === "youtube" ? "Most replayed video" : "Top track on repeat"}
-                </label>
-              )}
+          <div className="flex flex-wrap gap-2">
+            {hasHourlyData && (
               <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-xs font-medium text-zinc-200 select-none">
                 <input
                   type="checkbox"
-                  checked={Boolean(options.hideWatermark)}
+                  checked={options.showRhythm}
                   onChange={(e) =>
-                    updateOption("hideWatermark", e.target.checked, "hide_watermark", e.target.checked ? "on" : "off")
+                    updateOption("showRhythm", e.target.checked, "rhythm", e.target.checked ? "on" : "off")
                   }
-                  className="h-3.5 w-3.5 rounded accent-amber-300"
+                  className="h-3.5 w-3.5 rounded accent-white"
                 />
-                <span>{plusCardCopy.hideWatermark}</span>
-                {!isPlus && <Lock className="h-3 w-3 text-amber-300" aria-hidden="true" />}
+                <span>24h DNA rhythm</span>
               </label>
-            </div>
-          )}
+            )}
+            {hasRepeatItem && (
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-xs font-medium text-zinc-200 select-none">
+                <input
+                  type="checkbox"
+                  checked={options.showRepeat}
+                  onChange={(e) =>
+                    updateOption("showRepeat", e.target.checked, "repeat", e.target.checked ? "on" : "off")
+                  }
+                  className="h-3.5 w-3.5 rounded accent-white"
+                />
+                <span>{model.platform === "youtube" ? "Most replayed video" : "Top track on repeat"}</span>
+              </label>
+            )}
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-amber-300/25 bg-amber-400/[0.06] px-3 py-2 text-xs font-medium text-amber-100 select-none">
+              <input
+                type="checkbox"
+                checked={Boolean(options.hideWatermark)}
+                onChange={(e) =>
+                  updateOption("hideWatermark", e.target.checked, "hide_watermark", e.target.checked ? "on" : "off", e.target.checked)
+                }
+                className="h-3.5 w-3.5 rounded accent-amber-300"
+              />
+              <span>{plusCardCopy.hideWatermark}</span>
+              {!isPlus && <Lock className="h-3 w-3 text-amber-300" aria-hidden="true" />}
+            </label>
+          </div>
 
           {/* Mobile bottom export bar so users don't need to scroll back up after tweaking controls */}
           <div className="flex flex-col gap-2 border-t border-white/[0.08] pt-4 lg:hidden">
             {requiresPlusExport ? (
               <Button
                 type="button"
-                onClick={() => {
-                  trackEvent("recap_plus_gate_click", {
-                    platform: model.platform,
-                    feature: resolvedOptions.template === "receipt" ? "receipt_template_mobile" : "hide_watermark_mobile",
-                  })
-                  onRequestPlusUpgrade?.()
-                }}
+                onClick={() => handleLockedExportClick("_mobile")}
                 className="h-11 w-full bg-amber-300 font-semibold text-zinc-950 hover:bg-amber-200"
               >
                 <Lock className="mr-2 h-4 w-4" aria-hidden="true" />
@@ -710,7 +893,7 @@ export default function ShareCardStudio({
             ) : (
               <Button
                 type="button"
-                onClick={handleDownload}
+                onClick={handleDownloadClick}
                 disabled={!preview || actionState === "downloading"}
                 className="h-11 w-full bg-white font-semibold text-zinc-950 hover:bg-zinc-200"
               >
@@ -725,7 +908,7 @@ export default function ShareCardStudio({
               </Button>
             )}
 
-            {!requiresPlusExport && (canNativeShare || canCopy) && (
+            {!requiresPlusExport && isPlus && (canNativeShare || canCopy) && (
               <div className={`grid gap-2 ${canNativeShare && canCopy ? "grid-cols-2" : "grid-cols-1"}`}>
                 {canNativeShare && (
                   <Button
@@ -773,12 +956,12 @@ export default function ShareCardStudio({
         {...({ closedby: "any" } as Record<string, string>)}
         className="m-auto max-h-[92vh] max-w-[92vw] overflow-visible bg-transparent p-0 backdrop:bg-black/85 backdrop:backdrop-blur-md"
       >
-        <div className="relative flex flex-col items-end gap-2">
+        <div className="relative flex flex-col items-center gap-3">
           <button
             type="button"
             onClick={() => dialogRef.current?.close()}
             aria-label="Close preview"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-zinc-900/90 text-white hover:bg-zinc-800"
+            className="self-end inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-zinc-900/90 text-white hover:bg-zinc-800"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -789,8 +972,36 @@ export default function ShareCardStudio({
               alt="Full-size DNA share card"
               width={preview.width}
               height={preview.height}
-              className="max-h-[84vh] w-auto rounded-2xl border border-white/15 shadow-2xl"
+              draggable={isPlus}
+              onContextMenu={!isPlus ? (e) => e.preventDefault() : undefined}
+              className={`max-h-[76vh] w-auto rounded-2xl border border-white/15 shadow-2xl ${!isPlus ? "select-none" : ""}`}
             />
+          )}
+          {!isPlus && preview && (
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Button
+                type="button"
+                onClick={() => {
+                  dialogRef.current?.close()
+                  trackEvent("recap_plus_gate_click", {
+                    platform: model.platform,
+                    feature: "zoom_dialog_clean_unlock",
+                    surface: "dna_studio",
+                  })
+                  onRequestPlusUpgrade?.({
+                    previewCardUrl: preview.previewUrl,
+                    freeDownloadFallback: () => {
+                      trackEvent("recap_plus_export_check_free", { platform: model.platform })
+                      executeDirectDownload()
+                    },
+                  })
+                }}
+                className="h-9 bg-amber-300 px-4 text-xs font-semibold text-zinc-950 hover:bg-amber-200"
+              >
+                <Lock className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                {plusCardCopy.unlockToExport}
+              </Button>
+            </div>
           )}
         </div>
       </dialog>
