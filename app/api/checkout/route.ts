@@ -4,7 +4,11 @@ import { z } from "zod"
 import { createRecapPlusCheckoutSession, RECAP_PLUS_AMOUNT_CENTS } from "@/lib/anyway-server"
 import { getRuntimeCloudflareContext } from "@/lib/cloudflare-env"
 import { notifyFeishuOrderEvent } from "@/lib/feishu-notify"
-import { createPendingPass, normalizeEmail } from "@/lib/plus-db"
+import { consumeRateLimit, createPendingPass, getClientIp, normalizeEmail } from "@/lib/plus-db"
+import { sha256Hex } from "@/lib/plus-token"
+import { CHECKOUT_CREATE_HOURLY_LIMIT } from "@/lib/recap-plus-config"
+
+const NO_STORE_HEADERS = { "Cache-Control": "no-store" } as const
 
 const checkoutBodySchema = z.object({
   platform: z.enum(["youtube", "spotify"]).default("youtube"),
@@ -19,7 +23,21 @@ export async function POST(request: NextRequest) {
     const parsed = checkoutBodySchema.safeParse(raw)
     if (!parsed.success) {
       const firstIssue = parsed.error.issues[0]?.message || "Invalid checkout request"
-      return Response.json({ error: firstIssue }, { status: 400 })
+      return Response.json({ error: firstIssue }, { status: 400, headers: NO_STORE_HEADERS })
+    }
+
+    const cf = await getRuntimeCloudflareContext()
+    const ipHash = (await sha256Hex(`checkout-create:${getClientIp(request.headers)}`)).slice(0, 24)
+    const ipLimit = await consumeRateLimit(cf.db, {
+      bucketKey: `checkout_create_1h:${ipHash}`,
+      limit: CHECKOUT_CREATE_HOURLY_LIMIT,
+      windowSeconds: 3600,
+    })
+    if (!ipLimit.allowed) {
+      return Response.json(
+        { error: "Too many checkout attempts. Please wait a bit and try again." },
+        { status: 429, headers: NO_STORE_HEADERS },
+      )
     }
 
     const email = normalizeEmail(parsed.data.email)
@@ -31,7 +49,6 @@ export async function POST(request: NextRequest) {
       email,
     })
 
-    const cf = await getRuntimeCloudflareContext()
     const amount = session.amount ?? RECAP_PLUS_AMOUNT_CENTS
     const currency = session.currency ?? "USD"
 
@@ -59,16 +76,22 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    return Response.json({
-      sessionId: session.id,
-      orderNo,
-      checkoutUrl: session.url,
-      amount,
-      currency,
-      mode: usesHttpsRedirect ? "redirect" : "popup",
-    })
+    return Response.json(
+      {
+        sessionId: session.id,
+        orderNo,
+        checkoutUrl: session.url,
+        amount,
+        currency,
+        mode: usesHttpsRedirect ? "redirect" : "popup",
+      },
+      { headers: NO_STORE_HEADERS },
+    )
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Could not start checkout"
-    return Response.json({ error: message }, { status: 500 })
+    console.error("[checkout create failed]", error)
+    return Response.json(
+      { error: "Could not start checkout right now. Please try again shortly." },
+      { status: 500, headers: NO_STORE_HEADERS },
+    )
   }
 }

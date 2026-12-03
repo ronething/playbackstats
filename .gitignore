@@ -18,6 +18,7 @@ yarn-error.log*
 
 # env files
 .env*
+.dev.vars*
 
 # vercel
 .vercel

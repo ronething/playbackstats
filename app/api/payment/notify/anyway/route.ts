@@ -129,7 +129,7 @@ export async function POST(request: NextRequest) {
       orderId: anywayOrderId,
     })
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Invalid webhook request"
-    return Response.json({ error: message }, { status: 400 })
+    console.error("[anyway webhook error]", error)
+    return Response.json({ error: "Invalid webhook request" }, { status: 400 })
   }
 }
