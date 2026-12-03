@@ -109,7 +109,11 @@ export default function ViewingClock({
           aria-live="polite"
           className={`font-mono text-xs tabular-nums ${hoveredSlot ? "text-red-300" : "text-zinc-400"}`}
         >
-          {hoveredSlot ?? "Browser local timezone · Hover any cell for exact count"}
+          {hoveredSlot ? (
+            <span key="clock-hovered">{hoveredSlot}</span>
+          ) : (
+            <span key="clock-idle">Browser local timezone · Hover any cell for exact count</span>
+          )}
         </p>
       </div>
 

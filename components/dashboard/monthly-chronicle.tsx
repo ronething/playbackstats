@@ -193,17 +193,21 @@ export default function MonthlyChronicle({ dailyViews, monthlyChapters }: Monthl
               </span>
             </div>
             <h3 className="mt-2 text-xl font-semibold tracking-[-0.02em] text-white sm:text-2xl">
-              {activeChapter.count.toLocaleString("en-US")}{" "}
-              {activeChapter.count === 1 ? "video" : "videos"}
-              {activeChapter.topChannel ? ` — led by ${activeChapter.topChannel}` : ""}
+              <span>
+                {`${activeChapter.count.toLocaleString("en-US")} ${activeChapter.count === 1 ? "video" : "videos"}${
+                  activeChapter.topChannel ? ` — led by ${activeChapter.topChannel}` : ""
+                }`}
+              </span>
             </h3>
             <p className="mt-1 text-sm text-zinc-400">
-              {activeChapter.topChannel && activeChapter.topChannelCount > 0
-                ? `${activeChapter.topChannelCount.toLocaleString("en-US")} plays from your #1 channel that month.`
-                : "Monthly playback activity across this period."}
-              {activeChapter.peakDate && activeChapter.peakCount > 0
-                ? ` Busiest day was ${formatDateKey(activeChapter.peakDate, true)} with ${activeChapter.peakCount.toLocaleString("en-US")} videos.`
-                : ""}
+              <span>
+                {activeChapter.topChannel && activeChapter.topChannelCount > 0
+                  ? `${activeChapter.topChannelCount.toLocaleString("en-US")} plays from your #1 channel that month.`
+                  : "Monthly playback activity across this period."}
+                {activeChapter.peakDate && activeChapter.peakCount > 0
+                  ? ` Busiest day was ${formatDateKey(activeChapter.peakDate, true)} with ${activeChapter.peakCount.toLocaleString("en-US")} videos.`
+                  : ""}
+              </span>
             </p>
           </div>
 
@@ -290,9 +294,15 @@ export default function MonthlyChronicle({ dailyViews, monthlyChapters }: Monthl
                   aria-live="polite"
                   className={`font-mono text-xs tabular-nums ${hoveredCell ? "text-red-300" : "text-zinc-500"}`}
                 >
-                  {hoveredCell
-                    ? `${formatDateKey(hoveredCell.dateKey)} · ${hoveredCell.count.toLocaleString("en-US")} ${hoveredCell.count === 1 ? "video" : "videos"}`
-                    : calendarSpanLabel || "Hover or focus any day to inspect"}
+                  {hoveredCell ? (
+                    <span key="heatmap-hovered">
+                      {`${formatDateKey(hoveredCell.dateKey)} · ${hoveredCell.count.toLocaleString("en-US")} ${hoveredCell.count === 1 ? "video" : "videos"}`}
+                    </span>
+                  ) : (
+                    <span key="heatmap-idle">
+                      {calendarSpanLabel || "Hover or focus any day to inspect"}
+                    </span>
+                  )}
                 </span>
               </div>
 

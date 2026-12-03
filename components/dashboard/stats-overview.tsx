@@ -86,8 +86,10 @@ export default function StatsOverview({ stats, activeDays, comparison }: StatsOv
               {metric.value}
             </div>
             <div className="mt-1.5 text-xs text-zinc-500">
-              {metric.subtext}
-              {metric.delta && comparison ? ` · vs ${comparison.label}` : ""}
+              <span>{metric.subtext}</span>
+              {metric.delta && comparison ? (
+                <span key="metric-vs">{` · vs ${comparison.label}`}</span>
+              ) : null}
             </div>
           </div>
         ))}
