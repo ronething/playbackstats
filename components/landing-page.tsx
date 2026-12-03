@@ -15,13 +15,10 @@ import FileUploadForm from "@/components/file-upload-form"
 import JsonLd from "@/components/json-ld"
 import PlaybackFooter from "@/components/playback-footer"
 import PlaybackHeader from "@/components/playback-header"
-import PromoVideoShowcase, {
-  PROMO_VIDEO_ID,
-  PROMO_VIDEO_POSTER,
-  PROMO_VIDEO_URL,
-} from "@/components/promo-video-showcase"
+import PromoVideoShowcase from "@/components/promo-video-showcase"
 import { Button } from "@/components/ui/button"
 import { getLandingContent, localizeHome, type Locale } from "@/lib/i18n"
+import { PROMO_VIDEO_EMBED_BASE_URL, PROMO_VIDEO_POSTER } from "@/lib/promo-video"
 
 const promiseIcons = [CalendarDays, Users, Clock3]
 const discoveryIcons = [BarChart3, Repeat2, Sparkles, ShieldCheck]
@@ -63,8 +60,7 @@ export default function LandingPage({ locale }: LandingPageProps) {
       thumbnailUrl: [`https://playbackstats.com${PROMO_VIDEO_POSTER}`],
       uploadDate: "2026-12-02T00:00:00Z",
       duration: "PT1M17S",
-      contentUrl: PROMO_VIDEO_URL,
-      embedUrl: `https://www.youtube-nocookie.com/embed/${PROMO_VIDEO_ID}`,
+      embedUrl: PROMO_VIDEO_EMBED_BASE_URL,
     },
   ]
 

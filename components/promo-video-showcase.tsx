@@ -5,11 +5,12 @@ import { ArrowUpRight, Play, ShieldCheck } from "lucide-react"
 
 import { trackEvent } from "@/lib/analytics"
 import { getLandingContent, type Locale } from "@/lib/i18n"
-
-export const PROMO_VIDEO_ID = "niJqWQ71XRM"
-export const PROMO_VIDEO_URL = `https://www.youtube.com/watch?v=${PROMO_VIDEO_ID}`
-export const PROMO_VIDEO_EMBED_URL = `https://www.youtube-nocookie.com/embed/${PROMO_VIDEO_ID}?autoplay=1&rel=0`
-export const PROMO_VIDEO_POSTER = "/promo/playbackstats-demo-poster.webp"
+import {
+  PROMO_VIDEO_EMBED_URL,
+  PROMO_VIDEO_ID,
+  PROMO_VIDEO_POSTER,
+  PROMO_VIDEO_URL,
+} from "@/lib/promo-video"
 
 interface PromoVideoShowcaseProps {
   locale: Locale
