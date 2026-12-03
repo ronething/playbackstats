@@ -31,6 +31,9 @@ export interface AnywayCheckoutSession {
   orderId?: string | null
   merchantReference?: string
   customerEmail?: string | null
+  customer_email?: string | null
+  email?: string | null
+  customer?: { email?: string | null } | null
   metadata?: Record<string, unknown> | null
 }
 
@@ -43,7 +46,39 @@ export interface AnywayOrderRecord {
   merchantReference?: string
   merchant_reference?: string
   customerEmail?: string | null
+  customer_email?: string | null
+  email?: string | null
+  customer?: { email?: string | null } | null
   metadata?: Record<string, unknown> | null
+}
+
+export function extractAnywayCustomerEmail(
+  source:
+    | {
+        customerEmail?: string | null
+        customer_email?: string | null
+        email?: string | null
+        customer?: { email?: string | null } | null
+        metadata?: Record<string, unknown> | null
+      }
+    | null
+    | undefined,
+): string | undefined {
+  if (!source) return undefined
+  const metaEmail = source.metadata?.email
+  const candidates = [
+    source.customerEmail,
+    source.customer_email,
+    source.email,
+    source.customer?.email,
+    typeof metaEmail === "string" ? metaEmail : undefined,
+  ]
+  for (const candidate of candidates) {
+    if (typeof candidate === "string" && candidate.trim().includes("@")) {
+      return candidate.trim().toLowerCase()
+    }
+  }
+  return undefined
 }
 
 export function getAnywayEnvironment(): AnywayEnvironment {

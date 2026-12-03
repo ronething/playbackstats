@@ -1,6 +1,10 @@
 import type { NextRequest } from "next/server"
 
-import { isOrderPaid, verifyAnywayWebhookSignature } from "@/lib/anyway-server"
+import {
+  extractAnywayCustomerEmail,
+  isOrderPaid,
+  verifyAnywayWebhookSignature,
+} from "@/lib/anyway-server"
 import { getRuntimeCloudflareContext } from "@/lib/cloudflare-env"
 import { notifyFeishuOrderEvent } from "@/lib/feishu-notify"
 import { markPassRefunded } from "@/lib/plus-db"
@@ -9,6 +13,9 @@ import { fulfillPaidPass } from "@/lib/plus-fulfillment"
 interface AnywayWebhookPayload {
   type?: string
   data?: {
+    customer?: {
+      email?: string
+    }
     order?: {
       orderId?: string
       id?: string
@@ -18,7 +25,9 @@ interface AnywayWebhookPayload {
       amount?: number
       currency?: string
       customerEmail?: string
+      customer_email?: string
       email?: string
+      customer?: { email?: string }
       metadata?: Record<string, unknown>
     }
     session?: {
@@ -29,6 +38,9 @@ interface AnywayWebhookPayload {
       amount?: number
       currency?: string
       customerEmail?: string
+      customer_email?: string
+      email?: string
+      customer?: { email?: string }
       metadata?: Record<string, unknown>
     }
   }
@@ -74,11 +86,11 @@ export async function POST(request: NextRequest) {
     const sessionId = session?.id
     const anywayOrderId = order?.orderId ?? order?.id ?? session?.orderId ?? null
     const email =
-      order?.customerEmail ||
-      order?.email ||
-      session?.customerEmail ||
-      readMeta(order?.metadata, "email") ||
-      readMeta(session?.metadata, "email")
+      extractAnywayCustomerEmail(order) ||
+      extractAnywayCustomerEmail(session) ||
+      (typeof payload?.data?.customer?.email === "string" && payload.data.customer.email.includes("@")
+        ? payload.data.customer.email.trim().toLowerCase()
+        : undefined)
     const platform = readMeta(order?.metadata, "platform") || readMeta(session?.metadata, "platform") || "youtube"
 
     const cf = await getRuntimeCloudflareContext()

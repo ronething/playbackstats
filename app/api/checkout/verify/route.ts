@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server"
 
 import {
+  extractAnywayCustomerEmail,
   fetchAnywayCheckoutSession,
   findAnywayOrderByReference,
   isCheckoutSessionPaid,
@@ -64,11 +65,19 @@ export async function GET(request: NextRequest) {
         )
       }
 
+      const resolvedOrderNo =
+        session.merchantReference || readMetadataString(session.metadata, "order_no") || orderNo
+      let resolvedEmail = extractAnywayCustomerEmail(session)
+      if (!resolvedEmail && resolvedOrderNo) {
+        const matchedOrder = await findAnywayOrderByReference(resolvedOrderNo).catch(() => null)
+        resolvedEmail = extractAnywayCustomerEmail(matchedOrder)
+      }
+
       const fulfilled = await fulfillPaidPass(cf, {
-        orderNo: session.merchantReference || readMetadataString(session.metadata, "order_no") || orderNo,
+        orderNo: resolvedOrderNo,
         sessionId: session.id,
         anywayOrderId: session.orderId,
-        email: session.customerEmail || readMetadataString(session.metadata, "email"),
+        email: resolvedEmail,
         platform: readMetadataString(session.metadata, "platform"),
         amountCents: session.amount,
         currency: session.currency,
@@ -121,7 +130,7 @@ export async function GET(request: NextRequest) {
     const fulfilled = await fulfillPaidPass(cf, {
       orderNo: order.merchantReference || orderNo!,
       anywayOrderId: order.orderId ?? order.id ?? null,
-      email: order.customerEmail || readMetadataString(order.metadata, "email"),
+      email: extractAnywayCustomerEmail(order),
       platform: readMetadataString(order.metadata, "platform"),
       amountCents: order.amountCents,
       currency: order.currency,

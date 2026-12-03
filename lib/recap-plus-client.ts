@@ -2,6 +2,8 @@ import type { RoastFullResult, RoastPreviewResult, RoastSummaryInput, RoastTone 
 
 const PLUS_TOKEN_KEY = "playbackstats:plus_token:v1"
 const PENDING_CHECKOUT_KEY = "playbackstats:pending_checkout:v1"
+const ROAST_PREVIEW_CACHE_KEY = "playbackstats:roast_preview_cache:v1"
+const MAX_CACHED_ROAST_PREVIEWS = 12
 const IDB_NAME = "playbackstats-local-checkout"
 const IDB_STORE = "pending_datasets"
 const DATASET_TTL_MS = 24 * 60 * 60 * 1000
@@ -235,7 +237,64 @@ export async function clearPendingDataset(key: "youtube" | "spotify"): Promise<v
   })
 }
 
+export function buildRoastPreviewCacheKey(summary: RoastSummaryInput): string {
+  const topCreator = summary.topCreators[0]?.name ?? ""
+  const topRepeat = summary.topRepeats[0]?.title ?? ""
+  return [
+    summary.platform,
+    summary.locale,
+    summary.periodLabel,
+    summary.totalEvents,
+    summary.uniqueCreators,
+    topCreator,
+    topRepeat,
+  ].join("|")
+}
+
+export function getCachedRoastPreview(summary: RoastSummaryInput): RoastPreviewResult | null {
+  if (typeof window === "undefined") return null
+  try {
+    const raw = window.sessionStorage.getItem(ROAST_PREVIEW_CACHE_KEY)
+    if (!raw) return null
+    const store = JSON.parse(raw) as Record<string, RoastPreviewResult>
+    const hit = store?.[buildRoastPreviewCacheKey(summary)]
+    if (
+      hit &&
+      typeof hit.badge === "string" &&
+      Array.isArray(hit.teaserLines) &&
+      hit.teaserLines.length >= 2 &&
+      typeof hit.verdict === "string"
+    ) {
+      return hit
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
+export function saveCachedRoastPreview(summary: RoastSummaryInput, preview: RoastPreviewResult): void {
+  if (typeof window === "undefined") return
+  try {
+    const raw = window.sessionStorage.getItem(ROAST_PREVIEW_CACHE_KEY)
+    const store = raw ? (JSON.parse(raw) as Record<string, RoastPreviewResult>) : {}
+    const key = buildRoastPreviewCacheKey(summary)
+    delete store[key]
+    store[key] = preview
+    const keys = Object.keys(store)
+    while (keys.length > MAX_CACHED_ROAST_PREVIEWS) {
+      const oldest = keys.shift()
+      if (oldest) delete store[oldest]
+    }
+    window.sessionStorage.setItem(ROAST_PREVIEW_CACHE_KEY, JSON.stringify(store))
+  } catch {
+    // Ignore sessionStorage quota errors
+  }
+}
+
 export async function requestRoastPreview(summary: RoastSummaryInput): Promise<RoastPreviewResult> {
+  const cached = getCachedRoastPreview(summary)
+  if (cached) return cached
   const res = await fetch("/api/roast", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -245,6 +304,7 @@ export async function requestRoastPreview(summary: RoastSummaryInput): Promise<R
   if (!res.ok) {
     throw new Error(data.error || "Could not generate AI roast preview")
   }
+  saveCachedRoastPreview(summary, data)
   return data
 }
 
@@ -274,7 +334,7 @@ export async function requestRoastFull(
 export async function startRecapPlusCheckout(input: {
   platform: "youtube" | "spotify"
   returnPath: string
-  email: string
+  email?: string
   locale?: string
 }): Promise<{ sessionId: string; orderNo?: string; checkoutUrl: string; mode: "redirect" | "popup" }> {
   const res = await fetch("/api/checkout", {
