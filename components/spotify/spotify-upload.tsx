@@ -110,6 +110,12 @@ function formatBytes(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }
 
+function appendStreams(target: SpotifyStream[], source: SpotifyStream[]): void {
+  for (let index = 0; index < source.length; index += 1) {
+    target.push(source[index])
+  }
+}
+
 function nextFrame(): Promise<void> {
   return new Promise((resolve) => window.requestAnimationFrame(() => resolve()))
 }
@@ -221,8 +227,8 @@ export default function SpotifyUpload({ onComplete }: SpotifyUploadProps) {
           const extracted = await extractSpotifyStreamsFromZip(file)
           recognizedFiles += extracted.recognizedFiles
           ignoredFiles += extracted.ignoredFiles
-          extended.push(...extracted.extended)
-          standard.push(...extracted.standard)
+          appendStreams(extended, extracted.extended)
+          appendStreams(standard, extracted.standard)
           continue
         }
 
@@ -233,8 +239,8 @@ export default function SpotifyUpload({ onComplete }: SpotifyUploadProps) {
             ignoredFiles += 1
           } else {
             recognizedFiles += 1
-            extended.push(...parsed.extended)
-            standard.push(...parsed.standard)
+            appendStreams(extended, parsed.extended)
+            appendStreams(standard, parsed.standard)
           }
         } catch {
           ignoredFiles += 1

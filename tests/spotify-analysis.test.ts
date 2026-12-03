@@ -164,3 +164,16 @@ test("extractSpotifyStreamsFromZip extracts extended and standard streaming JSON
   assert.equal(extracted.extended.length, 1)
   assert.equal(extracted.extended[0].track, "Midnight Signal")
 })
+
+test("extractSpotifyStreamsFromZip handles >130k streams in one file without call-stack overflow", async () => {
+  const count = 135_000
+  const item = '{"ts":"2025-11-01T12:00:00Z","ms_played":180000,"master_metadata_track_name":"Track","master_metadata_album_artist_name":"Artist"}'
+  const json = `[${Array.from({ length: count }, () => item).join(",")}]`
+  const archive = zipSync({
+    "Spotify Extended Streaming History/Streaming_History_Audio_2025_0.json": new TextEncoder().encode(json),
+  })
+
+  const extracted = await extractSpotifyStreamsFromZip(new Blob([archive]))
+  assert.equal(extracted.recognizedFiles, 1)
+  assert.equal(extracted.extended.length, count)
+})
