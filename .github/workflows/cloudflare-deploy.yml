@@ -158,9 +158,8 @@ jobs:
       - name: Validate Worker bundle
         run: pnpm exec wrangler deploy --dry-run --outdir .wrangler/dry-run
 
-      - name: Apply D1 migrations
-        run: pnpm exec wrangler d1 migrations apply playbackstats-db --remote -y
-
+      # D1 schema migrations are applied explicitly via `wrangler d1 migrations apply playbackstats-db --remote`
+      # so the CI deploy token stays scoped to Worker deployments.
       - name: Deploy production Worker
         run: pnpm cf:deploy
 
