@@ -243,7 +243,7 @@ export default function DashboardPage() {
     return (
       <div className="dark flex min-h-screen flex-col bg-zinc-950 text-white">
         <PlaybackHeader activePlatform="youtube" locale={locale} />
-        <main id="main-content" className="relative flex-1 overflow-x-clip px-4 pb-20 pt-10 sm:px-6 sm:pt-12 lg:px-8">
+        <main id="main-content" className="relative min-h-[100dvh] flex-1 overflow-x-clip px-4 pb-20 pt-10 sm:px-6 sm:pt-12 lg:px-8">
           <div className="mx-auto max-w-6xl space-y-8" aria-live="polite">
             <div className="flex flex-col gap-6 pb-2 lg:flex-row lg:items-end lg:justify-between">
               <div className="max-w-2xl space-y-4">

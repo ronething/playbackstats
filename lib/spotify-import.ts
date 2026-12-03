@@ -131,6 +131,12 @@ export function parseSpotifyExport(data: unknown): ParsedSpotifyExport {
   return { extended, standard }
 }
 
+function appendStreams(target: SpotifyStream[], source: SpotifyStream[]): void {
+  for (let index = 0; index < source.length; index += 1) {
+    target.push(source[index])
+  }
+}
+
 export async function extractSpotifyStreamsFromZip(source: ZipSource): Promise<ExtractedSpotifyZip> {
   const entries = await inspectZipArchive(source, SPOTIFY_ZIP_LIMITS)
   const jsonEntries = entries.filter(
@@ -165,8 +171,8 @@ export async function extractSpotifyStreamsFromZip(source: ZipSource): Promise<E
         ignoredFiles += 1
       } else {
         recognizedFiles += 1
-        extended.push(...parsed.extended)
-        standard.push(...parsed.standard)
+        appendStreams(extended, parsed.extended)
+        appendStreams(standard, parsed.standard)
       }
     } catch {
       ignoredFiles += 1
