@@ -53,21 +53,21 @@ export const metadata: Metadata = {
 const steps = [
   {
     icon: FileDown,
-    title: "Request your YouTube history in JSON format",
+    title: "Request your YouTube history in Google Takeout",
     description:
-      "Open Google Takeout, deselect other products, and choose YouTube and YouTube Music. Keep only history selected, then open Multiple formats and switch history from HTML to JSON.",
+      "Open Google Takeout, deselect other products, and choose YouTube and YouTube Music. Keep only history selected—the default HTML export works directly, or switch to JSON under Multiple formats for faster parsing and exact UTC timestamps.",
   },
   {
     icon: FolderArchive,
     title: "Download your Takeout archive",
     description:
-      "When Google finishes preparing the export, download the ZIP file to your device. Playback Stats reads the Takeout ZIP directly—no unzipping needed—or you can pick history/watch-history.json.",
+      "When Google finishes preparing the export, download the ZIP file to your device. Playback Stats reads the Takeout ZIP directly—no unzipping needed—or you can pick watch-history.json or watch-history.html.",
   },
   {
     icon: FileJson2,
-    title: "Select the ZIP or watch-history.json",
+    title: "Select the ZIP, watch-history.json, or watch-history.html",
     description:
-      "Choose your Takeout ZIP or original JSON file in Playback Stats. The file is read locally in the current browser tab and is not sent to a server.",
+      "Choose your Takeout ZIP, watch-history.json, or watch-history.html file in Playback Stats. The file is read locally in the current browser tab and is not sent to a server.",
   },
   {
     icon: BarChart3,
@@ -193,18 +193,19 @@ export default function MostWatchedYouTubeChannelsGuide() {
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.18em] text-red-200">Quick answer</p>
                 <p className="mt-4 text-base leading-8 text-zinc-200 sm:text-lg">
-                  Export your YouTube history from Google Takeout in{" "}
-                  <strong className="font-semibold text-white">JSON format</strong> (not the default HTML), then drop the
-                  Takeout ZIP or <code className="font-mono text-red-200">watch-history.json</code> right here. Your top
-                  channels are ranked by recorded watch events with channel metadata; repeat videos are grouped by their
-                  YouTube URL. These are frequency rankings, not watch-time rankings.
+                  Export your YouTube history from Google Takeout and drop the default Takeout ZIP (HTML or JSON),{" "}
+                  <code className="font-mono text-red-200">watch-history.json</code>, or{" "}
+                  <code className="font-mono text-red-200">watch-history.html</code> right here. Your top channels are
+                  ranked by recorded watch events with channel metadata; repeat videos are grouped by their YouTube URL.
+                  These are frequency rankings, not watch-time rankings.
                 </p>
                 <div className="mt-5 rounded-2xl border border-white/10 bg-zinc-950/60 px-4 py-3 text-xs leading-6 text-zinc-300">
-                  <span className="font-semibold text-red-200">Important Takeout setting:</span>{" "}
-                  Under <span className="text-white">YouTube and YouTube Music</span>, open{" "}
-                  <span className="text-white">Multiple formats</span> and change{" "}
+                  <span className="font-semibold text-red-200">HTML &amp; JSON supported:</span>{" "}
+                  Google Takeout’s default ZIP works right out of the box. Switching{" "}
                   <span className="text-white">history</span> from <span className="text-zinc-400">HTML</span> to{" "}
-                  <span className="font-semibold text-white">JSON</span>.
+                  <span className="font-semibold text-white">JSON</span> under{" "}
+                  <span className="text-white">Multiple formats</span> is optional for faster parsing and exact UTC
+                  timestamps.
                 </div>
                 <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                   <Button asChild className="bg-red-500 font-semibold text-white hover:bg-red-400">
@@ -313,7 +314,8 @@ export default function MostWatchedYouTubeChannelsGuide() {
 
             <p className="mt-6 text-sm leading-6 text-zinc-500">
               Google notes that a Takeout archive may not include changes made between the time you request the download
-              and the time the archive is created. Make sure watch history format is set to JSON under Multiple formats.
+              and the time the archive is created. Both default HTML and JSON history exports work directly; JSON is
+              optional for faster parsing and exact UTC timestamps.
             </p>
           </section>
 

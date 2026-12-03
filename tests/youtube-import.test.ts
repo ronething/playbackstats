@@ -8,10 +8,12 @@ import {
   YOUTUBE_IMPORT_LIMITS,
   YoutubeImportError,
   asYoutubeImportError,
+  extractWatchHistoryFromZip,
   extractWatchHistoryJsonFromZip,
   getYoutubeInputFormat,
   inspectTakeoutZip,
   parseYoutubeJson,
+  rankYoutubeHistoryPath,
   readYoutubeHistoryFile,
 } from "../lib/youtube-import.ts"
 
@@ -291,17 +293,88 @@ test("memory-related runtime failures keep an actionable error code", () => {
   assert.equal(asYoutubeImportError(new RangeError("allocation failed")).code, "memory_exhaustion")
 })
 
-test("HTML exports and ZIP archives containing watch-history.html return html_format", async () => {
-  assert.throws(() => getYoutubeInputFormat({ name: "watch-history.html", type: "text/html" }), (error: unknown) => {
-    assert.ok(error instanceof YoutubeImportError)
-    return error.code === "html_format" && !error.hasHtmlInZip
-  })
+function sampleWatchHistoryHtml(timestamp = "Dec 2, 2026, 3:45:12 PM EST") {
+  return (
+    '<html><body><div class="outer-cell mdl-cell mdl-cell--12-col mdl-shadow--2dp"><div class="mdl-grid">' +
+    '<div class="header-cell mdl-cell mdl-cell--12-col"><p class="mdl-typography--title">YouTube<br></p></div>' +
+    `<div class="content-cell mdl-cell mdl-cell--6-col mdl-typography--body-1">Watched\u00a0<a href="https://www.youtube.com/watch?v=html-1">HTML Fixture Video</a><br><a href="https://www.youtube.com/channel/UC1">HTML Channel</a><br>${timestamp}<br></div>` +
+    '<div class="content-cell mdl-cell mdl-cell--12-col mdl-typography--caption"><b>Products:</b><br>&emsp;YouTube<br></div>' +
+    "</div></div></body></html>"
+  )
+}
+
+function sampleSearchHistoryHtml() {
+  return (
+    '<html><body><div class="outer-cell mdl-cell mdl-cell--12-col mdl-shadow--2dp"><div class="mdl-grid">' +
+    '<div class="header-cell mdl-cell mdl-cell--12-col"><p class="mdl-typography--title">YouTube<br></p></div>' +
+    '<div class="content-cell mdl-cell mdl-cell--6-col mdl-typography--body-1">Searched for\u00a0<a href="https://www.youtube.com/results?search_query=fixture">fixture</a><br>Dec 2, 2026, 3:45:12 PM EST<br></div>' +
+    "</div></div></body></html>"
+  )
+}
+
+test("HTML exports and ZIP archives containing localized watch-history.html parse cleanly", async () => {
+  assert.equal(getYoutubeInputFormat({ name: "watch-history.html", type: "text/html" }), "youtube_html")
+  assert.equal(getYoutubeInputFormat({ name: "观看记录.htm", type: "" }), "youtube_html")
+
+  const standaloneFile = new File([sampleWatchHistoryHtml()], "watch-history.html", { type: "text/html" })
+  const standaloneResult = await readYoutubeHistoryFile(standaloneFile)
+  assert.equal(standaloneResult.inputFormat, "youtube_html")
+  assert.equal(standaloneResult.sourceFormat, "html")
+  assert.equal(standaloneResult.records.length, 1)
 
   const htmlArchive = zipSync({
-    "Takeout/YouTube and YouTube Music/history/watch-history.html": new TextEncoder().encode("<html></html>"),
+    "Takeout/archive_browser.html": new TextEncoder().encode("<html><body>Archive browser</body></html>"),
+    "Takeout/YouTube 和 YouTube Music/历史记录/搜索记录.html": new TextEncoder().encode(sampleSearchHistoryHtml()),
+    "Takeout/YouTube 和 YouTube Music/历史记录/观看记录.html": new TextEncoder().encode(
+      sampleWatchHistoryHtml("2026年12月3日 02:06:38 JST"),
+    ),
   })
-  await assert.rejects(extractWatchHistoryJsonFromZip(htmlArchive), (error: unknown) => {
+  const zipResult = await extractWatchHistoryFromZip(new Blob([htmlArchive]))
+  assert.equal(zipResult.inputFormat, "takeout_zip")
+  assert.equal(zipResult.sourceFormat, "html")
+  assert.equal(zipResult.records.length, 1)
+  assert.equal(zipResult.records[0].time, "2026-12-02T17:06:38.000Z")
+})
+
+test("ZIP extraction prefers JSON over HTML when both exist and rejects search-only HTML archives", async () => {
+  const dualArchive = zipSync({
+    "Takeout/YouTube and YouTube Music/history/watch-history.html": new TextEncoder().encode(sampleWatchHistoryHtml()),
+    "Takeout/YouTube and YouTube Music/history/watch-history.json": Uint8Array.from(readFileSync(fixtureUrls[0])),
+  })
+  const dualResult = await extractWatchHistoryFromZip(dualArchive)
+  assert.equal(dualResult.sourceFormat, "json")
+  assert.equal(dualResult.records.length, 4)
+
+  const searchOnlyArchive = zipSync({
+    "Takeout/YouTube and YouTube Music/history/search-history.html": new TextEncoder().encode(sampleSearchHistoryHtml()),
+  })
+  await assert.rejects(extractWatchHistoryFromZip(searchOnlyArchive), (error: unknown) => {
     assert.ok(error instanceof YoutubeImportError)
-    return error.code === "html_format" && error.hasHtmlInZip
+    return error.code === "incorrect_takeout_path"
   })
+})
+
+test("HTML exports with unrecognized localized dates return html_format fallback error", async () => {
+  const unparseableHtml = sampleWatchHistoryHtml("unrecognized-date-format")
+  const file = new File([unparseableHtml], "watch-history.html", { type: "text/html" })
+  await assert.rejects(readYoutubeHistoryFile(file), (error: unknown) => {
+    assert.ok(error instanceof YoutubeImportError)
+    return error.code === "html_format" && error.reason === "html_unparsed_dates"
+  })
+
+  const archive = zipSync({
+    "Takeout/YouTube and YouTube Music/history/watch-history.html": new TextEncoder().encode(unparseableHtml),
+  })
+  await assert.rejects(extractWatchHistoryFromZip(archive), (error: unknown) => {
+    assert.ok(error instanceof YoutubeImportError)
+    return error.code === "html_format" && error.reason === "html_unparsed_dates" && error.hasHtmlInZip
+  })
+})
+
+test("folder drop path ranker prioritizes watch-history JSON over HTML and skips search history", () => {
+  assert.equal(rankYoutubeHistoryPath("Takeout/YouTube/history/watch-history.json"), 4)
+  assert.equal(rankYoutubeHistoryPath("Takeout/YouTube 和 YouTube Music/历史记录/观看记录.html"), 3)
+  assert.equal(rankYoutubeHistoryPath("Takeout/YouTube 和 YouTube Music/历史记录/搜索记录.html"), 0)
+  assert.equal(rankYoutubeHistoryPath("Takeout/archive_browser.html"), 0)
+  assert.equal(rankYoutubeHistoryPath("Takeout/YouTube/videos/clip.mp4"), 0)
 })

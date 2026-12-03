@@ -14,6 +14,7 @@ import {
   type YoutubeImportErrorCode,
   type YoutubeImportErrorReason,
   type YoutubeInputFormat,
+  type YoutubeSourceFormat,
 } from "./youtube-import.ts"
 
 export interface YoutubeWorkerRequest {
@@ -28,6 +29,7 @@ export type YoutubeWorkerResponse =
       dataset: YoutubeDataset
       defaultSnapshot: YoutubeDashboardData
       inputFormat: YoutubeInputFormat
+      sourceFormat: YoutubeSourceFormat
       initialRange: YoutubeAnalysisRange
     }
   | {
@@ -79,6 +81,7 @@ workerScope.onmessage = async (event) => {
       dataset,
       defaultSnapshot,
       inputFormat: parsed.inputFormat,
+      sourceFormat: parsed.sourceFormat,
       initialRange,
     })
   } catch (error) {

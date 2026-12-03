@@ -112,21 +112,21 @@ const comparisonRows = [
 const steps = [
   {
     icon: FileDown,
-    title: "Google Takeout で履歴を JSON 出力",
+    title: "Google Takeout で履歴を出力",
     description:
-      "Google データ エクスポートを開き、「選択をすべて解除」→「YouTube と YouTube Music」を選択。「履歴」だけを残し、「複数の形式」から履歴を JSON に変更して作成します。",
+      "Google データ エクスポートを開き、「選択をすべて解除」→「YouTube と YouTube Music」を選択。「履歴」だけを残して作成します。初期設定の HTML のままでもそのまま分析でき、「複数の形式」で JSON に切り替えるとより高速・正確なタイムゾーンで処理できます。",
   },
   {
     icon: FolderArchive,
     title: "届いた ZIP ファイルを保存",
     description:
-      "エクスポート完了メールから ZIP ファイルを端末に保存します。ZIP のまま読み込めるほか、解凍して履歴フォルダ内の watch-history.json（または再生履歴.json）を使っても構いません。",
+      "エクスポート完了メールから ZIP ファイルを端末に保存します。ZIP のまま読み込めるほか、解凍して履歴フォルダ内の watch-history.json や再生履歴.html を使っても構いません。",
   },
   {
     icon: History,
     title: "Playback Stats でそのまま集計",
     description:
-      "Playback Stats に ZIP または JSON を読み込むと、ブラウザ内で即座に解析され、2026年のよく見るチャンネルや一番見た動画のダッシュボードが開きます。",
+      "Playback Stats に Takeout の ZIP、JSON、または HTML を読み込むと、ブラウザ内で即座に解析され、2026年のよく見るチャンネルや一番見た動画のダッシュボードが開きます。",
   },
 ]
 

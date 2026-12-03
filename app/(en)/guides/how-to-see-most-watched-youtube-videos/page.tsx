@@ -60,13 +60,13 @@ const steps = [
     icon: FolderArchive,
     title: "Download your Takeout archive",
     description:
-      "Save the completed ZIP file to your device. Playback Stats accepts the original ZIP archive directly or the extracted watch-history.json file.",
+      "Save the completed ZIP file to your device. Playback Stats accepts the default Takeout ZIP archive (HTML or JSON) directly, or the extracted watch-history.json / watch-history.html file.",
   },
   {
     icon: FileJson2,
     title: "Import locally on Playback Stats",
     description:
-      "Select the Takeout ZIP or history/watch-history.json. The browser parses the file locally without sending anything to a server.",
+      "Select the Takeout ZIP, watch-history.json, or watch-history.html. The browser parses the file locally without sending anything to a server (JSON is optional for faster parsing and exact UTC timestamps).",
   },
   {
     icon: Repeat2,
