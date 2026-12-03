@@ -1,14 +1,22 @@
+import { RECAP_PLUS_DURATION_SECONDS } from "./recap-plus-config.ts"
+
 const TOKEN_VERSION = "rp1"
-const DEFAULT_TTL_SECONDS = 60 * 60 * 24 * 365 // 1 year local pass
 
 export interface PlusTokenPayload {
   v: typeof TOKEN_VERSION
   sid: string
+  email?: string
   iat: number
   exp: number
 }
 
-function getSigningSecret(): string {
+export interface SignPlusTokenInput {
+  sid: string
+  email?: string
+  expiresAt?: number
+}
+
+export function getSigningSecret(): string {
   const secret = process.env.RECAP_PLUS_SECRET?.trim()
   if (secret && secret.length >= 16) return secret
   if (process.env.NODE_ENV !== "production") {
@@ -45,13 +53,18 @@ async function importHmacKey(secret: string): Promise<CryptoKey> {
   )
 }
 
-export async function signPlusToken(sessionId: string): Promise<string> {
+export async function signPlusToken(input: string | SignPlusTokenInput): Promise<string> {
   const now = Math.floor(Date.now() / 1000)
+  const sid = typeof input === "string" ? input : input.sid
+  const email = typeof input === "string" ? undefined : input.email
+  const exp = typeof input === "string" ? now + RECAP_PLUS_DURATION_SECONDS : (input.expiresAt ?? now + RECAP_PLUS_DURATION_SECONDS)
+
   const payload: PlusTokenPayload = {
     v: TOKEN_VERSION,
-    sid: sessionId,
+    sid,
+    ...(email ? { email } : {}),
     iat: now,
-    exp: now + DEFAULT_TTL_SECONDS,
+    exp,
   }
   const encodedPayload = toBase64Url(new TextEncoder().encode(JSON.stringify(payload)))
   const key = await importHmacKey(getSigningSecret())
@@ -87,4 +100,9 @@ export async function verifyPlusToken(token: string | null | undefined): Promise
   } catch {
     return null
   }
+}
+
+export async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("")
 }

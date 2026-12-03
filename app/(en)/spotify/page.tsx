@@ -9,6 +9,7 @@ import {
   Sparkles,
 } from "lucide-react"
 
+import FreeVsPlusSection from "@/components/free-vs-plus-section"
 import JsonLd from "@/components/json-ld"
 import PlaybackFooter from "@/components/playback-footer"
 import PlaybackHeader from "@/components/playback-header"
@@ -321,6 +322,8 @@ export default function SpotifyPage() {
             </div>
           </div>
         </section>
+
+        <FreeVsPlusSection locale="en" platform="spotify" />
 
         <section className="py-20 sm:py-24" aria-labelledby="spotify-faq-title">
           <div className="mx-auto w-full max-w-4xl px-4 sm:px-6 lg:px-8">

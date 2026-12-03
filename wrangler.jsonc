@@ -27,6 +27,19 @@
       "service": "playbackstats"
     }
   ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "playbackstats-db",
+      "database_id": "1dd9187a-a73a-4338-8773-82b6b20836b5",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "send_email": [
+    {
+      "name": "EMAIL"
+    }
+  ],
   "observability": {
     "enabled": true,
     "head_sampling_rate": 0.1

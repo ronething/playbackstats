@@ -1,11 +1,10 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import {
   Check,
-  CheckCircle2,
   Download,
-  ExternalLink,
+  Film,
   Flame,
   Loader2,
   Lock,
@@ -17,16 +16,13 @@ import {
 
 import { Button } from "@/components/ui/button"
 import { trackEvent } from "@/lib/analytics"
-import { RECAP_PLUS_AMOUNT_CENTS, RECAP_PLUS_PRICE_LABEL } from "@/lib/recap-plus-config"
+import type { Locale } from "@/lib/i18n"
 import {
-  getPendingCheckout,
   getStoredPlusToken,
   requestRoastFull,
   requestRoastPreview,
-  savePendingCheckout,
-  startRecapPlusCheckout,
-  verifyRecapPlusCheckout,
 } from "@/lib/recap-plus-client"
+import { getRecapPlusCopy } from "@/lib/recap-plus-i18n"
 import type {
   RoastFullResult,
   RoastPreviewResult,
@@ -36,118 +32,41 @@ import type {
 
 interface AiRoastCardProps {
   summary: RoastSummaryInput
-  returnPath: string
+  locale?: Locale
   isPlus: boolean
-  onPlusUnlocked: (token: string) => void
-  onBeforeCheckout?: () => Promise<void>
+  onOpenPlusModal: (view?: "upgrade" | "restore") => void
   onVerdictReady?: (verdict: string) => void
   onApplyToReceipt?: (verdict: string) => void
+  onJumpToVideo?: () => void
   onDownloadCsv?: () => void
 }
 
-const TONES: ReadonlyArray<{ id: RoastTone; label: string; blurb: string }> = [
-  { id: "savage", label: "Savage Roast", blurb: "Brutally honest" },
-  { id: "therapist", label: "Therapist", blurb: "Comfort-loop audit" },
-  { id: "hype", label: "Awards Hype", blurb: "Late-night tribute" },
-]
-
-const PLUS_PERKS = [
-  "Full 4-chapter AI diagnosis in 3 switchable tones (Savage, Therapist, Awards Hype)",
-  "3 animated 9:16 Story Recap video templates (Editorial, Receipt Roll, Neon Kinetic — silent for your own Reels/TikTok audio, with optional YouTube thumbnails)",
-  "Thermal Receipt share card template with your AI verdict stamp + Hide Watermark toggle",
-  "Dual CSV exports: Summary Rankings + Full Cleaned History CSV (ads stripped, Excel/Notion ready) across YouTube & Spotify",
-] as const
+const TONE_IDS: readonly RoastTone[] = ["savage", "therapist", "hype"]
 
 export default function AiRoastCard({
   summary,
-  returnPath,
+  locale = "en",
   isPlus,
-  onPlusUnlocked,
-  onBeforeCheckout,
+  onOpenPlusModal,
   onVerdictReady,
   onApplyToReceipt,
+  onJumpToVideo,
   onDownloadCsv,
 }: AiRoastCardProps) {
+  const plusCopy = getRecapPlusCopy(locale)
+  const copy = plusCopy.roast
   const [preview, setPreview] = useState<RoastPreviewResult | null>(null)
   const [fullByTone, setFullByTone] = useState<Partial<Record<RoastTone, RoastFullResult>>>({})
   const [activeTone, setActiveTone] = useState<RoastTone>("savage")
   const [loadingPreview, setLoadingPreview] = useState(false)
   const [loadingFull, setLoadingFull] = useState(false)
-  const [checkoutBusy, setCheckoutBusy] = useState(false)
-  const [verifyingPayment, setVerifyingPayment] = useState(false)
-  const [pendingSessionId, setPendingSessionId] = useState<string | null>(null)
-  const [pendingCheckoutUrl, setPendingCheckoutUrl] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [statusMessage, setStatusMessage] = useState<string | null>(null)
-  const verifyingRef = useRef(false)
 
   const activeFull = fullByTone[activeTone] ?? null
   const currentVerdict = activeFull?.verdict || preview?.verdict
 
-  const checkPendingSession = useCallback(
-    async (target: string | { sessionId?: string; orderNo?: string }, silent = false) => {
-      if (verifyingRef.current) return
-      verifyingRef.current = true
-      if (!silent) {
-        setVerifyingPayment(true)
-        setError(null)
-      }
-      try {
-        const result = await verifyRecapPlusCheckout(target)
-        if (result.unlocked && result.token) {
-          setPendingSessionId(null)
-          setPendingCheckoutUrl(null)
-          setStatusMessage("Recap Plus unlocked! Generating your full AI diagnosis…")
-          trackEvent("recap_plus_unlocked", { platform: summary.platform })
-          if (typeof window !== "undefined") {
-            const url = new URL(window.location.href)
-            if (url.searchParams.has("checkout") || url.searchParams.has("order_no")) {
-              url.searchParams.delete("checkout")
-              url.searchParams.delete("order_no")
-              window.history.replaceState({}, "", url.pathname + url.search + url.hash)
-            }
-          }
-          onPlusUnlocked(result.token)
-        } else if (!silent) {
-          setStatusMessage(`Payment is currently "${result.status ?? "pending"}". Complete checkout, then click Verify again.`)
-        }
-      } catch (err) {
-        if (!silent) {
-          setError(err instanceof Error ? err.message : "Could not verify payment right now.")
-        }
-      } finally {
-        verifyingRef.current = false
-        if (!silent) setVerifyingPayment(false)
-      }
-    },
-    [onPlusUnlocked, summary.platform],
-  )
-
-  // Auto-verify when returning from Anyway checkout (redirect or focus back from checkout tab)
-  useEffect(() => {
-    if (isPlus) return
-    const pending = getPendingCheckout()
-    const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null
-    const returnedOrderNo = params?.get("checkout") === "success" ? params.get("order_no") : null
-
-    if (pending) {
-      setPendingSessionId(pending.sessionId)
-      void checkPendingSession(pending.sessionId, true)
-    } else if (returnedOrderNo) {
-      void checkPendingSession({ orderNo: returnedOrderNo }, true)
-    }
-
-    const onFocus = () => {
-      const latest = getPendingCheckout()
-      if (latest) void checkPendingSession(latest.sessionId, true)
-    }
-    window.addEventListener("focus", onFocus)
-    return () => window.removeEventListener("focus", onFocus)
-  }, [checkPendingSession, isPlus])
-
   const handleGeneratePreview = async () => {
     setError(null)
-    setStatusMessage(null)
     setLoadingPreview(true)
     trackEvent("ai_roast_preview_click", { platform: summary.platform, period: summary.periodLabel })
     try {
@@ -179,7 +98,6 @@ export default function AiRoastCard({
         const result = await requestRoastFull(summary, tone, token)
         setFullByTone((prev) => ({ ...prev, [tone]: result }))
         onVerdictReady?.(result.verdict)
-        setStatusMessage(null)
       } catch (err) {
         setError(err instanceof Error ? err.message : "Could not load full diagnosis.")
       } finally {
@@ -189,44 +107,12 @@ export default function AiRoastCard({
     [fullByTone, onVerdictReady, summary],
   )
 
-  // Auto-load full savage diagnosis immediately once Plus unlocks
+  // Auto-load full savage diagnosis immediately if user already ran preview and then unlocked Plus
   useEffect(() => {
-    if (isPlus && !fullByTone.savage && !loadingFull && (preview || statusMessage)) {
+    if (isPlus && preview && !fullByTone.savage && !loadingFull) {
       void handleGenerateFull("savage")
     }
-  }, [fullByTone.savage, handleGenerateFull, isPlus, loadingFull, preview, statusMessage])
-
-  const handleStartCheckout = async () => {
-    setError(null)
-    setStatusMessage(null)
-    setCheckoutBusy(true)
-    trackEvent("recap_plus_checkout_start", { platform: summary.platform, price_cents: RECAP_PLUS_AMOUNT_CENTS })
-    try {
-      await onBeforeCheckout?.()
-      const checkout = await startRecapPlusCheckout({
-        platform: summary.platform,
-        returnPath,
-      })
-      savePendingCheckout({
-        sessionId: checkout.sessionId,
-        platform: summary.platform,
-        createdAt: Date.now(),
-      })
-      setPendingSessionId(checkout.sessionId)
-      setPendingCheckoutUrl(checkout.checkoutUrl)
-
-      if (checkout.mode === "redirect") {
-        window.location.assign(checkout.checkoutUrl)
-      } else {
-        window.open(checkout.checkoutUrl, "_blank", "noopener,noreferrer")
-        setStatusMessage("Checkout opened in a new tab. Once paid, click 'I finished paying — Verify & Unlock' below.")
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not launch checkout.")
-    } finally {
-      setCheckoutBusy(false)
-    }
-  }
+  }, [fullByTone.savage, handleGenerateFull, isPlus, loadingFull, preview])
 
   return (
     <section
@@ -236,17 +122,17 @@ export default function AiRoastCard({
     >
       <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <span className="font-mono text-xs text-red-400">AI ROAST · RECAP PLUS</span>
+          <span className="font-mono text-xs text-red-400">{copy.eyebrow}</span>
           <h2
             id="ai-roast-title"
             className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-white sm:text-3xl"
           >
-            Let AI roast your {summary.platform === "spotify" ? "listening" : "watching"} habits
+            {summary.platform === "spotify" ? copy.titleSpotify : copy.titleYoutube}
           </h2>
         </div>
         <p className="inline-flex items-center gap-1.5 text-xs text-zinc-400">
           <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
-          <span>Opt-in only · sends anonymized top-12 stats, never your file</span>
+          <span>{copy.privacyPill}</span>
         </p>
       </div>
 
@@ -260,21 +146,21 @@ export default function AiRoastCard({
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-semibold text-white">
-                  {activeFull?.badge || preview?.badge || "Personalized AI Roast & Diagnosis"}
+                  {activeFull?.badge || preview?.badge || copy.defaultTitle}
                 </span>
                 {isPlus ? (
                   <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-200">
                     <Unlock className="h-3 w-3" aria-hidden="true" />
-                    RECAP PLUS ACTIVE
+                    {copy.plusActiveTag}
                   </span>
                 ) : (
                   <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-amber-200">
-                    FREE 2-LINE TEASER
+                    {copy.freeTeaserTag}
                   </span>
                 )}
               </div>
               <p className="mt-0.5 text-xs text-zinc-400">
-                Powered by Gemini 3 Flash · Built from your {summary.periodLabel} top creators, repeats, and peak hour
+                {copy.poweredBy.replace("{period}", summary.periodLabel)}
               </p>
             </div>
           </div>
@@ -289,12 +175,12 @@ export default function AiRoastCard({
               {loadingPreview ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
-                  Roasting your history…
+                  {copy.previewLoading}
                 </>
               ) : (
                 <>
                   <Flame className="mr-2 h-4 w-4" aria-hidden="true" />
-                  Roast my history (Free preview)
+                  {copy.previewCta}
                 </>
               )}
             </Button>
@@ -310,12 +196,12 @@ export default function AiRoastCard({
               {loadingFull ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
-                  Generating diagnosis…
+                  {copy.fullLoading}
                 </>
               ) : (
                 <>
                   <Sparkles className="mr-2 h-4 w-4" aria-hidden="true" />
-                  Generate full AI diagnosis
+                  {copy.fullCta}
                 </>
               )}
             </Button>
@@ -328,18 +214,12 @@ export default function AiRoastCard({
           </div>
         )}
 
-        {statusMessage && (
-          <div role="status" className="mt-4 rounded-xl border border-amber-400/25 bg-amber-400/10 px-4 py-3 text-xs text-amber-100">
-            {statusMessage}
-          </div>
-        )}
-
         {/* Free Preview Teaser */}
         {preview && !activeFull && (
           <div className="mt-6 space-y-3 rounded-2xl border border-red-400/20 bg-black/30 p-5">
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-red-300">
-                Free Teaser · {preview.badge}
+                {copy.freeTeaserPrefix} · {preview.badge}
               </span>
               <button
                 type="button"
@@ -348,13 +228,13 @@ export default function AiRoastCard({
                 className="inline-flex items-center gap-1 text-xs text-zinc-400 transition-colors hover:text-white"
               >
                 <RefreshCw className={`h-3 w-3 ${loadingPreview ? "animate-spin" : ""}`} aria-hidden="true" />
-                <span>Re-roll</span>
+                <span>{copy.reroll}</span>
               </button>
             </div>
             <p className="text-base font-medium leading-7 text-white">“{preview.teaserLines[0]}”</p>
             <p className="text-sm leading-6 text-zinc-300">{preview.teaserLines[1]}</p>
             <p className="border-t border-white/[0.08] pt-3 font-mono text-xs text-amber-200">
-              RECEIPT STAMP: {preview.verdict}
+              {copy.receiptStamp}: {preview.verdict}
             </p>
           </div>
         )}
@@ -364,24 +244,36 @@ export default function AiRoastCard({
           <div className="mt-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3 border-y border-white/[0.08] py-3">
               <div className="flex flex-wrap items-center gap-2">
-                {TONES.map((item) => (
+                {TONE_IDS.map((toneId) => (
                   <button
-                    key={item.id}
+                    key={toneId}
                     type="button"
                     disabled={loadingFull}
-                    onClick={() => void handleGenerateFull(item.id)}
-                    aria-pressed={activeTone === item.id}
+                    onClick={() => void handleGenerateFull(toneId)}
+                    aria-pressed={activeTone === toneId}
                     className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-                      activeTone === item.id
+                      activeTone === toneId
                         ? "border-red-400/50 bg-red-500/20 text-white"
                         : "border-white/10 bg-white/[0.03] text-zinc-400 hover:border-white/20 hover:text-white"
                     }`}
                   >
-                    {item.label}
+                    {copy.tones[toneId]}
                   </button>
                 ))}
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                {onJumpToVideo && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={onJumpToVideo}
+                    className="h-8 border-white/15 bg-white/[0.04] text-xs text-white hover:bg-white/10"
+                  >
+                    <Film className="mr-1.5 h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                    {copy.exportVideoBtn}
+                  </Button>
+                )}
                 {currentVerdict && onApplyToReceipt && (
                   <Button
                     type="button"
@@ -391,7 +283,7 @@ export default function AiRoastCard({
                     className="h-8 border-white/15 bg-white/[0.04] text-xs text-white hover:bg-white/10"
                   >
                     <Sparkles className="mr-1.5 h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
-                    Stamp on Receipt card
+                    {copy.stampReceiptBtn}
                   </Button>
                 )}
                 {onDownloadCsv && (
@@ -403,7 +295,7 @@ export default function AiRoastCard({
                     className="h-8 border-white/15 bg-white/[0.04] text-xs text-white hover:bg-white/10"
                   >
                     <Download className="mr-1.5 h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
-                    Export CSV
+                    {copy.exportCsvBtn}
                   </Button>
                 )}
               </div>
@@ -412,7 +304,9 @@ export default function AiRoastCard({
             {loadingFull ? (
               <div className="flex items-center justify-center gap-3 rounded-2xl border border-white/10 bg-black/25 py-12 text-sm text-zinc-300">
                 <Loader2 className="h-5 w-5 animate-spin text-red-300" aria-hidden="true" />
-                <span>Writing your full {TONES.find((t) => t.id === activeTone)?.label} diagnosis…</span>
+                <span>
+                  {copy.writingFullPrefix} {copy.tones[activeTone]}…
+                </span>
               </div>
             ) : activeFull ? (
               <div className="space-y-5">
@@ -438,7 +332,7 @@ export default function AiRoastCard({
                 </div>
                 <div className="rounded-2xl border border-emerald-400/20 bg-emerald-500/[0.07] p-4">
                   <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.15em] text-emerald-300">
-                    2027 Prescription
+                    {copy.prescriptionTitle}
                   </p>
                   <p className="mt-1.5 text-sm leading-6 text-zinc-100">{activeFull.prescription2027}</p>
                 </div>
@@ -454,10 +348,10 @@ export default function AiRoastCard({
               <div className="space-y-3">
                 <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/30 bg-amber-400/15 px-2.5 py-0.5 text-xs font-semibold text-amber-200">
                   <Lock className="h-3 w-3" aria-hidden="true" />
-                  Recap Plus Pass · {RECAP_PLUS_PRICE_LABEL} one-time (YouTube &amp; Spotify, no subscription)
+                  {copy.upgradePill}
                 </div>
                 <ul className="space-y-1.5 text-xs leading-5 text-zinc-300 sm:text-sm">
-                  {PLUS_PERKS.map((perk) => (
+                  {plusCopy.perks.map((perk) => (
                     <li key={perk} className="flex items-start gap-2">
                       <Check className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
                       <span>{perk}</span>
@@ -469,61 +363,22 @@ export default function AiRoastCard({
               <div className="flex shrink-0 flex-col gap-2 sm:min-w-[240px]">
                 <Button
                   type="button"
-                  onClick={() => void handleStartCheckout()}
-                  disabled={checkoutBusy}
+                  onClick={() => onOpenPlusModal("upgrade")}
                   className="h-11 w-full bg-amber-300 font-semibold text-zinc-950 hover:bg-amber-200"
                 >
-                  {checkoutBusy ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
-                      Preparing checkout…
-                    </>
-                  ) : (
-                    <>
-                      Unlock Recap Plus — {RECAP_PLUS_PRICE_LABEL}
-                      <ExternalLink className="ml-2 h-4 w-4" aria-hidden="true" />
-                    </>
-                  )}
+                  <Lock className="mr-2 h-4 w-4" aria-hidden="true" />
+                  {copy.upgradeCta}
                 </Button>
 
-                {pendingSessionId && (
-                  <div className="flex flex-col gap-1.5">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={verifyingPayment}
-                      onClick={() => void checkPendingSession(pendingSessionId, false)}
-                      className="h-9 w-full border-emerald-400/35 bg-emerald-500/10 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/20"
-                    >
-                      {verifyingPayment ? (
-                        <>
-                          <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                          Checking payment…
-                        </>
-                      ) : (
-                        <>
-                          <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                          I finished paying — Verify &amp; Unlock
-                        </>
-                      )}
-                    </Button>
-                    {pendingCheckoutUrl && (
-                      <a
-                        href={pendingCheckoutUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-center text-[11px] text-zinc-400 underline underline-offset-4 hover:text-white"
-                      >
-                        Re-open checkout tab
-                      </a>
-                    )}
-                  </div>
-                )}
+                <button
+                  type="button"
+                  onClick={() => onOpenPlusModal("restore")}
+                  className="text-center text-xs font-medium text-amber-200/90 underline decoration-amber-300/35 underline-offset-4 transition-colors hover:text-amber-100"
+                >
+                  {copy.restoreLink}
+                </button>
 
-                <p className="text-center text-[11px] text-zinc-500">
-                  Instant unlock · your dashboard stays saved in this browser
-                </p>
+                <p className="text-center text-[11px] text-zinc-500">{copy.browserSavedNote}</p>
               </div>
             </div>
           </div>

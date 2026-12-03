@@ -8,14 +8,70 @@ const DATASET_TTL_MS = 24 * 60 * 60 * 1000
 
 export interface PendingCheckoutState {
   sessionId: string
+  orderNo?: string
   platform: "youtube" | "spotify"
   createdAt: number
+}
+
+export interface ClientPlusMeta {
+  sid: string
+  email?: string
+  maskedEmail?: string
+  expiresAt: number
+}
+
+function maskEmailClient(email: string): string {
+  const normalized = email.trim().toLowerCase()
+  const atIndex = normalized.indexOf("@")
+  if (atIndex <= 0) return normalized
+  const local = normalized.slice(0, atIndex)
+  const domain = normalized.slice(atIndex + 1)
+  const visible = local.length <= 2 ? local.slice(0, 1) : local.slice(0, 2)
+  return `${visible}***@${domain}`
+}
+
+export function decodePlusTokenMeta(token: string | null | undefined): ClientPlusMeta | null {
+  if (!token || typeof token !== "string") return null
+  const parts = token.split(".")
+  if (parts.length !== 2 || !parts[0] || !parts[1]) return null
+  try {
+    const normalized = parts[0].replace(/-/g, "+").replace(/_/g, "/")
+    const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4)
+    const binary = atob(padded)
+    const bytes = new Uint8Array(binary.length)
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i)
+    }
+    const payload = JSON.parse(new TextDecoder().decode(bytes)) as {
+      v?: string
+      sid?: string
+      email?: string
+      exp?: number
+    }
+    const now = Math.floor(Date.now() / 1000)
+    if (payload.v !== "rp1" || typeof payload.sid !== "string" || !payload.sid) return null
+    if (typeof payload.exp !== "number" || payload.exp <= now) return null
+    return {
+      sid: payload.sid,
+      email: typeof payload.email === "string" ? payload.email : undefined,
+      maskedEmail: typeof payload.email === "string" ? maskEmailClient(payload.email) : undefined,
+      expiresAt: payload.exp,
+    }
+  } catch {
+    return null
+  }
 }
 
 export function getStoredPlusToken(): string | null {
   if (typeof window === "undefined") return null
   try {
-    return window.localStorage.getItem(PLUS_TOKEN_KEY)
+    const token = window.localStorage.getItem(PLUS_TOKEN_KEY)
+    if (!token) return null
+    if (!decodePlusTokenMeta(token)) {
+      window.localStorage.removeItem(PLUS_TOKEN_KEY)
+      return null
+    }
+    return token
   } catch {
     return null
   }
@@ -42,6 +98,16 @@ export function savePlusToken(token: string): void {
     window.dispatchEvent(new Event("playbackstats:plus-changed"))
   } catch {
     // Ignore storage quota errors
+  }
+}
+
+export function clearPlusToken(): void {
+  if (typeof window === "undefined") return
+  try {
+    window.localStorage.removeItem(PLUS_TOKEN_KEY)
+    window.dispatchEvent(new Event("playbackstats:plus-changed"))
+  } catch {
+    // Ignore storage errors
   }
 }
 
@@ -197,6 +263,9 @@ export async function requestRoastFull(
   })
   const data = (await res.json()) as RoastFullResult & { error?: string }
   if (!res.ok) {
+    if (res.status === 402) {
+      clearPlusToken()
+    }
     throw new Error(data.error || "Could not generate full AI diagnosis")
   }
   return data
@@ -205,7 +274,9 @@ export async function requestRoastFull(
 export async function startRecapPlusCheckout(input: {
   platform: "youtube" | "spotify"
   returnPath: string
-}): Promise<{ sessionId: string; checkoutUrl: string; mode: "redirect" | "popup" }> {
+  email: string
+  locale?: string
+}): Promise<{ sessionId: string; orderNo?: string; checkoutUrl: string; mode: "redirect" | "popup" }> {
   const res = await fetch("/api/checkout", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -213,6 +284,7 @@ export async function startRecapPlusCheckout(input: {
   })
   const data = (await res.json()) as {
     sessionId?: string
+    orderNo?: string
     checkoutUrl?: string
     mode?: "redirect" | "popup"
     error?: string
@@ -222,6 +294,7 @@ export async function startRecapPlusCheckout(input: {
   }
   return {
     sessionId: data.sessionId,
+    orderNo: data.orderNo,
     checkoutUrl: data.checkoutUrl,
     mode: data.mode ?? "redirect",
   }
@@ -233,6 +306,8 @@ export async function verifyRecapPlusCheckout(
   unlocked: boolean
   status?: string
   token?: string
+  email?: string | null
+  expiresAt?: number
 }> {
   const params = new URLSearchParams()
   if (typeof target === "string") {
@@ -249,6 +324,8 @@ export async function verifyRecapPlusCheckout(
     unlocked?: boolean
     status?: string
     token?: string
+    email?: string | null
+    expiresAt?: number
     error?: string
   }
   if (!res.ok) {
@@ -262,5 +339,48 @@ export async function verifyRecapPlusCheckout(
     unlocked: Boolean(data.unlocked),
     status: data.status,
     token: data.token,
+    email: data.email,
+    expiresAt: data.expiresAt,
+  }
+}
+
+export async function requestPassRestoreCode(email: string): Promise<{ sent: boolean; cooldown?: boolean }> {
+  const res = await fetch("/api/plus/restore/request", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email }),
+  })
+  const data = (await res.json()) as { sent?: boolean; cooldown?: boolean; error?: string }
+  if (!res.ok) {
+    throw new Error(data.error || "Could not send verification code")
+  }
+  return { sent: Boolean(data.sent), cooldown: data.cooldown }
+}
+
+export async function verifyPassRestoreCode(
+  email: string,
+  code: string,
+): Promise<{ unlocked: boolean; email?: string; expiresAt?: number | null }> {
+  const res = await fetch("/api/plus/restore/verify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, code }),
+  })
+  const data = (await res.json()) as {
+    unlocked?: boolean
+    token?: string
+    email?: string
+    expiresAt?: number | null
+    error?: string
+  }
+  if (!res.ok || !data.unlocked || !data.token) {
+    throw new Error(data.error || "Could not verify code")
+  }
+  savePlusToken(data.token)
+  clearPendingCheckout()
+  return {
+    unlocked: true,
+    email: data.email,
+    expiresAt: data.expiresAt,
   }
 }

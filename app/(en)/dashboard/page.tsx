@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react"
 import { useRouter } from "next/navigation"
-import { ArrowLeft, Film, Filter, Image as ImageIcon, Info, Play, RotateCcw, Sparkles } from "lucide-react"
+import { ArrowLeft, Film, Filter, Image as ImageIcon, Info, Lock, Play, RotateCcw, Sparkles, Unlock } from "lucide-react"
 
 import CopyDesktopLinkButton from "@/components/copy-desktop-link-button"
 import AiRoastCard from "@/components/dashboard/ai-roast-card"
@@ -19,6 +19,7 @@ import YoutubeFilterBar from "@/components/dashboard/youtube-filter-bar"
 import FileUploadForm from "@/components/file-upload-form"
 import PlaybackFooter from "@/components/playback-footer"
 import PlaybackHeader from "@/components/playback-header"
+import RecapPlusModal, { type RecapPlusModalView } from "@/components/recap-plus-modal"
 import { Button } from "@/components/ui/button"
 import { trackEvent } from "@/lib/analytics"
 import {
@@ -35,6 +36,7 @@ import {
   savePendingDataset,
   subscribePlusStatus,
 } from "@/lib/recap-plus-client"
+import { getRecapPlusCopy, type PlusFeatureSource } from "@/lib/recap-plus-i18n"
 import type { RoastSummaryInput } from "@/lib/roast-schema"
 import { createSampleYoutubeSession } from "@/lib/sample-datasets"
 import type { ShareCardTemplate } from "@/lib/share-card-canvas"
@@ -120,6 +122,11 @@ export default function DashboardPage() {
   const isPlus = useSyncExternalStore(subscribePlusStatus, getPlusStatusSnapshot, () => false)
   const [roastVerdict, setRoastVerdict] = useState<string | undefined>(undefined)
   const [requestedCardTemplate, setRequestedCardTemplate] = useState<ShareCardTemplate | null>(null)
+  const [plusModal, setPlusModal] = useState<{
+    open: boolean
+    view: RecapPlusModalView
+    source: PlusFeatureSource
+  }>({ open: false, view: "upgrade", source: "general" })
 
   const activateMemorySession = (
     memorySession: InMemoryYoutubeSession,
@@ -265,7 +272,7 @@ export default function DashboardPage() {
   useEffect(() => {
     if (!activeData?.stats) return
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (storyOpen) return
+      if (storyOpen || plusModal.open) return
       const target = event.target as HTMLElement | null
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) {
         return
@@ -277,7 +284,7 @@ export default function DashboardPage() {
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [activeData?.stats, storyOpen])
+  }, [activeData?.stats, plusModal.open, storyOpen])
 
   const handleBackToHome = () => {
     router.push(`${homeHref}#upload`)
@@ -307,8 +314,26 @@ export default function DashboardPage() {
     document.getElementById("dna-studio")?.scrollIntoView({ behavior: "smooth" })
   }
 
-  const handleJumpToPlus = () => {
-    document.getElementById("ai-roast-studio")?.scrollIntoView({ behavior: "smooth" })
+  const handleJumpToVideo = () => {
+    document.getElementById("plus-export-studio")?.scrollIntoView({ behavior: "smooth" })
+  }
+
+  const openPlusModal = (source: PlusFeatureSource, view?: RecapPlusModalView) => {
+    setPlusModal({
+      open: true,
+      view: view ?? (isPlus ? "status" : "upgrade"),
+      source,
+    })
+  }
+
+  const handleJumpFromPlusModal = (section: "ai_roast" | "video" | "dna" | "csv") => {
+    const idMap = {
+      ai_roast: "ai-roast-studio",
+      video: "plus-export-studio",
+      dna: "dna-studio",
+      csv: "csv-export-card",
+    } as const
+    document.getElementById(idMap[section])?.scrollIntoView({ behavior: "smooth" })
   }
 
   const handleBeforeCheckout = async () => {
@@ -569,6 +594,23 @@ export default function DashboardPage() {
                     <ImageIcon className="h-4 w-4 text-zinc-300" aria-hidden="true" />
                     <span>{dashboardCopy.dnaShareCard}</span>
                   </a>
+
+                  <button
+                    type="button"
+                    onClick={() => openPlusModal("general")}
+                    className={`inline-flex h-11 items-center gap-2 rounded-xl border px-3.5 text-xs font-semibold transition-all active:scale-[0.98] ${
+                      isPlus
+                        ? "border-emerald-400/30 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/20"
+                        : "border-amber-400/30 bg-amber-400/10 text-amber-200 hover:border-amber-300/45 hover:bg-amber-400/20"
+                    }`}
+                  >
+                    {isPlus ? (
+                      <Unlock className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span>{isPlus ? getRecapPlusCopy(locale).badgeActive : getRecapPlusCopy(locale).badgeIdle}</span>
+                  </button>
                 </div>
               )}
             </div>
@@ -646,20 +688,20 @@ export default function DashboardPage() {
                 totalVideos={stats.totalVideos}
               />
 
-              {/* AI Roast + Recap Plus ($9.90 one-time) */}
+              {/* AI Roast + Recap Plus ($9.90 30-Day Pass) */}
               {roastSummary && (
                 <AiRoastCard
                   summary={roastSummary}
-                  returnPath={session?.isSample ? "/dashboard?sample=1" : "/dashboard"}
+                  locale={locale}
                   isPlus={isPlus}
-                  onPlusUnlocked={() => {}}
-                  onBeforeCheckout={handleBeforeCheckout}
+                  onOpenPlusModal={(view) => openPlusModal("ai_roast", view)}
                   onVerdictReady={setRoastVerdict}
                   onApplyToReceipt={(verdict) => {
                     setRoastVerdict(verdict)
                     setRequestedCardTemplate("receipt")
                     handleJumpToDnaCard()
                   }}
+                  onJumpToVideo={handleJumpToVideo}
                   onDownloadCsv={
                     retainedRecords.length > 0
                       ? () => downloadYoutubeHistoryCsv(retainedRecords, periodLabel)
@@ -703,12 +745,13 @@ export default function DashboardPage() {
                 <section
                   id="plus-export-studio"
                   aria-label="Story Video and CSV Data Export"
-                  className="dashboard-section-deferred space-y-6 border-b border-white/[0.08] py-12 sm:py-14"
+                  className="dashboard-section-deferred scroll-mt-24 space-y-6 border-b border-white/[0.08] py-12 sm:py-14"
                 >
                   <StoryVideoExportControls
                     platform="youtube"
+                    locale={locale}
                     isPlus={isPlus}
-                    onRequestPlusUpgrade={handleJumpToPlus}
+                    onRequestPlusUpgrade={() => openPlusModal("story_video", "upgrade")}
                     youtubeInput={{
                       periodLabel,
                       dateRangeLabel,
@@ -722,6 +765,7 @@ export default function DashboardPage() {
                   />
                   <DataExportCard
                     platform="youtube"
+                    locale={locale}
                     periodLabel={periodLabel}
                     isPlus={isPlus}
                     summaryPreview={youtubeSummaryCsvPreview}
@@ -732,12 +776,12 @@ export default function DashboardPage() {
                         ? () => downloadYoutubeHistoryCsv(retainedRecords, periodLabel)
                         : undefined
                     }
-                    onRequestPlusUpgrade={handleJumpToPlus}
+                    onRequestPlusUpgrade={() => openPlusModal("csv_export", "upgrade")}
                   />
                 </section>
               )}
 
-              {/* Chapter 05: Flush DNA Share Card Studio + Matrix Promo Card + Share & Ko-fi */}
+              {/* Chapter 05: Flush DNA Share Card Studio + Matrix Promo Card + Social Share */}
               <div className="dashboard-section-deferred">
                 <SocialShare
                   stats={stats}
@@ -746,10 +790,11 @@ export default function DashboardPage() {
                   hourlyViews={hourlyViews}
                   topVideos={topVideos}
                   periodLabel={session ? formatYoutubeRangeLabel(filters.range) : undefined}
+                  locale={locale}
                   isPlus={isPlus}
                   roastVerdict={roastVerdict}
                   requestedTemplate={requestedCardTemplate}
-                  onRequestPlusUpgrade={handleJumpToPlus}
+                  onRequestPlusUpgrade={() => openPlusModal("receipt_card", "upgrade")}
                 />
               </div>
 
@@ -758,9 +803,10 @@ export default function DashboardPage() {
                 open={storyOpen}
                 onClose={() => setStoryOpen(false)}
                 onJumpToDnaCard={handleJumpToDnaCard}
+                locale={locale}
                 isPlus={isPlus}
                 roastVerdict={roastVerdict}
-                onRequestPlusUpgrade={handleJumpToPlus}
+                onRequestPlusUpgrade={() => openPlusModal("story_video", "upgrade")}
                 periodLabel={periodLabel}
                 dateRangeLabel={dateRangeLabel}
                 stats={stats}
@@ -769,6 +815,20 @@ export default function DashboardPage() {
                 topVideos={topVideos}
                 hourlyViews={hourlyViews}
                 monthlyChapters={monthlyChapters}
+              />
+
+              {/* Unified Recap Plus Upgrade, Status & Email OTP Restore Modal */}
+              <RecapPlusModal
+                open={plusModal.open}
+                onClose={() => setPlusModal((prev) => ({ ...prev, open: false }))}
+                platform="youtube"
+                returnPath={session?.isSample ? "/dashboard?sample=1" : "/dashboard"}
+                locale={locale}
+                isPlus={isPlus}
+                initialView={plusModal.view}
+                sourceFeature={plusModal.source}
+                onBeforeCheckout={handleBeforeCheckout}
+                onJumpSection={handleJumpFromPlusModal}
               />
             </div>
           )}

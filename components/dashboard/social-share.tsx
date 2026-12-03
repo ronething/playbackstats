@@ -10,11 +10,10 @@ import {
   WhatsappIcon,
   RedditIcon,
 } from "react-share"
-import { Coffee, Heart } from "lucide-react"
 
 import NewYearPromoCard from "@/components/new-year-promo-card"
 import ShareCardStudio from "@/components/share-card-studio"
-import { Button } from "@/components/ui/button"
+import type { Locale } from "@/lib/i18n"
 import type { ShareCardTemplate } from "@/lib/share-card-canvas"
 import type {
   YoutubeAdvancedStats,
@@ -30,7 +29,6 @@ import {
 
 const SHARE_URL = "https://playbackstats.com"
 const SHARE_TITLE = "I found my YouTube viewing personality with Playback Stats. What does your history say about you?"
-const KOFI_URL = "https://ko-fi.com/ashing"
 
 // Custom Reddit share button since react-share uses wrong URL (web/submit instead of reddit.com/submit)
 function CustomRedditShareButton({ url, title, children }: { url: string; title: string; children: React.ReactNode }) {
@@ -58,6 +56,7 @@ interface SocialShareProps {
   topVideos?: YoutubeTopVideo[]
   stats: YoutubeStats
   periodLabel?: string
+  locale?: Locale
   isPlus?: boolean
   roastVerdict?: string
   requestedTemplate?: ShareCardTemplate | null
@@ -71,6 +70,7 @@ export default function SocialShare({
   topVideos,
   stats,
   periodLabel,
+  locale = "en",
   isPlus = false,
   roastVerdict,
   requestedTemplate,
@@ -113,6 +113,7 @@ export default function SocialShare({
         headingId="youtube-dna-title"
         description="Customize style, aspect ratio, backdrop artwork, or visible sections—then download or copy a crisp PNG."
         defaultFilename={YOUTUBE_SHARE_CARD_FILENAME}
+        locale={locale}
         isPlus={isPlus}
         roastVerdict={roastVerdict}
         requestedTemplate={requestedTemplate}
@@ -122,61 +123,30 @@ export default function SocialShare({
       {/* Existing 2027 New Year AI video promo card (preserved intact with Rybbit tracking) */}
       <NewYearPromoCard surface="youtube" />
 
-      {/* Social Share + Ko-fi Support Strip */}
-      <div className="grid gap-4 lg:grid-cols-[0.9fr_1.1fr]">
-        <div className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-white/[0.08] bg-white/[0.02] px-5 py-4 sm:flex-row">
-          <div className="text-center sm:text-left">
-            <h3 className="text-sm font-semibold text-white">Share Playback Stats</h3>
-            <p className="mt-0.5 text-xs leading-5 text-zinc-400">
-              Shares the public website link only. Attach your DNA card if you want.
-            </p>
-          </div>
-          <div className="flex shrink-0 items-center gap-2.5">
-            <FacebookShareButton url={SHARE_URL} className="transition-transform hover:scale-110">
-              <FacebookIcon size={36} round />
-            </FacebookShareButton>
-
-            <TwitterShareButton url={SHARE_URL} title={SHARE_TITLE} className="transition-transform hover:scale-110">
-              <XIcon size={36} round />
-            </TwitterShareButton>
-
-            <WhatsappShareButton url={SHARE_URL} title={SHARE_TITLE} className="transition-transform hover:scale-110">
-              <WhatsappIcon size={36} round />
-            </WhatsappShareButton>
-
-            <CustomRedditShareButton url={SHARE_URL} title={SHARE_TITLE}>
-              <RedditIcon size={36} round />
-            </CustomRedditShareButton>
-          </div>
+      {/* Social Share Strip */}
+      <div className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-white/[0.08] bg-white/[0.02] px-5 py-4 sm:flex-row">
+        <div className="text-center sm:text-left">
+          <h3 className="text-sm font-semibold text-white">Share Playback Stats</h3>
+          <p className="mt-0.5 text-xs leading-5 text-zinc-400">
+            Shares the public website link only. Attach your DNA card if you want.
+          </p>
         </div>
+        <div className="flex shrink-0 items-center gap-2.5">
+          <FacebookShareButton url={SHARE_URL} className="transition-transform hover:scale-110">
+            <FacebookIcon size={36} round />
+          </FacebookShareButton>
 
-        <div className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-white/[0.08] bg-white/[0.02] px-5 py-4 sm:flex-row">
-          <div className="flex items-center gap-3 text-center sm:text-left">
-            <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-zinc-300 sm:flex">
-              <Coffee className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <div>
-              <h4 className="text-sm font-semibold text-white">Enjoying Playback Stats?</h4>
-              <p className="mt-0.5 text-xs leading-5 text-zinc-400">
-                Free, open source, and 100% local. Support ongoing development on Ko-fi.
-              </p>
-            </div>
-          </div>
-          <Button
-            asChild
-            variant="outline"
-            className="h-10 shrink-0 border-white/15 bg-white/[0.04] text-zinc-100 hover:bg-white/10 hover:text-white"
-          >
-            <a
-              href={KOFI_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2"
-            >
-              <Heart className="h-4 w-4 fill-current text-red-400" aria-hidden="true" />
-              Support on Ko-fi
-            </a>
-          </Button>
+          <TwitterShareButton url={SHARE_URL} title={SHARE_TITLE} className="transition-transform hover:scale-110">
+            <XIcon size={36} round />
+          </TwitterShareButton>
+
+          <WhatsappShareButton url={SHARE_URL} title={SHARE_TITLE} className="transition-transform hover:scale-110">
+            <WhatsappIcon size={36} round />
+          </WhatsappShareButton>
+
+          <CustomRedditShareButton url={SHARE_URL} title={SHARE_TITLE}>
+            <RedditIcon size={36} round />
+          </CustomRedditShareButton>
         </div>
       </div>
     </section>

@@ -1,0 +1,380 @@
+import type { D1DatabaseLike } from "./cloudflare-env.ts"
+import {
+  RECAP_PLUS_AMOUNT_CENTS,
+  RECAP_PLUS_CURRENCY,
+  RECAP_PLUS_DURATION_SECONDS,
+  RESTORE_CODE_COOLDOWN_SECONDS,
+  RESTORE_CODE_MAX_ATTEMPTS,
+  RESTORE_CODE_TTL_SECONDS,
+} from "./recap-plus-config.ts"
+
+export interface PlusPassRecord {
+  order_no: string
+  session_id: string | null
+  anyway_order_id: string | null
+  email: string
+  platform: string
+  locale: string
+  status: string
+  amount_cents: number
+  currency: string
+  paid_at: number | null
+  expires_at: number | null
+  receipt_email_sent_at: number | null
+  feishu_paid_notified_at: number | null
+  created_at: number
+  updated_at: number
+}
+
+interface RestoreCodeRecord {
+  id: string
+  email: string
+  code_hash: string
+  expires_at: number
+  attempts: number
+  used_at: number | null
+  created_at: number
+}
+
+export function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase()
+}
+
+export function maskEmail(email: string): string {
+  const normalized = normalizeEmail(email)
+  const atIndex = normalized.indexOf("@")
+  if (atIndex <= 0) return normalized
+  const local = normalized.slice(0, atIndex)
+  const domain = normalized.slice(atIndex + 1)
+  const visible = local.length <= 2 ? local.slice(0, 1) : local.slice(0, 2)
+  return `${visible}***@${domain}`
+}
+
+export async function createPendingPass(
+  db: D1DatabaseLike | null,
+  input: {
+    orderNo: string
+    sessionId: string
+    email: string
+    platform: "youtube" | "spotify"
+    locale?: string
+    amountCents?: number
+    currency?: string
+  },
+): Promise<void> {
+  if (!db) return
+  const now = Math.floor(Date.now() / 1000)
+  const email = normalizeEmail(input.email)
+  await db
+    .prepare(
+      `INSERT INTO plus_passes (
+        order_no, session_id, email, platform, locale, status, amount_cents, currency, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)
+      ON CONFLICT(order_no) DO UPDATE SET
+        session_id = COALESCE(excluded.session_id, plus_passes.session_id),
+        email = excluded.email,
+        updated_at = excluded.updated_at`,
+    )
+    .bind(
+      input.orderNo,
+      input.sessionId,
+      email,
+      input.platform,
+      input.locale || "en",
+      input.amountCents ?? RECAP_PLUS_AMOUNT_CENTS,
+      input.currency ?? RECAP_PLUS_CURRENCY,
+      now,
+      now,
+    )
+    .run()
+}
+
+export async function getPassByLookup(
+  db: D1DatabaseLike | null,
+  lookup: { orderNo?: string; sessionId?: string; anywayOrderId?: string },
+): Promise<PlusPassRecord | null> {
+  if (!db) return null
+  if (lookup.orderNo) {
+    const row = await db
+      .prepare(`SELECT * FROM plus_passes WHERE order_no = ? LIMIT 1`)
+      .bind(lookup.orderNo)
+      .first<PlusPassRecord>()
+    if (row) return row
+  }
+  if (lookup.sessionId) {
+    const row = await db
+      .prepare(`SELECT * FROM plus_passes WHERE session_id = ? LIMIT 1`)
+      .bind(lookup.sessionId)
+      .first<PlusPassRecord>()
+    if (row) return row
+  }
+  if (lookup.anywayOrderId) {
+    const row = await db
+      .prepare(`SELECT * FROM plus_passes WHERE anyway_order_id = ? LIMIT 1`)
+      .bind(lookup.anywayOrderId)
+      .first<PlusPassRecord>()
+    if (row) return row
+  }
+  return null
+}
+
+export async function markPassPaid(
+  db: D1DatabaseLike | null,
+  input: {
+    orderNo?: string
+    sessionId?: string
+    anywayOrderId?: string | null
+    email?: string | null
+    platform?: string
+    amountCents?: number
+    currency?: string
+  },
+): Promise<PlusPassRecord | null> {
+  if (!db) return null
+  const now = Math.floor(Date.now() / 1000)
+  const existing = await getPassByLookup(db, {
+    orderNo: input.orderNo,
+    sessionId: input.sessionId,
+    anywayOrderId: input.anywayOrderId ?? undefined,
+  })
+
+  if (existing) {
+    if (existing.status === "refunded") {
+      return existing
+    }
+    const paidAt = existing.paid_at ?? now
+    const expiresAt = existing.expires_at ?? paidAt + RECAP_PLUS_DURATION_SECONDS
+    const resolvedEmail = existing.email || (input.email ? normalizeEmail(input.email) : "")
+    await db
+      .prepare(
+        `UPDATE plus_passes
+         SET status = 'paid',
+             session_id = COALESCE(session_id, ?),
+             anyway_order_id = COALESCE(?, anyway_order_id),
+             email = CASE WHEN email = '' THEN ? ELSE email END,
+             paid_at = ?,
+             expires_at = ?,
+             updated_at = ?
+         WHERE order_no = ?`,
+      )
+      .bind(
+        input.sessionId ?? null,
+        input.anywayOrderId ?? null,
+        resolvedEmail,
+        paidAt,
+        expiresAt,
+        now,
+        existing.order_no,
+      )
+      .run()
+
+    return getPassByLookup(db, { orderNo: existing.order_no })
+  }
+
+  const orderNo = input.orderNo || input.sessionId || input.anywayOrderId
+  if (!orderNo) return null
+  const expiresAt = now + RECAP_PLUS_DURATION_SECONDS
+  const email = input.email ? normalizeEmail(input.email) : ""
+  await db
+    .prepare(
+      `INSERT INTO plus_passes (
+        order_no, session_id, anyway_order_id, email, platform, locale, status,
+        amount_cents, currency, paid_at, expires_at, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, 'en', 'paid', ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(
+      orderNo,
+      input.sessionId ?? null,
+      input.anywayOrderId ?? null,
+      email,
+      input.platform || "youtube",
+      input.amountCents ?? RECAP_PLUS_AMOUNT_CENTS,
+      input.currency ?? RECAP_PLUS_CURRENCY,
+      now,
+      expiresAt,
+      now,
+      now,
+    )
+    .run()
+
+  return getPassByLookup(db, { orderNo })
+}
+
+export async function markPassRefunded(
+  db: D1DatabaseLike | null,
+  lookup: { orderNo?: string; sessionId?: string; anywayOrderId?: string },
+): Promise<PlusPassRecord | null> {
+  if (!db) return null
+  const existing = await getPassByLookup(db, lookup)
+  if (!existing) return null
+  const now = Math.floor(Date.now() / 1000)
+  await db
+    .prepare(`UPDATE plus_passes SET status = 'refunded', updated_at = ? WHERE order_no = ?`)
+    .bind(now, existing.order_no)
+    .run()
+  return { ...existing, status: "refunded", updated_at: now }
+}
+
+export async function claimReceiptEmailSend(db: D1DatabaseLike | null, orderNo: string): Promise<boolean> {
+  if (!db) return false
+  const now = Math.floor(Date.now() / 1000)
+  const result = await db
+    .prepare(
+      `UPDATE plus_passes
+       SET receipt_email_sent_at = ?, updated_at = ?
+       WHERE order_no = ? AND status = 'paid' AND receipt_email_sent_at IS NULL`,
+    )
+    .bind(now, now, orderNo)
+    .run()
+  return (result.meta?.changes ?? 0) > 0
+}
+
+export async function claimFeishuPaidNotify(db: D1DatabaseLike | null, orderNo: string): Promise<boolean> {
+  if (!db) return false
+  const now = Math.floor(Date.now() / 1000)
+  const result = await db
+    .prepare(
+      `UPDATE plus_passes
+       SET feishu_paid_notified_at = ?, updated_at = ?
+       WHERE order_no = ? AND status = 'paid' AND feishu_paid_notified_at IS NULL`,
+    )
+    .bind(now, now, orderNo)
+    .run()
+  return (result.meta?.changes ?? 0) > 0
+}
+
+export async function findActivePassByEmail(
+  db: D1DatabaseLike | null,
+  email: string,
+): Promise<PlusPassRecord | null> {
+  if (!db) return null
+  const now = Math.floor(Date.now() / 1000)
+  return db
+    .prepare(
+      `SELECT * FROM plus_passes
+       WHERE email = ? AND status = 'paid' AND (expires_at IS NULL OR expires_at > ?)
+       ORDER BY expires_at DESC, paid_at DESC
+       LIMIT 1`,
+    )
+    .bind(normalizeEmail(email), now)
+    .first<PlusPassRecord>()
+}
+
+export async function isPassRevoked(db: D1DatabaseLike | null, sid: string): Promise<boolean> {
+  if (!db || !sid) return false
+  const pass = await getPassByLookup(db, { orderNo: sid, sessionId: sid, anywayOrderId: sid })
+  if (!pass) return false
+  if (pass.status === "refunded") return true
+  const now = Math.floor(Date.now() / 1000)
+  if (pass.expires_at && pass.expires_at < now) return true
+  return false
+}
+
+export async function canSendRestoreCode(db: D1DatabaseLike | null, email: string): Promise<boolean> {
+  if (!db) return false
+  const now = Math.floor(Date.now() / 1000)
+  const latest = await db
+    .prepare(
+      `SELECT created_at FROM plus_restore_codes
+       WHERE email = ?
+       ORDER BY created_at DESC
+       LIMIT 1`,
+    )
+    .bind(normalizeEmail(email))
+    .first<{ created_at: number }>()
+  if (!latest) return true
+  return now - latest.created_at >= RESTORE_CODE_COOLDOWN_SECONDS
+}
+
+export async function storeRestoreCode(
+  db: D1DatabaseLike | null,
+  input: { email: string; codeHash: string },
+): Promise<void> {
+  if (!db) return
+  const now = Math.floor(Date.now() / 1000)
+  const id = crypto.randomUUID()
+  await db
+    .prepare(
+      `INSERT INTO plus_restore_codes (id, email, code_hash, expires_at, attempts, created_at)
+       VALUES (?, ?, ?, ?, 0, ?)`,
+    )
+    .bind(id, normalizeEmail(input.email), input.codeHash, now + RESTORE_CODE_TTL_SECONDS, now)
+    .run()
+}
+
+export async function verifyStoredRestoreCode(
+  db: D1DatabaseLike | null,
+  input: { email: string; codeHash: string },
+): Promise<"ok" | "invalid" | "expired" | "locked"> {
+  if (!db) return "invalid"
+  const now = Math.floor(Date.now() / 1000)
+  const latest = await db
+    .prepare(
+      `SELECT * FROM plus_restore_codes
+       WHERE email = ? AND used_at IS NULL
+       ORDER BY created_at DESC
+       LIMIT 1`,
+    )
+    .bind(normalizeEmail(input.email))
+    .first<RestoreCodeRecord>()
+
+  if (!latest) return "invalid"
+  if (latest.expires_at < now) return "expired"
+  if (latest.attempts >= RESTORE_CODE_MAX_ATTEMPTS) return "locked"
+
+  if (latest.code_hash !== input.codeHash) {
+    await db
+      .prepare(`UPDATE plus_restore_codes SET attempts = attempts + 1 WHERE id = ?`)
+      .bind(latest.id)
+      .run()
+    return latest.attempts + 1 >= RESTORE_CODE_MAX_ATTEMPTS ? "locked" : "invalid"
+  }
+
+  const consumed = await db
+    .prepare(`UPDATE plus_restore_codes SET used_at = ? WHERE id = ? AND used_at IS NULL`)
+    .bind(now, latest.id)
+    .run()
+  return (consumed.meta?.changes ?? 0) > 0 ? "ok" : "invalid"
+}
+
+// Local dev fallback when D1 is unavailable (e.g. plain `next dev`)
+const memoryRateBuckets = new Map<string, { count: number; expiresAt: number }>()
+
+export async function consumeRateLimit(
+  db: D1DatabaseLike | null,
+  input: { bucketKey: string; limit: number; windowSeconds: number },
+): Promise<{ allowed: boolean; count: number; remaining: number }> {
+  const now = Math.floor(Date.now() / 1000)
+  const nextExpiry = now + input.windowSeconds
+
+  if (!db) {
+    const existing = memoryRateBuckets.get(input.bucketKey)
+    const count = !existing || existing.expiresAt <= now ? 1 : existing.count + 1
+    const expiresAt = !existing || existing.expiresAt <= now ? nextExpiry : existing.expiresAt
+    memoryRateBuckets.set(input.bucketKey, { count, expiresAt })
+    return {
+      allowed: count <= input.limit,
+      count,
+      remaining: Math.max(0, input.limit - count),
+    }
+  }
+
+  const row = await db
+    .prepare(
+      `INSERT INTO roast_rate_limits (bucket_key, count, expires_at)
+       VALUES (?, 1, ?)
+       ON CONFLICT(bucket_key) DO UPDATE SET
+         count = CASE WHEN roast_rate_limits.expires_at <= ? THEN 1 ELSE roast_rate_limits.count + 1 END,
+         expires_at = CASE WHEN roast_rate_limits.expires_at <= ? THEN excluded.expires_at ELSE roast_rate_limits.expires_at END
+       RETURNING count`,
+    )
+    .bind(input.bucketKey, nextExpiry, now, now)
+    .first<{ count: number }>()
+
+  const count = row?.count ?? 1
+  return {
+    allowed: count <= input.limit,
+    count,
+    remaining: Math.max(0, input.limit - count),
+  }
+}

@@ -55,6 +55,7 @@ export interface ShareCardOptions {
   customImage?: HTMLImageElement | null
   hideWatermark?: boolean
   roastVerdict?: string
+  previewWatermark?: boolean
 }
 
 export interface ShareCardPalette {
@@ -1560,6 +1561,21 @@ export async function renderShareCardCanvas(
     renderEditorialTemplate(ctx, width, height, model, artworkImage, options)
   } else {
     renderPosterTemplate(ctx, width, height, model, artworkImage, options)
+  }
+
+  if (options.previewWatermark) {
+    ctx.save()
+    ctx.translate(width / 2, height / 2)
+    ctx.rotate(-Math.PI / 6)
+    ctx.font = '700 44px ui-monospace, "SFMono-Regular", Menlo, monospace'
+    ctx.textAlign = "center"
+    ctx.textBaseline = "middle"
+    const isLight = options.template === "receipt"
+    ctx.fillStyle = isLight ? "rgba(24, 24, 27, 0.22)" : "rgba(255, 255, 255, 0.24)"
+    for (let y = -height * 0.7; y <= height * 0.7; y += 260) {
+      ctx.fillText("RECAP PLUS PREVIEW", 0, y)
+    }
+    ctx.restore()
   }
 
   const previewUrl = canvas.toDataURL("image/png")

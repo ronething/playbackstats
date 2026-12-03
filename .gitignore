@@ -31,3 +31,4 @@ yarn-error.log*
 next-env.d.ts
 
 watch-history.json
+/promo/

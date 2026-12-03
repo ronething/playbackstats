@@ -96,12 +96,19 @@ export default function PrivacyPolicy() {
                 audio.
               </p>
               <p>
-                <strong>Optional AI Roast &amp; Recap Plus Checkout:</strong> If you explicitly click to run the
-                optional AI Roast, Playback Stats sends only a small aggregated summary (your top 12 creator/artist
-                names, top 8 repeat titles, and aggregate counters—never your raw history file or full timeline) to
-                generate the commentary without storing it. Optional one-time Recap Plus payments are processed by
-                Anyway; before redirecting to checkout, a temporary local copy of your parsed session may be saved in
-                your browser&apos;s local IndexedDB so your dashboard restores automatically on return.
+                <strong>Optional AI Roast &amp; Recap Plus Pass:</strong> Your YouTube and Spotify files always stay
+                local in your browser. If you explicitly click to run the optional AI Roast, Playback Stats sends only a
+                small anonymized summary (your top 12 creator/artist names, top 8 repeat titles, and aggregate
+                counters—never your raw history file or full timeline) solely to generate the commentary in real time
+                without storing it.
+              </p>
+              <p>
+                If you choose to purchase the optional Recap Plus 30-Day Pass, payment processing is handled by our
+                payment provider, and we retain only your email address and order status so we can send your receipt,
+                verify your pass, and let you restore access on another browser or device using a one-time verification
+                code. We never send marketing emails to this address and never link it to your viewing or listening
+                history. While you complete checkout, your current dashboard view may stay temporarily saved inside
+                your browser so it restores automatically when you return.
               </p>
             </section>
 
