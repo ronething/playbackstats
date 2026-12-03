@@ -3,6 +3,7 @@ import { Metadata } from "next"
 
 import PlaybackFooter from "@/components/playback-footer"
 import PlaybackHeader from "@/components/playback-header"
+import { RECAP_PLUS_PRICE_LABEL } from "@/lib/recap-plus-config"
 
 export const metadata: Metadata = {
   title: "Terms of Service | Playback Stats",
@@ -50,7 +51,8 @@ export default function TermsOfService() {
                 Roast preview are available free of charge without creating an account.
               </p>
               <p>
-                We also offer an optional <strong>Recap Plus 30-Day Pass</strong> for a one-time payment of $9.90 USD
+                We also offer an optional <strong>Recap Plus 30-Day Pass</strong> for a one-time payment of{" "}
+                {RECAP_PLUS_PRICE_LABEL} USD
                 with no recurring subscription or automatic renewal. A single pass unlocks full 3-tone AI diagnoses,
                 animated 9:16 Story video exports, the Thermal Receipt share card and watermark-free PNG exports, and
                 cleaned CSV exports across both YouTube and Spotify for 30 days from the purchase date. You may analyze

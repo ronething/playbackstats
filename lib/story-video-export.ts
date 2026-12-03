@@ -1529,6 +1529,48 @@ async function recordStoryDeck(
   return { blob, filename, mimeType: blob.type, loadedThumbnails: thumbs.size }
 }
 
+export type { StoryVideoDeck }
+
+export const STORY_PREVIEW_SLIDE_COUNT = TOTAL_SLIDES
+export const STORY_PREVIEW_SLIDE_MS = SLIDE_SECONDS * 1000
+
+export function createStoryPreviewDeck(input: {
+  platform: "youtube" | "spotify"
+  youtubeInput?: StoryVideoInput
+  spotifyInput?: SpotifyStoryVideoInput
+}): StoryVideoDeck | null {
+  if (input.platform === "youtube" && input.youtubeInput) {
+    return buildYoutubeDeck(input.youtubeInput)
+  }
+  if (input.platform === "spotify" && input.spotifyInput) {
+    return buildSpotifyDeck(input.spotifyInput)
+  }
+  return null
+}
+
+export async function loadStoryPreviewThumbnails(
+  deck: StoryVideoDeck,
+): Promise<Map<string, HTMLImageElement>> {
+  return preloadDeckThumbnails(deck)
+}
+
+export function renderStoryPreviewFrame(
+  ctx: CanvasRenderingContext2D,
+  canvasWidth: number,
+  canvasHeight: number,
+  template: StoryVideoTemplate,
+  deck: StoryVideoDeck,
+  thumbs: Map<string, HTMLImageElement>,
+  slideIndex: number,
+  slideProgress: number,
+): void {
+  ctx.save()
+  ctx.clearRect(0, 0, canvasWidth, canvasHeight)
+  ctx.scale(canvasWidth / WIDTH, canvasHeight / HEIGHT)
+  drawFrameByTemplate(ctx, template, deck, thumbs, slideIndex, slideProgress)
+  ctx.restore()
+}
+
 export async function exportStoryRecapVideo(
   input: StoryVideoInput,
   onProgress?: (percent: number, stage?: string) => void,

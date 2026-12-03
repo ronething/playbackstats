@@ -285,6 +285,10 @@ export default function ShareCardStudio({
   const handleOpenPreview = () => {
     if (!preview) return
     if (requiresPlusExport) {
+      trackEvent("recap_plus_gate_click", {
+        platform: model.platform,
+        feature: resolvedOptions.template === "receipt" ? "receipt_preview_zoom" : "watermark_preview_zoom",
+      })
       onRequestPlusUpgrade?.()
       return
     }
@@ -296,6 +300,9 @@ export default function ShareCardStudio({
       value: options.template,
     })
   }
+
+  const plusUnlockLabel =
+    resolvedOptions.template === "receipt" ? plusCardCopy.unlockReceiptCta : plusCardCopy.unlockToExport
 
   const accentActiveClass = isYoutube
     ? "border-rose-300/35 bg-rose-500/20 text-rose-100"
@@ -379,7 +386,7 @@ export default function ShareCardStudio({
                 className="min-h-10 h-auto w-full whitespace-normal bg-amber-300 px-3 py-2 text-center text-xs font-semibold leading-tight text-zinc-950 hover:bg-amber-200 sm:text-[13px]"
               >
                 <Lock className="mr-2 h-4 w-4" aria-hidden="true" />
-                {plusCardCopy.unlockToExport}
+                {plusUnlockLabel}
               </Button>
             ) : (
               <Button
@@ -688,11 +695,17 @@ export default function ShareCardStudio({
             {requiresPlusExport ? (
               <Button
                 type="button"
-                onClick={() => onRequestPlusUpgrade?.()}
+                onClick={() => {
+                  trackEvent("recap_plus_gate_click", {
+                    platform: model.platform,
+                    feature: resolvedOptions.template === "receipt" ? "receipt_template_mobile" : "hide_watermark_mobile",
+                  })
+                  onRequestPlusUpgrade?.()
+                }}
                 className="h-11 w-full bg-amber-300 font-semibold text-zinc-950 hover:bg-amber-200"
               >
                 <Lock className="mr-2 h-4 w-4" aria-hidden="true" />
-                {plusCardCopy.unlockToExport}
+                {plusUnlockLabel}
               </Button>
             ) : (
               <Button

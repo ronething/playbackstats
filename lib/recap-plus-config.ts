@@ -1,12 +1,12 @@
-export const RECAP_PLUS_AMOUNT_CENTS = 990
-export const RECAP_PLUS_PRICE_LABEL = "$9.90"
+export const RECAP_PLUS_AMOUNT_CENTS = 399
+export const RECAP_PLUS_PRICE_LABEL = "$3.99"
 export const RECAP_PLUS_CURRENCY = "USD"
 export const RECAP_PLUS_DURATION_DAYS = 30
 export const RECAP_PLUS_DURATION_SECONDS = RECAP_PLUS_DURATION_DAYS * 24 * 60 * 60
 
-export const RECAP_PLUS_PRODUCT_NAME = "Playback Stats Recap Plus (30-Day Pass)"
+export const RECAP_PLUS_PRODUCT_NAME = "Playback Stats Recap Plus — One-Time Unlock"
 export const RECAP_PLUS_DESCRIPTION =
-  "One-time 30-day pass (no auto-renewal, YouTube & Spotify): full 3-tone AI Roast (fair-use limits apply), 3 animated 9:16 Story video templates, Thermal Receipt card + watermark-free PNGs, and full cleaned CSV exports."
+  "Buy once, instant unlock (no subscription or auto-renewal; 30-day access across YouTube & Spotify): full 3-tone AI Roast (fair-use limits apply), 3 animated 9:16 Story video templates, Thermal Receipt card + watermark-free PNGs, and full cleaned CSV exports."
 
 export const ROAST_PREVIEW_HOURLY_LIMIT = 5
 export const ROAST_PREVIEW_DAILY_LIMIT = 10

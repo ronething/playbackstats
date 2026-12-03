@@ -4,10 +4,18 @@ export type AnalyticsProperties = Record<string, AnalyticsPropertyValue | undefi
 
 declare global {
   interface Window {
+    __RYBBIT_OPTOUT__?: boolean
     rybbit?: {
       event?: (name: string, data?: Record<string, AnalyticsPropertyValue>) => void
     }
   }
+}
+
+function isProductionAnalyticsHost(): boolean {
+  if (typeof window === "undefined") return false
+  if (window.__RYBBIT_OPTOUT__) return false
+  const host = window.location.hostname
+  return host === "playbackstats.com" || host.endsWith(".playbackstats.com")
 }
 
 /**
@@ -16,7 +24,7 @@ declare global {
  * video/track titles, channel/artist names, or user-entered signature text).
  */
 export function trackEvent(name: string, properties?: AnalyticsProperties): void {
-  if (typeof window === "undefined") return
+  if (!isProductionAnalyticsHost()) return
   const rybbitEvent = window.rybbit?.event
   if (typeof rybbitEvent !== "function") return
 

@@ -589,17 +589,17 @@ export default function StoryRecapDialog({
           )}
 
           {slideIndex === 5 && (
-            <div key="slide-5" className="story-slide-enter space-y-6">
+            <div key="slide-5" className="story-slide-enter space-y-4">
               <div>
                 <span className="font-mono text-xs uppercase tracking-[0.18em] text-red-400">
                   Your YouTube DNA
                 </span>
-                <h2 className="mt-2 text-3xl font-semibold tracking-[-0.03em] text-white">
-                  Ready to save the poster?
+                <h2 className="mt-1.5 text-2xl font-semibold tracking-[-0.03em] text-white sm:text-3xl">
+                  Save your recap
                 </h2>
               </div>
 
-              <div className="space-y-3 rounded-2xl border border-white/15 bg-gradient-to-br from-red-500/15 via-[#121215] to-[#09090b] p-5 font-mono text-xs">
+              <div className="space-y-2 rounded-2xl border border-white/15 bg-gradient-to-br from-red-500/15 via-[#121215] to-[#09090b] p-3.5 font-mono text-xs">
                 <div className="flex justify-between gap-3 text-zinc-400">
                   <span>EDITION</span>
                   <span className="text-white">{periodLabel}</span>
@@ -615,60 +615,16 @@ export default function StoryRecapDialog({
                   </div>
                 )}
                 {advancedStats && (
-                  <>
-                    <div className="flex justify-between gap-3 text-zinc-400">
-                      <span>LONGEST STREAK</span>
-                      <span className="tabular-nums text-white">{advancedStats.longestStreak} days</span>
-                    </div>
-                    <div className="flex justify-between gap-3 text-zinc-400">
-                      <span>PEAK HOUR</span>
-                      <span className="tabular-nums text-white">{peakHourLabel}</span>
-                    </div>
-                  </>
+                  <div className="flex justify-between gap-3 text-zinc-400">
+                    <span>STREAK · PEAK</span>
+                    <span className="tabular-nums text-white">
+                      {advancedStats.longestStreak}d · {peakHourLabel}
+                    </span>
+                  </div>
                 )}
               </div>
 
               <div className="space-y-2.5">
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    disabled={exportState === "rendering"}
-                    onClick={() => void handleQuickDownload()}
-                    className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-red-500 px-4 text-sm font-semibold text-white transition-colors hover:bg-red-400 active:scale-[0.98] disabled:opacity-60"
-                  >
-                    {exportState === "rendering" ? (
-                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                    ) : exportState === "downloaded" ? (
-                      <Check className="h-4 w-4" aria-hidden="true" />
-                    ) : (
-                      <Download className="h-4 w-4" aria-hidden="true" />
-                    )}
-                    <span>
-                      {exportState === "rendering"
-                        ? "Rendering PNG…"
-                        : exportState === "downloaded"
-                          ? "Saved Poster PNG"
-                          : "Download Poster PNG"}
-                    </span>
-                  </button>
-
-                  {canNativeShare && (
-                    <button
-                      type="button"
-                      disabled={exportState === "rendering"}
-                      onClick={() => void handleQuickShare()}
-                      className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-3.5 text-sm font-semibold text-white transition-colors hover:bg-white/10 active:scale-[0.98] disabled:opacity-60"
-                    >
-                      {exportState === "shared" ? (
-                        <Check className="h-4 w-4" aria-hidden="true" />
-                      ) : (
-                        <Share2 className="h-4 w-4" aria-hidden="true" />
-                      )}
-                      <span>{exportState === "shared" ? "Shared" : "Share"}</span>
-                    </button>
-                  )}
-                </div>
-
                 <StoryVideoExportControls
                   platform="youtube"
                   locale={locale}
@@ -691,10 +647,50 @@ export default function StoryRecapDialog({
                   }}
                 />
 
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={exportState === "rendering"}
+                    onClick={() => void handleQuickDownload()}
+                    className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-red-500 px-4 text-xs font-semibold text-white transition-colors hover:bg-red-400 active:scale-[0.98] disabled:opacity-60 sm:text-sm"
+                  >
+                    {exportState === "rendering" ? (
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    ) : exportState === "downloaded" ? (
+                      <Check className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Download className="h-4 w-4" aria-hidden="true" />
+                    )}
+                    <span>
+                      {exportState === "rendering"
+                        ? "Rendering PNG…"
+                        : exportState === "downloaded"
+                          ? "Saved Free Poster PNG"
+                          : "Download Free Poster PNG"}
+                    </span>
+                  </button>
+
+                  {canNativeShare && (
+                    <button
+                      type="button"
+                      disabled={exportState === "rendering"}
+                      onClick={() => void handleQuickShare()}
+                      className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-white/10 active:scale-[0.98] disabled:opacity-60 sm:text-sm"
+                    >
+                      {exportState === "shared" ? (
+                        <Check className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <Share2 className="h-4 w-4" aria-hidden="true" />
+                      )}
+                      <span>{exportState === "shared" ? "Shared" : "Share"}</span>
+                    </button>
+                  )}
+                </div>
+
                 <button
                   type="button"
                   onClick={() => void handleFinishToDna()}
-                  className="h-10 w-full rounded-xl border border-white/15 bg-white/[0.04] text-xs font-semibold text-zinc-200 transition-colors hover:bg-white/[0.09] hover:text-white active:scale-[0.98]"
+                  className="h-9 w-full rounded-xl border border-white/15 bg-white/[0.04] text-xs font-semibold text-zinc-200 transition-colors hover:bg-white/[0.09] hover:text-white active:scale-[0.98]"
                 >
                   Customize Style &amp; Format in DNA Studio →
                 </button>

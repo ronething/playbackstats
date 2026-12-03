@@ -603,7 +603,12 @@ export default function DashboardPage() {
 
                   <button
                     type="button"
-                    onClick={() => openPlusModal("general")}
+                    onClick={() => {
+                      if (!isPlus) {
+                        trackEvent("recap_plus_gate_click", { platform: "youtube", feature: "header_badge" })
+                      }
+                      openPlusModal("general")
+                    }}
                     className={`inline-flex h-11 items-center gap-2 rounded-xl border px-3.5 text-xs font-semibold transition-all active:scale-[0.98] ${
                       isPlus
                         ? "border-emerald-400/30 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/20"
@@ -694,7 +699,7 @@ export default function DashboardPage() {
                 totalVideos={stats.totalVideos}
               />
 
-              {/* AI Roast + Recap Plus ($9.90 30-Day Pass) */}
+              {/* AI Roast + Recap Plus ($3.99 One-Time Unlock) */}
               {roastSummary && (
                 <AiRoastCard
                   summary={roastSummary}

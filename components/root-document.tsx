@@ -29,12 +29,19 @@ export default function RootDocument({ locale, children }: RootDocumentProps) {
     <html lang={locale}>
       <head>
         {isProduction && (
-          <Script
-            id="rybbit-analytics"
-            data-site-id="a53780efe09d"
-            src="https://r.analytic.app/api/script.js?siteId=a53780efe09d"
-            strategy="afterInteractive"
-          />
+          <>
+            <script
+              dangerouslySetInnerHTML={{
+                __html: `if(location.hostname!=="playbackstats.com"&&!location.hostname.endsWith(".playbackstats.com")){window.__RYBBIT_OPTOUT__=true;}`,
+              }}
+            />
+            <Script
+              id="rybbit-analytics"
+              data-site-id="a53780efe09d"
+              src="https://r.analytic.app/api/script.js?siteId=a53780efe09d"
+              strategy="afterInteractive"
+            />
+          </>
         )}
       </head>
       <body>

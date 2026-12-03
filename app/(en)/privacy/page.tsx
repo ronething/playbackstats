@@ -97,10 +97,10 @@ export default function PrivacyPolicy() {
               </p>
               <p>
                 <strong>Optional AI Roast &amp; Recap Plus Pass:</strong> Your YouTube and Spotify files always stay
-                local in your browser. If you explicitly click to run the optional AI Roast, Playback Stats sends only a
-                small anonymized summary (your top 12 creator/artist names, top 8 repeat titles, and aggregate
-                counters—never your raw history file or full timeline) solely to generate the commentary in real time
-                without storing it.
+                local in your browser. When your dashboard generates the AI Roast preview or when you run a full AI
+                diagnosis, Playback Stats sends only a small anonymized summary (your top 12 creator/artist names, top 8
+                repeat titles, and aggregate counters—never your raw history file or full timeline) solely to generate
+                the commentary in real time without storing it.
               </p>
               <p>
                 If you choose to purchase the optional Recap Plus 30-Day Pass, payment processing is handled by our

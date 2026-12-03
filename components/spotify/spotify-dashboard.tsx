@@ -54,6 +54,7 @@ import SpotifyInsightsExplorer from "@/components/spotify/spotify-insights-explo
 import SpotifyTrackRankingRow from "@/components/spotify/spotify-track-ranking-row"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { trackEvent } from "@/lib/analytics"
 import {
   downloadSpotifyCsv,
   downloadSpotifyHistoryCsv,
@@ -414,7 +415,12 @@ export default function SpotifyDashboard({ dataset, onReset }: SpotifyDashboardP
           </Button>
           <button
             type="button"
-            onClick={() => openPlusModal("general")}
+            onClick={() => {
+              if (!isPlus) {
+                trackEvent("recap_plus_gate_click", { platform: "spotify", feature: "header_badge" })
+              }
+              openPlusModal("general")
+            }}
             className={`mt-auto inline-flex h-10 w-full items-center justify-center gap-2 rounded-md border px-3.5 text-xs font-semibold transition-all sm:w-auto ${
               isPlus
                 ? "border-emerald-400/30 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/20"

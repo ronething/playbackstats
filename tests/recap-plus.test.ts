@@ -7,6 +7,7 @@ import { locales } from "../lib/i18n.ts"
 import { maskEmail, normalizeClientIp, normalizeEmail } from "../lib/plus-db.ts"
 import { signPlusToken, verifyPlusToken } from "../lib/plus-token.ts"
 import { decodePlusTokenMeta } from "../lib/recap-plus-client.ts"
+import { RECAP_PLUS_AMOUNT_CENTS, RECAP_PLUS_PRICE_LABEL } from "../lib/recap-plus-config.ts"
 import { getRecapPlusCopy } from "../lib/recap-plus-i18n.ts"
 
 test("Plus token signs, verifies, includes email/expiry, and rejects expired tokens", async () => {
@@ -61,13 +62,20 @@ test("Checkout session paid check rejects non-paid terminal states even when ord
 })
 
 test("All 5 locales have complete Recap Plus copy without leaking self-hosting pitch or exact AI caps", () => {
+  assert.equal(RECAP_PLUS_AMOUNT_CENTS, 399)
+  assert.equal(RECAP_PLUS_PRICE_LABEL, "$3.99")
   for (const locale of locales) {
     const copy = getRecapPlusCopy(locale)
     assert.equal(copy.perks.length, 4)
+    assert.equal(copy.roast.chapterPreviewTitles.length, 4)
     assert.ok(copy.pricingSection.freeItems.length >= 4)
     assert.ok(copy.pricingSection.plusItems.length >= 4)
-    assert.ok(copy.modal.checkoutCta.length > 0)
+    assert.ok(copy.modal.checkoutCta.includes("$3.99"))
     assert.ok(copy.modal.verifyCodeCta.length > 0)
+    assert.doesNotMatch(copy.shareCard.unlockToExport, /\$\d/)
+    assert.doesNotMatch(copy.shareCard.unlockReceiptCta, /\$\d/)
+    assert.doesNotMatch(copy.video.unlockCtaPrefix, /\$\d/)
+    assert.doesNotMatch(copy.csv.unlockHistory, /\$\d/)
     assert.doesNotMatch(copy.video.silentBadge, /\bSilent MP4\b/)
     assert.doesNotMatch(copy.modal.fairUseNote, /15\/|100\/|15回/)
     assert.doesNotMatch(copy.modal.eyebrow, /1-YEAR|1-JAHRES|1 AN|1 AÑO|1年間/i)
