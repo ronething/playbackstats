@@ -1,4 +1,4 @@
-import { inflate } from "fflate"
+import { Inflate, inflate } from "fflate"
 
 export type ZipSource = Uint8Array | Blob
 
@@ -267,11 +267,18 @@ export async function inspectZipArchive(source: ZipSource, limits: ZipLimits): P
   return entries
 }
 
-export async function extractZipEntryBytes(
+const STREAM_SLICE_BYTES = 1024 * 1024
+
+interface ResolvedZipEntryDataRange {
+  dataOffset: number
+  dataEnd: number
+}
+
+async function resolveZipEntryDataRange(
   source: ZipSource,
   entry: ZipEntry,
   maxEntryBytes?: number,
-): Promise<Uint8Array> {
+): Promise<ResolvedZipEntryDataRange> {
   if (maxEntryBytes !== undefined && entry.uncompressedSize > maxEntryBytes) {
     throw new ZipReaderError("memory_exhaustion", "A file inside the ZIP exceeds the size limit.", "entry_too_large")
   }
@@ -308,6 +315,15 @@ export async function extractZipEntryBytes(
     throw new ZipReaderError("unsupported_format", "The ZIP entry is truncated.", "truncated_zip")
   }
 
+  return { dataOffset, dataEnd }
+}
+
+export async function extractZipEntryBytes(
+  source: ZipSource,
+  entry: ZipEntry,
+  maxEntryBytes?: number,
+): Promise<Uint8Array> {
+  const { dataOffset, dataEnd } = await resolveZipEntryDataRange(source, entry, maxEntryBytes)
   const compressed = await readSourceRange(source, dataOffset, dataEnd)
   if (entry.compressionMethod === 0) return compressed.slice()
   if (entry.compressionMethod !== 8) {
@@ -333,6 +349,97 @@ export async function extractZipEntryBytes(
     }
     throw new ZipReaderError("unsupported_format", "An entry in the ZIP could not be decompressed.", "inflate_failed")
   })
+}
+
+export async function streamZipEntryBytes(
+  source: ZipSource,
+  entry: ZipEntry,
+  onChunk: (chunk: Uint8Array) => void,
+  maxEntryBytes?: number,
+): Promise<void> {
+  const { dataOffset, dataEnd } = await resolveZipEntryDataRange(source, entry, maxEntryBytes)
+  if (entry.compressionMethod !== 0 && entry.compressionMethod !== 8) {
+    throw new ZipReaderError(
+      "unsupported_format",
+      "The ZIP uses an unsupported compression method.",
+      "unsupported_compression",
+    )
+  }
+
+  let totalOutputBytes = 0
+  let streamError: unknown = null
+
+  const emitChunk = (chunk: Uint8Array) => {
+    if (streamError || chunk.byteLength === 0) return
+    totalOutputBytes += chunk.byteLength
+    if (maxEntryBytes !== undefined && totalOutputBytes > maxEntryBytes) {
+      streamError = new ZipReaderError(
+        "memory_exhaustion",
+        "A file inside the ZIP exceeds the size limit.",
+        "entry_too_large",
+      )
+      return
+    }
+    try {
+      onChunk(chunk)
+    } catch (error) {
+      streamError = error
+    }
+  }
+
+  if (entry.compressionMethod === 0) {
+    for (let cursor = dataOffset; cursor < dataEnd; cursor += STREAM_SLICE_BYTES) {
+      const slice = await readSourceRange(source, cursor, Math.min(dataEnd, cursor + STREAM_SLICE_BYTES))
+      emitChunk(slice)
+      if (streamError) throw streamError
+    }
+  } else {
+    const inflater = new Inflate((chunk) => emitChunk(chunk))
+    try {
+      if (dataOffset === dataEnd) {
+        inflater.push(new Uint8Array(0), true)
+      } else {
+        for (let cursor = dataOffset; cursor < dataEnd; cursor += STREAM_SLICE_BYTES) {
+          const nextCursor = Math.min(dataEnd, cursor + STREAM_SLICE_BYTES)
+          const slice = await readSourceRange(source, cursor, nextCursor)
+          inflater.push(slice, nextCursor >= dataEnd)
+          if (streamError) throw streamError
+        }
+      }
+    } catch (error) {
+      if (error instanceof ZipReaderError) throw error
+      if (streamError) throw streamError
+      if (error instanceof RangeError) {
+        throw new ZipReaderError("memory_exhaustion", "The browser ran out of memory while expanding the ZIP.", "out_of_memory")
+      }
+      throw new ZipReaderError("unsupported_format", "An entry in the ZIP could not be decompressed.", "inflate_failed")
+    }
+  }
+
+  if (streamError) throw streamError
+  if (totalOutputBytes !== entry.uncompressedSize) {
+    throw new ZipReaderError("unsupported_format", "An extracted ZIP entry size did not match the archive.", "size_mismatch")
+  }
+}
+
+export async function streamZipEntryUtf8(
+  source: ZipSource,
+  entry: ZipEntry,
+  onTextChunk: (text: string) => void,
+  maxEntryBytes?: number,
+): Promise<void> {
+  const decoder = new TextDecoder("utf-8", { fatal: false })
+  await streamZipEntryBytes(
+    source,
+    entry,
+    (chunk) => {
+      const text = decoder.decode(chunk, { stream: true })
+      if (text) onTextChunk(text)
+    },
+    maxEntryBytes,
+  )
+  const trailing = decoder.decode()
+  if (trailing) onTextChunk(trailing)
 }
 
 export async function readZipEntryUtf8(

@@ -11,6 +11,7 @@ import {
   YoutubeImportError,
   readYoutubeHistoryFile,
   type YoutubeInputFormat,
+  type YoutubeSourceFormat,
 } from "@/lib/youtube-import"
 import type { YoutubeWorkerRequest, YoutubeWorkerResponse } from "@/lib/youtube-import.worker"
 
@@ -18,6 +19,7 @@ export interface YoutubeProcessedImport {
   dataset: YoutubeDataset
   defaultSnapshot: YoutubeDashboardData
   inputFormat: YoutubeInputFormat
+  sourceFormat: YoutubeSourceFormat
   initialRange: YoutubeAnalysisRange
 }
 
@@ -75,6 +77,7 @@ async function processOnMainThread(
     dataset,
     defaultSnapshot,
     inputFormat: parsed.inputFormat,
+    sourceFormat: parsed.sourceFormat,
     initialRange,
   }
 }
@@ -118,6 +121,7 @@ export async function processYoutubeFileLocally(
           dataset: payload.dataset,
           defaultSnapshot: payload.defaultSnapshot,
           inputFormat: payload.inputFormat,
+          sourceFormat: payload.sourceFormat,
           initialRange: payload.initialRange,
         })
       } else {

@@ -5,7 +5,7 @@ import type React from "react"
 import Link from "next/link"
 import { useRef, useState, useSyncExternalStore } from "react"
 import { useRouter } from "next/navigation"
-import { ArrowDown, ArrowUpRight, CheckCircle2, FileArchive, FileJson, Loader2, ShieldCheck, Smartphone, Upload, X } from "lucide-react"
+import { ArrowDown, ArrowUpRight, CheckCircle2, FileArchive, FileCode2, FileJson, Loader2, ShieldCheck, Smartphone, Upload, X } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -19,10 +19,11 @@ import {
 import { saveYoutubeDashboard } from "@/lib/youtube-dashboard-storage"
 import { setYoutubeDatasetSession, type InMemoryYoutubeSession } from "@/lib/youtube-dataset-store"
 import {
-  YOUTUBE_IMPORT_LIMITS,
   YoutubeImportError,
   asYoutubeImportError,
+  getYoutubeFileSizeLimit,
   getYoutubeInputFormat,
+  rankYoutubeHistoryPath,
   type ImportErrorGuidance,
   type YoutubeImportErrorCode,
   type YoutubeImportErrorReason,
@@ -45,6 +46,65 @@ function detectInAppBrowser(): boolean {
 
 function nextFrame(): Promise<void> {
   return new Promise((resolve) => window.requestAnimationFrame(() => resolve()))
+}
+
+interface DroppedEntryLike {
+  isFile: boolean
+  isDirectory: boolean
+  name: string
+  fullPath?: string
+  file?: (success: (file: File) => void, error?: () => void) => void
+  createReader?: () => {
+    readEntries: (success: (entries: DroppedEntryLike[]) => void, error?: () => void) => void
+  }
+}
+
+async function readDirectoryEntries(entry: DroppedEntryLike): Promise<DroppedEntryLike[]> {
+  const reader = entry.createReader?.()
+  if (!reader) return []
+  const all: DroppedEntryLike[] = []
+  while (all.length < 500) {
+    const batch = await new Promise<DroppedEntryLike[]>((resolve) => {
+      reader.readEntries(resolve, () => resolve([]))
+    })
+    if (batch.length === 0) break
+    all.push(...batch)
+  }
+  return all
+}
+
+async function resolveFileFromDroppedDirectory(root: DroppedEntryLike): Promise<File | null> {
+  const candidates: Array<{ rank: number; file: File }> = []
+  const queue: Array<{ entry: DroppedEntryLike; depth: number; path: string }> = [
+    { entry: root, depth: 0, path: root.name },
+  ]
+  let visited = 0
+
+  while (queue.length > 0 && visited < 500) {
+    const current = queue.shift()!
+    visited += 1
+    if (current.entry.isDirectory) {
+      if (current.depth >= 5 || current.entry.name === "__MACOSX") continue
+      const children = await readDirectoryEntries(current.entry)
+      for (const child of children) {
+        queue.push({
+          entry: child,
+          depth: current.depth + 1,
+          path: `${current.path}/${child.name}`,
+        })
+      }
+    } else if (current.entry.isFile && current.entry.file) {
+      const rank = rankYoutubeHistoryPath(current.path)
+      if (rank <= 0) continue
+      const file = await new Promise<File | null>((resolve) => {
+        current.entry.file?.(resolve, () => resolve(null))
+      })
+      if (file) candidates.push({ rank, file })
+    }
+  }
+
+  candidates.sort((left, right) => right.rank - left.rank || right.file.size - left.file.size)
+  return candidates[0]?.file ?? null
 }
 
 interface FileUploadFormProps {
@@ -114,15 +174,18 @@ export default function FileUploadForm({
       return
     }
 
-    const limit = inputFormat === "takeout_zip"
-      ? YOUTUBE_IMPORT_LIMITS.archiveBytes
-      : YOUTUBE_IMPORT_LIMITS.jsonBytes
+    const limit = getYoutubeFileSizeLimit(inputFormat)
     if (file.size > limit) {
       setSelection(null)
       if (fileInputRef.current) fileInputRef.current.value = ""
       reportFailure("memory_exhaustion", {
         file,
-        reason: inputFormat === "takeout_zip" ? "archive_too_large" : "json_too_large",
+        reason:
+          inputFormat === "takeout_zip"
+            ? "archive_too_large"
+            : inputFormat === "youtube_html"
+              ? "html_too_large"
+              : "json_too_large",
       })
       return
     }
@@ -136,9 +199,23 @@ export default function FileUploadForm({
     })
   }
 
-  const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
+  const handleDrop = async (event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault()
     setIsDragging(false)
+    const firstItem = event.dataTransfer.items?.[0] as (DataTransferItem & {
+      webkitGetAsEntry?: () => DroppedEntryLike | null
+    }) | undefined
+    const entry = firstItem?.webkitGetAsEntry?.()
+    if (entry?.isDirectory) {
+      const resolvedFile = await resolveFileFromDroppedDirectory(entry)
+      if (resolvedFile) {
+        validateAndSetFile(resolvedFile)
+      } else {
+        setSelection(null)
+        reportFailure("incorrect_takeout_path", { reason: "folder_drop" })
+      }
+      return
+    }
     const droppedFile = event.dataTransfer.files[0]
     if (droppedFile) validateAndSetFile(droppedFile)
   }
@@ -158,10 +235,16 @@ export default function FileUploadForm({
     setIsProcessing(true)
     setError(null)
     setProgress(8)
-    setProgressStage(inputFormat === "takeout_zip" ? content.progress.archive : content.progress.json)
+    setProgressStage(
+      inputFormat === "takeout_zip"
+        ? content.progress.archive
+        : inputFormat === "youtube_html"
+          ? content.progress.html
+          : content.progress.json,
+    )
     try {
       const requestedPeriod = new URLSearchParams(window.location.search).get("period")
-      const { dataset, defaultSnapshot, initialRange } = await processYoutubeFileLocally(file, {
+      const { dataset, defaultSnapshot, sourceFormat, initialRange } = await processYoutubeFileLocally(file, {
         requestedPeriod,
         onProgress: (nextProgress, stage) => {
           setProgress(nextProgress)
@@ -193,6 +276,7 @@ export default function FileUploadForm({
         locale,
         surface,
         format: inputFormat,
+        source_format: sourceFormat,
         record_count_bucket: bucketRecordCount(dataset.summary.totalRecords),
         duration_bucket: bucketDurationMs(performance.now() - startedAt),
       })
@@ -228,6 +312,7 @@ export default function FileUploadForm({
 
   const file = selection?.file
   const isZip = selection?.inputFormat === "takeout_zip"
+  const isHtml = selection?.inputFormat === "youtube_html"
   const isAnchorGuide = exportGuideHref.startsWith("#")
 
   return (
@@ -355,7 +440,13 @@ export default function FileUploadForm({
           <div className="flex items-center justify-between gap-4">
             <div className="flex min-w-0 items-center gap-4">
               <div className="relative shrink-0 rounded-xl bg-red-500/15 p-3">
-                {isZip ? <FileArchive className="h-6 w-6 text-red-300" /> : <FileJson className="h-6 w-6 text-red-300" />}
+                {isZip ? (
+                  <FileArchive className="h-6 w-6 text-red-300" />
+                ) : isHtml ? (
+                  <FileCode2 className="h-6 w-6 text-red-300" />
+                ) : (
+                  <FileJson className="h-6 w-6 text-red-300" />
+                )}
                 {!isProcessing && <div className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-zinc-900 bg-emerald-400" />}
               </div>
               <div className="min-w-0">
