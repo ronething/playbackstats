@@ -207,7 +207,7 @@ export default function RecapPlusModal({
         if (!silent) setVerifyingPayment(false)
       }
     },
-    [copy.unlockedSuccess, onUnlocked, platform],
+    [copy.unlockedSuccess, onUnlocked, platform, setError, setStatusMessage, setView],
   )
 
   // Auto-verify returning checkout even before modal opens
