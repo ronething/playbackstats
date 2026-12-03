@@ -157,3 +157,22 @@ test("Homepage promo video uses a lazy click-to-load privacy-enhanced YouTube fa
   assert.match(PROMO_VIDEO_EMBED_BASE_URL, /^https:\/\/www\.youtube-nocookie\.com\/embed\/[A-Za-z0-9_-]+$/)
   assert.ok(existsSync(new URL(`../public${PROMO_VIDEO_POSTER}`, import.meta.url)))
 })
+
+test("Dashboard guards against async CLS and browser auto-translate DOM mutations", () => {
+  const dashboardPage = readFileSync(new URL("../app/(en)/dashboard/page.tsx", import.meta.url), "utf8")
+  const aiRoastCard = readFileSync(new URL("../components/dashboard/ai-roast-card.tsx", import.meta.url), "utf8")
+  const viewingClock = readFileSync(new URL("../components/dashboard/viewing-clock.tsx", import.meta.url), "utf8")
+
+  assert.match(dashboardPage, /key="dashboard-loading"/)
+  assert.match(dashboardPage, /key="dashboard-empty"/)
+  assert.match(dashboardPage, /key="dashboard-ready"/)
+  assert.equal((dashboardPage.match(/min-h-\[100dvh\]/g) ?? []).length, 3)
+
+  assert.match(aiRoastCard, /key="roast-teaser-loaded"/)
+  assert.match(aiRoastCard, /key="roast-teaser-pending"/)
+  assert.equal((aiRoastCard.match(/min-h-\[224px\]/g) ?? []).length, 2)
+  assert.equal((aiRoastCard.match(/aspect-\[4\/5\]/g) ?? []).length >= 3, true)
+
+  assert.match(viewingClock, /key="clock-hovered"/)
+  assert.match(viewingClock, /key="clock-idle"/)
+})

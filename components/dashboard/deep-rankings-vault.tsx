@@ -427,7 +427,7 @@ export default function DeepRankingsVault({
             className="h-9 shrink-0 bg-amber-300 text-xs font-semibold text-zinc-950 hover:bg-amber-200"
           >
             <Lock className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-            {copy.unlockVaultCta}
+            <span>{copy.unlockVaultCta}</span>
           </Button>
         </div>
       )}
@@ -476,7 +476,7 @@ export default function DeepRankingsVault({
                     </span>
                     <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/30 bg-amber-400/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-200 group-hover:bg-amber-400/20">
                       <Lock className="h-2.5 w-2.5" aria-hidden="true" />
-                      Plus
+                      <span>Plus</span>
                     </span>
                   </div>
                 </button>
@@ -490,7 +490,7 @@ export default function DeepRankingsVault({
             className="h-11 w-full bg-amber-300 text-sm font-semibold text-zinc-950 hover:bg-amber-200"
           >
             <Lock className="mr-2 h-4 w-4" aria-hidden="true" />
-            {copy.unlockVaultCta}
+            <span>{copy.unlockVaultCta}</span>
           </Button>
         </div>
       )}

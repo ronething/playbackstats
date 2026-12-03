@@ -56,11 +56,12 @@ export default function CreatorsAndReplays({
             className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-white sm:text-3xl"
           >
             {topCreator ? (
-              <>
-                You kept coming back to <span className="text-red-400">{topCreator.name}</span>
-              </>
+              <span key="has-top-creator">
+                <span>You kept coming back to </span>
+                <span className="text-red-400">{topCreator.name}</span>
+              </span>
             ) : (
-              "Your top creators and repeats"
+              <span key="no-top-creator">Your top creators and repeats</span>
             )}
           </h2>
         </div>
@@ -93,11 +94,19 @@ export default function CreatorsAndReplays({
                     </h3>
                     {(topCreator.uniqueVideos || topCreator.activeMonths) && (
                       <p className="mt-1.5 text-sm text-zinc-400">
-                        {topCreator.uniqueVideos ? `${topCreator.uniqueVideos.toLocaleString("en-US")} unique videos` : ""}
-                        {topCreator.uniqueVideos && topCreator.activeMonths ? " · " : ""}
-                        {topCreator.activeMonths
-                          ? `Active in ${topCreator.activeMonths} ${topCreator.activeMonths === 1 ? "month" : "months"}`
-                          : ""}
+                        {topCreator.uniqueVideos ? (
+                          <span key="unique-videos">
+                            {`${topCreator.uniqueVideos.toLocaleString("en-US")} unique videos`}
+                          </span>
+                        ) : null}
+                        {topCreator.uniqueVideos && topCreator.activeMonths ? (
+                          <span key="creator-sep"> · </span>
+                        ) : null}
+                        {topCreator.activeMonths ? (
+                          <span key="active-months">
+                            {`Active in ${topCreator.activeMonths} ${topCreator.activeMonths === 1 ? "month" : "months"}`}
+                          </span>
+                        ) : null}
                       </p>
                     )}
                   </div>

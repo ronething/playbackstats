@@ -158,91 +158,91 @@ export default function DashboardPage() {
 
   useEffect(() => {
     let cancelled = false
-    const frameId = window.requestAnimationFrame(() => {
-      void (async () => {
-        const searchParams = new URLSearchParams(window.location.search)
-        const queryLang = searchParams.get("lang")
-        const requestedPeriod = searchParams.get("period")
-        const wantsSample = searchParams.get("sample") === "1"
 
-        try {
-          const memorySession = getYoutubeDatasetSession()
-          if (memorySession) {
-            const resolvedLocale = resolveDashboardLocale(queryLang, memorySession.locale)
-            if (cancelled) return
-            activateMemorySession(memorySession, requestedPeriod, resolvedLocale)
-            if (!trackedInitialViewRef.current) {
-              trackedInitialViewRef.current = true
-              trackEvent("dashboard_view", {
-                source: memorySession.isSample ? "sample_recap" : "fresh_upload",
-                locale: resolvedLocale,
-              })
-            }
-            return
-          }
+    const loadDashboard = async () => {
+      const searchParams = new URLSearchParams(window.location.search)
+      const queryLang = searchParams.get("lang")
+      const requestedPeriod = searchParams.get("period")
+      const wantsSample = searchParams.get("sample") === "1"
 
-          // Restore dataset persisted locally in IndexedDB before Anyway checkout redirect
-          const persistedSession = await loadPendingDataset<InMemoryYoutubeSession>("youtube")
-          if (persistedSession?.dataset) {
-            await clearPendingDataset("youtube")
-            setYoutubeDatasetSession(persistedSession)
-            const resolvedLocale = resolveDashboardLocale(queryLang, persistedSession.locale)
-            if (cancelled) return
-            activateMemorySession(persistedSession, requestedPeriod, resolvedLocale)
-            if (!trackedInitialViewRef.current) {
-              trackedInitialViewRef.current = true
-              trackEvent("dashboard_view", { source: "checkout_restore", locale: resolvedLocale })
-            }
-            return
-          }
-
-          if (wantsSample) {
-            const resolvedLocale = resolveDashboardLocale(queryLang)
-            const sampleSession = { ...createSampleYoutubeSession(), locale: resolvedLocale }
-            setYoutubeDatasetSession(sampleSession)
-            if (cancelled) return
-            activateMemorySession(sampleSession, requestedPeriod ?? "2026", resolvedLocale)
-            if (!trackedInitialViewRef.current) {
-              trackedInitialViewRef.current = true
-              trackEvent("dashboard_view", { source: "sample_recap", locale: resolvedLocale })
-            }
-            return
-          }
-
-          const storedDashboard = loadYoutubeDashboard()
-          const resolvedLocale = resolveDashboardLocale(queryLang, storedDashboard?.metadata.locale)
+      try {
+        const memorySession = getYoutubeDatasetSession()
+        if (memorySession) {
+          const resolvedLocale = resolveDashboardLocale(queryLang, memorySession.locale)
           if (cancelled) return
-          setLocale(resolvedLocale)
-
-          if (!storedDashboard) {
-            setError(getLandingContent(resolvedLocale).dashboard.emptyDescription)
-            setIsLoading(false)
-            if (!trackedInitialViewRef.current) {
-              trackedInitialViewRef.current = true
-              trackEvent("dashboard_view", { source: "empty_state", locale: resolvedLocale })
-            }
-            return
+          activateMemorySession(memorySession, requestedPeriod, resolvedLocale)
+          if (!trackedInitialViewRef.current) {
+            trackedInitialViewRef.current = true
+            trackEvent("dashboard_view", {
+              source: memorySession.isSample ? "sample_recap" : "fresh_upload",
+              locale: resolvedLocale,
+            })
           }
-          setSnapshotData(storedDashboard.data)
+          return
+        }
+
+        // Restore dataset persisted locally in IndexedDB before Anyway checkout redirect
+        const persistedSession = await loadPendingDataset<InMemoryYoutubeSession>("youtube")
+        if (persistedSession?.dataset) {
+          await clearPendingDataset("youtube")
+          setYoutubeDatasetSession(persistedSession)
+          const resolvedLocale = resolveDashboardLocale(queryLang, persistedSession.locale)
+          if (cancelled) return
+          activateMemorySession(persistedSession, requestedPeriod, resolvedLocale)
+          if (!trackedInitialViewRef.current) {
+            trackedInitialViewRef.current = true
+            trackEvent("dashboard_view", { source: "checkout_restore", locale: resolvedLocale })
+          }
+          return
+        }
+
+        if (wantsSample) {
+          const resolvedLocale = resolveDashboardLocale(queryLang)
+          const sampleSession = { ...createSampleYoutubeSession(), locale: resolvedLocale }
+          setYoutubeDatasetSession(sampleSession)
+          if (cancelled) return
+          activateMemorySession(sampleSession, requestedPeriod ?? "2026", resolvedLocale)
+          if (!trackedInitialViewRef.current) {
+            trackedInitialViewRef.current = true
+            trackEvent("dashboard_view", { source: "sample_recap", locale: resolvedLocale })
+          }
+          return
+        }
+
+        const storedDashboard = loadYoutubeDashboard()
+        const resolvedLocale = resolveDashboardLocale(queryLang, storedDashboard?.metadata.locale)
+        if (cancelled) return
+        setLocale(resolvedLocale)
+
+        if (!storedDashboard) {
+          setError(getLandingContent(resolvedLocale).dashboard.emptyDescription)
           setIsLoading(false)
           if (!trackedInitialViewRef.current) {
             trackedInitialViewRef.current = true
-            trackEvent("dashboard_view", { source: "reload_snapshot", locale: resolvedLocale })
+            trackEvent("dashboard_view", { source: "empty_state", locale: resolvedLocale })
           }
-        } catch (err) {
-          console.error("Error loading data:", err)
-          if (cancelled) return
-          const resolvedLocale = resolveDashboardLocale(queryLang)
-          setLocale(resolvedLocale)
-          setError("Failed to load the processed data. Please try uploading your file again.")
-          setIsLoading(false)
+          return
         }
-      })()
-    })
+        setSnapshotData(storedDashboard.data)
+        setIsLoading(false)
+        if (!trackedInitialViewRef.current) {
+          trackedInitialViewRef.current = true
+          trackEvent("dashboard_view", { source: "reload_snapshot", locale: resolvedLocale })
+        }
+      } catch (err) {
+        console.error("Error loading data:", err)
+        if (cancelled) return
+        const resolvedLocale = resolveDashboardLocale(queryLang)
+        setLocale(resolvedLocale)
+        setError("Failed to load the processed data. Please try uploading your file again.")
+        setIsLoading(false)
+      }
+    }
+
+    void loadDashboard()
 
     return () => {
       cancelled = true
-      window.cancelAnimationFrame(frameId)
     }
   }, [])
 
@@ -427,7 +427,11 @@ export default function DashboardPage() {
     return (
       <div className="dark flex min-h-screen flex-col bg-zinc-950 text-white">
         <PlaybackHeader activePlatform="youtube" locale={locale} />
-        <main id="main-content" className="relative min-h-[100dvh] flex-1 overflow-x-clip px-4 pb-20 pt-10 sm:px-6 sm:pt-12 lg:px-8">
+        <main
+          key="dashboard-loading"
+          id="main-content"
+          className="relative min-h-[100dvh] flex-1 overflow-x-clip px-4 pb-20 pt-10 sm:px-6 sm:pt-12 lg:px-8"
+        >
           <div className="mx-auto max-w-6xl space-y-8" aria-live="polite">
             <div className="flex flex-col gap-6 pb-2 lg:flex-row lg:items-end lg:justify-between">
               <div className="max-w-2xl space-y-4">
@@ -466,7 +470,11 @@ export default function DashboardPage() {
     return (
       <div className="dark flex min-h-screen flex-col bg-zinc-950 text-white">
         <PlaybackHeader activePlatform="youtube" locale={locale} />
-        <main id="main-content" className="flex flex-1 items-center justify-center px-4 py-12 sm:py-16">
+        <main
+          key="dashboard-empty"
+          id="main-content"
+          className="flex min-h-[100dvh] flex-1 items-center justify-center px-4 py-12 sm:py-16"
+        >
           <div className="mx-auto w-full max-w-xl rounded-3xl border border-white/10 bg-[#111114] p-6 animate-scale-in sm:p-8">
             <div className="mb-6 text-center">
               <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-red-500/20 bg-red-500/10 text-red-300">
@@ -530,7 +538,11 @@ export default function DashboardPage() {
     <div className="dark flex min-h-screen flex-col bg-zinc-950 text-white">
       <PlaybackHeader activePlatform="youtube" locale={locale} />
 
-      <main id="main-content" className="relative flex-1 overflow-x-clip px-4 pb-20 pt-10 sm:px-6 sm:pt-12 lg:px-8">
+      <main
+        key="dashboard-ready"
+        id="main-content"
+        className="relative min-h-[100dvh] flex-1 overflow-x-clip px-4 pb-20 pt-10 sm:px-6 sm:pt-12 lg:px-8"
+      >
         {/* Restrained ambient cinema light + film grain */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
           <div className="absolute left-1/2 top-[-22rem] h-[40rem] w-[62rem] -translate-x-1/2 rounded-full bg-red-600/[0.06] blur-[150px]" />
@@ -570,25 +582,25 @@ export default function DashboardPage() {
             <div className="flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between">
               <div className="max-w-2xl">
                 <div className="flex flex-wrap items-center gap-2.5 text-xs">
-                  <span className="font-mono font-semibold uppercase tracking-[0.2em] text-red-400">
+                  <span key="issue-label" className="font-mono font-semibold uppercase tracking-[0.2em] text-red-400">
                     {issueLabel}
                   </span>
                   {dateRangeLabel && (
-                    <>
-                      <span className="text-zinc-700">/</span>
+                    <span key="date-range" className="inline-flex items-center gap-2.5">
+                      <span className="text-zinc-700" aria-hidden="true">/</span>
                       <span className="font-mono tabular-nums text-zinc-400">{dateRangeLabel}</span>
-                    </>
+                    </span>
                   )}
                   {excludedCount > 0 && (
-                    <>
-                      <span className="text-zinc-700">/</span>
+                    <span key="excluded-count" className="inline-flex items-center gap-2.5">
+                      <span className="text-zinc-700" aria-hidden="true">/</span>
                       <span className="font-mono tabular-nums text-zinc-500">
                         {dashboardCopy.filteredLabel.replace(
                           "{count}",
                           excludedCount.toLocaleString(dashboardCopy.intlLocale),
                         )}
                       </span>
-                    </>
+                    </span>
                   )}
                 </div>
 
@@ -640,11 +652,17 @@ export default function DashboardPage() {
                     }`}
                   >
                     {isPlus ? (
-                      <Unlock className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span key="plus-icon" className="inline-flex items-center" aria-hidden="true">
+                        <Unlock className="h-3.5 w-3.5" />
+                      </span>
                     ) : (
-                      <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span key="lock-icon" className="inline-flex items-center" aria-hidden="true">
+                        <Lock className="h-3.5 w-3.5" />
+                      </span>
                     )}
-                    <span>{isPlus ? getRecapPlusCopy(locale).badgeActive : getRecapPlusCopy(locale).badgeIdle}</span>
+                    <span key="plus-label">
+                      {isPlus ? getRecapPlusCopy(locale).badgeActive : getRecapPlusCopy(locale).badgeIdle}
+                    </span>
                   </button>
                 </div>
               )}
@@ -653,17 +671,20 @@ export default function DashboardPage() {
             {/* Interactive Filter Bar (in-memory session) OR Snapshot Reload Notice */}
             <div className="mt-8">
               {session && filteredAnalysis ? (
-                <YoutubeFilterBar
-                  summary={session.dataset.summary}
-                  filters={filters}
-                  counts={filteredAnalysis.counts}
-                  dateRangeLabel={dateRangeLabel}
-                  defaultExcludeAds={defaultExcludeAds}
-                  onChange={handleFilterChange}
-                  onReset={handleResetFilters}
-                />
+                <div key="youtube-filter-bar">
+                  <YoutubeFilterBar
+                    summary={session.dataset.summary}
+                    filters={filters}
+                    counts={filteredAnalysis.counts}
+                    dateRangeLabel={dateRangeLabel}
+                    defaultExcludeAds={defaultExcludeAds}
+                    onChange={handleFilterChange}
+                    onReset={handleResetFilters}
+                  />
+                </div>
               ) : (
                 <section
+                  key="snapshot-notice"
                   aria-label="Session snapshot notice"
                   className="flex flex-col gap-3 rounded-2xl border border-amber-300/20 bg-amber-300/[0.06] p-4 sm:flex-row sm:items-center sm:justify-between"
                 >
@@ -682,7 +703,7 @@ export default function DashboardPage() {
                     className="shrink-0 bg-red-500 text-white hover:bg-red-400"
                   >
                     <RotateCcw className="mr-2 h-4 w-4" aria-hidden="true" />
-                    {dashboardCopy.chooseFileAgain}
+                    <span>{dashboardCopy.chooseFileAgain}</span>
                   </Button>
                 </section>
               )}
@@ -690,7 +711,7 @@ export default function DashboardPage() {
           </section>
 
           {!stats ? (
-            <section className="rounded-3xl border border-white/10 bg-[#111114] p-10 text-center">
+            <section key="dashboard-no-match" className="rounded-3xl border border-white/10 bg-[#111114] p-10 text-center">
               <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-red-500/20 bg-red-500/10 text-red-300">
                 <Filter className="h-6 w-6" aria-hidden="true" />
               </div>
@@ -704,11 +725,11 @@ export default function DashboardPage() {
                 className="mt-6 bg-red-500 text-white hover:bg-red-400"
               >
                 <RotateCcw className="mr-2 h-4 w-4" aria-hidden="true" />
-                {dashboardCopy.resetFilters}
+                <span>{dashboardCopy.resetFilters}</span>
               </Button>
             </section>
           ) : (
-            <div>
+            <div key="dashboard-stats-content">
               {/* Chapter 00: Architectural Hairline Metrics Strip */}
               <StatsOverview
                 stats={stats}

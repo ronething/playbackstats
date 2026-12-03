@@ -354,12 +354,18 @@ export default function AiRoastCard({
                   {activeFull?.badge || preview?.badge || copy.defaultTitle}
                 </span>
                 {isPlus ? (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-200">
+                  <span
+                    key="roast-plus-tag"
+                    className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-200"
+                  >
                     <Unlock className="h-3 w-3" aria-hidden="true" />
-                    {copy.plusActiveTag}
+                    <span>{copy.plusActiveTag}</span>
                   </span>
                 ) : (
-                  <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-amber-200">
+                  <span
+                    key="roast-free-tag"
+                    className="rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-amber-200"
+                  >
                     {copy.freeTeaserTag}
                   </span>
                 )}
@@ -372,42 +378,44 @@ export default function AiRoastCard({
 
           {!isPlus && !preview && (
             <Button
+              key="roast-preview-cta"
               type="button"
               onClick={() => void runPreview("click")}
               disabled={loadingPreview}
               className="h-11 shrink-0 bg-red-500 font-semibold text-white hover:bg-red-400"
             >
               {loadingPreview ? (
-                <>
+                <span key="roast-preview-loading" className="inline-flex items-center">
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
-                  {copy.previewLoading}
-                </>
+                  <span>{copy.previewLoading}</span>
+                </span>
               ) : (
-                <>
+                <span key="roast-preview-idle" className="inline-flex items-center">
                   <Flame className="mr-2 h-4 w-4" aria-hidden="true" />
-                  {copy.previewCta}
-                </>
+                  <span>{copy.previewCta}</span>
+                </span>
               )}
             </Button>
           )}
 
           {isPlus && !activeFull && (
             <Button
+              key="roast-full-cta"
               type="button"
               onClick={() => void handleGenerateFull(activeTone, true)}
               disabled={loadingFull}
               className="h-11 shrink-0 bg-emerald-500 font-semibold text-zinc-950 hover:bg-emerald-400"
             >
               {loadingFull ? (
-                <>
+                <span key="roast-full-loading" className="inline-flex items-center">
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
-                  {copy.fullLoading}
-                </>
+                  <span>{copy.fullLoading}</span>
+                </span>
               ) : (
-                <>
+                <span key="roast-full-idle" className="inline-flex items-center">
                   <Sparkles className="mr-2 h-4 w-4" aria-hidden="true" />
-                  {copy.fullCta}
-                </>
+                  <span>{copy.fullCta}</span>
+                </span>
               )}
             </Button>
           )}
@@ -419,92 +427,156 @@ export default function AiRoastCard({
           </div>
         )}
 
-        {/* Free Loading Skeleton when auto-generating */}
-        {!isPlus && loadingPreview && !preview && (
-          <div
-            aria-live="polite"
-            className="mt-6 flex items-center gap-3 rounded-2xl border border-red-400/20 bg-black/30 p-5 text-sm text-zinc-300"
-          >
-            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-red-300" aria-hidden="true" />
-            <span>{copy.previewLoading}</span>
-          </div>
-        )}
-
-        {/* Free Savage Teaser (Line 1 + Half-Blurred Cliffhanger Line 2 + Stamped Receipt Card Preview) */}
-        {!isPlus && preview && (
-          <div className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_212px] lg:items-stretch">
-            <div className="flex flex-col justify-between space-y-3.5 rounded-2xl border border-red-400/25 bg-black/35 p-5">
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-red-300">
-                    {copy.freeTeaserPrefix} · {preview.badge}
-                  </span>
-                </div>
-                <p className="text-base font-medium leading-7 text-white">“{preview.teaserLines[0]}”</p>
-                {secondLineSplit && (
-                  <div className="space-y-2 rounded-xl border border-white/[0.07] bg-white/[0.02] p-3">
-                    <p className="text-sm leading-6 text-zinc-200">
-                      <span>{secondLineSplit.lead} </span>
-                      <span
-                        aria-hidden="true"
-                        inert
-                        className="select-none text-zinc-400 blur-[4.5px]"
-                      >
-                        {secondLineSplit.cliffhanger}
+        {/* Free Savage Teaser Slot: always reserves final 2-column height so async preview never causes CLS */}
+        {!isPlus && (
+          <div key="roast-free-teaser-slot" className="mt-6">
+            {preview ? (
+              <div key="roast-teaser-loaded" className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_212px] lg:items-stretch">
+                <div className="flex min-h-[224px] flex-col justify-between space-y-3.5 rounded-2xl border border-red-400/25 bg-black/35 p-5">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-red-300">
+                        {copy.freeTeaserPrefix} · {preview.badge}
                       </span>
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => openUpgradeFromGate("ai_roast_punchline")}
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300 transition-colors hover:text-amber-200"
-                    >
-                      <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
-                      <span>{copy.unlockPunchlineLabel}</span>
-                    </button>
+                    </div>
+                    <p className="text-base font-medium leading-7 text-white">“{preview.teaserLines[0]}”</p>
+                    {secondLineSplit && (
+                      <div className="space-y-2 rounded-xl border border-white/[0.07] bg-white/[0.02] p-3">
+                        <p className="text-sm leading-6 text-zinc-200">
+                          <span>{secondLineSplit.lead} </span>
+                          <span
+                            aria-hidden="true"
+                            inert
+                            className="select-none text-zinc-400 blur-[4.5px]"
+                          >
+                            {secondLineSplit.cliffhanger}
+                          </span>
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => openUpgradeFromGate("ai_roast_punchline")}
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300 transition-colors hover:text-amber-200"
+                        >
+                          <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                          <span>{copy.unlockPunchlineLabel}</span>
+                        </button>
+                      </div>
+                    )}
                   </div>
+
+                  <p className="border-t border-white/[0.08] pt-3 font-mono text-xs text-amber-200">
+                    {copy.receiptStamp}: {preview.verdict}
+                  </p>
+                </div>
+
+                {receiptModel && (
+                  <button
+                    type="button"
+                    onClick={() => openUpgradeFromGate("ai_roast_receipt_preview")}
+                    className="group flex flex-col justify-between rounded-2xl border border-amber-300/25 bg-gradient-to-b from-amber-400/[0.08] via-black/40 to-black/50 p-3 text-left transition-all hover:border-amber-300/50 hover:bg-amber-400/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+                  >
+                    <div className="relative mx-auto w-full max-w-[186px] overflow-hidden rounded-xl border border-white/15 bg-zinc-900 shadow-lg shadow-black/50">
+                      {receiptPreviewUrl ? (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          src={receiptPreviewUrl}
+                          alt={copy.receiptPreviewTitle}
+                          width={400}
+                          height={500}
+                          draggable={false}
+                          onContextMenu={(e) => e.preventDefault()}
+                          className="block aspect-[4/5] h-auto w-full select-none object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                        />
+                      ) : (
+                        <div className="flex aspect-[4/5] items-center justify-center">
+                          <Loader2 className="h-4 w-4 animate-spin text-amber-200/70" aria-hidden="true" />
+                        </div>
+                      )}
+                      <span className="pointer-events-none absolute right-2 top-2 inline-flex items-center gap-1 rounded-full border border-amber-300/35 bg-zinc-950/85 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-200 backdrop-blur">
+                        <Lock className="h-2.5 w-2.5" aria-hidden="true" />
+                        <span>Plus</span>
+                      </span>
+                    </div>
+                    <div className="mt-2.5 space-y-0.5">
+                      <p className="text-xs font-semibold text-white group-hover:text-amber-100">
+                        {copy.receiptPreviewTitle}
+                      </p>
+                      <p className="text-[11px] leading-4 text-zinc-400">{copy.receiptPreviewSub}</p>
+                    </div>
+                  </button>
                 )}
               </div>
-
-              <p className="border-t border-white/[0.08] pt-3 font-mono text-xs text-amber-200">
-                {copy.receiptStamp}: {preview.verdict}
-              </p>
-            </div>
-
-            {receiptModel && (
-              <button
-                type="button"
-                onClick={() => openUpgradeFromGate("ai_roast_receipt_preview")}
-                className="group flex flex-col justify-between rounded-2xl border border-amber-300/25 bg-gradient-to-b from-amber-400/[0.08] via-black/40 to-black/50 p-3 text-left transition-all hover:border-amber-300/50 hover:bg-amber-400/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+            ) : (
+              <div
+                key="roast-teaser-pending"
+                aria-live="polite"
+                className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_212px] lg:items-stretch"
               >
-                <div className="relative mx-auto w-full max-w-[186px] overflow-hidden rounded-xl border border-white/15 bg-zinc-900 shadow-lg shadow-black/50">
-                  {receiptPreviewUrl ? (
-                    /* eslint-disable-next-line @next/next/no-img-element */
-                    <img
-                      src={receiptPreviewUrl}
-                      alt={copy.receiptPreviewTitle}
-                      width={400}
-                      height={500}
-                      draggable={false}
-                      onContextMenu={(e) => e.preventDefault()}
-                      className="block h-auto w-full select-none transition-transform duration-300 group-hover:scale-[1.02]"
-                    />
-                  ) : (
-                    <div className="flex aspect-[4/5] items-center justify-center">
-                      <Loader2 className="h-4 w-4 animate-spin text-amber-200/70" aria-hidden="true" />
+                <div className="flex min-h-[224px] flex-col justify-between space-y-3.5 rounded-2xl border border-red-400/20 bg-black/35 p-5">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-red-300">
+                        {copy.freeTeaserPrefix}
+                      </span>
                     </div>
-                  )}
-                  <span className="pointer-events-none absolute right-2 top-2 inline-flex items-center gap-1 rounded-full border border-amber-300/35 bg-zinc-950/85 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-200 backdrop-blur">
-                    <Lock className="h-2.5 w-2.5" aria-hidden="true" />
-                    Plus
-                  </span>
+                    {loadingPreview ? (
+                      <div key="roast-pending-loading" className="space-y-3">
+                        <div className="flex items-center gap-2.5 text-sm font-medium text-zinc-200">
+                          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-red-300" aria-hidden="true" />
+                          <span>{copy.previewLoading}</span>
+                        </div>
+                        <div className="space-y-2 rounded-xl border border-white/[0.07] bg-white/[0.02] p-3">
+                          <div className="h-4 w-4/5 animate-pulse rounded bg-white/[0.08]" />
+                          <div className="h-3.5 w-3/5 animate-pulse rounded bg-white/[0.05]" />
+                        </div>
+                      </div>
+                    ) : (
+                      <div key="roast-pending-idle" className="space-y-3">
+                        <p className="text-sm leading-6 text-zinc-300">{copy.poweredBy.replace("{period}", summary.periodLabel)}</p>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => void runPreview("click")}
+                          className="h-9 bg-red-500 font-semibold text-white hover:bg-red-400"
+                        >
+                          <Flame className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{copy.previewCta}</span>
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                  <div className="border-t border-white/[0.08] pt-3 font-mono text-xs text-zinc-500">
+                    <span>{copy.receiptStamp}</span>
+                  </div>
                 </div>
-                <div className="mt-2.5 space-y-0.5">
-                  <p className="text-xs font-semibold text-white group-hover:text-amber-100">
-                    {copy.receiptPreviewTitle}
-                  </p>
-                  <p className="text-[11px] leading-4 text-zinc-400">{copy.receiptPreviewSub}</p>
-                </div>
-              </button>
+
+                {receiptModel && (
+                  <button
+                    type="button"
+                    onClick={() => openUpgradeFromGate("ai_roast_receipt_preview")}
+                    className="group flex flex-col justify-between rounded-2xl border border-amber-300/20 bg-gradient-to-b from-amber-400/[0.06] via-black/40 to-black/50 p-3 text-left transition-all hover:border-amber-300/45 hover:bg-amber-400/[0.1]"
+                  >
+                    <div className="relative mx-auto w-full max-w-[186px] overflow-hidden rounded-xl border border-white/15 bg-zinc-900 shadow-lg shadow-black/50">
+                      <div className="flex aspect-[4/5] items-center justify-center">
+                        <Loader2
+                          className={`h-4 w-4 text-amber-200/70 ${loadingPreview ? "animate-spin" : "opacity-60"}`}
+                          aria-hidden="true"
+                        />
+                      </div>
+                      <span className="pointer-events-none absolute right-2 top-2 inline-flex items-center gap-1 rounded-full border border-amber-300/35 bg-zinc-950/85 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-200 backdrop-blur">
+                        <Lock className="h-2.5 w-2.5" aria-hidden="true" />
+                        <span>Plus</span>
+                      </span>
+                    </div>
+                    <div className="mt-2.5 space-y-0.5">
+                      <p className="text-xs font-semibold text-white group-hover:text-amber-100">
+                        {copy.receiptPreviewTitle}
+                      </p>
+                      <p className="text-[11px] leading-4 text-zinc-400">{copy.receiptPreviewSub}</p>
+                    </div>
+                  </button>
+                )}
+              </div>
             )}
           </div>
         )}
@@ -519,7 +591,7 @@ export default function AiRoastCard({
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="inline-flex items-center gap-1.5 rounded-lg border border-red-400/40 bg-red-500/15 px-2.5 py-1 text-xs font-medium text-white">
                   <Flame className="h-3 w-3 text-red-300" aria-hidden="true" />
-                  {copy.tones.savage}
+                  <span>{copy.tones.savage}</span>
                 </span>
                 {(["therapist", "hype"] as const).map((lockedTone) => (
                   <button
@@ -550,7 +622,7 @@ export default function AiRoastCard({
                         <span className="font-mono text-[11px] font-semibold text-red-300">0{idx + 1}</span>
                         <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/25 bg-amber-400/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-200 transition-colors group-hover:bg-amber-400/20">
                           <Lock className="h-2.5 w-2.5" aria-hidden="true" />
-                          Plus
+                          <span>Plus</span>
                         </span>
                       </div>
                       <h3 className="mt-1.5 text-sm font-semibold text-white">{chapterTitle}</h3>
@@ -615,7 +687,7 @@ export default function AiRoastCard({
                     className="h-8 border-white/15 bg-white/[0.04] text-xs text-white hover:bg-white/10"
                   >
                     <Film className="mr-1.5 h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
-                    {copy.exportVideoBtn}
+                    <span>{copy.exportVideoBtn}</span>
                   </Button>
                 )}
                 {currentVerdict && onApplyToReceipt && (
@@ -627,7 +699,7 @@ export default function AiRoastCard({
                     className="h-8 border-white/15 bg-white/[0.04] text-xs text-white hover:bg-white/10"
                   >
                     <Sparkles className="mr-1.5 h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
-                    {copy.stampReceiptBtn}
+                    <span>{copy.stampReceiptBtn}</span>
                   </Button>
                 )}
                 {onDownloadCsv && (
@@ -639,7 +711,7 @@ export default function AiRoastCard({
                     className="h-8 border-white/15 bg-white/[0.04] text-xs text-white hover:bg-white/10"
                   >
                     <Download className="mr-1.5 h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
-                    {copy.exportCsvBtn}
+                    <span>{copy.exportCsvBtn}</span>
                   </Button>
                 )}
               </div>
@@ -692,7 +764,7 @@ export default function AiRoastCard({
               <div className="space-y-3">
                 <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/30 bg-amber-400/15 px-2.5 py-0.5 text-xs font-semibold text-amber-200">
                   <Lock className="h-3 w-3" aria-hidden="true" />
-                  {copy.upgradePill}
+                  <span>{copy.upgradePill}</span>
                 </div>
                 <ul className="space-y-1.5 text-xs leading-5 text-zinc-300 sm:text-sm">
                   {plusCopy.perks.map((perk) => (
@@ -711,7 +783,7 @@ export default function AiRoastCard({
                   className="h-11 w-full bg-amber-300 font-semibold text-zinc-950 hover:bg-amber-200"
                 >
                   <Lock className="mr-2 h-4 w-4" aria-hidden="true" />
-                  {copy.upgradeCta}
+                  <span>{copy.upgradeCta}</span>
                 </Button>
 
                 <button

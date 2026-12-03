@@ -122,7 +122,7 @@ export default function YoutubeFilterBar({
                 className="inline-flex items-center gap-1 font-medium text-red-300 transition-colors hover:text-red-200"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                Reset
+                <span>Reset</span>
               </button>
             )}
           </div>
