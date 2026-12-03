@@ -158,8 +158,19 @@ jobs:
       - name: Validate Worker bundle
         run: pnpm exec wrangler deploy --dry-run --outdir .wrangler/dry-run
 
+      - name: Apply D1 migrations
+        run: pnpm exec wrangler d1 migrations apply playbackstats-db --remote -y
+
       - name: Deploy production Worker
         run: pnpm cf:deploy
+
+      - name: Sync runtime secrets
+        env:
+          FEISHU_WEBHOOK_URL: ${{ secrets.FEISHU_WEBHOOK_URL }}
+        run: |
+          if [ -n "$FEISHU_WEBHOOK_URL" ]; then
+            printf '%s' "$FEISHU_WEBHOOK_URL" | pnpm exec wrangler secret put FEISHU_WEBHOOK_URL
+          fi
 
       - name: Verify production site
         run: |

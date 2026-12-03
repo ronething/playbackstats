@@ -1,6 +1,43 @@
 import type { NextRequest } from "next/server"
 
-import { verifyAnywayWebhookSignature } from "@/lib/anyway-server"
+import { isOrderPaid, verifyAnywayWebhookSignature } from "@/lib/anyway-server"
+import { getRuntimeCloudflareContext } from "@/lib/cloudflare-env"
+import { notifyFeishuOrderEvent } from "@/lib/feishu-notify"
+import { markPassRefunded } from "@/lib/plus-db"
+import { fulfillPaidPass } from "@/lib/plus-fulfillment"
+
+interface AnywayWebhookPayload {
+  type?: string
+  data?: {
+    order?: {
+      orderId?: string
+      id?: string
+      merchantReference?: string
+      status?: string
+      amountCents?: number
+      amount?: number
+      currency?: string
+      customerEmail?: string
+      email?: string
+      metadata?: Record<string, unknown>
+    }
+    session?: {
+      id?: string
+      orderId?: string
+      merchantReference?: string
+      status?: string
+      amount?: number
+      currency?: string
+      customerEmail?: string
+      metadata?: Record<string, unknown>
+    }
+  }
+}
+
+function readMeta(meta: Record<string, unknown> | undefined, key: string): string | undefined {
+  const value = meta?.[key]
+  return typeof value === "string" && value.trim() ? value.trim() : undefined
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -23,18 +60,73 @@ export async function POST(request: NextRequest) {
       return Response.json({ error: "Invalid webhook signature" }, { status: 401 })
     }
 
-    const payload = JSON.parse(rawBody) as {
-      type?: string
-      data?: { order?: { orderId?: string; id?: string; merchantReference?: string; status?: string } }
-    }
-    const eventType = payload?.type || "unknown"
+    const payload = JSON.parse(rawBody) as AnywayWebhookPayload
+    const eventType = String(payload?.type || "unknown")
+    const normalizedType = eventType.toLowerCase()
     const order = payload?.data?.order
+    const session = payload?.data?.session
+
+    const orderNo =
+      order?.merchantReference ||
+      session?.merchantReference ||
+      readMeta(order?.metadata, "order_no") ||
+      readMeta(session?.metadata, "order_no")
+    const sessionId = session?.id
+    const anywayOrderId = order?.orderId ?? order?.id ?? session?.orderId ?? null
+    const email =
+      order?.customerEmail ||
+      order?.email ||
+      session?.customerEmail ||
+      readMeta(order?.metadata, "email") ||
+      readMeta(session?.metadata, "email")
+    const platform = readMeta(order?.metadata, "platform") || readMeta(session?.metadata, "platform") || "youtube"
+
+    const cf = await getRuntimeCloudflareContext()
+
+    const isRefundEvent =
+      normalizedType.includes("refund") || String(order?.status || "").toUpperCase() === "REFUNDED"
+    const isPaidEvent =
+      !isRefundEvent &&
+      (normalizedType.includes("paid") ||
+        normalizedType.includes("completed") ||
+        normalizedType.includes("succeeded") ||
+        (order ? isOrderPaid(order) : false))
+
+    if (isRefundEvent) {
+      const refundedPass = await markPassRefunded(cf.db, {
+        orderNo,
+        sessionId,
+        anywayOrderId: anywayOrderId ?? undefined,
+      })
+      if (cf.feishuWebhookUrl) {
+        cf.waitUntil(
+          notifyFeishuOrderEvent(cf.feishuWebhookUrl, {
+            type: "order_refunded",
+            orderNo: refundedPass?.order_no || orderNo || anywayOrderId || "unknown",
+            anywayOrderId,
+            email: refundedPass?.email || email || "",
+            platform: refundedPass?.platform || platform,
+          }),
+        )
+      }
+    } else if (isPaidEvent) {
+      await fulfillPaidPass(cf, {
+        orderNo,
+        sessionId,
+        anywayOrderId,
+        email,
+        platform,
+        amountCents: order?.amountCents ?? order?.amount ?? session?.amount,
+        currency: order?.currency ?? session?.currency,
+        source: "webhook",
+      })
+    }
 
     return Response.json({
       received: true,
       webhookId,
       eventType,
-      orderId: order?.orderId ?? order?.id ?? null,
+      orderId: anywayOrderId,
     })
   } catch (error) {
     const message = error instanceof Error ? error.message : "Invalid webhook request"

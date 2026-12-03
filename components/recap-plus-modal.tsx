@@ -1,0 +1,732 @@
+"use client"
+
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
+import {
+  Check,
+  CheckCircle2,
+  ExternalLink,
+  Film,
+  FileSpreadsheet,
+  Flame,
+  Image as ImageIcon,
+  KeyRound,
+  Loader2,
+  Lock,
+  Mail,
+  ShieldCheck,
+  Unlock,
+  X,
+} from "lucide-react"
+
+import { Button } from "@/components/ui/button"
+import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp"
+import { trackEvent } from "@/lib/analytics"
+import type { Locale } from "@/lib/i18n"
+import {
+  decodePlusTokenMeta,
+  getPendingCheckout,
+  getStoredPlusToken,
+  requestPassRestoreCode,
+  savePendingCheckout,
+  startRecapPlusCheckout,
+  verifyPassRestoreCode,
+  verifyRecapPlusCheckout,
+} from "@/lib/recap-plus-client"
+import { RECAP_PLUS_AMOUNT_CENTS } from "@/lib/recap-plus-config"
+import { getRecapPlusCopy, type PlusFeatureSource } from "@/lib/recap-plus-i18n"
+
+export type RecapPlusModalView = "upgrade" | "restore" | "status"
+
+interface RecapPlusModalProps {
+  open: boolean
+  onClose: () => void
+  platform: "youtube" | "spotify"
+  returnPath: string
+  locale?: Locale
+  isPlus: boolean
+  initialView?: RecapPlusModalView
+  sourceFeature?: PlusFeatureSource
+  onBeforeCheckout?: () => Promise<void>
+  onUnlocked?: () => void
+  onJumpSection?: (section: "ai_roast" | "video" | "dna" | "csv") => void
+}
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+function formatExpiry(epochSeconds: number, locale: Locale): string {
+  const intlLocale =
+    locale === "de" ? "de-DE" : locale === "fr" ? "fr-FR" : locale === "es" ? "es-ES" : locale === "ja" ? "ja-JP" : "en-US"
+  return new Intl.DateTimeFormat(intlLocale, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  }).format(new Date(epochSeconds * 1000))
+}
+
+export default function RecapPlusModal({
+  open,
+  onClose,
+  platform,
+  returnPath,
+  locale = "en",
+  isPlus,
+  initialView = "upgrade",
+  sourceFeature = "general",
+  onBeforeCheckout,
+  onUnlocked,
+  onJumpSection,
+}: RecapPlusModalProps) {
+  const copy = getRecapPlusCopy(locale).modal
+  const perks = getRecapPlusCopy(locale).perks
+  const dialogRef = useRef<HTMLDialogElement | null>(null)
+  const titleId = useId()
+  const checkoutEmailId = useId()
+  const checkoutHintId = useId()
+  const checkoutErrorId = useId()
+  const restoreEmailId = useId()
+  const restoreHintId = useId()
+  const verifyingRef = useRef(false)
+
+  const [view, setView] = useState<RecapPlusModalView>(isPlus ? "status" : initialView)
+  const [checkoutEmail, setCheckoutEmail] = useState("")
+  const [checkoutBusy, setCheckoutBusy] = useState(false)
+  const [verifyingPayment, setVerifyingPayment] = useState(false)
+  const [pendingSessionId, setPendingSessionId] = useState<string | null>(null)
+  const [pendingCheckoutUrl, setPendingCheckoutUrl] = useState<string | null>(null)
+
+  const [restoreEmail, setRestoreEmail] = useState("")
+  const [restoreCode, setRestoreCode] = useState("")
+  const [restoreStep, setRestoreStep] = useState<"email" | "code">("email")
+  const [restoreBusy, setRestoreBusy] = useState(false)
+
+  const [error, setError] = useState<string | null>(null)
+  const [statusMessage, setStatusMessage] = useState<string | null>(null)
+
+  const passMeta = useMemo(() => {
+    if (!isPlus) return null
+    return decodePlusTokenMeta(getStoredPlusToken())
+  }, [isPlus])
+
+  // Sync dialog open/close and view selection
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (!dialog) return
+
+    if (open) {
+      setError(null)
+      setStatusMessage(null)
+      setView(isPlus ? "status" : initialView)
+      if (!dialog.open) {
+        dialog.showModal()
+        trackEvent("recap_plus_modal_open", {
+          platform,
+          source: sourceFeature,
+          view: isPlus ? "status" : initialView,
+        })
+      }
+    } else if (dialog.open) {
+      dialog.close()
+    }
+  }, [initialView, isPlus, open, platform, sourceFeature])
+
+  // Native close listener + Safari light-dismiss fallback (Modern Web Guidance)
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (!dialog) return
+
+    const handleClose = () => {
+      onClose()
+    }
+    dialog.addEventListener("close", handleClose)
+
+    let removeFallback: (() => void) | undefined
+    if (!("closedBy" in HTMLDialogElement.prototype)) {
+      const outside = (e: PointerEvent) => {
+        const rect = dialog.getBoundingClientRect()
+        return e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom
+      }
+      let pressedOutside = false
+      const onPointerDown = (e: PointerEvent) => {
+        pressedOutside = outside(e)
+      }
+      const onPointerUp = (e: PointerEvent) => {
+        if (pressedOutside && outside(e) && dialog.open) {
+          dialog.close()
+        }
+      }
+      dialog.addEventListener("pointerdown", onPointerDown)
+      dialog.addEventListener("pointerup", onPointerUp)
+      removeFallback = () => {
+        dialog.removeEventListener("pointerdown", onPointerDown)
+        dialog.removeEventListener("pointerup", onPointerUp)
+      }
+    }
+
+    return () => {
+      dialog.removeEventListener("close", handleClose)
+      removeFallback?.()
+    }
+  }, [onClose])
+
+  const checkPendingSession = useCallback(
+    async (target: string | { sessionId?: string; orderNo?: string }, silent = false) => {
+      if (verifyingRef.current) return
+      verifyingRef.current = true
+      if (!silent) {
+        setVerifyingPayment(true)
+        setError(null)
+      }
+      try {
+        const result = await verifyRecapPlusCheckout(target)
+        if (result.unlocked && result.token) {
+          setPendingSessionId(null)
+          setPendingCheckoutUrl(null)
+          setStatusMessage(copy.unlockedSuccess)
+          trackEvent("recap_plus_unlocked", { platform })
+          if (typeof window !== "undefined") {
+            const url = new URL(window.location.href)
+            if (url.searchParams.has("checkout") || url.searchParams.has("order_no")) {
+              url.searchParams.delete("checkout")
+              url.searchParams.delete("order_no")
+              window.history.replaceState({}, "", url.pathname + url.search + url.hash)
+            }
+          }
+          onUnlocked?.()
+          setView("status")
+        } else if (!silent) {
+          setStatusMessage(
+            `Payment is currently "${result.status ?? "pending"}". Complete checkout, then click Verify again.`,
+          )
+        }
+      } catch (err) {
+        if (!silent) {
+          setError(err instanceof Error ? err.message : "Could not verify payment right now.")
+        }
+      } finally {
+        verifyingRef.current = false
+        if (!silent) setVerifyingPayment(false)
+      }
+    },
+    [copy.unlockedSuccess, onUnlocked, platform],
+  )
+
+  // Auto-verify returning checkout even before modal opens
+  useEffect(() => {
+    if (isPlus) return
+    const pending = getPendingCheckout()
+    const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null
+    const returnedOrderNo = params?.get("checkout") === "success" ? params.get("order_no") : null
+
+    if (pending) {
+      setPendingSessionId(pending.sessionId)
+      void checkPendingSession(pending.sessionId, true)
+    } else if (returnedOrderNo) {
+      void checkPendingSession({ orderNo: returnedOrderNo }, true)
+    }
+
+    const onFocus = () => {
+      const latest = getPendingCheckout()
+      if (latest) void checkPendingSession(latest.sessionId, true)
+    }
+    window.addEventListener("focus", onFocus)
+    return () => window.removeEventListener("focus", onFocus)
+  }, [checkPendingSession, isPlus])
+
+  const handleCheckoutSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const trimmed = checkoutEmail.trim()
+    if (!EMAIL_PATTERN.test(trimmed)) {
+      setError(copy.emailError)
+      return
+    }
+    setError(null)
+    setStatusMessage(null)
+    setCheckoutBusy(true)
+    trackEvent("recap_plus_checkout_start", {
+      platform,
+      source: sourceFeature,
+      price_cents: RECAP_PLUS_AMOUNT_CENTS,
+    })
+
+    try {
+      await onBeforeCheckout?.()
+      const checkout = await startRecapPlusCheckout({
+        platform,
+        returnPath,
+        email: trimmed,
+        locale,
+      })
+      savePendingCheckout({
+        sessionId: checkout.sessionId,
+        orderNo: checkout.orderNo,
+        platform,
+        createdAt: Date.now(),
+      })
+      setPendingSessionId(checkout.sessionId)
+      setPendingCheckoutUrl(checkout.checkoutUrl)
+
+      if (checkout.mode === "redirect") {
+        window.location.assign(checkout.checkoutUrl)
+      } else {
+        window.open(checkout.checkoutUrl, "_blank", "noopener,noreferrer")
+        setStatusMessage(copy.popupHint)
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not start checkout.")
+    } finally {
+      setCheckoutBusy(false)
+    }
+  }
+
+  const handleSendRestoreCode = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const trimmed = restoreEmail.trim()
+    if (!EMAIL_PATTERN.test(trimmed)) {
+      setError(copy.emailError)
+      return
+    }
+    setError(null)
+    setStatusMessage(null)
+    setRestoreBusy(true)
+    trackEvent("recap_plus_restore_request", { platform })
+    try {
+      await requestPassRestoreCode(trimmed)
+      setRestoreStep("code")
+      setStatusMessage(copy.codeSentNotice)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not send verification code.")
+    } finally {
+      setRestoreBusy(false)
+    }
+  }
+
+  const handleVerifyRestoreCode = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const cleanCode = restoreCode.replace(/\D/g, "")
+    if (cleanCode.length !== 6) {
+      setError(copy.otpHint)
+      return
+    }
+    setError(null)
+    setStatusMessage(null)
+    setRestoreBusy(true)
+    try {
+      await verifyPassRestoreCode(restoreEmail.trim(), cleanCode)
+      trackEvent("recap_plus_restore_success", { platform })
+      setStatusMessage(copy.restoredSuccess)
+      setRestoreCode("")
+      onUnlocked?.()
+      setView("status")
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not verify code.")
+    } finally {
+      setRestoreBusy(false)
+    }
+  }
+
+  const closeDialog = () => {
+    dialogRef.current?.close()
+  }
+
+  const handleJump = (section: "ai_roast" | "video" | "dna" | "csv") => {
+    closeDialog()
+    onJumpSection?.(section)
+  }
+
+  const activeTitle =
+    view === "status" ? copy.activeTitle : view === "restore" ? copy.restoreTitle : copy.upgradeTitle
+  const activeSubtitle =
+    view === "status" ? copy.activeSubtitle : view === "restore" ? copy.restoreSubtitle : copy.upgradeSubtitle
+
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={titleId}
+      {...({ closedby: "any" } as Record<string, string>)}
+      className="recap-plus-dialog"
+    >
+      <div className="relative flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-[1.75rem] border border-white/15 bg-gradient-to-b from-[#171315] via-[#111114] to-[#0c0c0f] text-white shadow-2xl shadow-black/85">
+        <div className="pointer-events-none absolute -top-24 left-1/2 h-56 w-80 -translate-x-1/2 rounded-full bg-amber-400/15 blur-[90px]" />
+
+        {/* Header */}
+        <div className="relative z-10 flex items-start justify-between gap-4 border-b border-white/[0.08] px-5 py-4 sm:px-6 sm:py-5">
+          <div>
+            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-amber-300">
+              {view === "status" ? (
+                <Unlock className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+              ) : (
+                <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              {copy.eyebrow}
+            </span>
+            <h1 id={titleId} className="mt-1.5 text-xl font-semibold tracking-[-0.02em] text-white sm:text-2xl">
+              {activeTitle}
+            </h1>
+            <p className="mt-1 text-xs leading-5 text-zinc-400 sm:text-sm">{activeSubtitle}</p>
+          </div>
+          <button
+            type="button"
+            onClick={closeDialog}
+            aria-label={copy.closeLabel}
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.05] text-zinc-300 transition-colors hover:bg-white/10 hover:text-white"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        {/* Scrollable Body */}
+        <div className="relative z-10 flex-1 space-y-4 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5">
+          {error && (
+            <div role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs leading-5 text-red-200">
+              {error}
+            </div>
+          )}
+
+          {statusMessage && (
+            <div role="status" className="rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-4 py-3 text-xs leading-5 text-emerald-100">
+              {statusMessage}
+            </div>
+          )}
+
+          {view === "upgrade" && (
+            <>
+              {/* Contextual bundle reminder */}
+              <div className="rounded-2xl border border-amber-400/20 bg-amber-400/[0.07] px-4 py-3 text-xs leading-5 text-amber-100">
+                {copy.contextLabel[sourceFeature]}
+              </div>
+
+              {/* All 4 included perks */}
+              <div className="space-y-2 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-semibold text-white">{copy.allIncludedNote}</p>
+                  <span className="rounded-full border border-amber-300/30 bg-amber-400/15 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-amber-200">
+                    {copy.oneTimePill}
+                  </span>
+                </div>
+                <ul className="space-y-1.5 text-xs leading-5 text-zinc-300">
+                  {perks.map((perk) => (
+                    <li key={perk} className="flex items-start gap-2">
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
+                      <span>{perk}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              {/* Email + Checkout form */}
+              <form onSubmit={(e) => void handleCheckoutSubmit(e)} className="space-y-3" noValidate>
+                <div>
+                  <label htmlFor={checkoutEmailId} className="block text-xs font-semibold text-white">
+                    {copy.emailLabel}
+                  </label>
+                  <p id={checkoutHintId} className="mt-1 text-[11px] leading-4 text-zinc-400">
+                    {copy.emailHint}
+                  </p>
+                  <div className="relative mt-2">
+                    <Mail
+                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500"
+                      aria-hidden="true"
+                    />
+                    <input
+                      id={checkoutEmailId}
+                      type="email"
+                      name="email"
+                      required
+                      autoComplete="email"
+                      value={checkoutEmail}
+                      onChange={(e) => {
+                        setCheckoutEmail(e.target.value)
+                        if (error) setError(null)
+                      }}
+                      placeholder={copy.emailPlaceholder}
+                      aria-describedby={checkoutHintId}
+                      className="ps-validated-input h-11 w-full rounded-xl border border-white/15 bg-black/40 pl-9 pr-3 text-sm text-white placeholder:text-zinc-500 focus:border-amber-300/60 focus:outline-none"
+                    />
+                    <p id={checkoutErrorId} className="ps-field-error mt-1 text-xs text-red-300">
+                      {copy.emailError}
+                    </p>
+                  </div>
+                </div>
+
+                <Button
+                  type="submit"
+                  disabled={checkoutBusy}
+                  className="h-11 w-full bg-amber-300 text-sm font-semibold text-zinc-950 hover:bg-amber-200"
+                >
+                  {checkoutBusy ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                      {copy.checkoutBusy}
+                    </>
+                  ) : (
+                    <>
+                      {copy.checkoutCta}
+                      <ExternalLink className="ml-2 h-4 w-4" aria-hidden="true" />
+                    </>
+                  )}
+                </Button>
+              </form>
+
+              {pendingSessionId && (
+                <div className="space-y-2 rounded-xl border border-emerald-400/25 bg-emerald-500/[0.08] p-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={verifyingPayment}
+                    onClick={() => void checkPendingSession(pendingSessionId, false)}
+                    className="h-9 w-full border-emerald-400/35 bg-emerald-500/15 text-xs font-semibold text-emerald-100 hover:bg-emerald-500/25"
+                  >
+                    {verifyingPayment ? (
+                      <>
+                        <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                        {copy.verifyingPending}
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                        {copy.verifyPendingCta}
+                      </>
+                    )}
+                  </Button>
+                  {pendingCheckoutUrl && (
+                    <a
+                      href={pendingCheckoutUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block text-center text-[11px] text-zinc-400 underline underline-offset-4 hover:text-white"
+                    >
+                      {copy.reopenCheckout}
+                    </a>
+                  )}
+                </div>
+              )}
+
+              <div className="flex flex-col items-center justify-between gap-2 border-t border-white/[0.08] pt-4 text-xs sm:flex-row">
+                <p className="inline-flex items-center gap-1.5 text-[11px] text-zinc-400">
+                  <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
+                  <span>{copy.fairUseNote}</span>
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError(null)
+                    setStatusMessage(null)
+                    setRestoreEmail(checkoutEmail)
+                    setRestoreStep("email")
+                    setView("restore")
+                  }}
+                  className="shrink-0 font-medium text-amber-200 underline decoration-amber-300/40 underline-offset-4 transition-colors hover:text-amber-100"
+                >
+                  {copy.switchToRestore}
+                </button>
+              </div>
+            </>
+          )}
+
+          {view === "restore" && (
+            <div className="space-y-4">
+              {restoreStep === "email" ? (
+                <form onSubmit={(e) => void handleSendRestoreCode(e)} className="space-y-4" noValidate>
+                  <div>
+                    <label htmlFor={restoreEmailId} className="block text-xs font-semibold text-white">
+                      {copy.emailLabel}
+                    </label>
+                    <p id={restoreHintId} className="mt-1 text-[11px] leading-4 text-zinc-400">
+                      {copy.restoreSubtitle}
+                    </p>
+                    <div className="relative mt-2.5">
+                      <Mail
+                        className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500"
+                        aria-hidden="true"
+                      />
+                      <input
+                        id={restoreEmailId}
+                        type="email"
+                        name="restore-email"
+                        required
+                        autoComplete="email"
+                        value={restoreEmail}
+                        onChange={(e) => {
+                          setRestoreEmail(e.target.value)
+                          if (error) setError(null)
+                        }}
+                        placeholder={copy.emailPlaceholder}
+                        aria-describedby={restoreHintId}
+                        className="ps-validated-input h-11 w-full rounded-xl border border-white/15 bg-black/40 pl-9 pr-3 text-sm text-white placeholder:text-zinc-500 focus:border-amber-300/60 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <Button
+                    type="submit"
+                    disabled={restoreBusy}
+                    className="h-11 w-full bg-amber-300 text-sm font-semibold text-zinc-950 hover:bg-amber-200"
+                  >
+                    {restoreBusy ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                        {copy.sendingCode}
+                      </>
+                    ) : (
+                      <>
+                        <KeyRound className="mr-2 h-4 w-4" aria-hidden="true" />
+                        {copy.sendCodeCta}
+                      </>
+                    )}
+                  </Button>
+                </form>
+              ) : (
+                <form onSubmit={(e) => void handleVerifyRestoreCode(e)} className="space-y-4">
+                  <div>
+                    <span className="block text-xs font-semibold text-white">{copy.otpLabel}</span>
+                    <p className="mt-1 text-[11px] leading-4 text-zinc-400">{copy.otpHint}</p>
+                    <div className="mt-3 flex justify-center">
+                      <InputOTP
+                        maxLength={6}
+                        value={restoreCode}
+                        onChange={(value) => {
+                          setRestoreCode(value.replace(/\D/g, ""))
+                          if (error) setError(null)
+                        }}
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        aria-label={copy.otpLabel}
+                      >
+                        <InputOTPGroup className="gap-1.5">
+                          {[0, 1, 2, 3, 4, 5].map((index) => (
+                            <InputOTPSlot
+                              key={index}
+                              index={index}
+                              className="h-12 w-11 rounded-xl border border-white/20 bg-black/45 font-mono text-lg font-semibold text-white first:rounded-xl last:rounded-xl"
+                            />
+                          ))}
+                        </InputOTPGroup>
+                      </InputOTP>
+                    </div>
+                  </div>
+
+                  <Button
+                    type="submit"
+                    disabled={restoreBusy || restoreCode.length < 6}
+                    className="h-11 w-full bg-emerald-400 text-sm font-semibold text-zinc-950 hover:bg-emerald-300"
+                  >
+                    {restoreBusy ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                        {copy.verifyingCode}
+                      </>
+                    ) : (
+                      <>
+                        <Unlock className="mr-2 h-4 w-4" aria-hidden="true" />
+                        {copy.verifyCodeCta}
+                      </>
+                    )}
+                  </Button>
+
+                  <div className="text-center">
+                    <button
+                      type="button"
+                      disabled={restoreBusy}
+                      onClick={() => {
+                        setRestoreStep("email")
+                        setRestoreCode("")
+                        setError(null)
+                      }}
+                      className="text-xs text-zinc-400 underline underline-offset-4 hover:text-white"
+                    >
+                      {copy.resendCode}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              <div className="border-t border-white/[0.08] pt-4 text-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError(null)
+                    setStatusMessage(null)
+                    setView("upgrade")
+                  }}
+                  className="text-xs font-medium text-zinc-300 hover:text-white"
+                >
+                  {copy.switchToUpgrade}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {view === "status" && (
+            <div className="space-y-4">
+              <div className="grid gap-3 rounded-2xl border border-emerald-400/20 bg-emerald-500/[0.07] p-4 sm:grid-cols-2">
+                <div>
+                  <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-emerald-300">
+                    {copy.activeEmailLabel}
+                  </span>
+                  <p className="mt-1 font-mono text-sm font-semibold text-white">
+                    {passMeta?.maskedEmail || "Verified in this browser"}
+                  </p>
+                </div>
+                <div>
+                  <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-emerald-300">
+                    {copy.activeValidUntilLabel}
+                  </span>
+                  <p className="mt-1 font-mono text-sm font-semibold text-white">
+                    {passMeta?.expiresAt ? formatExpiry(passMeta.expiresAt, locale) : "30-Day Pass"}
+                  </p>
+                </div>
+              </div>
+
+              {onJumpSection && (
+                <div>
+                  <p className="mb-2.5 text-xs font-semibold text-zinc-300">{copy.activePerksHeading}</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => handleJump("ai_roast")}
+                      className="h-10 justify-start border-white/15 bg-white/[0.04] text-xs text-white hover:bg-white/10"
+                    >
+                      <Flame className="mr-2 h-3.5 w-3.5 text-red-300" aria-hidden="true" />
+                      {copy.jumpAiRoast}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => handleJump("video")}
+                      className="h-10 justify-start border-white/15 bg-white/[0.04] text-xs text-white hover:bg-white/10"
+                    >
+                      <Film className="mr-2 h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                      {copy.jumpVideo}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => handleJump("dna")}
+                      className="h-10 justify-start border-white/15 bg-white/[0.04] text-xs text-white hover:bg-white/10"
+                    >
+                      <ImageIcon className="mr-2 h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
+                      {copy.jumpDna}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => handleJump("csv")}
+                      className="h-10 justify-start border-white/15 bg-white/[0.04] text-xs text-white hover:bg-white/10"
+                    >
+                      <FileSpreadsheet className="mr-2 h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                      {copy.jumpCsv}
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              <p className="text-[11px] leading-5 text-zinc-400">{copy.fairUseNote}</p>
+            </div>
+          )}
+        </div>
+      </div>
+    </dialog>
+  )
+}

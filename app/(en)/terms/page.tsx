@@ -43,10 +43,31 @@ export default function TermsOfService() {
             </section>
 
             <section className="space-y-4">
-              <h2 className="text-2xl font-bold">2. Description of Service</h2>
+              <h2 className="text-2xl font-bold">2. Description of Service &amp; Optional Recap Plus Pass</h2>
               <p>
-                Playback Stats provides tools for users to visualize supported YouTube and Spotify history data. The
-                service processes history files locally in the user&apos;s browser to generate visualizations and insights.
+                Playback Stats provides free, local browser tools for visualizing supported YouTube and Spotify history
+                data. Core analysis, charts, filters, interactive Story Recap playback, base share cards, and a short AI
+                Roast preview are available free of charge without creating an account.
+              </p>
+              <p>
+                We also offer an optional <strong>Recap Plus 30-Day Pass</strong> for a one-time payment of $9.90 USD
+                with no recurring subscription or automatic renewal. A single pass unlocks full 3-tone AI diagnoses,
+                animated 9:16 Story video exports, the Thermal Receipt share card and watermark-free PNG exports, and
+                cleaned CSV exports across both YouTube and Spotify for 30 days from the purchase date. You may analyze
+                multiple files during your 30-day pass period; reasonable fair-use limits apply to AI-generated
+                diagnoses while local video, image, and CSV exports are unlimited.
+              </p>
+              <p>
+                Your pass is associated with the email address provided at checkout so you can restore access on another
+                browser or device via a one-time email verification code. If you experience a billing issue or accidental
+                duplicate purchase, contact{" "}
+                <a
+                  href="mailto:support@playbackstats.com"
+                  className="font-medium text-white underline decoration-white/30 underline-offset-4 hover:decoration-white"
+                >
+                  support@playbackstats.com
+                </a>{" "}
+                with your order reference and we will gladly assist or issue a refund where appropriate.
               </p>
             </section>
 

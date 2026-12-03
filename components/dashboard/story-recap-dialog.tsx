@@ -6,6 +6,7 @@ import { ArrowUpRight, Check, Download, Loader2, Pause, Play, Share2, Sparkles, 
 import StoryVideoExportControls from "@/components/dashboard/story-video-export-controls"
 import YoutubeThumbnail from "@/components/dashboard/youtube-thumbnail"
 import { trackEvent } from "@/lib/analytics"
+import type { Locale } from "@/lib/i18n"
 import { getActivePromoOffer } from "@/lib/promo-config"
 import {
   canNativeShareCardImage,
@@ -28,6 +29,7 @@ interface StoryRecapDialogProps {
   open: boolean
   onClose: () => void
   onJumpToDnaCard: () => void
+  locale?: Locale
   isPlus?: boolean
   roastVerdict?: string
   onRequestPlusUpgrade?: () => void
@@ -71,6 +73,7 @@ export default function StoryRecapDialog({
   open,
   onClose,
   onJumpToDnaCard,
+  locale = "en",
   isPlus = false,
   roastVerdict,
   onRequestPlusUpgrade,
@@ -196,17 +199,31 @@ export default function StoryRecapDialog({
     return () => window.clearTimeout(timer)
   }, [open, paused, slideIndex])
 
-  // Keyboard arrows + space navigation while open
+  // Keyboard arrows + space navigation while open (ignored when typing or another modal is stacked on top)
   useEffect(() => {
     if (!open) return
     const handleKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null
+      const activeDialog = target?.closest("dialog")
+      if (activeDialog && activeDialog !== dialogRef.current) return
+      const openDialogs = document.querySelectorAll("dialog[open]")
+      if (openDialogs.length > 1 && openDialogs[openDialogs.length - 1] !== dialogRef.current) return
+
+      const isTextControl =
+        Boolean(target) &&
+        (target!.tagName === "INPUT" ||
+          target!.tagName === "TEXTAREA" ||
+          target!.tagName === "SELECT" ||
+          target!.isContentEditable)
+      if (isTextControl) return
+
       if (event.key === "ArrowRight") {
         event.preventDefault()
         setSlideIndex((current) => Math.min(TOTAL_SLIDES - 1, current + 1))
       } else if (event.key === "ArrowLeft") {
         event.preventDefault()
         setSlideIndex((current) => Math.max(0, current - 1))
-      } else if (event.key === " ") {
+      } else if (event.key === " " && target?.tagName !== "BUTTON" && target?.tagName !== "A") {
         event.preventDefault()
         setPaused((current) => !current)
       }
@@ -251,17 +268,6 @@ export default function StoryRecapDialog({
   const maxHourly = Math.max(1, ...hourlyViews.map((h) => h.count))
 
   const editionTitle = periodLabel === "All time" ? "ALL-TIME RECAP" : `${periodLabel.toUpperCase()} RECAP`
-
-  const handleStageTap = (event: React.MouseEvent<HTMLDivElement>) => {
-    if ((event.target as HTMLElement).closest("button, a")) return
-    const rect = event.currentTarget.getBoundingClientRect()
-    const relX = (event.clientX - rect.left) / rect.width
-    if (relX < 0.32) {
-      setSlideIndex((current) => Math.max(0, current - 1))
-    } else if (slideIndex < TOTAL_SLIDES - 1) {
-      setSlideIndex((current) => current + 1)
-    }
-  }
 
   const renderDefaultStoryPosterBlob = async () => {
     const shareCardModel = buildYoutubeShareCardModel({
@@ -384,10 +390,7 @@ export default function StoryRecapDialog({
         </div>
 
         {/* Interactive Story Stage */}
-        <div
-          onClick={handleStageTap}
-          className="relative z-10 flex flex-1 flex-col justify-center overflow-y-auto px-6 py-6 sm:px-8"
-        >
+        <div className="relative z-10 flex flex-1 flex-col justify-center overflow-y-auto px-6 py-6 sm:px-8">
           {slideIndex === 0 && (
             <div key="slide-0" className="story-slide-enter space-y-6">
               {dateRangeLabel && (
@@ -668,11 +671,13 @@ export default function StoryRecapDialog({
 
                 <StoryVideoExportControls
                   platform="youtube"
+                  locale={locale}
                   compact
                   isPlus={isPlus}
                   onBeforeExport={() => setPaused(true)}
                   onRequestPlusUpgrade={() => {
-                    void closeAnimated().then(() => onRequestPlusUpgrade?.())
+                    setPaused(true)
+                    onRequestPlusUpgrade?.()
                   }}
                   youtubeInput={{
                     periodLabel,
@@ -766,7 +771,7 @@ export default function StoryRecapDialog({
             ← Prev
           </button>
 
-          <span className="font-mono text-[11px] text-zinc-500">← / → or tap</span>
+          <span className="font-mono text-[11px] text-zinc-500">← / →</span>
 
           <button
             type="button"

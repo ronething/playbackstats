@@ -30,6 +30,7 @@ export interface AnywayCheckoutSession {
   currency?: string
   orderId?: string | null
   merchantReference?: string
+  customerEmail?: string | null
   metadata?: Record<string, unknown> | null
 }
 
@@ -40,6 +41,8 @@ export interface AnywayOrderRecord {
   amountCents?: number
   currency?: string
   merchantReference?: string
+  customerEmail?: string | null
+  metadata?: Record<string, unknown> | null
 }
 
 export function getAnywayEnvironment(): AnywayEnvironment {
@@ -96,10 +99,12 @@ export async function createRecapPlusCheckoutSession(input: {
   origin: string
   returnPath: string
   platform: "youtube" | "spotify"
-}): Promise<{ session: AnywayCheckoutSession; usesHttpsRedirect: boolean }> {
+  email?: string
+}): Promise<{ session: AnywayCheckoutSession; orderNo: string; usesHttpsRedirect: boolean }> {
   const reference = `pbplus-${input.platform}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
   const safePath = input.returnPath.startsWith("/") ? input.returnPath : "/dashboard"
   const isHttps = input.origin.startsWith("https://")
+  const normalizedEmail = input.email?.trim().toLowerCase()
 
   const payload: Record<string, unknown> = {
     pricingData: {
@@ -113,10 +118,12 @@ export async function createRecapPlusCheckoutSession(input: {
     },
     quantity: 1,
     merchantReference: reference,
+    ...(normalizedEmail ? { customerEmail: normalizedEmail } : {}),
     metadata: {
       order_no: reference,
       product: "recap_plus",
       platform: input.platform,
+      ...(normalizedEmail ? { email: normalizedEmail } : {}),
     },
   }
 
@@ -139,7 +146,7 @@ export async function createRecapPlusCheckoutSession(input: {
     throw new Error("Anyway did not return a valid checkout session")
   }
 
-  return { session: result.data, usesHttpsRedirect: isHttps }
+  return { session: result.data, orderNo: reference, usesHttpsRedirect: isHttps }
 }
 
 export async function fetchAnywayCheckoutSession(sessionId: string): Promise<AnywayCheckoutSession> {

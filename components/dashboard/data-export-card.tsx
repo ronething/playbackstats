@@ -6,10 +6,12 @@ import { Check, Download, FileSpreadsheet, Lock, Table2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { trackEvent } from "@/lib/analytics"
 import type { CsvTablePreview } from "@/lib/csv-export"
-import { RECAP_PLUS_PRICE_LABEL } from "@/lib/recap-plus-config"
+import type { Locale } from "@/lib/i18n"
+import { getRecapPlusCopy } from "@/lib/recap-plus-i18n"
 
 interface DataExportCardProps {
   platform: "youtube" | "spotify"
+  locale?: Locale
   periodLabel: string
   isPlus: boolean
   summaryPreview: CsvTablePreview
@@ -21,6 +23,7 @@ interface DataExportCardProps {
 
 export default function DataExportCard({
   platform,
+  locale = "en",
   periodLabel,
   isPlus,
   summaryPreview,
@@ -29,13 +32,13 @@ export default function DataExportCard({
   onDownloadHistory,
   onRequestPlusUpgrade,
 }: DataExportCardProps) {
+  const copy = getRecapPlusCopy(locale).csv
   const hasFullHistory = Boolean(historyPreview && historyPreview.totalRows > 0 && onDownloadHistory)
   const [activeTab, setActiveTab] = useState<"history" | "summary">(hasFullHistory ? "history" : "summary")
   const [downloadedKey, setDownloadedKey] = useState<"history" | "summary" | null>(null)
 
   const resolvedTab = activeTab === "history" && hasFullHistory ? "history" : "summary"
   const activePreview = resolvedTab === "history" && historyPreview ? historyPreview : summaryPreview
-  // Display first 6 columns in compact table preview to keep rows readable on desktop & mobile
   const visibleCols = Math.min(activePreview.headers.length, 6)
   const extraColCount = Math.max(0, activePreview.headers.length - visibleCols)
 
@@ -58,7 +61,7 @@ export default function DataExportCard({
   }
 
   return (
-    <div className="space-y-4 rounded-2xl border border-white/[0.08] bg-white/[0.025] p-5 sm:p-6">
+    <div id="csv-export-card" className="scroll-mt-24 space-y-4 rounded-2xl border border-white/[0.08] bg-white/[0.025] p-5 sm:p-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <span
@@ -66,14 +69,12 @@ export default function DataExportCard({
               platform === "spotify" ? "text-[#4ade80]" : "text-red-400"
             }`}
           >
-            CLEAN CSV DATA EXPORT · EXCEL / NOTION / PYTHON
+            {copy.eyebrow}
           </span>
           <h3 className="mt-1 text-lg font-semibold tracking-tight text-white">
-            Export your cleaned {periodLabel} data as spreadsheets
+            {copy.titlePrefix} {periodLabel} {copy.titleSuffix}
           </h3>
-          <p className="mt-1 text-xs leading-5 text-zinc-400">
-            UTF-8 BOM encoded so Excel, Google Sheets, Notion, and Python read titles and timestamps cleanly without garbled text.
-          </p>
+          <p className="mt-1 text-xs leading-5 text-zinc-400">{copy.subtitle}</p>
         </div>
 
         <div className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-white/10 bg-black/30 p-1">
@@ -87,7 +88,9 @@ export default function DataExportCard({
               }`}
             >
               <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Full History ({historyPreview.totalRows.toLocaleString("en-US")})</span>
+              <span>
+                {copy.fullHistoryTab} ({historyPreview.totalRows.toLocaleString("en-US")})
+              </span>
             </button>
           )}
           <button
@@ -99,7 +102,9 @@ export default function DataExportCard({
             }`}
           >
             <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Summary ({summaryPreview.totalRows.toLocaleString("en-US")})</span>
+            <span>
+              {copy.summaryTab} ({summaryPreview.totalRows.toLocaleString("en-US")})
+            </span>
           </button>
         </div>
       </div>
@@ -144,10 +149,12 @@ export default function DataExportCard({
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] bg-white/[0.02] px-3 py-2 font-mono text-[11px] text-zinc-500">
           <span>
-            Live preview · first {activePreview.rows.length} of {activePreview.totalRows.toLocaleString("en-US")} rows (
-            {activePreview.headers.length} columns)
+            {copy.previewCount
+              .replace("{shown}", String(activePreview.rows.length))
+              .replace("{total}", activePreview.totalRows.toLocaleString("en-US"))
+              .replace("{cols}", String(activePreview.headers.length))}
           </span>
-          <span>100% generated locally in your browser</span>
+          <span>{copy.localNote}</span>
         </div>
       </div>
 
@@ -171,10 +178,10 @@ export default function DataExportCard({
               <Lock className="mr-2 h-4 w-4" aria-hidden="true" />
             )}
             {downloadedKey === "history"
-              ? "Saved Full History CSV"
+              ? copy.savedHistory
               : isPlus
-                ? `Download Full Cleaned History CSV (${historyPreview.totalRows.toLocaleString("en-US")} rows)`
-                : `Unlock Plus (${RECAP_PLUS_PRICE_LABEL}) · Full Cleaned History CSV`}
+                ? `${copy.downloadHistory} (${historyPreview.totalRows.toLocaleString("en-US")})`
+                : copy.unlockHistory}
           </Button>
         )}
 
@@ -192,12 +199,14 @@ export default function DataExportCard({
             <Lock className="mr-2 h-4 w-4 text-amber-300" aria-hidden="true" />
           )}
           {downloadedKey === "summary"
-            ? "Saved Summary CSV"
+            ? copy.savedSummary
             : isPlus
-              ? "Download Summary Rankings CSV"
-              : `Summary CSV (${RECAP_PLUS_PRICE_LABEL} Plus)`}
+              ? copy.downloadSummary
+              : copy.unlockSummary}
         </Button>
       </div>
+
+      {!isPlus && <p className="text-xs leading-5 text-zinc-400">{copy.bundleHint}</p>}
     </div>
   )
 }

@@ -436,3 +436,39 @@ dialog.story-recap-dialog[open]:where(:not([data-closing]))::backdrop {
 .dashboard-section-deferred {
   contain: layout style;
 }
+
+/* Recap Plus unified top-layer modal dialog (Modern Web Guidance) */
+dialog.recap-plus-dialog {
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  max-width: min(100vw, 560px);
+  width: calc(100vw - 24px);
+  max-height: 92dvh;
+  overflow: visible;
+}
+
+dialog.recap-plus-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.recap-plus-dialog::backdrop {
+  background-color: rgba(5, 5, 7, 0.82);
+  backdrop-filter: blur(10px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Validate email inputs only after user interaction (:user-invalid) */
+.ps-field-error {
+  display: none;
+}
+
+.ps-validated-input:user-invalid {
+  border-color: rgba(248, 113, 113, 0.75);
+}
+
+.ps-validated-input:user-invalid + .ps-field-error {
+  display: block;
+}

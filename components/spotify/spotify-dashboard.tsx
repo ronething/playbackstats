@@ -26,13 +26,12 @@ import {
   CalendarDays,
   CheckCircle2,
   Clock3,
-  Coffee,
   Database,
   Disc3,
   Headphones,
-  Heart,
   Info,
   ListMusic,
+  Lock,
   Mic2,
   Play,
   Radio,
@@ -40,6 +39,7 @@ import {
   Shuffle,
   SkipForward,
   Sparkles,
+  Unlock,
   WifiOff,
 } from "lucide-react"
 
@@ -48,6 +48,7 @@ import AiRoastCard from "@/components/dashboard/ai-roast-card"
 import DataExportCard from "@/components/dashboard/data-export-card"
 import StoryVideoExportControls from "@/components/dashboard/story-video-export-controls"
 import NewYearPromoCard from "@/components/new-year-promo-card"
+import RecapPlusModal, { type RecapPlusModalView } from "@/components/recap-plus-modal"
 import SpotifyDnaCard from "@/components/spotify/spotify-dna-card"
 import SpotifyInsightsExplorer from "@/components/spotify/spotify-insights-explorer"
 import SpotifyTrackRankingRow from "@/components/spotify/spotify-track-ranking-row"
@@ -64,6 +65,7 @@ import {
   savePendingDataset,
   subscribePlusStatus,
 } from "@/lib/recap-plus-client"
+import { getRecapPlusCopy, type PlusFeatureSource } from "@/lib/recap-plus-i18n"
 import type { RoastSummaryInput } from "@/lib/roast-schema"
 import type { ShareCardTemplate } from "@/lib/share-card-canvas"
 import {
@@ -199,6 +201,29 @@ export default function SpotifyDashboard({ dataset, onReset }: SpotifyDashboardP
   const isPlus = useSyncExternalStore(subscribePlusStatus, getPlusStatusSnapshot, () => false)
   const [roastVerdict, setRoastVerdict] = useState<string | undefined>(undefined)
   const [requestedTemplate, setRequestedTemplate] = useState<ShareCardTemplate | null>(null)
+  const [plusModal, setPlusModal] = useState<{
+    open: boolean
+    view: RecapPlusModalView
+    source: PlusFeatureSource
+  }>({ open: false, view: "upgrade", source: "general" })
+
+  const openPlusModal = (source: PlusFeatureSource, view?: RecapPlusModalView) => {
+    setPlusModal({
+      open: true,
+      view: view ?? (isPlus ? "status" : "upgrade"),
+      source,
+    })
+  }
+
+  const handleJumpFromPlusModal = (section: "ai_roast" | "video" | "dna" | "csv") => {
+    const idMap = {
+      ai_roast: "ai-roast-studio",
+      video: "spotify-plus-exports",
+      dna: "spotify-dna-studio",
+      csv: "csv-export-card",
+    } as const
+    document.getElementById(idMap[section])?.scrollIntoView({ behavior: "smooth" })
+  }
   const availableYears = useMemo(() => getSpotifyAvailableYears(dataset), [dataset])
   const analysis = useMemo(() => analyzeSpotifyStreams(dataset, range), [dataset, range])
   const activeRangeStreams = useMemo(
@@ -379,6 +404,22 @@ export default function SpotifyDashboard({ dataset, onReset }: SpotifyDashboardP
             <RotateCcw className="mr-2 h-4 w-4" aria-hidden="true" />
             Analyze different files
           </Button>
+          <button
+            type="button"
+            onClick={() => openPlusModal("general")}
+            className={`mt-auto inline-flex h-10 w-full items-center justify-center gap-2 rounded-md border px-3.5 text-xs font-semibold transition-all sm:w-auto ${
+              isPlus
+                ? "border-emerald-400/30 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/20"
+                : "border-amber-400/30 bg-amber-400/10 text-amber-200 hover:border-amber-300/45 hover:bg-amber-400/20"
+            }`}
+          >
+            {isPlus ? (
+              <Unlock className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            <span>{isPlus ? getRecapPlusCopy("en").badgeActive : getRecapPlusCopy("en").badgeIdle}</span>
+          </button>
         </div>
       </section>
 
@@ -651,18 +692,18 @@ export default function SpotifyDashboard({ dataset, onReset }: SpotifyDashboardP
 
       <AiRoastCard
         summary={roastSummary}
-        returnPath={dataset.isSample ? "/spotify?sample=1" : "/spotify"}
+        locale="en"
         isPlus={isPlus}
-        onPlusUnlocked={() => {}}
-        onBeforeCheckout={async () => {
-          await savePendingDataset("spotify", dataset)
-        }}
+        onOpenPlusModal={(view) => openPlusModal("ai_roast", view)}
         onVerdictReady={setRoastVerdict}
         onApplyToReceipt={(verdict) => {
           setRoastVerdict(verdict)
           setRequestedTemplate("receipt")
           document.getElementById("spotify-dna-studio")?.scrollIntoView({ behavior: "smooth" })
         }}
+        onJumpToVideo={() =>
+          document.getElementById("spotify-plus-exports")?.scrollIntoView({ behavior: "smooth" })
+        }
         onDownloadCsv={() => downloadSpotifyHistoryCsv(activeRangeStreams, analysis.range.label)}
       />
 
@@ -672,19 +713,16 @@ export default function SpotifyDashboard({ dataset, onReset }: SpotifyDashboardP
           isPlus={isPlus}
           roastVerdict={roastVerdict}
           requestedTemplate={requestedTemplate}
-          onRequestPlusUpgrade={() =>
-            document.getElementById("ai-roast-studio")?.scrollIntoView({ behavior: "smooth" })
-          }
+          onRequestPlusUpgrade={() => openPlusModal("receipt_card", "upgrade")}
         />
       </div>
 
       <section id="spotify-plus-exports" aria-label="Spotify Story Video and CSV Exports" className="scroll-mt-24 space-y-6">
         <StoryVideoExportControls
           platform="spotify"
+          locale="en"
           isPlus={isPlus}
-          onRequestPlusUpgrade={() =>
-            document.getElementById("ai-roast-studio")?.scrollIntoView({ behavior: "smooth" })
-          }
+          onRequestPlusUpgrade={() => openPlusModal("story_video", "upgrade")}
           spotifyInput={{
             analysis,
             roastVerdict,
@@ -692,92 +730,75 @@ export default function SpotifyDashboard({ dataset, onReset }: SpotifyDashboardP
         />
         <DataExportCard
           platform="spotify"
+          locale="en"
           periodLabel={analysis.range.label}
           isPlus={isPlus}
           summaryPreview={spotifySummaryCsvPreview}
           historyPreview={spotifyHistoryCsvPreview}
           onDownloadSummary={() => downloadSpotifyCsv(analysis)}
           onDownloadHistory={() => downloadSpotifyHistoryCsv(activeRangeStreams, analysis.range.label)}
-          onRequestPlusUpgrade={() =>
-            document.getElementById("ai-roast-studio")?.scrollIntoView({ behavior: "smooth" })
-          }
+          onRequestPlusUpgrade={() => openPlusModal("csv_export", "upgrade")}
         />
       </section>
 
       <NewYearPromoCard surface="spotify" />
 
-      <div className="grid gap-4 lg:grid-cols-[0.9fr_1.1fr]">
-        <div className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-white/[0.08] bg-white/[0.02] px-5 py-4 sm:flex-row">
-          <div className="text-center sm:text-left">
-            <h3 className="text-sm font-semibold text-white">Share Playback Stats</h3>
-            <p className="mt-0.5 text-xs leading-5 text-zinc-400">
-              Shares the public website link only. Attach your Spotify DNA card if you want.
-            </p>
-          </div>
-          <div className="flex shrink-0 items-center gap-2.5">
-            <FacebookShareButton url="https://playbackstats.com/spotify" className="transition-transform hover:scale-110">
-              <FacebookIcon size={36} round />
-            </FacebookShareButton>
-            <TwitterShareButton
-              url="https://playbackstats.com/spotify"
-              title="I analyzed my Spotify listening history privately with Playback Stats!"
-              className="transition-transform hover:scale-110"
-            >
-              <XIcon size={36} round />
-            </TwitterShareButton>
-            <WhatsappShareButton
-              url="https://playbackstats.com/spotify"
-              title="I analyzed my Spotify listening history privately with Playback Stats!"
-              className="transition-transform hover:scale-110"
-            >
-              <WhatsappIcon size={36} round />
-            </WhatsappShareButton>
-            <button
-              type="button"
-              onClick={() =>
-                window.open(
-                  `https://www.reddit.com/submit?url=${encodeURIComponent("https://playbackstats.com/spotify")}&title=${encodeURIComponent("I analyzed my Spotify listening history privately with Playback Stats!")}`,
-                  "_blank",
-                  "noopener,noreferrer,width=600,height=600",
-                )
-              }
-              className="cursor-pointer transition-transform hover:scale-110"
-              aria-label="Share on Reddit"
-            >
-              <RedditIcon size={36} round />
-            </button>
-          </div>
+      <div className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-white/[0.08] bg-white/[0.02] px-5 py-4 sm:flex-row">
+        <div className="text-center sm:text-left">
+          <h3 className="text-sm font-semibold text-white">Share Playback Stats</h3>
+          <p className="mt-0.5 text-xs leading-5 text-zinc-400">
+            Shares the public website link only. Attach your Spotify DNA card if you want.
+          </p>
         </div>
-
-        <div className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-white/[0.08] bg-white/[0.02] px-5 py-4 sm:flex-row">
-          <div className="flex items-center gap-3 text-center sm:text-left">
-            <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-zinc-300 sm:flex">
-              <Coffee className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <div>
-              <h4 className="text-sm font-semibold text-white">Enjoying Playback Stats?</h4>
-              <p className="mt-0.5 text-xs leading-5 text-zinc-400">
-                Core analysis is free, open source, and 100% local. Support ongoing development on Ko-fi.
-              </p>
-            </div>
-          </div>
-          <Button
-            asChild
-            variant="outline"
-            className="h-10 shrink-0 border-white/15 bg-white/[0.04] text-zinc-100 hover:bg-white/10 hover:text-white"
+        <div className="flex shrink-0 items-center gap-2.5">
+          <FacebookShareButton url="https://playbackstats.com/spotify" className="transition-transform hover:scale-110">
+            <FacebookIcon size={36} round />
+          </FacebookShareButton>
+          <TwitterShareButton
+            url="https://playbackstats.com/spotify"
+            title="I analyzed my Spotify listening history privately with Playback Stats!"
+            className="transition-transform hover:scale-110"
           >
-            <a
-              href="https://ko-fi.com/ashing"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2"
-            >
-              <Heart className="h-4 w-4 fill-current text-[#4ade80]" aria-hidden="true" />
-              Support on Ko-fi
-            </a>
-          </Button>
+            <XIcon size={36} round />
+          </TwitterShareButton>
+          <WhatsappShareButton
+            url="https://playbackstats.com/spotify"
+            title="I analyzed my Spotify listening history privately with Playback Stats!"
+            className="transition-transform hover:scale-110"
+          >
+            <WhatsappIcon size={36} round />
+          </WhatsappShareButton>
+          <button
+            type="button"
+            onClick={() =>
+              window.open(
+                `https://www.reddit.com/submit?url=${encodeURIComponent("https://playbackstats.com/spotify")}&title=${encodeURIComponent("I analyzed my Spotify listening history privately with Playback Stats!")}`,
+                "_blank",
+                "noopener,noreferrer,width=600,height=600",
+              )
+            }
+            className="cursor-pointer transition-transform hover:scale-110"
+            aria-label="Share on Reddit"
+          >
+            <RedditIcon size={36} round />
+          </button>
         </div>
       </div>
+
+      <RecapPlusModal
+        open={plusModal.open}
+        onClose={() => setPlusModal((prev) => ({ ...prev, open: false }))}
+        platform="spotify"
+        returnPath={dataset.isSample ? "/spotify?sample=1" : "/spotify"}
+        locale="en"
+        isPlus={isPlus}
+        initialView={plusModal.view}
+        sourceFeature={plusModal.source}
+        onBeforeCheckout={async () => {
+          await savePendingDataset("spotify", dataset)
+        }}
+        onJumpSection={handleJumpFromPlusModal}
+      />
 
       <section className="grid gap-3 rounded-2xl border border-white/10 bg-white/[0.025] p-5 text-sm text-zinc-400 sm:grid-cols-3">
         <div className="flex items-start gap-3">

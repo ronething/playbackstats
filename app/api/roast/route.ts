@@ -1,6 +1,15 @@
 import type { NextRequest } from "next/server"
 
-import { verifyPlusToken } from "@/lib/plus-token"
+import { getRuntimeCloudflareContext } from "@/lib/cloudflare-env"
+import { consumeRateLimit, isPassRevoked } from "@/lib/plus-db"
+import { sha256Hex, verifyPlusToken } from "@/lib/plus-token"
+import {
+  RECAP_PLUS_DURATION_SECONDS,
+  ROAST_FULL_DAILY_LIMIT,
+  ROAST_FULL_PASS_LIMIT,
+  ROAST_PREVIEW_DAILY_LIMIT,
+  ROAST_PREVIEW_HOURLY_LIMIT,
+} from "@/lib/recap-plus-config"
 import {
   roastRequestSchema,
   type RoastFullResult,
@@ -40,6 +49,14 @@ function extractJsonObject(rawText: string): Record<string, unknown> {
     throw new Error("Model did not return JSON")
   }
   return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1)) as Record<string, unknown>
+}
+
+function getClientIp(request: NextRequest): string {
+  return (
+    request.headers.get("cf-connecting-ip")?.trim() ||
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    "local"
+  )
 }
 
 async function callReplicateGemini(input: {
@@ -131,6 +148,33 @@ export async function POST(request: NextRequest) {
   }
 
   const { mode, tone, summary } = parsed.data
+  const cf = await getRuntimeCloudflareContext()
+
+  if (mode === "preview") {
+    const ipHash = (await sha256Hex(`roast-preview:${getClientIp(request)}`)).slice(0, 24)
+    const hourly = await consumeRateLimit(cf.db, {
+      bucketKey: `roast_preview_1h:${ipHash}`,
+      limit: ROAST_PREVIEW_HOURLY_LIMIT,
+      windowSeconds: 3600,
+    })
+    if (!hourly.allowed) {
+      return Response.json(
+        { error: "Free preview limit reached for this hour. Unlock Recap Plus for full 3-tone AI diagnoses." },
+        { status: 429 },
+      )
+    }
+    const daily = await consumeRateLimit(cf.db, {
+      bucketKey: `roast_preview_24h:${ipHash}`,
+      limit: ROAST_PREVIEW_DAILY_LIMIT,
+      windowSeconds: 86400,
+    })
+    if (!daily.allowed) {
+      return Response.json(
+        { error: "Daily free preview limit reached. Unlock Recap Plus for full 3-tone AI diagnoses." },
+        { status: 429 },
+      )
+    }
+  }
 
   if (mode === "full") {
     const authHeader = request.headers.get("authorization") || ""
@@ -138,6 +182,34 @@ export async function POST(request: NextRequest) {
     const verified = await verifyPlusToken(bearerToken)
     if (!verified) {
       return Response.json({ error: "Recap Plus pass required for full AI diagnosis" }, { status: 402 })
+    }
+
+    if (await isPassRevoked(cf.db, verified.sid)) {
+      return Response.json({ error: "This Recap Plus pass is no longer active." }, { status: 402 })
+    }
+
+    const passHash = (await sha256Hex(`roast-full:${verified.sid}`)).slice(0, 24)
+    const daily = await consumeRateLimit(cf.db, {
+      bucketKey: `roast_full_24h:${passHash}`,
+      limit: ROAST_FULL_DAILY_LIMIT,
+      windowSeconds: 86400,
+    })
+    if (!daily.allowed) {
+      return Response.json(
+        { error: "You have reached today's fair-use AI diagnosis limit. Please try again tomorrow." },
+        { status: 429 },
+      )
+    }
+    const total = await consumeRateLimit(cf.db, {
+      bucketKey: `roast_full_pass:${passHash}`,
+      limit: ROAST_FULL_PASS_LIMIT,
+      windowSeconds: RECAP_PLUS_DURATION_SECONDS,
+    })
+    if (!total.allowed) {
+      return Response.json(
+        { error: "This pass has reached its fair-use AI diagnosis limit. All local video, card, and CSV exports remain unlocked." },
+        { status: 429 },
+      )
     }
   }
 

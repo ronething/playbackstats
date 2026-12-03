@@ -16,7 +16,8 @@ import {
 
 import { Button } from "@/components/ui/button"
 import { trackEvent } from "@/lib/analytics"
-import { RECAP_PLUS_PRICE_LABEL } from "@/lib/recap-plus-config"
+import type { Locale } from "@/lib/i18n"
+import { getRecapPlusCopy } from "@/lib/recap-plus-i18n"
 import {
   SHARE_CARD_ARTWORKS,
   canCopyShareCardImage,
@@ -41,6 +42,7 @@ interface ShareCardStudioProps {
   headingId?: string
   description: string
   defaultFilename: string
+  locale?: Locale
   isPlus?: boolean
   roastVerdict?: string
   requestedTemplate?: ShareCardTemplate | null
@@ -71,11 +73,13 @@ export default function ShareCardStudio({
   headingId,
   description,
   defaultFilename,
+  locale = "en",
   isPlus = false,
   roastVerdict,
   requestedTemplate,
   onRequestPlusUpgrade,
 }: ShareCardStudioProps) {
+  const plusCardCopy = getRecapPlusCopy(locale).shareCard
   const generatedHeadingId = useId()
   const titleId = headingId ?? generatedHeadingId
   const uploadInputId = useId()
@@ -114,16 +118,17 @@ export default function ShareCardStudio({
   const activeTemplate: ShareCardTemplate =
     !hasPickedTemplate && requestedTemplate ? requestedTemplate : options.template
 
+  const requiresPlusExport = !isPlus && (activeTemplate === "receipt" || Boolean(options.hideWatermark))
+
   const resolvedOptions = useMemo<ShareCardOptions>(
     () => ({
       ...(hasPickedArtwork ? options : { ...options, artworkId: model.defaultArtworkId }),
       template: activeTemplate,
       roastVerdict,
+      previewWatermark: requiresPlusExport,
     }),
-    [activeTemplate, hasPickedArtwork, model.defaultArtworkId, options, roastVerdict],
+    [activeTemplate, hasPickedArtwork, model.defaultArtworkId, options, requiresPlusExport, roastVerdict],
   )
-
-  const requiresPlusExport = !isPlus && (resolvedOptions.template === "receipt" || Boolean(resolvedOptions.hideWatermark))
 
   const hasHourlyData = useMemo(() => model.hourly.some((v) => v > 0), [model.hourly])
   const hasRepeatItem = Boolean(model.repeatItem)
@@ -278,7 +283,12 @@ export default function ShareCardStudio({
   }
 
   const handleOpenPreview = () => {
-    if (!preview || !dialogRef.current) return
+    if (!preview) return
+    if (requiresPlusExport) {
+      onRequestPlusUpgrade?.()
+      return
+    }
+    if (!dialogRef.current) return
     dialogRef.current.showModal()
     trackEvent("share_card_customize", {
       platform: model.platform,
@@ -324,12 +334,21 @@ export default function ShareCardStudio({
                   alt={`Preview of your locally generated ${model.platform === "youtube" ? "YouTube" : "Spotify"} DNA card`}
                   width={preview.width}
                   height={preview.height}
-                  className="block h-auto w-full"
+                  draggable={!requiresPlusExport}
+                  onContextMenu={requiresPlusExport ? (e) => e.preventDefault() : undefined}
+                  className={`block h-auto w-full ${requiresPlusExport ? "select-none" : ""}`}
                 />
-                <span className="pointer-events-none absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full border border-white/20 bg-zinc-950/75 px-2.5 py-1 text-[11px] font-medium text-zinc-100 opacity-0 backdrop-blur transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-                  <Expand className="h-3 w-3" aria-hidden="true" />
-                  Zoom
-                </span>
+                {requiresPlusExport ? (
+                  <span className="pointer-events-none absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full border border-amber-300/35 bg-zinc-950/85 px-2.5 py-1 font-mono text-[10px] font-semibold text-amber-200 backdrop-blur">
+                    <Lock className="h-3 w-3" aria-hidden="true" />
+                    {plusCardCopy.previewBadge}
+                  </span>
+                ) : (
+                  <span className="pointer-events-none absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full border border-white/20 bg-zinc-950/75 px-2.5 py-1 text-[11px] font-medium text-zinc-100 opacity-0 backdrop-blur transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                    <Expand className="h-3 w-3" aria-hidden="true" />
+                    Zoom
+                  </span>
+                )}
               </>
             ) : (
               <div
@@ -357,10 +376,10 @@ export default function ShareCardStudio({
                   })
                   onRequestPlusUpgrade?.()
                 }}
-                className="h-10 w-full bg-amber-300 font-semibold text-zinc-950 hover:bg-amber-200"
+                className="min-h-10 h-auto w-full whitespace-normal bg-amber-300 px-3 py-2 text-center text-xs font-semibold leading-tight text-zinc-950 hover:bg-amber-200 sm:text-[13px]"
               >
                 <Lock className="mr-2 h-4 w-4" aria-hidden="true" />
-                Unlock Plus ({RECAP_PLUS_PRICE_LABEL}) to export
+                {plusCardCopy.unlockToExport}
               </Button>
             ) : (
               <Button
@@ -428,7 +447,7 @@ export default function ShareCardStudio({
             {previewError || actionState === "error"
               ? "Could not export the image in this browser. Please try again."
               : requiresPlusExport
-                ? `Live preview enabled — unlock Recap Plus (${RECAP_PLUS_PRICE_LABEL}) to download Receipt or watermark-free PNGs.`
+                ? plusCardCopy.previewEnabledHint
                 : actionState === "shared"
                   ? "PNG shared from your device."
                   : actionState === "copied"
@@ -474,7 +493,7 @@ export default function ShareCardStudio({
                     >
                       <span>{item.label}</span>
                       {item.plus && !isPlus && (
-                        <Lock className="h-3 w-3 shrink-0 text-amber-300" aria-label="Plus style" />
+                        <Lock className="h-3 w-3 shrink-0 text-amber-300" aria-label={plusCardCopy.plusStyleLabel} />
                       )}
                     </button>
                   )
@@ -658,7 +677,7 @@ export default function ShareCardStudio({
                   }
                   className="h-3.5 w-3.5 rounded accent-amber-300"
                 />
-                <span>Hide watermark</span>
+                <span>{plusCardCopy.hideWatermark}</span>
                 {!isPlus && <Lock className="h-3 w-3 text-amber-300" aria-hidden="true" />}
               </label>
             </div>
@@ -673,7 +692,7 @@ export default function ShareCardStudio({
                 className="h-11 w-full bg-amber-300 font-semibold text-zinc-950 hover:bg-amber-200"
               >
                 <Lock className="mr-2 h-4 w-4" aria-hidden="true" />
-                Unlock Plus ({RECAP_PLUS_PRICE_LABEL}) to export
+                {plusCardCopy.unlockToExport}
               </Button>
             ) : (
               <Button

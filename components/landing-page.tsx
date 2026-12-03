@@ -12,6 +12,7 @@ import {
 } from "lucide-react"
 
 import FileUploadForm from "@/components/file-upload-form"
+import FreeVsPlusSection from "@/components/free-vs-plus-section"
 import JsonLd from "@/components/json-ld"
 import PlaybackFooter from "@/components/playback-footer"
 import PlaybackHeader from "@/components/playback-header"
@@ -276,6 +277,8 @@ export default function LandingPage({ locale }: LandingPageProps) {
             </div>
           </div>
         </section>
+
+        <FreeVsPlusSection locale={locale} platform="youtube" />
 
         <section className="py-20 sm:py-24" aria-labelledby="youtube-faq-title">
           <div className="mx-auto w-full max-w-5xl px-4 sm:px-6 lg:px-8">

@@ -6,7 +6,15 @@ import {
   isCheckoutSessionPaid,
   isOrderPaid,
 } from "@/lib/anyway-server"
+import { getRuntimeCloudflareContext } from "@/lib/cloudflare-env"
+import { maskEmail } from "@/lib/plus-db"
+import { fulfillPaidPass } from "@/lib/plus-fulfillment"
 import { signPlusToken } from "@/lib/plus-token"
+
+function readMetadataString(metadata: Record<string, unknown> | null | undefined, key: string): string | undefined {
+  const value = metadata?.[key]
+  return typeof value === "string" && value.trim() ? value.trim() : undefined
+}
 
 export async function GET(request: NextRequest) {
   const sessionId = request.nextUrl.searchParams.get("session_id")?.trim()
@@ -25,6 +33,8 @@ export async function GET(request: NextRequest) {
   }
 
   try {
+    const cf = await getRuntimeCloudflareContext()
+
     if (sessionId) {
       const session = await fetchAnywayCheckoutSession(sessionId)
       const paid = isCheckoutSessionPaid(session)
@@ -36,12 +46,38 @@ export async function GET(request: NextRequest) {
         })
       }
 
-      const token = await signPlusToken(session.id)
+      const fulfilled = await fulfillPaidPass(cf, {
+        orderNo: session.merchantReference || readMetadataString(session.metadata, "order_no") || orderNo,
+        sessionId: session.id,
+        anywayOrderId: session.orderId,
+        email: session.customerEmail || readMetadataString(session.metadata, "email"),
+        platform: readMetadataString(session.metadata, "platform"),
+        amountCents: session.amount,
+        currency: session.currency,
+        source: "verify",
+      })
+
+      if (fulfilled.refunded) {
+        return Response.json({
+          unlocked: false,
+          sessionId: session.id,
+          status: "refunded",
+        })
+      }
+
+      const token = await signPlusToken({
+        sid: fulfilled.orderNo,
+        email: fulfilled.email || undefined,
+        expiresAt: fulfilled.expiresAt,
+      })
       return Response.json({
         unlocked: true,
         sessionId: session.id,
+        orderNo: fulfilled.orderNo,
         status: session.status,
         orderId: session.orderId ?? null,
+        email: fulfilled.email ? maskEmail(fulfilled.email) : null,
+        expiresAt: fulfilled.expiresAt,
         token,
       })
     }
@@ -55,13 +91,37 @@ export async function GET(request: NextRequest) {
       })
     }
 
-    const resolvedId = order.orderId || order.id || orderNo!
-    const token = await signPlusToken(resolvedId)
+    const fulfilled = await fulfillPaidPass(cf, {
+      orderNo: order.merchantReference || orderNo!,
+      anywayOrderId: order.orderId ?? order.id ?? null,
+      email: order.customerEmail || readMetadataString(order.metadata, "email"),
+      platform: readMetadataString(order.metadata, "platform"),
+      amountCents: order.amountCents,
+      currency: order.currency,
+      source: "verify",
+    })
+
+    if (fulfilled.refunded) {
+      return Response.json({
+        unlocked: false,
+        orderNo: fulfilled.orderNo,
+        status: "refunded",
+      })
+    }
+
+    const token = await signPlusToken({
+      sid: fulfilled.orderNo,
+      email: fulfilled.email || undefined,
+      expiresAt: fulfilled.expiresAt,
+    })
     return Response.json({
       unlocked: true,
-      sessionId: resolvedId,
+      sessionId: fulfilled.orderNo,
+      orderNo: fulfilled.orderNo,
       status: order.status ?? "PAID",
       orderId: order.orderId ?? order.id ?? null,
+      email: fulfilled.email ? maskEmail(fulfilled.email) : null,
+      expiresAt: fulfilled.expiresAt,
       token,
     })
   } catch (error) {
