@@ -245,7 +245,7 @@ export const landingContent: Record<Locale, LandingContent> = {
       guideAction: "See what is inside watch-history.json",
       steps: [
         { title: "Open Google Takeout", description: "Sign in, deselect everything, then choose YouTube and YouTube Music." },
-        { title: "Select history (HTML or JSON)", description: "Keep only history under All YouTube data included. The default HTML works out of the box, or switch to JSON under Multiple formats for faster parsing." },
+        { title: "Select history (HTML or JSON)", description: "Keep only history under All YouTube data included. The default HTML works out of the box, or switch to JSON under Multiple formats for faster parsing and exact UTC timestamps." },
         { title: "Download the export", description: "Keep the ZIP intact, or unzip it and locate watch-history.json or watch-history.html inside the YouTube history folder." },
         { title: "Explore locally", description: "Choose the Takeout ZIP, watch-history.json, or watch-history.html here. Parsing and analysis run inside this browser tab." },
       ],
@@ -421,7 +421,7 @@ export const landingContent: Record<Locale, LandingContent> = {
       guideAction: "Inhalt von watch-history.json ansehen",
       steps: [
         { title: "Google Takeout öffnen", description: "Melde dich an, wähle alles ab und dann YouTube und YouTube Music aus." },
-        { title: "Nur Verlauf wählen (HTML oder JSON)", description: "Lasse unter „Alle YouTube-Daten enthalten“ nur den Verlauf aktiv. Standard-HTML funktioniert direkt; JSON unter „Mehrere Formate“ ist optional schneller." },
+        { title: "Nur Verlauf wählen (HTML oder JSON)", description: "Lasse unter „Alle YouTube-Daten enthalten“ nur den Verlauf aktiv. Standard-HTML funktioniert direkt; JSON unter „Mehrere Formate“ ist optional schneller und nutzt exakte UTC-Zeitstempel." },
         { title: "Export herunterladen", description: "Behalte die ZIP-Datei oder entpacke sie und suche watch-history.json bzw. Wiedergabeverlauf.html im YouTube-Ordner." },
         { title: "Lokal entdecken", description: "Wähle hier die Takeout-ZIP, JSON- oder HTML-Datei. Import und Analyse laufen in diesem Browser-Tab." },
       ],
@@ -596,7 +596,7 @@ export const landingContent: Record<Locale, LandingContent> = {
       guideAction: "Voir le contenu de watch-history.json",
       steps: [
         { title: "Ouvrir Google Takeout", description: "Connectez-vous, désélectionnez tout, puis choisissez YouTube et YouTube Music." },
-        { title: "Choisir l’historique (HTML ou JSON)", description: "Ne gardez que l’historique dans les données incluses. Le format HTML par défaut fonctionne directement ; JSON dans « Plusieurs formats » reste optionnellement plus rapide." },
+        { title: "Choisir l’historique (HTML ou JSON)", description: "Ne gardez que l’historique dans les données incluses. Le format HTML par défaut fonctionne directement ; JSON dans « Plusieurs formats » est optionnel, plus rapide et fournit des horodatages UTC exacts." },
         { title: "Télécharger l’export", description: "Gardez l’archive ZIP intacte, ou décompressez-la et trouvez watch-history.json ou l’historique HTML dans le dossier YouTube." },
         { title: "Explorer localement", description: "Choisissez ici l’archive Takeout, le JSON ou le HTML. L’import et l’analyse se font dans cet onglet." },
       ],
@@ -805,7 +805,7 @@ export const landingContent: Record<Locale, LandingContent> = {
         },
         {
           title: "Elige el historial (HTML o JSON)",
-          description: "En «Todos los datos de YouTube incluidos» deja solo el historial. El HTML por defecto funciona directamente; cambiar a JSON en «Varios formatos» es opcional y más rápido.",
+          description: "En «Todos los datos de YouTube incluidos» deja solo el historial. El HTML por defecto funciona directamente; cambiar a JSON en «Varios formatos» es opcional para un análisis más rápido y marcas de tiempo UTC exactas.",
         },
         {
           title: "Descarga la exportación",
@@ -1079,7 +1079,7 @@ export const landingContent: Record<Locale, LandingContent> = {
         },
         {
           title: "「履歴」を選択（HTML・JSON 両対応）",
-          description: "「YouTube のすべてのデータが含まれます」で「履歴」だけを残します。初期設定の HTML のままでも分析でき、「複数の形式」で JSON にするとより高速に処理できます。",
+          description: "「YouTube のすべてのデータが含まれます」で「履歴」だけを残します。初期設定の HTML のままでもそのまま分析でき、「複数の形式」で JSON にするとより高速で正確な UTC タイムスタンプで処理できます。",
         },
         {
           title: "エクスポートをダウンロード",

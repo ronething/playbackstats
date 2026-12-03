@@ -117,13 +117,13 @@ const steps = [
     icon: FolderArchive,
     title: "Download your Takeout ZIP",
     description:
-      "When Google sends the download link, save the ZIP file to your phone or computer. You can upload the ZIP directly or extract history/watch-history.json.",
+      "When Google sends the download link, save the ZIP file to your phone or computer. The default HTML export works directly, or you can switch to JSON for faster parsing and exact UTC timestamps.",
   },
   {
     icon: History,
     title: "Open it locally in Playback Stats",
     description:
-      "Choose the Takeout ZIP or watch-history.json on Playback Stats. The browser parses the file locally and opens your Top Channels dashboard right away.",
+      "Choose the Takeout ZIP, watch-history.json, or watch-history.html on Playback Stats. The browser parses the file locally and opens your Top Channels dashboard right away.",
   },
 ]
 
