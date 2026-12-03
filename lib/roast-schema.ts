@@ -53,7 +53,6 @@ export interface RoastPreviewResult {
   badge: string
   teaserLines: [string, string]
   verdict: string
-  model: string
 }
 
 export interface RoastFullResult extends RoastPreviewResult {

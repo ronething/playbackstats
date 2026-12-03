@@ -351,32 +351,38 @@ export default function DashboardPage() {
     return {
       platform: "youtube",
       locale,
-      periodLabel,
+      periodLabel: periodLabel.slice(0, 48),
       totalEvents: activeData.stats.totalVideos,
       uniqueCreators: activeData.stats.uniqueChannels,
       dailyAverage: Number(
         (activeData.stats.totalVideos / Math.max(1, activeData.stats.daysDifference)).toFixed(1),
       ),
       nightOwlScore: adv?.nightOwlScore,
-      peakHourLabel,
-      favoriteDay: adv?.favoriteDay ?? "Weekend",
+      peakHourLabel: peakHourLabel.slice(0, 24),
+      favoriteDay: (adv?.favoriteDay ?? "Weekend").slice(0, 24),
       longestStreak: adv?.longestStreak ?? 0,
       busiestDay: adv?.maxDailyViews
         ? {
-            date: adv.maxDailyDate,
-            metric: `${adv.maxDailyViews} videos`,
-            highlight: adv.maxDailyTopChannel,
+            date: adv.maxDailyDate.slice(0, 32),
+            metric: `${adv.maxDailyViews} videos`.slice(0, 48),
+            highlight: adv.maxDailyTopChannel?.trim().slice(0, 80) || undefined,
           }
         : undefined,
-      topCreators: activeData.channelCounts.slice(0, 12).map((ch) => ({
-        name: ch.name,
-        metric: `${ch.count} plays`,
-      })),
-      topRepeats: activeData.topVideos.slice(0, 8).map((v) => ({
-        title: v.title,
-        creator: v.channel,
-        plays: v.count,
-      })),
+      topCreators: activeData.channelCounts
+        .slice(0, 12)
+        .map((ch) => ({
+          name: ch.name.trim().slice(0, 80),
+          metric: `${ch.count} plays`.slice(0, 32),
+        }))
+        .filter((ch) => ch.name.length > 0),
+      topRepeats: activeData.topVideos
+        .slice(0, 8)
+        .map((v) => ({
+          title: v.title.trim().slice(0, 110),
+          creator: v.channel?.trim().slice(0, 80) || undefined,
+          plays: v.count,
+        }))
+        .filter((v) => v.title.length > 0 && v.plays > 0),
     }
   }, [activeData, locale, periodLabel])
 

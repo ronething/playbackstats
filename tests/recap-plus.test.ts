@@ -2,8 +2,9 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import test from "node:test"
 
+import { isCheckoutSessionPaid } from "../lib/anyway-server.ts"
 import { locales } from "../lib/i18n.ts"
-import { maskEmail, normalizeEmail } from "../lib/plus-db.ts"
+import { maskEmail, normalizeClientIp, normalizeEmail } from "../lib/plus-db.ts"
 import { signPlusToken, verifyPlusToken } from "../lib/plus-token.ts"
 import { decodePlusTokenMeta } from "../lib/recap-plus-client.ts"
 import { getRecapPlusCopy } from "../lib/recap-plus-i18n.ts"
@@ -37,8 +38,26 @@ test("Plus token signs, verifies, includes email/expiry, and rejects expired tok
 
 test("Email normalization and masking behave consistently", () => {
   assert.equal(normalizeEmail("  User@Example.COM "), "user@example.com")
-  assert.equal(maskEmail("ashing@gmail.com"), "as***@gmail.com")
+  assert.equal(maskEmail("alice@example.com"), "al***@example.com")
   assert.equal(maskEmail("a@b.co"), "a***@b.co")
+})
+
+test("Client IP normalization collapses IPv6 addresses to /64 prefix", () => {
+  assert.equal(normalizeClientIp("203.0.113.42"), "203.0.113.42")
+  assert.equal(normalizeClientIp("::ffff:203.0.113.42"), "203.0.113.42")
+  assert.equal(normalizeClientIp("2606:4700::1"), normalizeClientIp("2606:4700::6810:85e5"))
+  assert.equal(
+    normalizeClientIp("2001:db8:1:2:dead:beef:cafe:1"),
+    normalizeClientIp("2001:0db8:0001:0002::9999"),
+  )
+})
+
+test("Checkout session paid check rejects non-paid terminal states even when orderId exists", () => {
+  assert.equal(isCheckoutSessionPaid({ id: "s1", status: "COMPLETED" }), true)
+  assert.equal(isCheckoutSessionPaid({ id: "s2", status: "PAID" }), true)
+  assert.equal(isCheckoutSessionPaid({ id: "s3", status: "REFUNDED", orderId: "ord_1" }), false)
+  assert.equal(isCheckoutSessionPaid({ id: "s4", status: "EXPIRED", orderId: "ord_2" }), false)
+  assert.equal(isCheckoutSessionPaid({ id: "s5", status: "PENDING", orderId: "ord_3" }), false)
 })
 
 test("All 5 locales have complete Recap Plus copy without leaking self-hosting pitch or exact AI caps", () => {
@@ -55,12 +74,15 @@ test("All 5 locales have complete Recap Plus copy without leaking self-hosting p
   }
 })
 
-test("Ko-fi is removed, Feishu webhook is never hardcoded, and legal pages hide internal infra details", () => {
+test("Ko-fi is removed, Feishu webhook is never hardcoded, and legal/API responses hide internal infra details", () => {
   const socialShare = readFileSync(new URL("../components/dashboard/social-share.tsx", import.meta.url), "utf8")
   const spotifyDashboard = readFileSync(new URL("../components/spotify/spotify-dashboard.tsx", import.meta.url), "utf8")
   const feishuNotify = readFileSync(new URL("../lib/feishu-notify.ts", import.meta.url), "utf8")
   const privacy = readFileSync(new URL("../app/(en)/privacy/page.tsx", import.meta.url), "utf8")
   const terms = readFileSync(new URL("../app/(en)/terms/page.tsx", import.meta.url), "utf8")
+  const roastSchema = readFileSync(new URL("../lib/roast-schema.ts", import.meta.url), "utf8")
+  const roastRoute = readFileSync(new URL("../app/api/roast/route.ts", import.meta.url), "utf8")
+  const restoreRequest = readFileSync(new URL("../app/api/plus/restore/request/route.ts", import.meta.url), "utf8")
 
   assert.doesNotMatch(socialShare, /ko-fi/i)
   assert.doesNotMatch(spotifyDashboard, /ko-fi/i)
@@ -69,4 +91,7 @@ test("Ko-fi is removed, Feishu webhook is never hardcoded, and legal pages hide 
   assert.doesNotMatch(terms, /\b(D1|IndexedDB|Cloudflare)\b/i)
   assert.match(terms, /30-Day Pass/)
   assert.match(terms, /no recurring subscription/i)
+  assert.doesNotMatch(roastSchema, /\bmodel\s*:/)
+  assert.doesNotMatch(roastRoute, /Response\.json\(\s*\{\s*error:\s*message\b/)
+  assert.doesNotMatch(restoreRequest, /cooldown\s*:\s*true/)
 })

@@ -3,7 +3,7 @@ import {
   RECAP_PLUS_CURRENCY,
   RECAP_PLUS_DESCRIPTION,
   RECAP_PLUS_PRODUCT_NAME,
-} from "@/lib/recap-plus-config"
+} from "./recap-plus-config.ts"
 
 export {
   RECAP_PLUS_AMOUNT_CENTS,
@@ -41,6 +41,7 @@ export interface AnywayOrderRecord {
   amountCents?: number
   currency?: string
   merchantReference?: string
+  merchant_reference?: string
   customerEmail?: string | null
   metadata?: Record<string, unknown> | null
 }
@@ -101,8 +102,11 @@ export async function createRecapPlusCheckoutSession(input: {
   platform: "youtube" | "spotify"
   email?: string
 }): Promise<{ session: AnywayCheckoutSession; orderNo: string; usesHttpsRedirect: boolean }> {
-  const reference = `pbplus-${input.platform}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-  const safePath = input.returnPath.startsWith("/") ? input.returnPath : "/dashboard"
+  const reference = `pbplus-${input.platform}-${crypto.randomUUID().replace(/-/g, "")}`
+  const safePath =
+    input.returnPath.startsWith("/") && !input.returnPath.startsWith("//")
+      ? input.returnPath
+      : "/dashboard"
   const isHttps = input.origin.startsWith("https://")
   const normalizedEmail = input.email?.trim().toLowerCase()
 
@@ -170,13 +174,26 @@ export async function findAnywayOrderByReference(reference: string): Promise<Any
     { method: "GET" },
   )
   const records = result?.data?.records ?? []
-  return records.find((order) => order.merchantReference === reference) ?? records[0] ?? null
+  return records.find((order) => (order.merchantReference ?? order.merchant_reference) === reference) ?? null
 }
+
+const NON_PAID_SESSION_STATUSES = new Set([
+  "OPEN",
+  "PENDING",
+  "EXPIRED",
+  "CANCELLED",
+  "CANCELED",
+  "FAILED",
+  "REFUNDED",
+])
 
 export function isCheckoutSessionPaid(session: AnywayCheckoutSession): boolean {
   const normalized = String(session.status || "").toUpperCase()
   if (normalized === "COMPLETED" || normalized === "PAID" || normalized === "SUCCEEDED" || normalized === "COMPLETE") {
     return true
+  }
+  if (normalized && NON_PAID_SESSION_STATUSES.has(normalized)) {
+    return false
   }
   return Boolean(session.orderId)
 }

@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import {
   Check,
   Download,
@@ -61,6 +61,7 @@ export default function AiRoastCard({
   const [loadingPreview, setLoadingPreview] = useState(false)
   const [loadingFull, setLoadingFull] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const autoTriggeredFullRef = useRef(false)
 
   const activeFull = fullByTone[activeTone] ?? null
   const currentVerdict = activeFull?.verdict || preview?.verdict
@@ -107,9 +108,10 @@ export default function AiRoastCard({
     [fullByTone, onVerdictReady, summary],
   )
 
-  // Auto-load full savage diagnosis immediately if user already ran preview and then unlocked Plus
+  // Auto-load full savage diagnosis once if user already ran preview and then unlocked Plus
   useEffect(() => {
-    if (isPlus && preview && !fullByTone.savage && !loadingFull) {
+    if (isPlus && preview && !fullByTone.savage && !loadingFull && !autoTriggeredFullRef.current) {
+      autoTriggeredFullRef.current = true
       void handleGenerateFull("savage")
     }
   }, [fullByTone.savage, handleGenerateFull, isPlus, loadingFull, preview])

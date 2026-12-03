@@ -40,6 +40,35 @@ export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase()
 }
 
+export function normalizeClientIp(rawIp: string): string {
+  const ip = rawIp.trim().toLowerCase()
+  if (!ip) return "local"
+  if (ip.startsWith("::ffff:") && ip.includes(".")) {
+    return ip.slice(7)
+  }
+  if (!ip.includes(":")) return ip
+
+  // Collapse IPv6 to its /64 prefix so rotating interface IDs cannot bypass per-IP limits
+  const [head, tail] = ip.split("::")
+  const headParts = head ? head.split(":").filter(Boolean) : []
+  const tailParts = tail ? tail.split(":").filter(Boolean) : []
+  const missing = Math.max(0, 8 - headParts.length - tailParts.length)
+  const full = [...headParts, ...Array<string>(missing).fill("0"), ...tailParts]
+  if (full.length < 4) return ip
+  return full
+    .slice(0, 4)
+    .map((part) => part.padStart(4, "0"))
+    .join(":")
+}
+
+export function getClientIp(headers: Headers): string {
+  const raw =
+    headers.get("cf-connecting-ip")?.trim() ||
+    headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    "local"
+  return normalizeClientIp(raw)
+}
+
 export function maskEmail(email: string): string {
   const normalized = normalizeEmail(email)
   const atIndex = normalized.indexOf("@")
@@ -310,31 +339,32 @@ export async function verifyStoredRestoreCode(
   const now = Math.floor(Date.now() / 1000)
   const latest = await db
     .prepare(
-      `SELECT * FROM plus_restore_codes
+      `SELECT id, expires_at, attempts FROM plus_restore_codes
        WHERE email = ? AND used_at IS NULL
-       ORDER BY created_at DESC
+       ORDER BY created_at DESC, rowid DESC
        LIMIT 1`,
     )
     .bind(normalizeEmail(input.email))
-    .first<RestoreCodeRecord>()
+    .first<Pick<RestoreCodeRecord, "id" | "expires_at" | "attempts">>()
 
   if (!latest) return "invalid"
   if (latest.expires_at < now) return "expired"
   if (latest.attempts >= RESTORE_CODE_MAX_ATTEMPTS) return "locked"
 
-  if (latest.code_hash !== input.codeHash) {
-    await db
-      .prepare(`UPDATE plus_restore_codes SET attempts = attempts + 1 WHERE id = ?`)
-      .bind(latest.id)
-      .run()
-    return latest.attempts + 1 >= RESTORE_CODE_MAX_ATTEMPTS ? "locked" : "invalid"
-  }
+  const updated = await db
+    .prepare(
+      `UPDATE plus_restore_codes
+       SET attempts = attempts + 1,
+           used_at = CASE WHEN code_hash = ? THEN ? ELSE used_at END
+       WHERE id = ? AND used_at IS NULL AND attempts < ? AND expires_at >= ?
+       RETURNING attempts, used_at`,
+    )
+    .bind(input.codeHash, now, latest.id, RESTORE_CODE_MAX_ATTEMPTS, now)
+    .first<{ attempts: number; used_at: number | null }>()
 
-  const consumed = await db
-    .prepare(`UPDATE plus_restore_codes SET used_at = ? WHERE id = ? AND used_at IS NULL`)
-    .bind(now, latest.id)
-    .run()
-  return (consumed.meta?.changes ?? 0) > 0 ? "ok" : "invalid"
+  if (!updated) return "locked"
+  if (updated.used_at !== null) return "ok"
+  return updated.attempts >= RESTORE_CODE_MAX_ATTEMPTS ? "locked" : "invalid"
 }
 
 // Local dev fallback when D1 is unavailable (e.g. plain `next dev`)

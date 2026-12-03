@@ -344,17 +344,17 @@ export async function verifyRecapPlusCheckout(
   }
 }
 
-export async function requestPassRestoreCode(email: string): Promise<{ sent: boolean; cooldown?: boolean }> {
+export async function requestPassRestoreCode(email: string): Promise<{ sent: boolean }> {
   const res = await fetch("/api/plus/restore/request", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email }),
   })
-  const data = (await res.json()) as { sent?: boolean; cooldown?: boolean; error?: string }
+  const data = (await res.json()) as { sent?: boolean; error?: string }
   if (!res.ok) {
     throw new Error(data.error || "Could not send verification code")
   }
-  return { sent: Boolean(data.sent), cooldown: data.cooldown }
+  return { sent: Boolean(data.sent) }
 }
 
 export async function verifyPassRestoreCode(

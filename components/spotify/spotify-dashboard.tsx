@@ -254,27 +254,35 @@ export default function SpotifyDashboard({ dataset, onReset }: SpotifyDashboardP
     return {
       platform: "spotify",
       locale: "en",
-      periodLabel: range === "all" ? "All time" : range === "last12Months" ? "Latest 12 months" : range.replace("year:", ""),
+      periodLabel: (
+        range === "all" ? "All time" : range === "last12Months" ? "Latest 12 months" : range.replace("year:", "")
+      ).slice(0, 48),
       totalEvents: analysis.summary.totalPlays,
       totalHours: Number(analysis.summary.totalHours.toFixed(1)),
       uniqueCreators: analysis.summary.uniqueArtists,
       dailyAverage: Number(analysis.summary.averageMinutesPerActiveDay.toFixed(1)),
-      peakHourLabel,
-      favoriteDay: favWeekday.day,
+      peakHourLabel: peakHourLabel.slice(0, 24),
+      favoriteDay: favWeekday.day.slice(0, 24),
       longestStreak: analysis.summary.longestStreak,
       busiestDay: {
-        date: analysis.peakDay.date,
-        metric: `${analysis.peakDay.hours.toFixed(1)} hours`,
+        date: analysis.peakDay.date.slice(0, 32),
+        metric: `${analysis.peakDay.hours.toFixed(1)} hours`.slice(0, 48),
       },
-      topCreators: analysis.topArtists.slice(0, 12).map((artist) => ({
-        name: artist.name,
-        metric: `${artist.hours.toFixed(1)} hr (${artist.plays} plays)`,
-      })),
-      topRepeats: analysis.topTracks.slice(0, 8).map((track) => ({
-        title: track.name,
-        creator: track.artist,
-        plays: track.plays,
-      })),
+      topCreators: analysis.topArtists
+        .slice(0, 12)
+        .map((artist) => ({
+          name: artist.name.trim().slice(0, 80),
+          metric: `${artist.hours.toFixed(1)} hr (${artist.plays} plays)`.slice(0, 32),
+        }))
+        .filter((artist) => artist.name.length > 0),
+      topRepeats: analysis.topTracks
+        .slice(0, 8)
+        .map((track) => ({
+          title: track.name.trim().slice(0, 110),
+          creator: track.artist.trim().slice(0, 80) || undefined,
+          plays: track.plays,
+        }))
+        .filter((track) => track.title.length > 0 && track.plays > 0),
     }
   }, [analysis, range])
   const { summary, source, behavior } = analysis
