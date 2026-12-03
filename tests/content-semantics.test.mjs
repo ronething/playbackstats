@@ -1,6 +1,10 @@
 import assert from "node:assert/strict"
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import test from "node:test"
+import {
+  PROMO_VIDEO_EMBED_BASE_URL,
+  PROMO_VIDEO_POSTER,
+} from "../lib/promo-video.ts"
 
 const youtubePage = readFileSync(new URL("../app/(en)/page.tsx", import.meta.url), "utf8")
 const youtubeLanding = readFileSync(new URL("../components/landing-page.tsx", import.meta.url), "utf8")
@@ -30,6 +34,10 @@ const mostWatchedChannelsGuide = readFileSync(
 )
 const promoVideoShowcase = readFileSync(
   new URL("../components/promo-video-showcase.tsx", import.meta.url),
+  "utf8",
+)
+const promoVideoConfig = readFileSync(
+  new URL("../lib/promo-video.ts", import.meta.url),
   "utf8",
 )
 const sitemap = readFileSync(new URL("../app/sitemap.ts", import.meta.url), "utf8")
@@ -136,9 +144,16 @@ test("Most-watched channels guide explains frequency rankings without inventing 
 })
 
 test("Homepage promo video uses a lazy click-to-load privacy-enhanced YouTube facade", () => {
-  assert.match(promoVideoShowcase, /youtube-nocookie\.com\/embed\//)
+  assert.doesNotMatch(promoVideoConfig, /["']use client["']/)
+  assert.match(promoVideoConfig, /youtube-nocookie\.com\/embed\//)
+  assert.match(promoVideoShowcase, /from "@\/lib\/promo-video"/)
+  assert.match(promoVideoShowcase, /src=\{PROMO_VIDEO_EMBED_URL\}/)
   assert.match(promoVideoShowcase, /loading="lazy"/)
   assert.match(promoVideoShowcase, /fetchPriority="low"/)
   assert.match(promoVideoShowcase, /isPlaying \?/)
+  assert.match(youtubeLanding, /from "@\/lib\/promo-video"/)
   assert.match(youtubeLanding, /"@type": "VideoObject"/)
+  assert.doesNotMatch(youtubeLanding, /contentUrl:\s*PROMO_VIDEO_URL/)
+  assert.match(PROMO_VIDEO_EMBED_BASE_URL, /^https:\/\/www\.youtube-nocookie\.com\/embed\/[A-Za-z0-9_-]+$/)
+  assert.ok(existsSync(new URL(`../public${PROMO_VIDEO_POSTER}`, import.meta.url)))
 })
