@@ -3,6 +3,7 @@
 import { useMemo } from "react"
 
 import ShareCardStudio from "@/components/share-card-studio"
+import type { ShareCardTemplate } from "@/lib/share-card-canvas"
 import type { SpotifyAnalysis } from "@/lib/spotify-analysis"
 import {
   SPOTIFY_SHARE_CARD_FILENAME,
@@ -11,9 +12,19 @@ import {
 
 interface SpotifyDnaCardProps {
   analysis: SpotifyAnalysis
+  isPlus?: boolean
+  roastVerdict?: string
+  requestedTemplate?: ShareCardTemplate | null
+  onRequestPlusUpgrade?: () => void
 }
 
-export default function SpotifyDnaCard({ analysis }: SpotifyDnaCardProps) {
+export default function SpotifyDnaCard({
+  analysis,
+  isPlus = false,
+  roastVerdict,
+  requestedTemplate,
+  onRequestPlusUpgrade,
+}: SpotifyDnaCardProps) {
   const shareCardModel = useMemo(() => buildSpotifyShareCardModel({ analysis }), [analysis])
 
   return (
@@ -21,8 +32,12 @@ export default function SpotifyDnaCard({ analysis }: SpotifyDnaCardProps) {
       model={shareCardModel}
       heading="Your Spotify DNA card"
       headingId="spotify-dna-title"
-      description="Switch between poster, ticket, or cover layouts, adjust format and visible modules, or use your own backdrop photo."
+      description="Switch between poster, ticket, cover, or receipt layouts, adjust format and visible modules, or use your own backdrop photo."
       defaultFilename={SPOTIFY_SHARE_CARD_FILENAME}
+      isPlus={isPlus}
+      roastVerdict={roastVerdict}
+      requestedTemplate={requestedTemplate}
+      onRequestPlusUpgrade={onRequestPlusUpgrade}
     />
   )
 }

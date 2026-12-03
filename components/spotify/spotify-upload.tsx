@@ -13,13 +13,16 @@ import {
   Files,
   FolderOpen,
   Loader2,
+  Play,
   ShieldCheck,
   UploadCloud,
   X,
 } from "lucide-react"
 
+import CopyDesktopLinkButton from "@/components/copy-desktop-link-button"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { createSampleSpotifyDataset } from "@/lib/sample-datasets"
 import {
   bucketDurationMs,
   bucketFileSize,
@@ -390,6 +393,25 @@ export default function SpotifyUpload({ onComplete }: SpotifyUploadProps) {
                 Files stay in this browser tab and are never uploaded
               </div>
             </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-2 px-1">
+            <button
+              type="button"
+              onClick={() => {
+                trackEvent("sample_recap_open", { platform: "spotify", surface: "landing" })
+                onComplete(createSampleSpotifyDataset())
+              }}
+              className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[#1DB954]/30 bg-[#1DB954]/10 px-3 py-1 text-xs font-medium text-emerald-200 transition-colors hover:border-[#1DB954]/50 hover:bg-[#1DB954]/20"
+            >
+              <Play className="h-3 w-3 fill-current" aria-hidden="true" />
+              <span>Try sample Spotify recap</span>
+            </button>
+            <CopyDesktopLinkButton
+              url="https://playbackstats.com/spotify"
+              surface="spotify_landing"
+              showNativeShare
+            />
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 px-2 text-xs text-zinc-400">

@@ -2,21 +2,21 @@
 
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import {
-  ArrowDown,
   Check,
   Copy,
   Download,
   Expand,
   Image as ImageIcon,
   Loader2,
+  Lock,
   Share2,
-  Sparkles,
   Upload,
   X,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { trackEvent } from "@/lib/analytics"
+import { RECAP_PLUS_PRICE_LABEL } from "@/lib/recap-plus-config"
 import {
   SHARE_CARD_ARTWORKS,
   canCopyShareCardImage,
@@ -41,12 +41,17 @@ interface ShareCardStudioProps {
   headingId?: string
   description: string
   defaultFilename: string
+  isPlus?: boolean
+  roastVerdict?: string
+  requestedTemplate?: ShareCardTemplate | null
+  onRequestPlusUpgrade?: () => void
 }
 
-const TEMPLATE_OPTIONS: readonly { value: ShareCardTemplate; label: string }[] = [
+const TEMPLATE_OPTIONS: readonly { value: ShareCardTemplate; label: string; plus?: boolean }[] = [
   { value: "poster", label: "Poster" },
   { value: "ticket", label: "Ticket" },
   { value: "editorial", label: "Cover" },
+  { value: "receipt", label: "Receipt", plus: true },
 ]
 
 const ASPECT_OPTIONS: readonly { value: ShareCardAspect; label: string }[] = [
@@ -66,6 +71,10 @@ export default function ShareCardStudio({
   headingId,
   description,
   defaultFilename,
+  isPlus = false,
+  roastVerdict,
+  requestedTemplate,
+  onRequestPlusUpgrade,
 }: ShareCardStudioProps) {
   const generatedHeadingId = useId()
   const titleId = headingId ?? generatedHeadingId
@@ -78,6 +87,16 @@ export default function ShareCardStudio({
     getDefaultShareCardOptions(model.defaultArtworkId),
   )
   const [hasPickedArtwork, setHasPickedArtwork] = useState(false)
+  const [hasPickedTemplate, setHasPickedTemplate] = useState(false)
+  const [lastRequestedTemplate, setLastRequestedTemplate] = useState<ShareCardTemplate | null | undefined>(
+    requestedTemplate,
+  )
+  if (requestedTemplate !== lastRequestedTemplate) {
+    setLastRequestedTemplate(requestedTemplate)
+    if (requestedTemplate) {
+      setHasPickedTemplate(false)
+    }
+  }
   const [preview, setPreview] = useState<GeneratedShareCard | null>(null)
   const [previewError, setPreviewError] = useState(false)
   const [actionState, setActionState] = useState<"idle" | "downloading" | "downloaded" | "copied" | "shared" | "error">("idle")
@@ -92,10 +111,19 @@ export default function ShareCardStudio({
     () => false,
   )
 
+  const activeTemplate: ShareCardTemplate =
+    !hasPickedTemplate && requestedTemplate ? requestedTemplate : options.template
+
   const resolvedOptions = useMemo<ShareCardOptions>(
-    () => (hasPickedArtwork ? options : { ...options, artworkId: model.defaultArtworkId }),
-    [hasPickedArtwork, model.defaultArtworkId, options],
+    () => ({
+      ...(hasPickedArtwork ? options : { ...options, artworkId: model.defaultArtworkId }),
+      template: activeTemplate,
+      roastVerdict,
+    }),
+    [activeTemplate, hasPickedArtwork, model.defaultArtworkId, options, roastVerdict],
   )
+
+  const requiresPlusExport = !isPlus && (resolvedOptions.template === "receipt" || Boolean(resolvedOptions.hideWatermark))
 
   const hasHourlyData = useMemo(() => model.hourly.some((v) => v > 0), [model.hourly])
   const hasRepeatItem = Boolean(model.repeatItem)
@@ -168,6 +196,7 @@ export default function ShareCardStudio({
     telemetryValue: string,
   ) => {
     if (key === "artworkId") setHasPickedArtwork(true)
+    if (key === "template") setHasPickedTemplate(true)
     setOptions((prev) => ({ ...prev, [key]: value }))
     trackEvent("share_card_customize", {
       platform: model.platform,
@@ -318,23 +347,40 @@ export default function ShareCardStudio({
           </button>
 
           <div className="flex w-full max-w-72 flex-col gap-2">
-            <Button
-              type="button"
-              onClick={handleDownload}
-              disabled={!preview || actionState === "downloading"}
-              className="h-10 w-full bg-white text-zinc-950 hover:bg-zinc-200"
-            >
-              {actionState === "downloading" || !preview ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
-              ) : actionState === "downloaded" ? (
-                <Check className="mr-2 h-4 w-4" aria-hidden="true" />
-              ) : (
-                <Download className="mr-2 h-4 w-4" aria-hidden="true" />
-              )}
-              {!preview ? "Preparing…" : actionState === "downloaded" ? "Saved PNG" : "Download PNG"}
-            </Button>
+            {requiresPlusExport ? (
+              <Button
+                type="button"
+                onClick={() => {
+                  trackEvent("recap_plus_gate_click", {
+                    platform: model.platform,
+                    feature: resolvedOptions.template === "receipt" ? "receipt_template" : "hide_watermark",
+                  })
+                  onRequestPlusUpgrade?.()
+                }}
+                className="h-10 w-full bg-amber-300 font-semibold text-zinc-950 hover:bg-amber-200"
+              >
+                <Lock className="mr-2 h-4 w-4" aria-hidden="true" />
+                Unlock Plus ({RECAP_PLUS_PRICE_LABEL}) to export
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                onClick={handleDownload}
+                disabled={!preview || actionState === "downloading"}
+                className="h-10 w-full bg-white text-zinc-950 hover:bg-zinc-200"
+              >
+                {actionState === "downloading" || !preview ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : actionState === "downloaded" ? (
+                  <Check className="mr-2 h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Download className="mr-2 h-4 w-4" aria-hidden="true" />
+                )}
+                {!preview ? "Preparing…" : actionState === "downloaded" ? "Saved PNG" : "Download PNG"}
+              </Button>
+            )}
 
-            {(canNativeShare || canCopy) && (
+            {!requiresPlusExport && (canNativeShare || canCopy) && (
               <div className={`grid gap-2 ${canNativeShare && canCopy ? "grid-cols-2" : "grid-cols-1"}`}>
                 {canNativeShare && (
                   <Button
@@ -381,25 +427,16 @@ export default function ShareCardStudio({
           >
             {previewError || actionState === "error"
               ? "Could not export the image in this browser. Please try again."
-              : actionState === "shared"
-                ? "PNG shared from your device."
-                : actionState === "copied"
-                  ? "PNG copied to clipboard. Paste it anywhere you share."
-                  : actionState === "downloaded"
-                    ? "PNG downloaded locally. Attach it anywhere you choose."
-                    : "100% local in this browser tab — never uploaded."}
+              : requiresPlusExport
+                ? `Live preview enabled — unlock Recap Plus (${RECAP_PLUS_PRICE_LABEL}) to download Receipt or watermark-free PNGs.`
+                : actionState === "shared"
+                  ? "PNG shared from your device."
+                  : actionState === "copied"
+                    ? "PNG copied to clipboard. Paste it anywhere you share."
+                    : actionState === "downloaded"
+                      ? "PNG downloaded locally. Attach it anywhere you choose."
+                      : "100% local in this browser tab — never uploaded."}
           </p>
-
-          {(actionState === "downloaded" || actionState === "copied" || actionState === "shared") && (
-            <a
-              href="#newyear-2027-promo"
-              className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/25 bg-amber-400/10 px-3 py-1 text-[11px] font-medium text-amber-200 transition-colors hover:bg-amber-400/20"
-            >
-              <Sparkles className="h-3 w-3 text-amber-300" aria-hidden="true" />
-              <span>Next: turn 1 photo into a 2027 fireworks video</span>
-              <ArrowDown className="h-3 w-3" aria-hidden="true" />
-            </a>
-          )}
         </div>
 
         {/* Right: Studio Controls */}
@@ -421,21 +458,24 @@ export default function ShareCardStudio({
               <span className="mb-2 block font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
                 Style
               </span>
-              <div className="grid grid-cols-3 gap-1 rounded-xl border border-white/[0.08] bg-black/35 p-1">
+              <div className="grid grid-cols-4 gap-1 rounded-xl border border-white/[0.08] bg-black/35 p-1">
                 {TEMPLATE_OPTIONS.map((item) => {
-                  const active = options.template === item.value
+                  const active = resolvedOptions.template === item.value
                   return (
                     <button
                       key={item.value}
                       type="button"
                       onClick={() => updateOption("template", item.value, "template", item.value)}
-                      className={`rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors ${
+                      className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors ${
                         active
                           ? `border ${accentActiveClass}`
                           : "border border-transparent text-zinc-400 hover:text-white"
                       }`}
                     >
-                      {item.label}
+                      <span>{item.label}</span>
+                      {item.plus && !isPlus && (
+                        <Lock className="h-3 w-3 shrink-0 text-amber-300" aria-label="Plus style" />
+                      )}
                     </button>
                   )
                 })}
@@ -609,28 +649,51 @@ export default function ShareCardStudio({
                   {model.platform === "youtube" ? "Most replayed video" : "Top track on repeat"}
                 </label>
               )}
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-xs font-medium text-zinc-200 select-none">
+                <input
+                  type="checkbox"
+                  checked={Boolean(options.hideWatermark)}
+                  onChange={(e) =>
+                    updateOption("hideWatermark", e.target.checked, "hide_watermark", e.target.checked ? "on" : "off")
+                  }
+                  className="h-3.5 w-3.5 rounded accent-amber-300"
+                />
+                <span>Hide watermark</span>
+                {!isPlus && <Lock className="h-3 w-3 text-amber-300" aria-hidden="true" />}
+              </label>
             </div>
           )}
 
           {/* Mobile bottom export bar so users don't need to scroll back up after tweaking controls */}
           <div className="flex flex-col gap-2 border-t border-white/[0.08] pt-4 lg:hidden">
-            <Button
-              type="button"
-              onClick={handleDownload}
-              disabled={!preview || actionState === "downloading"}
-              className="h-11 w-full bg-white font-semibold text-zinc-950 hover:bg-zinc-200"
-            >
-              {actionState === "downloading" || !preview ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
-              ) : actionState === "downloaded" ? (
-                <Check className="mr-2 h-4 w-4" aria-hidden="true" />
-              ) : (
-                <Download className="mr-2 h-4 w-4" aria-hidden="true" />
-              )}
-              {!preview ? "Preparing…" : actionState === "downloaded" ? "Saved PNG" : "Download PNG"}
-            </Button>
+            {requiresPlusExport ? (
+              <Button
+                type="button"
+                onClick={() => onRequestPlusUpgrade?.()}
+                className="h-11 w-full bg-amber-300 font-semibold text-zinc-950 hover:bg-amber-200"
+              >
+                <Lock className="mr-2 h-4 w-4" aria-hidden="true" />
+                Unlock Plus ({RECAP_PLUS_PRICE_LABEL}) to export
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                onClick={handleDownload}
+                disabled={!preview || actionState === "downloading"}
+                className="h-11 w-full bg-white font-semibold text-zinc-950 hover:bg-zinc-200"
+              >
+                {actionState === "downloading" || !preview ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : actionState === "downloaded" ? (
+                  <Check className="mr-2 h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Download className="mr-2 h-4 w-4" aria-hidden="true" />
+                )}
+                {!preview ? "Preparing…" : actionState === "downloaded" ? "Saved PNG" : "Download PNG"}
+              </Button>
+            )}
 
-            {(canNativeShare || canCopy) && (
+            {!requiresPlusExport && (canNativeShare || canCopy) && (
               <div className={`grid gap-2 ${canNativeShare && canCopy ? "grid-cols-2" : "grid-cols-1"}`}>
                 {canNativeShare && (
                   <Button

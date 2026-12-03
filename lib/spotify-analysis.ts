@@ -63,6 +63,7 @@ export type SpotifyAnalysisRange = "all" | "last12Months" | `year:${number}`
 export interface SpotifyDataset {
   streams: SpotifyStream[]
   source: SpotifySourceSummary
+  isSample?: boolean
 }
 
 export interface SpotifyComparison {

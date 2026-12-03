@@ -1,7 +1,6 @@
 import type { Metadata } from "next"
 import Script from "next/script"
 
-import PromoBanner from "@/components/promo-banner"
 import { getLandingContent, type Locale } from "@/lib/i18n"
 
 export const ROOT_METADATA: Metadata = {
@@ -45,7 +44,6 @@ export default function RootDocument({ locale, children }: RootDocumentProps) {
         >
           {content.nav.skipToContent}
         </a>
-        <PromoBanner locale={locale} />
         {children}
       </body>
     </html>

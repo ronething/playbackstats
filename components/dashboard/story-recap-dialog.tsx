@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { ArrowUpRight, Check, Download, Loader2, Pause, Play, Share2, Sparkles, X } from "lucide-react"
 
+import StoryVideoExportControls from "@/components/dashboard/story-video-export-controls"
 import YoutubeThumbnail from "@/components/dashboard/youtube-thumbnail"
 import { trackEvent } from "@/lib/analytics"
+import { getActivePromoOffer } from "@/lib/promo-config"
 import {
   canNativeShareCardImage,
   downloadShareCardBlob,
@@ -26,6 +28,9 @@ interface StoryRecapDialogProps {
   open: boolean
   onClose: () => void
   onJumpToDnaCard: () => void
+  isPlus?: boolean
+  roastVerdict?: string
+  onRequestPlusUpgrade?: () => void
   periodLabel: string
   dateRangeLabel?: string
   stats: YoutubeStats
@@ -61,13 +66,14 @@ function canTransitionDisplay(): boolean {
 }
 
 const TOTAL_SLIDES = 6
-const STORY_NEWYEAR_PROMO_URL =
-  "https://newyear2027ai.video/?utm_source=playbackstats&utm_medium=story_end&utm_campaign=recap_2026&utm_content=yt_story_slide6"
 
 export default function StoryRecapDialog({
   open,
   onClose,
   onJumpToDnaCard,
+  isPlus = false,
+  roastVerdict,
+  onRequestPlusUpgrade,
   periodLabel,
   dateRangeLabel,
   stats,
@@ -82,6 +88,7 @@ export default function StoryRecapDialog({
   const [slideIndex, setSlideIndex] = useState(0)
   const [paused, setPaused] = useState(false)
   const [exportState, setExportState] = useState<"idle" | "rendering" | "downloaded" | "shared" | "error">("idle")
+  const storyPromo = useMemo(() => getActivePromoOffer("youtube_story"), [])
   const canNativeShare = useSyncExternalStore(
     () => () => {},
     canNativeShareCardImage,
@@ -659,6 +666,26 @@ export default function StoryRecapDialog({
                   )}
                 </div>
 
+                <StoryVideoExportControls
+                  platform="youtube"
+                  compact
+                  isPlus={isPlus}
+                  onBeforeExport={() => setPaused(true)}
+                  onRequestPlusUpgrade={() => {
+                    void closeAnimated().then(() => onRequestPlusUpgrade?.())
+                  }}
+                  youtubeInput={{
+                    periodLabel,
+                    dateRangeLabel,
+                    stats,
+                    advancedStats,
+                    channelCounts,
+                    topVideos,
+                    hourlyViews,
+                    roastVerdict,
+                  }}
+                />
+
                 <button
                   type="button"
                   onClick={() => void handleFinishToDna()}
@@ -669,29 +696,60 @@ export default function StoryRecapDialog({
 
                 {exportState === "error" && (
                   <p className="text-center text-xs text-red-300" aria-live="polite">
-                    Could not render the PNG here — try Customize in DNA Studio below.
+                    Could not export in this browser — try PNG export in DNA Studio below.
                   </p>
                 )}
               </div>
 
               <a
-                href={STORY_NEWYEAR_PROMO_URL}
+                href={storyPromo.href}
                 target="_blank"
                 rel="noopener noreferrer"
                 data-rybbit-event="promo_card_click"
                 data-rybbit-prop-surface="youtube_story"
                 data-rybbit-prop-variant="story_end_strip"
                 data-rybbit-prop-area="cta"
-                data-rybbit-prop-destination="newyear2027ai"
-                className="flex items-center justify-between gap-3 rounded-xl border border-amber-400/25 bg-amber-400/[0.08] px-3.5 py-2.5 text-xs transition-colors hover:border-amber-300/40 hover:bg-amber-400/[0.14]"
+                data-rybbit-prop-destination={storyPromo.destination}
+                className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-2 text-xs transition-colors ${
+                  storyPromo.accent === "amber"
+                    ? "border-amber-400/25 bg-amber-400/[0.08] hover:border-amber-300/40 hover:bg-amber-400/[0.14]"
+                    : "border-violet-400/25 bg-violet-400/[0.08] hover:border-violet-300/40 hover:bg-violet-400/[0.14]"
+                }`}
               >
-                <span className="flex min-w-0 items-center gap-2 text-amber-100">
-                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
-                  <span className="truncate font-medium">
-                    New Year 2027 AI · Turn 1 photo into a 10s fireworks video
+                <span
+                  className={`flex min-w-0 items-center gap-2.5 ${
+                    storyPromo.accent === "amber" ? "text-amber-100" : "text-violet-100"
+                  }`}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={storyPromo.posters.center}
+                    alt=""
+                    aria-hidden="true"
+                    width={28}
+                    height={50}
+                    className="h-10 w-6 shrink-0 rounded border border-white/20 object-cover"
+                  />
+                  <span className="min-w-0">
+                    <span
+                      className={`flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider ${
+                        storyPromo.accent === "amber" ? "text-amber-300" : "text-violet-300"
+                      }`}
+                    >
+                      <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      {storyPromo.badge}
+                    </span>
+                    <span className="block truncate font-medium text-white">
+                      {storyPromo.compactText}
+                    </span>
                   </span>
                 </span>
-                <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-amber-200" aria-hidden="true" />
+                <ArrowUpRight
+                  className={`h-4 w-4 shrink-0 ${
+                    storyPromo.accent === "amber" ? "text-amber-200" : "text-violet-200"
+                  }`}
+                  aria-hidden="true"
+                />
               </a>
             </div>
           )}

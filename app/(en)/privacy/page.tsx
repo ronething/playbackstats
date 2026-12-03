@@ -95,6 +95,14 @@ export default function PrivacyPolicy() {
                 to Spotify&apos;s own privacy practices. Playback Stats does not proxy, cache, download, or receive the
                 audio.
               </p>
+              <p>
+                <strong>Optional AI Roast &amp; Recap Plus Checkout:</strong> If you explicitly click to run the
+                optional AI Roast, Playback Stats sends only a small aggregated summary (your top 12 creator/artist
+                names, top 8 repeat titles, and aggregate counters—never your raw history file or full timeline) to
+                generate the commentary without storing it. Optional one-time Recap Plus payments are processed by
+                Anyway; before redirecting to checkout, a temporary local copy of your parsed session may be saved in
+                your browser&apos;s local IndexedDB so your dashboard restores automatically on return.
+              </p>
             </section>
 
             <section className="space-y-4">

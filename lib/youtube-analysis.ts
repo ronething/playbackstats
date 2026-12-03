@@ -146,6 +146,7 @@ export interface YoutubeRangeCounts {
 
 export interface YoutubeFilteredAnalysis {
   data: YoutubeDashboardData | null
+  retainedRecords: YoutubeNormalizedRecord[]
   counts: YoutubeRangeCounts
   excludedCount: number
 }
@@ -709,6 +710,7 @@ export function analyzeYoutubeDataset(
 
   return {
     data,
+    retainedRecords: retained,
     counts: {
       totalInRange,
       youtubeMusicCount,

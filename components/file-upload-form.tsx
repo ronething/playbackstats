@@ -5,10 +5,13 @@ import type React from "react"
 import Link from "next/link"
 import { useRef, useState, useSyncExternalStore } from "react"
 import { useRouter } from "next/navigation"
-import { ArrowDown, ArrowUpRight, CheckCircle2, FileArchive, FileCode2, FileJson, Loader2, ShieldCheck, Smartphone, Upload, X } from "lucide-react"
+import { ArrowDown, ArrowUpRight, CheckCircle2, FileArchive, FileCode2, FileJson, Loader2, Play, ShieldCheck, Smartphone, Upload, X } from "lucide-react"
 
+import CopyDesktopLinkButton from "@/components/copy-desktop-link-button"
+import TakeoutWaitPanel from "@/components/takeout-wait-panel"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
+import { createSampleYoutubeSession } from "@/lib/sample-datasets"
 import {
   bucketDurationMs,
   bucketFileSize,
@@ -30,7 +33,15 @@ import {
   type YoutubeInputFormat,
 } from "@/lib/youtube-import"
 import { processYoutubeFileLocally } from "@/lib/youtube-worker-client"
-import { getLandingContent, type Locale } from "@/lib/i18n"
+import { getLandingContent, localizeHome, type Locale } from "@/lib/i18n"
+
+const QUICK_ACTION_COPY: Record<Locale, { trySample: string; copyDesktop: string; copied: string }> = {
+  en: { trySample: "Try sample recap", copyDesktop: "Copy link for desktop", copied: "Link copied" },
+  de: { trySample: "Beispiel-Rückblick testen", copyDesktop: "Link für Desktop kopieren", copied: "Link kopiert" },
+  fr: { trySample: "Essayer l’exemple", copyDesktop: "Copier le lien pour ordinateur", copied: "Lien copié" },
+  es: { trySample: "Probar resumen de ejemplo", copyDesktop: "Copiar enlace para PC", copied: "Enlace copiado" },
+  ja: { trySample: "サンプル集計を試す", copyDesktop: "PC用にリンクをコピー", copied: "コピーしました" },
+}
 
 interface SelectedFile {
   file: File
@@ -129,11 +140,25 @@ export default function FileUploadForm({
   const [progress, setProgress] = useState(0)
   const [progressStage, setProgressStage] = useState("")
   const [error, setError] = useState<ImportErrorGuidance | null>(null)
+  const [showTakeoutWait, setShowTakeoutWait] = useState(false)
   const isInAppBrowser = useSyncExternalStore(
     () => () => {},
     detectInAppBrowser,
     () => false,
   )
+
+  const handleOpenSample = () => {
+    trackEvent("sample_recap_open", { platform: "youtube", locale, surface })
+    const sampleSession = { ...createSampleYoutubeSession(), locale }
+    setYoutubeDatasetSession(sampleSession)
+    if (onComplete) {
+      onComplete(sampleSession)
+      return
+    }
+    const params = new URLSearchParams({ sample: "1", period: "2026" })
+    if (locale !== "en") params.set("lang", locale)
+    router.push(`/dashboard?${params.toString()}`)
+  }
 
   const reportFailure = (
     code: YoutubeImportErrorCode,
@@ -404,12 +429,38 @@ export default function FileUploadForm({
             </p>
           )}
 
-          <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 px-2 text-xs text-zinc-400">
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-2 px-1">
+            <button
+              type="button"
+              onClick={handleOpenSample}
+              className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-red-400/25 bg-red-500/10 px-3 py-1 text-xs font-medium text-red-100 transition-colors hover:border-red-400/40 hover:bg-red-500/20"
+            >
+              <Play className="h-3 w-3 fill-current" aria-hidden="true" />
+              <span>{QUICK_ACTION_COPY[locale].trySample}</span>
+            </button>
+            <CopyDesktopLinkButton
+              url={
+                locale === "en"
+                  ? "https://playbackstats.com/?period=2026#upload"
+                  : `https://playbackstats.com${localizeHome(locale)}#upload`
+              }
+              label={QUICK_ACTION_COPY[locale].copyDesktop}
+              copiedLabel={QUICK_ACTION_COPY[locale].copied}
+              surface={`youtube_${surface}`}
+              showNativeShare
+            />
+          </div>
+
+          <div className="mt-2.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 px-2 text-xs text-zinc-400">
             <span className="text-zinc-500">{content.noFilePrompt}</span>
             <a
               href="https://takeout.google.com/"
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() => {
+                trackEvent("takeout_outbound_click", { surface, locale })
+                setShowTakeoutWait(true)
+              }}
               className="inline-flex min-h-[32px] items-center gap-1 font-medium text-red-200 underline-offset-4 transition-colors hover:text-red-100 hover:underline"
             >
               {content.openTakeout}
@@ -434,6 +485,18 @@ export default function FileUploadForm({
               </Link>
             )}
           </div>
+
+          <TakeoutWaitPanel
+            open={showTakeoutWait}
+            onDismiss={() => setShowTakeoutWait(false)}
+            onTrySample={handleOpenSample}
+            desktopUrl={
+              locale === "en"
+                ? "https://playbackstats.com/?period=2026#upload"
+                : `https://playbackstats.com${localizeHome(locale)}#upload`
+            }
+            surface={`youtube_${surface}`}
+          />
         </>
       ) : (
         <Card className="animate-scale-in border-white/10 bg-zinc-900/80 p-5 text-white shadow-2xl shadow-black/20">

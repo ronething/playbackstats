@@ -1,15 +1,19 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react"
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react"
 import { useRouter } from "next/navigation"
-import { ArrowLeft, Film, Filter, Image as ImageIcon, Info, Play, RotateCcw } from "lucide-react"
+import { ArrowLeft, Film, Filter, Image as ImageIcon, Info, Play, RotateCcw, Sparkles } from "lucide-react"
 
+import CopyDesktopLinkButton from "@/components/copy-desktop-link-button"
+import AiRoastCard from "@/components/dashboard/ai-roast-card"
 import CreatorsAndReplays from "@/components/dashboard/creators-and-replays"
+import DataExportCard from "@/components/dashboard/data-export-card"
 import MonthlyChronicle from "@/components/dashboard/monthly-chronicle"
 import SignatureMoments from "@/components/dashboard/signature-moments"
 import SocialShare from "@/components/dashboard/social-share"
 import StatsOverview from "@/components/dashboard/stats-overview"
 import StoryRecapDialog from "@/components/dashboard/story-recap-dialog"
+import StoryVideoExportControls from "@/components/dashboard/story-video-export-controls"
 import ViewingClock from "@/components/dashboard/viewing-clock"
 import YoutubeFilterBar from "@/components/dashboard/youtube-filter-bar"
 import FileUploadForm from "@/components/file-upload-form"
@@ -17,7 +21,23 @@ import PlaybackFooter from "@/components/playback-footer"
 import PlaybackHeader from "@/components/playback-header"
 import { Button } from "@/components/ui/button"
 import { trackEvent } from "@/lib/analytics"
+import {
+  downloadYoutubeCsv,
+  downloadYoutubeHistoryCsv,
+  getYoutubeHistoryPreview,
+  getYoutubeSummaryPreview,
+} from "@/lib/csv-export"
 import { getLandingContent, isLocale, localizeHome, type Locale } from "@/lib/i18n"
+import {
+  clearPendingDataset,
+  getPlusStatusSnapshot,
+  loadPendingDataset,
+  savePendingDataset,
+  subscribePlusStatus,
+} from "@/lib/recap-plus-client"
+import type { RoastSummaryInput } from "@/lib/roast-schema"
+import { createSampleYoutubeSession } from "@/lib/sample-datasets"
+import type { ShareCardTemplate } from "@/lib/share-card-canvas"
 import {
   DEFAULT_YOUTUBE_FILTERS,
   analyzeYoutubeDataset,
@@ -30,7 +50,11 @@ import {
   type YoutubeStats,
 } from "@/lib/youtube-analysis"
 import { loadYoutubeDashboard, saveYoutubeDashboard } from "@/lib/youtube-dashboard-storage"
-import { getYoutubeDatasetSession, type InMemoryYoutubeSession } from "@/lib/youtube-dataset-store"
+import {
+  getYoutubeDatasetSession,
+  setYoutubeDatasetSession,
+  type InMemoryYoutubeSession,
+} from "@/lib/youtube-dataset-store"
 
 function formatMonthYearRange(oldestDate: string, newestDate: string, intlLocale: string): string {
   const formatter = new Intl.DateTimeFormat(intlLocale, { month: "short", year: "numeric" })
@@ -93,6 +117,9 @@ export default function DashboardPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [storyOpen, setStoryOpen] = useState(false)
+  const isPlus = useSyncExternalStore(subscribePlusStatus, getPlusStatusSnapshot, () => false)
+  const [roastVerdict, setRoastVerdict] = useState<string | undefined>(undefined)
+  const [requestedCardTemplate, setRequestedCardTemplate] = useState<ShareCardTemplate | null>(null)
 
   const activateMemorySession = (
     memorySession: InMemoryYoutubeSession,
@@ -120,52 +147,93 @@ export default function DashboardPage() {
   }
 
   useEffect(() => {
+    let cancelled = false
     const frameId = window.requestAnimationFrame(() => {
-      const searchParams = new URLSearchParams(window.location.search)
-      const queryLang = searchParams.get("lang")
-      const requestedPeriod = searchParams.get("period")
+      void (async () => {
+        const searchParams = new URLSearchParams(window.location.search)
+        const queryLang = searchParams.get("lang")
+        const requestedPeriod = searchParams.get("period")
+        const wantsSample = searchParams.get("sample") === "1"
 
-      try {
-        const memorySession = getYoutubeDatasetSession()
-        if (memorySession) {
-          const resolvedLocale = resolveDashboardLocale(queryLang, memorySession.locale)
-          activateMemorySession(memorySession, requestedPeriod, resolvedLocale)
-          if (!trackedInitialViewRef.current) {
-            trackedInitialViewRef.current = true
-            trackEvent("dashboard_view", { source: "fresh_upload", locale: resolvedLocale })
+        try {
+          const memorySession = getYoutubeDatasetSession()
+          if (memorySession) {
+            const resolvedLocale = resolveDashboardLocale(queryLang, memorySession.locale)
+            if (cancelled) return
+            activateMemorySession(memorySession, requestedPeriod, resolvedLocale)
+            if (!trackedInitialViewRef.current) {
+              trackedInitialViewRef.current = true
+              trackEvent("dashboard_view", {
+                source: memorySession.isSample ? "sample_recap" : "fresh_upload",
+                locale: resolvedLocale,
+              })
+            }
+            return
           }
-          return
-        }
 
-        const storedDashboard = loadYoutubeDashboard()
-        const resolvedLocale = resolveDashboardLocale(queryLang, storedDashboard?.metadata.locale)
-        setLocale(resolvedLocale)
+          // Restore dataset persisted locally in IndexedDB before Anyway checkout redirect
+          const persistedSession = await loadPendingDataset<InMemoryYoutubeSession>("youtube")
+          if (persistedSession?.dataset) {
+            await clearPendingDataset("youtube")
+            setYoutubeDatasetSession(persistedSession)
+            const resolvedLocale = resolveDashboardLocale(queryLang, persistedSession.locale)
+            if (cancelled) return
+            activateMemorySession(persistedSession, requestedPeriod, resolvedLocale)
+            if (!trackedInitialViewRef.current) {
+              trackedInitialViewRef.current = true
+              trackEvent("dashboard_view", { source: "checkout_restore", locale: resolvedLocale })
+            }
+            return
+          }
 
-        if (!storedDashboard) {
-          setError(getLandingContent(resolvedLocale).dashboard.emptyDescription)
+          if (wantsSample) {
+            const resolvedLocale = resolveDashboardLocale(queryLang)
+            const sampleSession = { ...createSampleYoutubeSession(), locale: resolvedLocale }
+            setYoutubeDatasetSession(sampleSession)
+            if (cancelled) return
+            activateMemorySession(sampleSession, requestedPeriod ?? "2026", resolvedLocale)
+            if (!trackedInitialViewRef.current) {
+              trackedInitialViewRef.current = true
+              trackEvent("dashboard_view", { source: "sample_recap", locale: resolvedLocale })
+            }
+            return
+          }
+
+          const storedDashboard = loadYoutubeDashboard()
+          const resolvedLocale = resolveDashboardLocale(queryLang, storedDashboard?.metadata.locale)
+          if (cancelled) return
+          setLocale(resolvedLocale)
+
+          if (!storedDashboard) {
+            setError(getLandingContent(resolvedLocale).dashboard.emptyDescription)
+            setIsLoading(false)
+            if (!trackedInitialViewRef.current) {
+              trackedInitialViewRef.current = true
+              trackEvent("dashboard_view", { source: "empty_state", locale: resolvedLocale })
+            }
+            return
+          }
+          setSnapshotData(storedDashboard.data)
           setIsLoading(false)
           if (!trackedInitialViewRef.current) {
             trackedInitialViewRef.current = true
-            trackEvent("dashboard_view", { source: "empty_state", locale: resolvedLocale })
+            trackEvent("dashboard_view", { source: "reload_snapshot", locale: resolvedLocale })
           }
-          return
+        } catch (err) {
+          console.error("Error loading data:", err)
+          if (cancelled) return
+          const resolvedLocale = resolveDashboardLocale(queryLang)
+          setLocale(resolvedLocale)
+          setError("Failed to load the processed data. Please try uploading your file again.")
+          setIsLoading(false)
         }
-        setSnapshotData(storedDashboard.data)
-        setIsLoading(false)
-        if (!trackedInitialViewRef.current) {
-          trackedInitialViewRef.current = true
-          trackEvent("dashboard_view", { source: "reload_snapshot", locale: resolvedLocale })
-        }
-      } catch (err) {
-        console.error("Error loading data:", err)
-        const resolvedLocale = resolveDashboardLocale(queryLang)
-        setLocale(resolvedLocale)
-        setError("Failed to load the processed data. Please try uploading your file again.")
-        setIsLoading(false)
-      }
+      })()
     })
 
-    return () => window.cancelAnimationFrame(frameId)
+    return () => {
+      cancelled = true
+      window.cancelAnimationFrame(frameId)
+    }
   }, [])
 
   useEffect(() => {
@@ -238,6 +306,67 @@ export default function DashboardPage() {
   const handleJumpToDnaCard = () => {
     document.getElementById("dna-studio")?.scrollIntoView({ behavior: "smooth" })
   }
+
+  const handleJumpToPlus = () => {
+    document.getElementById("ai-roast-studio")?.scrollIntoView({ behavior: "smooth" })
+  }
+
+  const handleBeforeCheckout = async () => {
+    if (session) {
+      await savePendingDataset("youtube", session)
+    }
+  }
+
+  const roastSummary = useMemo<RoastSummaryInput | null>(() => {
+    if (!activeData?.stats) return null
+    const adv = activeData.advancedStats
+    const peakHour = adv?.peakHour ?? 21
+    const suffix = peakHour >= 12 ? "PM" : "AM"
+    const peakHourLabel = `${peakHour % 12 || 12}:00 ${suffix}`
+    return {
+      platform: "youtube",
+      locale,
+      periodLabel,
+      totalEvents: activeData.stats.totalVideos,
+      uniqueCreators: activeData.stats.uniqueChannels,
+      dailyAverage: Number(
+        (activeData.stats.totalVideos / Math.max(1, activeData.stats.daysDifference)).toFixed(1),
+      ),
+      nightOwlScore: adv?.nightOwlScore,
+      peakHourLabel,
+      favoriteDay: adv?.favoriteDay ?? "Weekend",
+      longestStreak: adv?.longestStreak ?? 0,
+      busiestDay: adv?.maxDailyViews
+        ? {
+            date: adv.maxDailyDate,
+            metric: `${adv.maxDailyViews} videos`,
+            highlight: adv.maxDailyTopChannel,
+          }
+        : undefined,
+      topCreators: activeData.channelCounts.slice(0, 12).map((ch) => ({
+        name: ch.name,
+        metric: `${ch.count} plays`,
+      })),
+      topRepeats: activeData.topVideos.slice(0, 8).map((v) => ({
+        title: v.title,
+        creator: v.channel,
+        plays: v.count,
+      })),
+    }
+  }, [activeData, locale, periodLabel])
+
+  const retainedRecords = useMemo(
+    () => filteredAnalysis?.retainedRecords ?? [],
+    [filteredAnalysis],
+  )
+  const youtubeSummaryCsvPreview = useMemo(
+    () => (activeData ? getYoutubeSummaryPreview(activeData, 5) : null),
+    [activeData],
+  )
+  const youtubeHistoryCsvPreview = useMemo(
+    () => (retainedRecords.length > 0 ? getYoutubeHistoryPreview(retainedRecords, 5) : null),
+    [retainedRecords],
+  )
 
   if (isLoading) {
     return (
@@ -354,6 +483,33 @@ export default function DashboardPage() {
         </div>
 
         <div className="relative mx-auto max-w-6xl">
+          {session?.isSample && (
+            <div
+              role="region"
+              aria-label="Sample recap preview notice"
+              className="mb-6 flex flex-col gap-3 rounded-2xl border border-red-400/25 bg-red-500/[0.08] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="flex items-start gap-2.5 text-sm text-red-100">
+                <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-red-300" aria-hidden="true" />
+                <div>
+                  <span className="font-semibold text-white">Interactive sample recap</span>
+                  <span className="text-zinc-300"> — explore every chart, Story mode, and AI Roast preview. Ready for your own stats?</span>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <CopyDesktopLinkButton surface="youtube_sample_banner" label="Copy link for desktop" showNativeShare />
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleBackToHome}
+                  className="h-8 bg-red-500 text-xs font-semibold text-white hover:bg-red-400"
+                >
+                  Upload my history
+                </Button>
+              </div>
+            </div>
+          )}
+
           {/* Editorial Cover Hero */}
           <section className="pb-8">
             <div className="flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between">
@@ -490,6 +646,30 @@ export default function DashboardPage() {
                 totalVideos={stats.totalVideos}
               />
 
+              {/* AI Roast + Recap Plus ($9.90 one-time) */}
+              {roastSummary && (
+                <AiRoastCard
+                  summary={roastSummary}
+                  returnPath={session?.isSample ? "/dashboard?sample=1" : "/dashboard"}
+                  isPlus={isPlus}
+                  onPlusUnlocked={() => {}}
+                  onBeforeCheckout={handleBeforeCheckout}
+                  onVerdictReady={setRoastVerdict}
+                  onApplyToReceipt={(verdict) => {
+                    setRoastVerdict(verdict)
+                    setRequestedCardTemplate("receipt")
+                    handleJumpToDnaCard()
+                  }}
+                  onDownloadCsv={
+                    retainedRecords.length > 0
+                      ? () => downloadYoutubeHistoryCsv(retainedRecords, periodLabel)
+                      : activeData
+                        ? () => downloadYoutubeCsv(activeData, periodLabel)
+                        : undefined
+                  }
+                />
+              )}
+
               {/* Chapter 02: Interactive Monthly Chronicle + 52-Week Activity Heatmap */}
               <div className="dashboard-section-deferred">
                 <MonthlyChronicle
@@ -518,7 +698,46 @@ export default function DashboardPage() {
                 </div>
               )}
 
-              {/* Chapter 05: Flush DNA Share Card Studio + New Year 2027 Promo Card + Share & Ko-fi */}
+              {/* Plus Video & Clean CSV Export Studio */}
+              {activeData && youtubeSummaryCsvPreview && (
+                <section
+                  id="plus-export-studio"
+                  aria-label="Story Video and CSV Data Export"
+                  className="dashboard-section-deferred space-y-6 border-b border-white/[0.08] py-12 sm:py-14"
+                >
+                  <StoryVideoExportControls
+                    platform="youtube"
+                    isPlus={isPlus}
+                    onRequestPlusUpgrade={handleJumpToPlus}
+                    youtubeInput={{
+                      periodLabel,
+                      dateRangeLabel,
+                      stats,
+                      advancedStats,
+                      channelCounts,
+                      topVideos,
+                      hourlyViews,
+                      roastVerdict,
+                    }}
+                  />
+                  <DataExportCard
+                    platform="youtube"
+                    periodLabel={periodLabel}
+                    isPlus={isPlus}
+                    summaryPreview={youtubeSummaryCsvPreview}
+                    historyPreview={youtubeHistoryCsvPreview}
+                    onDownloadSummary={() => downloadYoutubeCsv(activeData, periodLabel)}
+                    onDownloadHistory={
+                      retainedRecords.length > 0
+                        ? () => downloadYoutubeHistoryCsv(retainedRecords, periodLabel)
+                        : undefined
+                    }
+                    onRequestPlusUpgrade={handleJumpToPlus}
+                  />
+                </section>
+              )}
+
+              {/* Chapter 05: Flush DNA Share Card Studio + Matrix Promo Card + Share & Ko-fi */}
               <div className="dashboard-section-deferred">
                 <SocialShare
                   stats={stats}
@@ -527,6 +746,10 @@ export default function DashboardPage() {
                   hourlyViews={hourlyViews}
                   topVideos={topVideos}
                   periodLabel={session ? formatYoutubeRangeLabel(filters.range) : undefined}
+                  isPlus={isPlus}
+                  roastVerdict={roastVerdict}
+                  requestedTemplate={requestedCardTemplate}
+                  onRequestPlusUpgrade={handleJumpToPlus}
                 />
               </div>
 
@@ -535,6 +758,9 @@ export default function DashboardPage() {
                 open={storyOpen}
                 onClose={() => setStoryOpen(false)}
                 onJumpToDnaCard={handleJumpToDnaCard}
+                isPlus={isPlus}
+                roastVerdict={roastVerdict}
+                onRequestPlusUpgrade={handleJumpToPlus}
                 periodLabel={periodLabel}
                 dateRangeLabel={dateRangeLabel}
                 stats={stats}
