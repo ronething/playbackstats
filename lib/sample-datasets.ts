@@ -1,3 +1,5 @@
+import type { Locale } from "@/lib/i18n"
+import type { RoastPreviewResult } from "@/lib/roast-schema"
 import { normalizeYoutubeHistory } from "@/lib/youtube-analysis"
 import type { InMemoryYoutubeSession } from "@/lib/youtube-dataset-store"
 import type { SpotifyDataset, SpotifyStream } from "@/lib/spotify-analysis"
@@ -299,4 +301,61 @@ export function createSampleSpotifyDataset(): SpotifyDataset {
     },
     isSample: true,
   }
+}
+
+const YOUTUBE_SAMPLE_ROASTS: Record<Locale, RoastPreviewResult> = {
+  en: {
+    badge: "Midnight Physics Procrastinator",
+    teaserLines: [
+      "Bingeing Veritasium and Fireship at 11 PM doesn't make it 'studying' when you haven't opened a code editor since Tuesday.",
+      "An 84-day streak powered by speed-of-light paradoxes and 100-second tutorials proves your bedtime is purely decorative.",
+    ],
+    verdict: "PhD in late-night curiosity, zero resistance to rabbit holes.",
+  },
+  de: {
+    badge: "Mitternachts-Physik-Prokrastinierer",
+    teaserLines: [
+      "Veritasium und Fireship um 23 Uhr zu suchten zählt nicht als Weiterbildung, wenn der Code-Editor seit Dienstag zu ist.",
+      "84 Tage Serie aus Quanten-Paradoxen und 100-Sekunden-Clips beweisen, dass deine Schlafenszeit rein theoretisch ist.",
+    ],
+    verdict: "Doktortitel in Spätabend-Neugier, null Widerstand gegen Rabbit Holes.",
+  },
+  fr: {
+    badge: "Procrastinateur Quantique de Minuit",
+    teaserLines: [
+      "Enchaîner Veritasium et Fireship à 23 h ne compte pas comme réviser quand votre éditeur de code dort depuis mardi.",
+      "84 jours d’affilée entre paradoxes physiques et tutos de 100 secondes prouvent que votre heure de coucher est fictive.",
+    ],
+    verdict: "Doctorat en curiosité nocturne, aucune défense face à l’algorithme.",
+  },
+  es: {
+    badge: "Procrastinador Cuántico Nocturno",
+    teaserLines: [
+      "Ver Veritasium y Fireship a las 11 PM no cuenta como estudiar si no abres el editor de código desde el martes.",
+      "84 días seguidos entre paradojas físicas y tutoriales de 100 segundos confirman que tu horario de sueño es decorativo.",
+    ],
+    verdict: "Doctorado en curiosidad nocturna, cero resistencia al algoritmo.",
+  },
+  ja: {
+    badge: "深夜の物理＆爆速解説ジャンキー",
+    teaserLines: [
+      "夜23時に Veritasium と Fireship を連続再生しても、火曜からエディタを開いていないなら勉強には入りません。",
+      "物理パラドックスと100秒解説で積み上げた連続視聴記録が、就寝時間の概念崩壊を物語っています。",
+    ],
+    verdict: "深夜の知的好奇心モンスター・沼落ち耐性ゼロ。",
+  },
+}
+
+const SPOTIFY_SAMPLE_ROAST: RoastPreviewResult = {
+  badge: "Euphoric Sad-Banger Architect",
+  teaserLines: [
+    "Looping Fred again..'s “Delilah” into Tame Impala and Frank Ocean is the sonic equivalent of crying in a club bathroom with great lighting.",
+    "At this late-night replay pace, you don't build playlists — you curate emotional support loops on a schedule.",
+  ],
+  verdict: "Main-character synth loops, elite melancholy, zero skips.",
+}
+
+export function getSampleRoastPreview(platform: "youtube" | "spotify", locale: Locale = "en"): RoastPreviewResult {
+  if (platform === "spotify") return SPOTIFY_SAMPLE_ROAST
+  return YOUTUBE_SAMPLE_ROASTS[locale] ?? YOUTUBE_SAMPLE_ROASTS.en
 }

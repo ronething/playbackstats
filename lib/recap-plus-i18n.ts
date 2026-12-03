@@ -39,6 +39,7 @@ export interface RecapPlusCopy {
     emailHint: string
     emailPlaceholder: string
     emailError: string
+    checkoutEmailNote: string
     checkoutCta: string
     checkoutBusy: string
     verifyPendingCta: string
@@ -80,6 +81,9 @@ export interface RecapPlusCopy {
     fullCta: string
     fullLoading: string
     freeTeaserPrefix: string
+    unlockPunchlineLabel: string
+    receiptPreviewTitle: string
+    receiptPreviewSub: string
     reroll: string
     receiptStamp: string
     tones: { savage: string; therapist: string; hype: string }
@@ -204,6 +208,7 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       emailHint: "Used only to send your receipt and 6-digit restore codes — never marketing, never linked to your history.",
       emailPlaceholder: "you@example.com",
       emailError: "Enter a valid email address like you@example.com.",
+      checkoutEmailNote: "Instant unlock after payment · receipt & 30-day restore code go to your checkout email.",
       checkoutCta: `Instant Unlock — ${RECAP_PLUS_PRICE_LABEL}`,
       checkoutBusy: "Preparing checkout…",
       verifyPendingCta: "I finished paying — Verify & Unlock",
@@ -245,6 +250,9 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       fullCta: "Generate full AI diagnosis",
       fullLoading: "Generating diagnosis…",
       freeTeaserPrefix: "Savage Teaser",
+      unlockPunchlineLabel: "Unlock full punchline + 4 chapters →",
+      receiptPreviewTitle: "Thermal Receipt Card",
+      receiptPreviewSub: "Stamped with your AI verdict · tap to unlock PNG",
       reroll: "Regenerate",
       receiptStamp: "RECEIPT STAMP",
       tones: { savage: "Savage Roast", therapist: "Therapist", hype: "Awards Hype" },
@@ -369,6 +377,7 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       emailHint: "Nur für Kaufbeleg und 6-stellige Wiederherstellungscodes – kein Marketing, nicht mit deinem Verlauf verknüpft.",
       emailPlaceholder: "du@beispiel.de",
       emailError: "Bitte gib eine gültige E-Mail-Adresse ein.",
+      checkoutEmailNote: "Sofortige Freischaltung nach Zahlung · Beleg & 30-Tage-Code gehen an deine Checkout-E-Mail.",
       checkoutCta: `Sofort freischalten — ${RECAP_PLUS_PRICE_LABEL}`,
       checkoutBusy: "Kasse wird vorbereitet…",
       verifyPendingCta: "Zahlung abgeschlossen — Prüfen & Freischalten",
@@ -410,6 +419,9 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       fullCta: "Vollständige KI-Diagnose erstellen",
       fullLoading: "Diagnose wird erstellt…",
       freeTeaserPrefix: "Savage-Teaser",
+      unlockPunchlineLabel: "Pointe + alle 4 Kapitel freischalten →",
+      receiptPreviewTitle: "Thermobon-Karte",
+      receiptPreviewSub: "Mit KI-Urteil gestempelt · zum Freischalten tippen",
       reroll: "Neu erstellen",
       receiptStamp: "BON-STEMPEL",
       tones: { savage: "Savage Roast", therapist: "Therapeut", hype: "Awards-Hype" },
@@ -534,6 +546,7 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       emailHint: "Utilisé uniquement pour le reçu et le code de restauration — aucun marketing, jamais lié à votre historique.",
       emailPlaceholder: "vous@exemple.com",
       emailError: "Saisissez une adresse e-mail valide (ex. vous@exemple.com).",
+      checkoutEmailNote: "Activation immédiate après paiement · reçu et code 30 jours envoyés à l’e-mail du paiement.",
       checkoutCta: `Débloquer maintenant — ${RECAP_PLUS_PRICE_LABEL}`,
       checkoutBusy: "Préparation du paiement…",
       verifyPendingCta: "J’ai payé — Vérifier et débloquer",
@@ -575,6 +588,9 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       fullCta: "Générer le diagnostic IA complet",
       fullLoading: "Génération en cours…",
       freeTeaserPrefix: "Teaser piquant",
+      unlockPunchlineLabel: "Débloquer la chute + 4 chapitres →",
+      receiptPreviewTitle: "Carte Ticket Thermique",
+      receiptPreviewSub: "Tamponnée avec votre verdict IA · toucher pour débloquer",
       reroll: "Régénérer",
       receiptStamp: "TAMPON TICKET",
       tones: { savage: "Roast piquant", therapist: "Psy", hype: "Cérémonie" },
@@ -699,6 +715,7 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       emailHint: "Solo se usa para enviar tu recibo y códigos de 6 dígitos — cero spam y nunca ligado a tu historial.",
       emailPlaceholder: "tu@ejemplo.com",
       emailError: "Ingresa un correo válido como tu@ejemplo.com.",
+      checkoutEmailNote: "Desbloqueo inmediato tras pagar · recibo y código de 30 días enviados al correo del pago.",
       checkoutCta: `Desbloquear al instante — ${RECAP_PLUS_PRICE_LABEL}`,
       checkoutBusy: "Preparando pago…",
       verifyPendingCta: "Ya pagué — Verificar y desbloquear",
@@ -740,6 +757,9 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       fullCta: "Generar diagnóstico IA completo",
       fullLoading: "Generando diagnóstico…",
       freeTeaserPrefix: "Avance ácido",
+      unlockPunchlineLabel: "Desbloquear remate + 4 capítulos →",
+      receiptPreviewTitle: "Tarjeta Recibo Térmico",
+      receiptPreviewSub: "Con tu veredicto IA · toca para desbloquear PNG",
       reroll: "Regenerar",
       receiptStamp: "SELLO DE RECIBO",
       tones: { savage: "Roast ácido", therapist: "Terapeuta", hype: "Gala de premios" },
@@ -864,6 +884,7 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       emailHint: "領収書と6桁復元コードの送信のみに使用します。宣伝メールは送らず、視聴履歴とも紐づけません。",
       emailPlaceholder: "you@example.com",
       emailError: "有効なメールアドレスを入力してください。",
+      checkoutEmailNote: "決済後すぐに解放 · 領収書と30日間復元コードは決済時のメールに届きます。",
       checkoutCta: `今すぐ解放する — ${RECAP_PLUS_PRICE_LABEL}`,
       checkoutBusy: "決済画面を準備中…",
       verifyPendingCta: "支払い完了 — 確認して解放する",
@@ -905,6 +926,9 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       fullCta: "AI詳細診断を生成する",
       fullLoading: "詳細診断を生成中…",
       freeTeaserPrefix: "辛口プレビュー",
+      unlockPunchlineLabel: "オチの続き＋全4章を解放 →",
+      receiptPreviewTitle: "レシート風シェアカード",
+      receiptPreviewSub: "AI総評スタンプ入り · タップでPNG解放",
       reroll: "再生成",
       receiptStamp: "レシート総評",
       tones: { savage: "辛口ロースト", therapist: "セラピスト", hype: "表彰式ハイプ" },

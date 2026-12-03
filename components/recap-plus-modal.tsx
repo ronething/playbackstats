@@ -80,15 +80,11 @@ export default function RecapPlusModal({
   const perks = getRecapPlusCopy(locale).perks
   const dialogRef = useRef<HTMLDialogElement | null>(null)
   const titleId = useId()
-  const checkoutEmailId = useId()
-  const checkoutHintId = useId()
-  const checkoutErrorId = useId()
   const restoreEmailId = useId()
   const restoreHintId = useId()
   const verifyingRef = useRef(false)
 
   const [view, setView] = useState<RecapPlusModalView>(isPlus ? "status" : initialView)
-  const [checkoutEmail, setCheckoutEmail] = useState("")
   const [checkoutBusy, setCheckoutBusy] = useState(false)
   const [verifyingPayment, setVerifyingPayment] = useState(false)
   const [pendingSessionId, setPendingSessionId] = useState<string | null>(null)
@@ -232,13 +228,8 @@ export default function RecapPlusModal({
     return () => window.removeEventListener("focus", onFocus)
   }, [checkPendingSession, isPlus])
 
-  const handleCheckoutSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const trimmed = checkoutEmail.trim()
-    if (!EMAIL_PATTERN.test(trimmed)) {
-      setError(copy.emailError)
-      return
-    }
+  const handleInstantCheckout = async () => {
+    if (checkoutBusy) return
     setError(null)
     setStatusMessage(null)
     setCheckoutBusy(true)
@@ -253,7 +244,6 @@ export default function RecapPlusModal({
       const checkout = await startRecapPlusCheckout({
         platform,
         returnPath,
-        email: trimmed,
         locale,
       })
       savePendingCheckout({
@@ -413,45 +403,14 @@ export default function RecapPlusModal({
                 </ul>
               </div>
 
-              {/* Email + Checkout form */}
-              <form onSubmit={(e) => void handleCheckoutSubmit(e)} className="space-y-3" noValidate>
-                <div>
-                  <label htmlFor={checkoutEmailId} className="block text-xs font-semibold text-white">
-                    {copy.emailLabel}
-                  </label>
-                  <p id={checkoutHintId} className="mt-1 text-[11px] leading-4 text-zinc-400">
-                    {copy.emailHint}
-                  </p>
-                  <div className="relative mt-2">
-                    <Mail
-                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500"
-                      aria-hidden="true"
-                    />
-                    <input
-                      id={checkoutEmailId}
-                      type="email"
-                      name="email"
-                      required
-                      autoComplete="email"
-                      value={checkoutEmail}
-                      onChange={(e) => {
-                        setCheckoutEmail(e.target.value)
-                        if (error) setError(null)
-                      }}
-                      placeholder={copy.emailPlaceholder}
-                      aria-describedby={checkoutHintId}
-                      className="ps-validated-input h-11 w-full rounded-xl border border-white/15 bg-black/40 pl-9 pr-3 text-sm text-white placeholder:text-zinc-500 focus:border-amber-300/60 focus:outline-none"
-                    />
-                    <p id={checkoutErrorId} className="ps-field-error mt-1 text-xs text-red-300">
-                      {copy.emailError}
-                    </p>
-                  </div>
-                </div>
-
+              {/* One-click instant Checkout CTA */}
+              <div className="space-y-2">
                 <Button
-                  type="submit"
+                  type="button"
+                  autoFocus
                   disabled={checkoutBusy}
-                  className="h-11 w-full bg-amber-300 text-sm font-semibold text-zinc-950 hover:bg-amber-200"
+                  onClick={() => void handleInstantCheckout()}
+                  className="h-12 w-full bg-amber-300 text-sm font-semibold text-zinc-950 shadow-lg shadow-amber-400/15 hover:bg-amber-200"
                 >
                   {checkoutBusy ? (
                     <>
@@ -465,7 +424,10 @@ export default function RecapPlusModal({
                     </>
                   )}
                 </Button>
-              </form>
+                <p className="text-center text-[11px] leading-4 text-zinc-400">
+                  {copy.checkoutEmailNote}
+                </p>
+              </div>
 
               {pendingSessionId && (
                 <div className="space-y-2 rounded-xl border border-emerald-400/25 bg-emerald-500/[0.08] p-3">
@@ -512,7 +474,6 @@ export default function RecapPlusModal({
                   onClick={() => {
                     setError(null)
                     setStatusMessage(null)
-                    setRestoreEmail(checkoutEmail)
                     setRestoreStep("email")
                     setView("restore")
                   }}

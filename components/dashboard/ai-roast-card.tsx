@@ -18,6 +18,8 @@ import { Button } from "@/components/ui/button"
 import { trackEvent } from "@/lib/analytics"
 import type { Locale } from "@/lib/i18n"
 import {
+  buildRoastPreviewCacheKey,
+  getCachedRoastPreview,
   getStoredPlusToken,
   requestRoastFull,
   requestRoastPreview,
@@ -29,11 +31,19 @@ import type {
   RoastSummaryInput,
   RoastTone,
 } from "@/lib/roast-schema"
+import { getSampleRoastPreview } from "@/lib/sample-datasets"
+import {
+  getDefaultShareCardOptions,
+  renderShareCardCanvas,
+  type ShareCardModel,
+} from "@/lib/share-card-canvas"
 
 interface AiRoastCardProps {
   summary: RoastSummaryInput
   locale?: Locale
   isPlus: boolean
+  isSample?: boolean
+  receiptModel?: ShareCardModel | null
   onOpenPlusModal: (view?: "upgrade" | "restore") => void
   onVerdictReady?: (verdict: string) => void
   onApplyToReceipt?: (verdict: string) => void
@@ -42,6 +52,49 @@ interface AiRoastCardProps {
 }
 
 const TONE_IDS: readonly RoastTone[] = ["savage", "therapist", "hype"]
+
+export function splitTeaserCliffhanger(line: string): { lead: string; cliffhanger: string } {
+  const trimmed = line.trim()
+  if (trimmed.length <= 24) {
+    const mid = Math.max(1, Math.floor(trimmed.length / 2))
+    return { lead: trimmed.slice(0, mid), cliffhanger: trimmed.slice(mid) }
+  }
+
+  const minIdx = Math.floor(trimmed.length * 0.28)
+  const maxIdx = Math.floor(trimmed.length * 0.62)
+  for (const sep of [" — ", " – ", ", ", "、", "，", " · "]) {
+    const idx = trimmed.indexOf(sep, minIdx)
+    if (idx >= minIdx && idx <= maxIdx) {
+      const cut = idx + sep.length
+      return {
+        lead: trimmed.slice(0, cut).trimEnd(),
+        cliffhanger: trimmed.slice(cut).trimStart(),
+      }
+    }
+  }
+
+  const target = Math.floor(trimmed.length * 0.44)
+  const forwardSpace = trimmed.indexOf(" ", target)
+  const backwardSpace = trimmed.lastIndexOf(" ", target)
+  const spaceIdx =
+    forwardSpace !== -1 && forwardSpace <= maxIdx
+      ? forwardSpace
+      : backwardSpace >= minIdx
+        ? backwardSpace
+        : -1
+
+  if (spaceIdx > 0) {
+    return {
+      lead: trimmed.slice(0, spaceIdx),
+      cliffhanger: trimmed.slice(spaceIdx + 1),
+    }
+  }
+
+  return {
+    lead: trimmed.slice(0, target),
+    cliffhanger: trimmed.slice(target),
+  }
+}
 
 function buildLockedChapterLeads(summary: RoastSummaryInput): [
   { visible: string; blurred: string },
@@ -87,6 +140,8 @@ export default function AiRoastCard({
   summary,
   locale = "en",
   isPlus,
+  isSample = false,
+  receiptModel,
   onOpenPlusModal,
   onVerdictReady,
   onApplyToReceipt,
@@ -96,21 +151,80 @@ export default function AiRoastCard({
   const plusCopy = getRecapPlusCopy(locale)
   const copy = plusCopy.roast
   const sectionRef = useRef<HTMLElement | null>(null)
-  const [preview, setPreview] = useState<RoastPreviewResult | null>(null)
+  const cacheKey = useMemo(() => buildRoastPreviewCacheKey(summary), [summary])
+  const samplePreview = useMemo(
+    () => (isSample ? getSampleRoastPreview(summary.platform, locale) : null),
+    [isSample, locale, summary.platform],
+  )
+  const [fetchedPreview, setFetchedPreview] = useState<{ key: string; data: RoastPreviewResult } | null>(null)
   const [fullByTone, setFullByTone] = useState<Partial<Record<RoastTone, RoastFullResult>>>({})
   const [activeTone, setActiveTone] = useState<RoastTone>("savage")
   const [loadingPreview, setLoadingPreview] = useState(false)
   const [loadingFull, setLoadingFull] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const autoTriggeredPreviewRef = useRef(false)
+  const autoTriggeredKeyRef = useRef<string | null>(null)
   const autoTriggeredFullRef = useRef(false)
 
+  const cachedPreview = useMemo(() => {
+    if (samplePreview) return samplePreview
+    if (fetchedPreview?.key === cacheKey) return fetchedPreview.data
+    return getCachedRoastPreview(summary)
+  }, [cacheKey, fetchedPreview, samplePreview, summary])
+
+  const preview = cachedPreview
   const activeFull = fullByTone[activeTone] ?? null
   const currentVerdict = activeFull?.verdict || preview?.verdict
   const chapterLeads = useMemo(() => buildLockedChapterLeads(summary), [summary])
+  const secondLineSplit = useMemo(
+    () => (preview?.teaserLines[1] ? splitTeaserCliffhanger(preview.teaserLines[1]) : null),
+    [preview],
+  )
+  const [receiptPreviewUrl, setReceiptPreviewUrl] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (isPlus || !receiptModel || !preview) {
+      setReceiptPreviewUrl(null)
+      return
+    }
+    let cancelled = false
+    const canvas = document.createElement("canvas")
+    const baseOpts = getDefaultShareCardOptions(receiptModel.defaultArtworkId)
+    void renderShareCardCanvas(canvas, receiptModel, {
+      ...baseOpts,
+      template: "receipt",
+      aspect: "4:5",
+      roastVerdict: preview.verdict,
+      previewWatermark: true,
+    })
+      .then((res) => {
+        if (!cancelled) setReceiptPreviewUrl(res.previewUrl)
+      })
+      .catch(() => {
+        if (!cancelled) setReceiptPreviewUrl(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [isPlus, preview, receiptModel])
+
+  useEffect(() => {
+    if (preview?.verdict) {
+      onVerdictReady?.(preview.verdict)
+    }
+  }, [onVerdictReady, preview?.verdict])
 
   const runPreview = useCallback(
     async (trigger: "auto" | "click") => {
+      if (samplePreview) {
+        onVerdictReady?.(samplePreview.verdict)
+        return
+      }
+      const existing = getCachedRoastPreview(summary)
+      if (existing) {
+        setFetchedPreview({ key: cacheKey, data: existing })
+        onVerdictReady?.(existing.verdict)
+        return
+      }
       setError(null)
       setLoadingPreview(true)
       trackEvent(trigger === "auto" ? "ai_roast_preview_auto" : "ai_roast_preview_click", {
@@ -119,7 +233,7 @@ export default function AiRoastCard({
       })
       try {
         const result = await requestRoastPreview(summary)
-        setPreview(result)
+        setFetchedPreview({ key: cacheKey, data: result })
         onVerdictReady?.(result.verdict)
         trackEvent("ai_roast_preview_success", {
           platform: summary.platform,
@@ -133,19 +247,19 @@ export default function AiRoastCard({
         setLoadingPreview(false)
       }
     },
-    [onVerdictReady, summary],
+    [cacheKey, onVerdictReady, samplePreview, summary],
   )
 
-  // Auto-generate the free 2-line Savage Teaser once when the card scrolls near the viewport
+  // Auto-generate the free Savage Teaser once per uncached real dataset when scrolled near viewport
   useEffect(() => {
-    if (isPlus || preview || loadingPreview || autoTriggeredPreviewRef.current) return
+    if (isPlus || isSample || preview || loadingPreview || autoTriggeredKeyRef.current === cacheKey) return
     const node = sectionRef.current
     if (!node || typeof IntersectionObserver === "undefined") return
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting) && !autoTriggeredPreviewRef.current) {
-          autoTriggeredPreviewRef.current = true
+        if (entries.some((entry) => entry.isIntersecting) && autoTriggeredKeyRef.current !== cacheKey) {
+          autoTriggeredKeyRef.current = cacheKey
           observer.disconnect()
           void runPreview("auto")
         }
@@ -155,7 +269,7 @@ export default function AiRoastCard({
 
     observer.observe(node)
     return () => observer.disconnect()
-  }, [isPlus, loadingPreview, preview, runPreview])
+  }, [cacheKey, isPlus, isSample, loadingPreview, preview, runPreview])
 
   const handleGenerateFull = useCallback(
     async (tone: RoastTone, force = false) => {
@@ -311,19 +425,82 @@ export default function AiRoastCard({
           </div>
         )}
 
-        {/* Free 2-Line Savage Teaser (no free re-roll) */}
+        {/* Free Savage Teaser (Line 1 + Half-Blurred Cliffhanger Line 2 + Stamped Receipt Card Preview) */}
         {!isPlus && preview && (
-          <div className="mt-6 space-y-3 rounded-2xl border border-red-400/25 bg-black/35 p-5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-red-300">
-                {copy.freeTeaserPrefix} · {preview.badge}
-              </span>
+          <div className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_212px] lg:items-stretch">
+            <div className="flex flex-col justify-between space-y-3.5 rounded-2xl border border-red-400/25 bg-black/35 p-5">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-red-300">
+                    {copy.freeTeaserPrefix} · {preview.badge}
+                  </span>
+                </div>
+                <p className="text-base font-medium leading-7 text-white">“{preview.teaserLines[0]}”</p>
+                {secondLineSplit && (
+                  <div className="space-y-2 rounded-xl border border-white/[0.07] bg-white/[0.02] p-3">
+                    <p className="text-sm leading-6 text-zinc-200">
+                      <span>{secondLineSplit.lead} </span>
+                      <span
+                        aria-hidden="true"
+                        inert
+                        className="select-none text-zinc-400 blur-[4.5px]"
+                      >
+                        {secondLineSplit.cliffhanger}
+                      </span>
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => openUpgradeFromGate("ai_roast_punchline")}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300 transition-colors hover:text-amber-200"
+                    >
+                      <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span>{copy.unlockPunchlineLabel}</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <p className="border-t border-white/[0.08] pt-3 font-mono text-xs text-amber-200">
+                {copy.receiptStamp}: {preview.verdict}
+              </p>
             </div>
-            <p className="text-base font-medium leading-7 text-white">“{preview.teaserLines[0]}”</p>
-            <p className="text-sm leading-6 text-zinc-300">{preview.teaserLines[1]}</p>
-            <p className="border-t border-white/[0.08] pt-3 font-mono text-xs text-amber-200">
-              {copy.receiptStamp}: {preview.verdict}
-            </p>
+
+            {receiptModel && (
+              <button
+                type="button"
+                onClick={() => openUpgradeFromGate("ai_roast_receipt_preview")}
+                className="group flex flex-col justify-between rounded-2xl border border-amber-300/25 bg-gradient-to-b from-amber-400/[0.08] via-black/40 to-black/50 p-3 text-left transition-all hover:border-amber-300/50 hover:bg-amber-400/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+              >
+                <div className="relative mx-auto w-full max-w-[186px] overflow-hidden rounded-xl border border-white/15 bg-zinc-900 shadow-lg shadow-black/50">
+                  {receiptPreviewUrl ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={receiptPreviewUrl}
+                      alt={copy.receiptPreviewTitle}
+                      width={400}
+                      height={500}
+                      draggable={false}
+                      onContextMenu={(e) => e.preventDefault()}
+                      className="block h-auto w-full select-none transition-transform duration-300 group-hover:scale-[1.02]"
+                    />
+                  ) : (
+                    <div className="flex aspect-[4/5] items-center justify-center">
+                      <Loader2 className="h-4 w-4 animate-spin text-amber-200/70" aria-hidden="true" />
+                    </div>
+                  )}
+                  <span className="pointer-events-none absolute right-2 top-2 inline-flex items-center gap-1 rounded-full border border-amber-300/35 bg-zinc-950/85 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-200 backdrop-blur">
+                    <Lock className="h-2.5 w-2.5" aria-hidden="true" />
+                    Plus
+                  </span>
+                </div>
+                <div className="mt-2.5 space-y-0.5">
+                  <p className="text-xs font-semibold text-white group-hover:text-amber-100">
+                    {copy.receiptPreviewTitle}
+                  </p>
+                  <p className="text-[11px] leading-4 text-zinc-400">{copy.receiptPreviewSub}</p>
+                </div>
+              </button>
+            )}
           </div>
         )}
 

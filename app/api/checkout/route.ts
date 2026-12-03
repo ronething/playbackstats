@@ -13,7 +13,13 @@ const NO_STORE_HEADERS = { "Cache-Control": "no-store" } as const
 const checkoutBodySchema = z.object({
   platform: z.enum(["youtube", "spotify"]).default("youtube"),
   returnPath: z.string().max(200).default("/dashboard"),
-  email: z.string().trim().email("Please enter a valid email address").max(160),
+  email: z
+    .union([
+      z.literal(""),
+      z.string().trim().email("Please enter a valid email address").max(160),
+    ])
+    .optional()
+    .default(""),
   locale: z.string().max(10).default("en"),
 })
 
@@ -40,13 +46,13 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const email = normalizeEmail(parsed.data.email)
+    const email = parsed.data.email ? normalizeEmail(parsed.data.email) : ""
     const origin = request.nextUrl.origin
     const { session, orderNo, usesHttpsRedirect } = await createRecapPlusCheckoutSession({
       origin,
       returnPath: parsed.data.returnPath,
       platform: parsed.data.platform,
-      email,
+      email: email || undefined,
     })
 
     const amount = session.amount ?? RECAP_PLUS_AMOUNT_CENTS
@@ -68,7 +74,7 @@ export async function POST(request: NextRequest) {
           type: "order_created",
           orderNo,
           sessionId: session.id,
-          email,
+          email: email || "收银台填写",
           platform: parsed.data.platform,
           amountCents: amount,
           currency,

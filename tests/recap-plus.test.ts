@@ -2,11 +2,11 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import test from "node:test"
 
-import { isCheckoutSessionPaid } from "../lib/anyway-server.ts"
+import { extractAnywayCustomerEmail, isCheckoutSessionPaid } from "../lib/anyway-server.ts"
 import { locales } from "../lib/i18n.ts"
 import { maskEmail, normalizeClientIp, normalizeEmail } from "../lib/plus-db.ts"
 import { signPlusToken, verifyPlusToken } from "../lib/plus-token.ts"
-import { decodePlusTokenMeta } from "../lib/recap-plus-client.ts"
+import { buildRoastPreviewCacheKey, decodePlusTokenMeta } from "../lib/recap-plus-client.ts"
 import { RECAP_PLUS_AMOUNT_CENTS, RECAP_PLUS_PRICE_LABEL } from "../lib/recap-plus-config.ts"
 import { getRecapPlusCopy } from "../lib/recap-plus-i18n.ts"
 
@@ -61,6 +61,35 @@ test("Checkout session paid check rejects non-paid terminal states even when ord
   assert.equal(isCheckoutSessionPaid({ id: "s5", status: "PENDING", orderId: "ord_3" }), false)
 })
 
+test("Anyway customer email extraction normalizes session/order/customer email variants", () => {
+  assert.equal(extractAnywayCustomerEmail({ customerEmail: " Buyer@Example.com " }), "buyer@example.com")
+  assert.equal(extractAnywayCustomerEmail({ customer_email: "alt@example.com" }), "alt@example.com")
+  assert.equal(extractAnywayCustomerEmail({ customer: { email: "Nested@Example.com" } }), "nested@example.com")
+  assert.equal(extractAnywayCustomerEmail({ metadata: { email: "meta@example.com" } }), "meta@example.com")
+  assert.equal(extractAnywayCustomerEmail({}), undefined)
+})
+
+test("Roast preview cache key reflects platform, locale, period, and top items", () => {
+  const base = {
+    platform: "youtube" as const,
+    locale: "en",
+    periodLabel: "2026",
+    totalEvents: 1200,
+    uniqueCreators: 85,
+    dailyAverage: 3.4,
+    peakHourLabel: "11:00 PM",
+    favoriteDay: "Saturday",
+    longestStreak: 14,
+    topCreators: [{ name: "Veritasium", metric: "90 plays" }],
+    topRepeats: [{ title: "Speed of Light", plays: 12 }],
+  }
+  assert.equal(buildRoastPreviewCacheKey(base), buildRoastPreviewCacheKey({ ...base }))
+  assert.notEqual(
+    buildRoastPreviewCacheKey(base),
+    buildRoastPreviewCacheKey({ ...base, periodLabel: "All time" }),
+  )
+})
+
 test("All 5 locales have complete Recap Plus copy without leaking self-hosting pitch or exact AI caps", () => {
   assert.equal(RECAP_PLUS_AMOUNT_CENTS, 399)
   assert.equal(RECAP_PLUS_PRICE_LABEL, "$3.99")
@@ -71,6 +100,10 @@ test("All 5 locales have complete Recap Plus copy without leaking self-hosting p
     assert.ok(copy.pricingSection.freeItems.length >= 4)
     assert.ok(copy.pricingSection.plusItems.length >= 4)
     assert.ok(copy.modal.checkoutCta.includes("$3.99"))
+    assert.ok(copy.modal.checkoutEmailNote.length > 0)
+    assert.ok(copy.roast.unlockPunchlineLabel.length > 0)
+    assert.ok(copy.roast.receiptPreviewTitle.length > 0)
+    assert.ok(copy.roast.receiptPreviewSub.length > 0)
     assert.ok(copy.modal.verifyCodeCta.length > 0)
     assert.doesNotMatch(copy.shareCard.unlockToExport, /\$\d/)
     assert.doesNotMatch(copy.shareCard.unlockReceiptCta, /\$\d/)
@@ -91,6 +124,9 @@ test("Ko-fi is removed, Feishu webhook is never hardcoded, and legal/API respons
   const roastSchema = readFileSync(new URL("../lib/roast-schema.ts", import.meta.url), "utf8")
   const roastRoute = readFileSync(new URL("../app/api/roast/route.ts", import.meta.url), "utf8")
   const restoreRequest = readFileSync(new URL("../app/api/plus/restore/request/route.ts", import.meta.url), "utf8")
+  const recapPlusModal = readFileSync(new URL("../components/recap-plus-modal.tsx", import.meta.url), "utf8")
+
+  assert.doesNotMatch(recapPlusModal, /name="email"/)
 
   assert.doesNotMatch(socialShare, /ko-fi/i)
   assert.doesNotMatch(spotifyDashboard, /ko-fi/i)

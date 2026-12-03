@@ -69,6 +69,7 @@ import {
 import { getRecapPlusCopy, type PlusFeatureSource } from "@/lib/recap-plus-i18n"
 import type { RoastSummaryInput } from "@/lib/roast-schema"
 import type { ShareCardTemplate } from "@/lib/share-card-canvas"
+import { buildSpotifyShareCardModel } from "@/lib/spotify-share-card"
 import {
   analyzeSpotifyStreams,
   getSpotifyAvailableYears,
@@ -234,6 +235,7 @@ export default function SpotifyDashboard({ dataset, onReset }: SpotifyDashboardP
       ),
     [analysis.range.endAt, analysis.range.startAt, dataset.streams],
   )
+  const spotifyShareCardModel = useMemo(() => buildSpotifyShareCardModel({ analysis }), [analysis])
   const spotifySummaryCsvPreview = useMemo(() => getSpotifySummaryPreview(analysis, 5), [analysis])
   const spotifyHistoryCsvPreview = useMemo(
     () => getSpotifyHistoryPreview(activeRangeStreams, 5),
@@ -708,6 +710,8 @@ export default function SpotifyDashboard({ dataset, onReset }: SpotifyDashboardP
         summary={roastSummary}
         locale="en"
         isPlus={isPlus}
+        isSample={Boolean(dataset.isSample)}
+        receiptModel={spotifyShareCardModel}
         onOpenPlusModal={(view) => openPlusModal("ai_roast", view)}
         onVerdictReady={setRoastVerdict}
         onApplyToReceipt={(verdict) => {

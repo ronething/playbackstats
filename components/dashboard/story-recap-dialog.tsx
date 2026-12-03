@@ -647,53 +647,53 @@ export default function StoryRecapDialog({
                   }}
                 />
 
-                <div className="flex gap-2">
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     disabled={exportState === "rendering"}
                     onClick={() => void handleQuickDownload()}
-                    className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-red-500 px-4 text-xs font-semibold text-white transition-colors hover:bg-red-400 active:scale-[0.98] disabled:opacity-60 sm:text-sm"
+                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.03] px-3 text-xs font-medium text-zinc-300 transition-colors hover:bg-white/[0.08] hover:text-white active:scale-[0.98] disabled:opacity-60"
                   >
                     {exportState === "rendering" ? (
-                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                     ) : exportState === "downloaded" ? (
-                      <Check className="h-4 w-4" aria-hidden="true" />
+                      <Check className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
                     ) : (
-                      <Download className="h-4 w-4" aria-hidden="true" />
+                      <Download className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
                     )}
-                    <span>
+                    <span className="truncate">
                       {exportState === "rendering"
-                        ? "Rendering PNG…"
+                        ? "Rendering…"
                         : exportState === "downloaded"
-                          ? "Saved Free Poster PNG"
-                          : "Download Free Poster PNG"}
+                          ? "Saved Poster PNG"
+                          : "Free Poster PNG"}
                     </span>
                   </button>
 
-                  {canNativeShare && (
-                    <button
-                      type="button"
-                      disabled={exportState === "rendering"}
-                      onClick={() => void handleQuickShare()}
-                      className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-white/10 active:scale-[0.98] disabled:opacity-60 sm:text-sm"
-                    >
-                      {exportState === "shared" ? (
-                        <Check className="h-4 w-4" aria-hidden="true" />
-                      ) : (
-                        <Share2 className="h-4 w-4" aria-hidden="true" />
-                      )}
-                      <span>{exportState === "shared" ? "Shared" : "Share"}</span>
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => void handleFinishToDna()}
+                    className="inline-flex h-9 items-center justify-center rounded-xl border border-white/12 bg-white/[0.03] px-3 text-xs font-medium text-zinc-300 transition-colors hover:bg-white/[0.08] hover:text-white active:scale-[0.98]"
+                  >
+                    <span className="truncate">DNA Studio →</span>
+                  </button>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => void handleFinishToDna()}
-                  className="h-9 w-full rounded-xl border border-white/15 bg-white/[0.04] text-xs font-semibold text-zinc-200 transition-colors hover:bg-white/[0.09] hover:text-white active:scale-[0.98]"
-                >
-                  Customize Style &amp; Format in DNA Studio →
-                </button>
+                {canNativeShare && (
+                  <button
+                    type="button"
+                    disabled={exportState === "rendering"}
+                    onClick={() => void handleQuickShare()}
+                    className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg text-xs font-medium text-zinc-400 transition-colors hover:bg-white/[0.05] hover:text-zinc-200 disabled:opacity-60"
+                  >
+                    {exportState === "shared" ? (
+                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span>{exportState === "shared" ? "Shared Poster" : "Share Free Poster"}</span>
+                  </button>
+                )}
 
                 {exportState === "error" && (
                   <p className="text-center text-xs text-red-300" aria-live="polite">

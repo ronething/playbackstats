@@ -40,6 +40,7 @@ import { getRecapPlusCopy, type PlusFeatureSource } from "@/lib/recap-plus-i18n"
 import type { RoastSummaryInput } from "@/lib/roast-schema"
 import { createSampleYoutubeSession } from "@/lib/sample-datasets"
 import type { ShareCardTemplate } from "@/lib/share-card-canvas"
+import { buildYoutubeShareCardModel } from "@/lib/youtube-share-card"
 import {
   DEFAULT_YOUTUBE_FILTERS,
   analyzeYoutubeDataset,
@@ -386,6 +387,21 @@ export default function DashboardPage() {
     }
   }, [activeData, locale, periodLabel])
 
+  const youtubeShareCardModel = useMemo(
+    () =>
+      activeData?.stats
+        ? buildYoutubeShareCardModel({
+            advancedStats: activeData.advancedStats ?? null,
+            channelCounts: activeData.channelCounts ?? [],
+            hourlyViews: activeData.hourlyViews ?? [],
+            topVideos: activeData.topVideos ?? [],
+            stats: activeData.stats,
+            periodLabel: session ? formatYoutubeRangeLabel(filters.range) : undefined,
+          })
+        : null,
+    [activeData, filters.range, session],
+  )
+
   const retainedRecords = useMemo(
     () => filteredAnalysis?.retainedRecords ?? [],
     [filteredAnalysis],
@@ -705,6 +721,8 @@ export default function DashboardPage() {
                   summary={roastSummary}
                   locale={locale}
                   isPlus={isPlus}
+                  isSample={Boolean(session?.isSample)}
+                  receiptModel={youtubeShareCardModel}
                   onOpenPlusModal={(view) => openPlusModal("ai_roast", view)}
                   onVerdictReady={setRoastVerdict}
                   onApplyToReceipt={(verdict) => {
