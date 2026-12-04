@@ -335,3 +335,30 @@ test("Homepage includes interactive sample preview, hero preview anchor, and tra
   assert.match(landingTakeout, /surface: "landing_export"/)
   assert.match(landingTakeout, /<TakeoutWaitPanel/)
 })
+
+test("Dashboard empty state provides mobile-first instant sample activation, desktop handoff, and visual preview", () => {
+  const dashboardPage = readFileSync(new URL("../app/(en)/dashboard/page.tsx", import.meta.url), "utf8")
+  const emptyState = readFileSync(
+    new URL("../components/dashboard/dashboard-empty-state.tsx", import.meta.url),
+    "utf8",
+  )
+
+  assert.match(dashboardPage, /<DashboardEmptyState/)
+  assert.match(dashboardPage, /window\.history\.replaceState/)
+  assert.match(dashboardPage, /trackEvent\("sample_recap_open"/)
+
+  assert.match(emptyState, /Interactive sample preview/)
+  assert.doesNotMatch(emptyState, /Your viewing history/)
+  assert.match(emptyState, /onOpenSample\("dashboard_empty_hero"\)/)
+  assert.match(emptyState, /onOpenSample\("dashboard_empty_preview"\)/)
+  assert.match(emptyState, /onOpenSample\("dashboard_empty_wait"\)/)
+  assert.match(emptyState, /surface="youtube_dashboard_empty_hero"/)
+  assert.match(emptyState, /surface: "dashboard_empty_hero"/)
+  assert.match(emptyState, /<TakeoutWaitPanel/)
+  assert.match(emptyState, /<FileUploadForm/)
+  assert.match(emptyState, /href="\/spotify"/)
+  assert.match(emptyState, /Interaktives Beispiel öffnen/)
+  assert.match(emptyState, /Explorer l’exemple interactif/)
+  assert.match(emptyState, /Explorar ejemplo interactivo/)
+  assert.match(emptyState, /サンプルを今すぐ体験/)
+})

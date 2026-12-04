@@ -2,11 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react"
 import { useRouter } from "next/navigation"
-import { ArrowLeft, Film, Filter, Image as ImageIcon, Info, Lock, Play, RotateCcw, Sparkles, Unlock } from "lucide-react"
+import { Filter, Image as ImageIcon, Info, Lock, Play, RotateCcw, Sparkles, Unlock } from "lucide-react"
 
 import CopyDesktopLinkButton from "@/components/copy-desktop-link-button"
 import AiRoastCard from "@/components/dashboard/ai-roast-card"
 import CreatorsAndReplays from "@/components/dashboard/creators-and-replays"
+import DashboardEmptyState, { type DashboardEmptySampleSurface } from "@/components/dashboard/dashboard-empty-state"
 import DataExportCard from "@/components/dashboard/data-export-card"
 import MonthlyChronicle from "@/components/dashboard/monthly-chronicle"
 import SignatureMoments from "@/components/dashboard/signature-moments"
@@ -16,7 +17,6 @@ import StoryRecapDialog from "@/components/dashboard/story-recap-dialog"
 import StoryVideoExportControls from "@/components/dashboard/story-video-export-controls"
 import ViewingClock from "@/components/dashboard/viewing-clock"
 import YoutubeFilterBar from "@/components/dashboard/youtube-filter-bar"
-import FileUploadForm from "@/components/file-upload-form"
 import PlaybackFooter from "@/components/playback-footer"
 import PlaybackHeader from "@/components/playback-header"
 import RecapPlusModal, { type RecapPlusModalView } from "@/components/recap-plus-modal"
@@ -216,7 +216,7 @@ export default function DashboardPage() {
         setLocale(resolvedLocale)
 
         if (!storedDashboard) {
-          setError(getLandingContent(resolvedLocale).dashboard.emptyDescription)
+          setError(null)
           setIsLoading(false)
           if (!trackedInitialViewRef.current) {
             trackedInitialViewRef.current = true
@@ -296,7 +296,28 @@ export default function DashboardPage() {
 
   const handleDirectUploadComplete = (nextSession: InMemoryYoutubeSession) => {
     const requestedPeriod = new URLSearchParams(window.location.search).get("period")
-    activateMemorySession(nextSession, requestedPeriod, locale)
+    const effectivePeriod = nextSession.isSample ? (requestedPeriod ?? "2026") : requestedPeriod
+    activateMemorySession(nextSession, effectivePeriod, locale)
+    if (nextSession.isSample) {
+      const params = new URLSearchParams({ sample: "1", period: effectivePeriod ?? "2026" })
+      if (locale !== "en") params.set("lang", locale)
+      window.history.replaceState(null, "", `/dashboard?${params.toString()}`)
+    }
+    trackEvent("dashboard_view", {
+      source: nextSession.isSample ? "sample_recap" : "fresh_upload",
+      locale,
+    })
+  }
+
+  const handleOpenEmptySample = (sampleSurface: DashboardEmptySampleSurface) => {
+    trackEvent("sample_recap_open", {
+      platform: "youtube",
+      locale,
+      surface: sampleSurface,
+    })
+    const sampleSession = { ...createSampleYoutubeSession(), locale }
+    setYoutubeDatasetSession(sampleSession)
+    handleDirectUploadComplete(sampleSession)
   }
 
   const handleFilterChange = (nextFilters: Required<YoutubeFilterOptions>) => {
@@ -475,36 +496,17 @@ export default function DashboardPage() {
         <main
           key="dashboard-empty"
           id="main-content"
-          className="flex min-h-[100dvh] flex-1 items-center justify-center px-4 py-12 sm:py-16"
+          className="relative min-h-[100dvh] flex-1 overflow-x-clip px-4 py-8 sm:px-6 sm:py-12 lg:px-8"
         >
-          <div className="mx-auto w-full max-w-xl rounded-3xl border border-white/10 bg-[#111114] p-6 animate-scale-in sm:p-8">
-            <div className="mb-6 text-center">
-              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-red-500/20 bg-red-500/10 text-red-300">
-                <Film className="h-5 w-5" aria-hidden="true" />
-              </div>
-              <h1 className="text-2xl font-semibold tracking-tight text-white">{dashboardCopy.emptyTitle}</h1>
-              <p className="mt-2 text-sm leading-6 text-zinc-400">{error ?? dashboardCopy.emptyDescription}</p>
-            </div>
-
-            <FileUploadForm
-              locale={locale}
-              surface="dashboard_empty"
-              exportGuideHref={`${homeHref}#how-to-export`}
-              onComplete={handleDirectUploadComplete}
-            />
-
-            <div className="mt-5 text-center">
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={handleBackToHome}
-                className="text-xs text-zinc-400 hover:bg-white/[0.06] hover:text-white"
-              >
-                <ArrowLeft className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                {dashboardCopy.backToHome}
-              </Button>
-            </div>
-          </div>
+          <DashboardEmptyState
+            locale={locale}
+            homeHref={homeHref}
+            backToHomeLabel={dashboardCopy.backToHome}
+            loadError={error}
+            onBackToHome={handleBackToHome}
+            onUploadComplete={handleDirectUploadComplete}
+            onOpenSample={handleOpenEmptySample}
+          />
         </main>
         <PlaybackFooter locale={locale} />
       </div>
