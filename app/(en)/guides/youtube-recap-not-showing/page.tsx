@@ -224,35 +224,27 @@ export default function YouTubeRecapNotShowingGuide() {
               </p>
             </div>
 
-            <div className="mt-8 grid gap-6 rounded-3xl border border-red-500/20 bg-red-500/[0.07] p-5 sm:mt-10 sm:p-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-8">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-red-200">Fastest fix</p>
-                <p className="mt-4 text-base leading-8 text-zinc-200 sm:text-lg">
-                  If your 2026 Recap still will not load—or you want exact channel and repeat-video counts across all
-                  years—export your watch history via Google Takeout and drop the ZIP right here. You can also check the
-                  latest YouTube app under the <strong className="font-medium text-white">You</strong> tab or visit{" "}
-                  <code className="font-mono text-red-200">youtube.com/recap</code> later as rollout waves expand.
-                </p>
-                <GuideTakeoutAction
-                  guide="youtube-recap-not-showing"
-                  locale="en"
-                  openTakeoutLabel="Open Google Takeout"
-                />
-              </div>
-
-              <div
-                id="guide-upload"
-                className="scroll-mt-24 rounded-[1.75rem] border border-white/10 bg-zinc-950/80 p-3 shadow-2xl shadow-black/30 sm:p-4"
-              >
-                <FileUploadForm locale="en" surface="guide" exportGuideHref="#steps-title" />
-              </div>
+            <div className="mt-10 rounded-3xl border border-red-500/20 bg-red-500/[0.07] p-6 sm:p-8">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-red-200">Fastest fix</p>
+              <p className="mt-4 max-w-4xl text-base leading-8 text-zinc-200 sm:text-lg">
+                If your 2026 Recap still will not load—or you want exact channel and repeat-video counts across all
+                years—export your watch history via Google Takeout and analyze it locally with Playback Stats. You can
+                also check the latest YouTube app under the <strong className="font-medium text-white">You</strong> tab
+                or visit <code className="font-mono text-red-200">youtube.com/recap</code> later as rollout waves expand.
+              </p>
+              <GuideTakeoutAction
+                guide="youtube-recap-not-showing"
+                locale="en"
+                primaryLinkHref="/?period=2026#upload"
+                primaryLinkLabel="Analyze your 2026 history"
+                openTakeoutLabel="Open Google Takeout"
+                showDirectSampleCta
+              />
             </div>
           </div>
         </section>
 
         <article className="mx-auto w-full max-w-5xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
-          <GuideInteractivePreview guide="youtube-recap-not-showing" locale="en" />
-
           <section aria-labelledby="causes-title">
             <div className="max-w-3xl">
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-red-300">Why it happens</p>
@@ -343,7 +335,20 @@ export default function YouTubeRecapNotShowingGuide() {
                 )
               })}
             </ol>
+
+            <div
+              id="guide-upload"
+              className="mt-8 scroll-mt-24 rounded-[1.75rem] border border-white/10 bg-zinc-950/80 p-3 shadow-2xl shadow-black/30 sm:p-4"
+            >
+              <FileUploadForm locale="en" surface="guide" exportGuideHref="#steps-title" />
+            </div>
           </section>
+
+          <GuideInteractivePreview
+            guide="youtube-recap-not-showing"
+            locale="en"
+            className="mt-20 scroll-mt-24 sm:mt-24"
+          />
 
           <section aria-labelledby="limits-title" className="mt-20 overflow-hidden rounded-3xl border border-amber-300/15 bg-amber-300/[0.05] sm:mt-24">
             <div className="grid gap-px bg-amber-200/10 lg:grid-cols-[0.82fr_1.18fr]">
