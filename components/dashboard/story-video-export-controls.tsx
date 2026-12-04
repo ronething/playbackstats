@@ -5,7 +5,7 @@ import { Check, Film, ImageIcon, Loader2, Lock, Pause, Play, Sparkles, VolumeX }
 
 import { trackEvent } from "@/lib/analytics"
 import type { Locale } from "@/lib/i18n"
-import { getRecapPlusCopy } from "@/lib/recap-plus-i18n"
+import { getRecapPlusCopy, type PlusUpgradeRequest } from "@/lib/recap-plus-i18n"
 import {
   createStoryPreviewDeck,
   exportSpotifyStoryVideo,
@@ -24,7 +24,7 @@ interface StoryVideoExportControlsProps {
   platform: "youtube" | "spotify"
   locale?: Locale
   isPlus: boolean
-  onRequestPlusUpgrade?: () => void
+  onRequestPlusUpgrade?: (request?: PlusUpgradeRequest) => void
   onBeforeExport?: () => void
   youtubeInput?: Omit<StoryVideoInput, "template" | "includeThumbnails" | "hideWatermark">
   spotifyInput?: Omit<SpotifyStoryVideoInput, "template" | "hideWatermark">
@@ -219,7 +219,11 @@ export default function StoryVideoExportControls({
         template,
         surface,
       })
-      onRequestPlusUpgrade?.()
+      const contextHighlight = getRecapPlusCopy(locale).modal.highlightTemplates.video.replace(
+        "{template}",
+        activeTemplateMeta.label,
+      )
+      onRequestPlusUpgrade?.({ contextHighlight })
       return
     }
 

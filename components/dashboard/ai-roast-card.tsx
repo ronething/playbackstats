@@ -315,7 +315,14 @@ export default function AiRoastCard({
       feature,
       surface: "ai_roast",
     })
-    onOpenPlusModal("upgrade", { previewCardUrl: receiptPreviewUrl })
+    const verdict = preview?.verdict?.trim()
+    const contextHighlight = verdict
+      ? plusCopy.modal.highlightTemplates.roastVerdict.replace("{verdict}", verdict)
+      : undefined
+    onOpenPlusModal("upgrade", {
+      previewCardUrl: receiptPreviewUrl,
+      contextHighlight,
+    })
   }
 
   return (

@@ -6,7 +6,7 @@ import { CalendarDays, ChevronDown, Lock, Search, Sparkles, Unlock, X } from "lu
 import { Button } from "@/components/ui/button"
 import { trackEvent } from "@/lib/analytics"
 import type { Locale } from "@/lib/i18n"
-import { getRecapPlusCopy } from "@/lib/recap-plus-i18n"
+import { getRecapPlusCopy, type PlusUpgradeRequest } from "@/lib/recap-plus-i18n"
 import type { SpotifyRankedArtist, SpotifyRankedTrack, SpotifyStream } from "@/lib/spotify-analysis"
 import type {
   YoutubeChannelCount,
@@ -29,7 +29,7 @@ interface DeepRankingsVaultProps {
   platform: "youtube" | "spotify"
   locale?: Locale
   isPlus: boolean
-  onRequestPlusUpgrade: () => void
+  onRequestPlusUpgrade: (request?: PlusUpgradeRequest) => void
   youtubeData?: {
     channelCounts: YoutubeChannelCount[]
     topVideos: YoutubeTopVideo[]
@@ -282,13 +282,20 @@ export default function DeepRankingsVault({
     return null
   }
 
-  const handleTriggerUnlock = (feature: string) => {
+  const handleTriggerUnlock = (feature: string, customHighlight?: string) => {
     trackEvent("recap_plus_gate_click", {
       platform,
       feature,
       surface: "rankings_vault",
     })
-    onRequestPlusUpgrade()
+    const maxRank = Math.min(100, Math.max(primaryEntries.length, secondaryEntries.length))
+    const totalEntries = primaryEntries.length + secondaryEntries.length
+    const highlight =
+      customHighlight ||
+      getRecapPlusCopy(locale).modal.highlightTemplates.rankings
+        .replace("{max}", String(maxRank))
+        .replace("{total}", totalEntries.toLocaleString("en-US"))
+    onRequestPlusUpgrade({ contextHighlight: highlight })
   }
 
   const handleQueryChange = (nextValue: string) => {
@@ -423,7 +430,14 @@ export default function DeepRankingsVault({
           <Button
             type="button"
             size="sm"
-            onClick={() => handleTriggerUnlock("history_search_reveal")}
+            onClick={() =>
+              handleTriggerUnlock(
+                "history_search_reveal",
+                searchMatches.length > 0
+                  ? copy.lockedMatchBanner.replace("{count}", searchMatches.length.toLocaleString("en-US"))
+                  : undefined,
+              )
+            }
             className="h-9 shrink-0 bg-amber-300 text-xs font-semibold text-zinc-950 hover:bg-amber-200"
           >
             <Lock className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />

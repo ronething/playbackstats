@@ -137,7 +137,40 @@ test("All 5 locales have complete Recap Plus copy without leaking self-hosting p
     assert.doesNotMatch(copy.video.silentBadge, /\bSilent MP4\b/)
     assert.doesNotMatch(copy.modal.fairUseNote, /15\/|100\/|15回/)
     assert.doesNotMatch(copy.modal.eyebrow, /1-YEAR|1-JAHRES|1 AN|1 AÑO|1年間/i)
+    assert.equal(copy.modal.compactPerks.length, 4)
+    assert.ok(copy.modal.upgradeSubtitleCompact.length > 0)
+    assert.ok(copy.modal.includedHeading.length > 0)
+    for (const source of ["ai_roast", "story_video", "receipt_card", "csv_export", "top_rankings", "general"] as const) {
+      assert.ok(copy.modal.sourceTitle[source].length > 0)
+      assert.ok(copy.modal.sourceCta[source].includes("$3.99"))
+    }
+    assert.ok(copy.modal.highlightTemplates.rankings.includes("{max}"))
+    assert.ok(copy.modal.highlightTemplates.roastVerdict.includes("{verdict}"))
+    assert.ok(copy.modal.highlightTemplates.video.includes("{template}"))
+    assert.ok(copy.modal.highlightTemplates.csv.includes("{rows}"))
+    assert.ok(copy.modal.highlightTemplates.card.includes("{style}"))
+    assert.ok(copy.shareCard.postDownloadSaved.length > 0)
+    assert.ok(copy.shareCard.postDownloadPrompt.length > 0)
+    assert.ok(copy.shareCard.tryReceiptBtn.length > 0)
+    assert.ok(copy.shareCard.tryCollageBtn.length > 0)
   }
+})
+
+test("RecapPlusModal puts primary checkout CTA above bundle perks and free downloads stay non-blocking", () => {
+  const modalSource = readFileSync(new URL("../components/recap-plus-modal.tsx", import.meta.url), "utf8")
+  const shareStudioSource = readFileSync(new URL("../components/share-card-studio.tsx", import.meta.url), "utf8")
+  const storyDialogSource = readFileSync(new URL("../components/dashboard/story-recap-dialog.tsx", import.meta.url), "utf8")
+
+  const ctaIndex = modalSource.indexOf("copy.sourceCta[sourceFeature]")
+  const perksIndex = modalSource.indexOf("orderedPerks.map")
+  assert.ok(ctaIndex > 0, "modal renders trigger-specific checkout CTA")
+  assert.ok(perksIndex > ctaIndex, "primary checkout CTA appears before compact perks bundle")
+  assert.match(modalSource, /dialog\.returnValue\s*=\s*""/)
+
+  assert.doesNotMatch(shareStudioSource, /export_check_poster/)
+  assert.doesNotMatch(storyDialogSource, /story_export_check_poster/)
+  assert.match(shareStudioSource, /share_card_post_download_nudge/)
+  assert.match(storyDialogSource, /story_post_download_nudge/)
 })
 
 test("Ko-fi is removed, Feishu webhook is never hardcoded, and legal/API responses hide internal infra details", () => {

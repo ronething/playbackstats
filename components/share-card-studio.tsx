@@ -83,7 +83,8 @@ export default function ShareCardStudio({
   requestedTemplate,
   onRequestPlusUpgrade,
 }: ShareCardStudioProps) {
-  const plusCardCopy = getRecapPlusCopy(locale).shareCard
+  const plusCopy = getRecapPlusCopy(locale)
+  const plusCardCopy = plusCopy.shareCard
   const generatedHeadingId = useId()
   const titleId = headingId ?? generatedHeadingId
   const uploadInputId = useId()
@@ -283,6 +284,22 @@ export default function ShareCardStudio({
     })
   }
 
+  const buildCardContextHighlight = () => {
+    const styleName =
+      resolvedOptions.template === "receipt"
+        ? plusCopy.roast.receiptPreviewTitle
+        : resolvedOptions.template === "editorial"
+          ? "Cover"
+          : resolvedOptions.template === "ticket"
+            ? "Ticket"
+            : resolvedOptions.artworkId === "collage"
+              ? isYoutube
+                ? plusCardCopy.collageYoutubeLabel
+                : plusCardCopy.collageSpotifyLabel
+              : plusCopy.modal.jumpDna
+    return plusCopy.modal.highlightTemplates.card.replace("{style}", styleName)
+  }
+
   const executeDirectDownload = () => {
     if (!preview) return
     setActionState("downloading")
@@ -297,23 +314,32 @@ export default function ShareCardStudio({
   }
 
   const handleDownloadClick = () => {
-    if (!preview) return
-    if (!isPlus && onRequestPlusUpgrade) {
-      trackEvent("recap_plus_gate_click", {
-        platform: model.platform,
-        feature: "export_check_poster",
-        surface: "dna_studio",
-      })
-      onRequestPlusUpgrade({
-        previewCardUrl: preview.previewUrl,
-        freeDownloadFallback: () => {
-          trackEvent("recap_plus_export_check_free", { platform: model.platform })
-          executeDirectDownload()
-        },
-      })
-      return
-    }
     executeDirectDownload()
+  }
+
+  const handleCleanUpgradeClick = (feature: string) => {
+    trackEvent("recap_plus_gate_click", {
+      platform: model.platform,
+      feature,
+      surface: "dna_studio",
+    })
+    onRequestPlusUpgrade?.({
+      previewCardUrl: preview?.previewUrl ?? null,
+      contextHighlight: buildCardContextHighlight(),
+      freeDownloadFallback: null,
+    })
+  }
+
+  const handlePostDownloadPreview = (action: "preview_receipt" | "preview_collage") => {
+    trackEvent("share_card_post_download_nudge", {
+      platform: model.platform,
+      action,
+    })
+    if (action === "preview_receipt") {
+      updateOption("template", "receipt", "template", "receipt", true)
+    } else {
+      updateOption("artworkId", "collage", "artwork", "collage", true)
+    }
   }
 
   const handleLockedExportClick = (surfaceSuffix = "") => {
@@ -336,6 +362,7 @@ export default function ShareCardStudio({
     })
     onRequestPlusUpgrade?.({
       previewCardUrl: preview?.previewUrl ?? null,
+      contextHighlight: buildCardContextHighlight(),
       freeDownloadFallback: null,
     })
   }
@@ -376,6 +403,7 @@ export default function ShareCardStudio({
       })
       onRequestPlusUpgrade?.({
         previewCardUrl: preview.previewUrl,
+        contextHighlight: buildCardContextHighlight(),
         freeDownloadFallback: null,
       })
       return
@@ -532,21 +560,53 @@ export default function ShareCardStudio({
               </div>
             )}
 
-            {!requiresPlusExport && !isPlus && (
+            {!requiresPlusExport && !isPlus && actionState === "downloaded" ? (
+              <div className="space-y-2 rounded-xl border border-amber-300/30 bg-amber-400/[0.08] p-2.5 text-left">
+                <p className="text-[11px] font-semibold leading-4 text-amber-100">
+                  {plusCardCopy.postDownloadSaved}
+                </p>
+                <p className="text-[11px] leading-4 text-zinc-300">{plusCardCopy.postDownloadPrompt}</p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handlePostDownloadPreview("preview_receipt")}
+                    className="rounded-lg border border-white/15 bg-black/35 px-2 py-1.5 text-[11px] font-medium text-zinc-100 transition-colors hover:border-amber-300/40 hover:text-amber-100"
+                  >
+                    {plusCardCopy.tryReceiptBtn}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handlePostDownloadPreview("preview_collage")}
+                    className="rounded-lg border border-white/15 bg-black/35 px-2 py-1.5 text-[11px] font-medium text-zinc-100 transition-colors hover:border-amber-300/40 hover:text-amber-100"
+                  >
+                    {plusCardCopy.tryCollageBtn}
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    trackEvent("share_card_post_download_nudge", {
+                      platform: model.platform,
+                      action: "unlock",
+                    })
+                    handleCleanUpgradeClick("post_download_clean_unlock")
+                  }}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-amber-300 px-2.5 py-1.5 text-xs font-semibold text-zinc-950 transition-colors hover:bg-amber-200"
+                >
+                  <Lock className="h-3 w-3" aria-hidden="true" />
+                  <span>{plusCardCopy.unlockToExport}</span>
+                </button>
+              </div>
+            ) : !requiresPlusExport && !isPlus ? (
               <button
                 type="button"
-                onClick={() =>
-                  onRequestPlusUpgrade?.({
-                    previewCardUrl: preview?.previewUrl ?? null,
-                    freeDownloadFallback: null,
-                  })
-                }
+                onClick={() => handleCleanUpgradeClick("studio_clean_png_cta")}
                 className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-300/30 bg-amber-400/10 px-3 py-2 text-xs font-semibold text-amber-200 transition-colors hover:bg-amber-400/20"
               >
                 <Lock className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
                 <span>{plusCardCopy.unlockToExport}</span>
               </button>
-            )}
+            ) : null}
           </div>
 
           <p
@@ -908,6 +968,54 @@ export default function ShareCardStudio({
               </Button>
             )}
 
+            {!requiresPlusExport && !isPlus && actionState === "downloaded" ? (
+              <div className="space-y-2 rounded-xl border border-amber-300/30 bg-amber-400/[0.08] p-3 text-left">
+                <p className="text-xs font-semibold leading-4 text-amber-100">
+                  {plusCardCopy.postDownloadSaved}
+                </p>
+                <p className="text-xs leading-4 text-zinc-300">{plusCardCopy.postDownloadPrompt}</p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handlePostDownloadPreview("preview_receipt")}
+                    className="rounded-lg border border-white/15 bg-black/35 px-2 py-2 text-xs font-medium text-zinc-100 transition-colors hover:border-amber-300/40 hover:text-amber-100"
+                  >
+                    {plusCardCopy.tryReceiptBtn}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handlePostDownloadPreview("preview_collage")}
+                    className="rounded-lg border border-white/15 bg-black/35 px-2 py-2 text-xs font-medium text-zinc-100 transition-colors hover:border-amber-300/40 hover:text-amber-100"
+                  >
+                    {plusCardCopy.tryCollageBtn}
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    trackEvent("share_card_post_download_nudge", {
+                      platform: model.platform,
+                      action: "unlock",
+                    })
+                    handleCleanUpgradeClick("post_download_clean_unlock_mobile")
+                  }}
+                  className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-amber-300 px-3 text-xs font-semibold text-zinc-950 transition-colors hover:bg-amber-200"
+                >
+                  <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{plusCardCopy.unlockToExport}</span>
+                </button>
+              </div>
+            ) : !requiresPlusExport && !isPlus ? (
+              <button
+                type="button"
+                onClick={() => handleCleanUpgradeClick("studio_clean_png_cta_mobile")}
+                className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-amber-300/30 bg-amber-400/10 px-3 text-xs font-semibold text-amber-200 transition-colors hover:bg-amber-400/20"
+              >
+                <Lock className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                <span>{plusCardCopy.unlockToExport}</span>
+              </button>
+            ) : null}
+
             {!requiresPlusExport && isPlus && (canNativeShare || canCopy) && (
               <div className={`grid gap-2 ${canNativeShare && canCopy ? "grid-cols-2" : "grid-cols-1"}`}>
                 {canNativeShare && (
@@ -990,10 +1098,8 @@ export default function ShareCardStudio({
                   })
                   onRequestPlusUpgrade?.({
                     previewCardUrl: preview.previewUrl,
-                    freeDownloadFallback: () => {
-                      trackEvent("recap_plus_export_check_free", { platform: model.platform })
-                      executeDirectDownload()
-                    },
+                    contextHighlight: buildCardContextHighlight(),
+                    freeDownloadFallback: null,
                   })
                 }}
                 className="h-9 bg-amber-300 px-4 text-xs font-semibold text-zinc-950 hover:bg-amber-200"

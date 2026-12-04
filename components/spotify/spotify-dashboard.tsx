@@ -209,6 +209,7 @@ export default function SpotifyDashboard({ dataset, initialRange = "all", onRese
     view: RecapPlusModalView
     source: PlusFeatureSource
     previewCardUrl?: string | null
+    contextHighlight?: string | null
     freeDownloadFallback?: (() => void) | null
   }>({ open: false, view: "upgrade", source: "general" })
 
@@ -222,6 +223,7 @@ export default function SpotifyDashboard({ dataset, initialRange = "all", onRese
       view: view ?? (isPlus ? "status" : "upgrade"),
       source,
       previewCardUrl: request?.previewCardUrl ?? null,
+      contextHighlight: request?.contextHighlight ?? null,
       freeDownloadFallback: request?.freeDownloadFallback ?? null,
     })
   }
@@ -549,7 +551,7 @@ export default function SpotifyDashboard({ dataset, initialRange = "all", onRese
           platform="spotify"
           locale="en"
           isPlus={isPlus}
-          onRequestPlusUpgrade={() => openPlusModal("top_rankings", "upgrade")}
+          onRequestPlusUpgrade={(req) => openPlusModal("top_rankings", "upgrade", req)}
           spotifyData={{
             topArtists: analysis.topArtists,
             topTracks: analysis.topTracks,
@@ -763,7 +765,7 @@ export default function SpotifyDashboard({ dataset, initialRange = "all", onRese
           platform="spotify"
           locale="en"
           isPlus={isPlus}
-          onRequestPlusUpgrade={() => openPlusModal("story_video", "upgrade")}
+          onRequestPlusUpgrade={(req) => openPlusModal("story_video", "upgrade", req)}
           spotifyInput={{
             analysis,
             roastVerdict,
@@ -778,7 +780,7 @@ export default function SpotifyDashboard({ dataset, initialRange = "all", onRese
           historyPreview={spotifyHistoryCsvPreview}
           onDownloadSummary={() => downloadSpotifyCsv(analysis)}
           onDownloadHistory={() => downloadSpotifyHistoryCsv(activeRangeStreams, analysis.range.label)}
-          onRequestPlusUpgrade={() => openPlusModal("csv_export", "upgrade")}
+          onRequestPlusUpgrade={(req) => openPlusModal("csv_export", "upgrade", req)}
         />
       </section>
 
@@ -847,6 +849,7 @@ export default function SpotifyDashboard({ dataset, initialRange = "all", onRese
         initialView={plusModal.view}
         sourceFeature={plusModal.source}
         previewCardUrl={plusModal.previewCardUrl}
+        contextHighlight={plusModal.contextHighlight}
         onContinueFreeDownload={plusModal.freeDownloadFallback}
         onBeforeCheckout={async () => {
           await savePendingDataset("spotify", dataset)
