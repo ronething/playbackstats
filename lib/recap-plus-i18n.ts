@@ -11,6 +11,7 @@ export type PlusFeatureSource =
 
 export interface PlusUpgradeRequest {
   previewCardUrl?: string | null
+  contextHighlight?: string | null
   freeDownloadFallback?: (() => void) | null
 }
 
@@ -40,6 +41,18 @@ export interface RecapPlusCopy {
     eyebrow: string
     upgradeTitle: string
     upgradeSubtitle: string
+    upgradeSubtitleCompact: string
+    sourceTitle: Record<PlusFeatureSource, string>
+    sourceCta: Record<PlusFeatureSource, string>
+    includedHeading: string
+    compactPerks: readonly [string, string, string, string]
+    highlightTemplates: {
+      rankings: string
+      roastVerdict: string
+      video: string
+      csv: string
+      card: string
+    }
     activeTitle: string
     activeSubtitle: string
     restoreTitle: string
@@ -161,6 +174,10 @@ export interface RecapPlusCopy {
     collageSpotifyLabel: string
     brightnessLabel: string
     blurLabel: string
+    postDownloadSaved: string
+    postDownloadPrompt: string
+    tryReceiptBtn: string
+    tryCollageBtn: string
   }
   rankings: {
     eyebrow: string
@@ -229,6 +246,37 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       upgradeTitle: `Buy once · ${RECAP_PLUS_PRICE_LABEL} Coffee-Price Unlock`,
       upgradeSubtitle:
         "No subscription, no auto-renewal — unlock clean HD exports, Top 100 search & full AI diagnosis immediately across YouTube & Spotify.",
+      upgradeSubtitleCompact: "One-time unlock · No subscription · Works across YouTube & Spotify",
+      sourceTitle: {
+        ai_roast: "Unlock your full 4-chapter AI Roast",
+        story_video: "Export your 9:16 Story Video",
+        receipt_card: "Export Clean HD & Plus Share Cards",
+        csv_export: "Export Cleaned CSV Spreadsheets",
+        top_rankings: "Unlock Ranks #11–#100 & Full Search",
+        general: `Unlock Recap Plus — ${RECAP_PLUS_PRICE_LABEL} once`,
+      },
+      sourceCta: {
+        ai_roast: `Unlock Full Roast + Plus — ${RECAP_PLUS_PRICE_LABEL}`,
+        story_video: `Unlock 9:16 Video + Plus — ${RECAP_PLUS_PRICE_LABEL}`,
+        receipt_card: `Unlock Clean Cards + Plus — ${RECAP_PLUS_PRICE_LABEL}`,
+        csv_export: `Unlock CSV Exports + Plus — ${RECAP_PLUS_PRICE_LABEL}`,
+        top_rankings: `Unlock Top 100 + Plus — ${RECAP_PLUS_PRICE_LABEL}`,
+        general: `Instant Unlock — ${RECAP_PLUS_PRICE_LABEL}`,
+      },
+      includedHeading: "Also unlocked together (30-day email restore):",
+      compactPerks: [
+        "Full 4-chapter AI Roast in 3 tones (Savage, Therapist, Hype)",
+        "Watermark-free PNGs + Receipt, Cover, Ticket & Collage cards",
+        "Top 100 full rankings & instant search across your history",
+        "3 animated 9:16 Story videos + cleaned Excel/Notion CSVs",
+      ],
+      highlightTemplates: {
+        rankings: "Ranks #11–#{max} & full search ready across {total} archived entries.",
+        roastVerdict: "“{verdict}” — unlock all 4 chapters & 3 tones.",
+        video: "{template} · 1080×1920 silent 9:16 video ready for Reels, TikTok & Shorts.",
+        csv: "{rows} rows ({cols} columns) ready in UTF-8 CSV.",
+        card: "{style} ready to export as a clean watermark-free HD PNG.",
+      },
       activeTitle: "Your Recap Plus Unlock is active",
       activeSubtitle: "All Plus features are unlocked across YouTube and Spotify in this browser.",
       restoreTitle: "Restore your Recap Plus Pass",
@@ -363,6 +411,10 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       collageSpotifyLabel: "Top Artists Wall",
       brightnessLabel: "Backdrop brightness",
       blurLabel: "Backdrop blur",
+      postDownloadSaved: "Watermarked Poster PNG saved locally.",
+      postDownloadPrompt: "Want it clean without the badge — or try Receipt & Collage?",
+      tryReceiptBtn: "Preview Receipt",
+      tryCollageBtn: "Preview Collage",
     },
     rankings: {
       eyebrow: "DEEP ARCHIVE · TOP 100 & INSTANT SEARCH",
@@ -427,6 +479,37 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       eyebrow: "RECAP PLUS · EINMALIGER KAUF",
       upgradeTitle: `Einmal kaufen · ${RECAP_PLUS_PRICE_LABEL} Sofort-Freischaltung`,
       upgradeSubtitle: "Kein Abo, keine automatische Verlängerung — sofort exportieren. Inklusive 30 Tage Zugriff für YouTube & Spotify.",
+      upgradeSubtitleCompact: "Einmalkauf · Kein Abo · Gilt für YouTube & Spotify",
+      sourceTitle: {
+        ai_roast: "Volle 4-Kapitel-KI-Diagnose freischalten",
+        story_video: "Dein 9:16 Story-Video exportieren",
+        receipt_card: "Saubere HD- & Plus-Karten exportieren",
+        csv_export: "Bereinigte CSV-Tabellen exportieren",
+        top_rankings: "Plätze #11–#100 & Vollsuche freischalten",
+        general: `Recap Plus einmalig freischalten — ${RECAP_PLUS_PRICE_LABEL}`,
+      },
+      sourceCta: {
+        ai_roast: `KI-Roast + Plus freischalten — ${RECAP_PLUS_PRICE_LABEL}`,
+        story_video: `9:16 Video + Plus freischalten — ${RECAP_PLUS_PRICE_LABEL}`,
+        receipt_card: `Saubere Karten + Plus — ${RECAP_PLUS_PRICE_LABEL}`,
+        csv_export: `CSV-Export + Plus freischalten — ${RECAP_PLUS_PRICE_LABEL}`,
+        top_rankings: `Top 100 + Plus freischalten — ${RECAP_PLUS_PRICE_LABEL}`,
+        general: `Sofort freischalten — ${RECAP_PLUS_PRICE_LABEL}`,
+      },
+      includedHeading: "Ebenfalls enthalten (30 Tage E-Mail-Wiederherstellung):",
+      compactPerks: [
+        "Volle 4-Kapitel-KI-Diagnose in 3 Tönen (Savage, Therapeut, Hype)",
+        "PNGs ohne Wasserzeichen + Bon-, Cover-, Ticket- & Collage-Karten",
+        "Top-100-Rankings & Sofortsuche durch deinen Verlauf",
+        "3 animierte 9:16 Story-Videos + bereinigte Excel-/Notion-CSVs",
+      ],
+      highlightTemplates: {
+        rankings: "Plätze #11–#{max} & Vollsuche für {total} Einträge bereit.",
+        roastVerdict: "„{verdict}“ — alle 4 Kapitel & 3 Töne freischalten.",
+        video: "{template} · Stummes 1080×1920 Story-Video für Reels, TikTok & Shorts.",
+        csv: "{rows} Zeilen ({cols} Spalten) bereit als UTF-8-CSV.",
+        card: "{style} bereit als sauberes HD-PNG ohne Wasserzeichen.",
+      },
       activeTitle: "Dein Recap Plus Pass ist aktiv",
       activeSubtitle: "Alle 4 Plus-Funktionen sind für YouTube und Spotify in diesem Browser freigeschaltet.",
       restoreTitle: "Recap Plus Pass wiederherstellen",
@@ -560,6 +643,10 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       collageSpotifyLabel: "Top-Artist-Wand",
       brightnessLabel: "Hintergrund-Helligkeit",
       blurLabel: "Hintergrund-Unschärfe",
+      postDownloadSaved: "Poster-PNG mit Wasserzeichen lokal gespeichert.",
+      postDownloadPrompt: "Ohne Badge exportieren — oder Bon- & Collage-Stil testen?",
+      tryReceiptBtn: "Bon-Vorschau",
+      tryCollageBtn: "Collage testen",
     },
     rankings: {
       eyebrow: "VOLLARCHIV · TOP 100 & SOFORTSUCHE",
@@ -624,6 +711,37 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       eyebrow: "RECAP PLUS · ACHAT UNIQUE",
       upgradeTitle: `Achat unique · Déblocage à ${RECAP_PLUS_PRICE_LABEL}`,
       upgradeSubtitle: "Sans abonnement ni renouvellement automatique — export immédiat. Inclut 30 jours d’accès sur YouTube et Spotify.",
+      upgradeSubtitleCompact: "Achat unique · Sans abonnement · Valable sur YouTube & Spotify",
+      sourceTitle: {
+        ai_roast: "Débloquez votre Roast IA en 4 chapitres",
+        story_video: "Exportez votre vidéo Story 9:16",
+        receipt_card: "Exportez vos cartes HD sans filigrane",
+        csv_export: "Exportez vos feuilles CSV nettoyées",
+        top_rankings: "Débloquez le Top #11–#100 & la recherche",
+        general: `Débloquer Recap Plus — ${RECAP_PLUS_PRICE_LABEL}`,
+      },
+      sourceCta: {
+        ai_roast: `Débloquer le Roast + Plus — ${RECAP_PLUS_PRICE_LABEL}`,
+        story_video: `Débloquer la vidéo 9:16 + Plus — ${RECAP_PLUS_PRICE_LABEL}`,
+        receipt_card: `Débloquer les cartes HD + Plus — ${RECAP_PLUS_PRICE_LABEL}`,
+        csv_export: `Débloquer les CSV + Plus — ${RECAP_PLUS_PRICE_LABEL}`,
+        top_rankings: `Débloquer le Top 100 + Plus — ${RECAP_PLUS_PRICE_LABEL}`,
+        general: `Débloquer maintenant — ${RECAP_PLUS_PRICE_LABEL}`,
+      },
+      includedHeading: "Aussi inclus dans cet achat unique (restauration 30 jours) :",
+      compactPerks: [
+        "Diagnostic IA complet en 4 chapitres et 3 tons",
+        "PNG sans filigrane + styles Ticket, Cover, Reçu & Mur Collage",
+        "Classements Top 100 & recherche instantanée dans l’historique",
+        "3 vidéos Story 9:16 animées + exports CSV nettoyés",
+      ],
+      highlightTemplates: {
+        rankings: "Rangs #11–#{max} et recherche prêts sur {total} entrées archivées.",
+        roastVerdict: "« {verdict} » — débloquez les 4 chapitres et 3 tons.",
+        video: "{template} · Vidéo 9:16 1080×1920 prête pour Reels, TikTok et Shorts.",
+        csv: "{rows} lignes ({cols} colonnes) prêtes en CSV UTF-8.",
+        card: "{style} prêt à exporter en PNG HD sans filigrane.",
+      },
       activeTitle: "Votre accès Recap Plus est actif",
       activeSubtitle: "Les 4 fonctions Plus sont débloquées sur YouTube et Spotify dans ce navigateur.",
       restoreTitle: "Restaurer votre pass Recap Plus",
@@ -757,6 +875,10 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       collageSpotifyLabel: "Mur Top Artistes",
       brightnessLabel: "Luminosité du fond",
       blurLabel: "Flou du fond",
+      postDownloadSaved: "Poster PNG avec filigrane enregistré.",
+      postDownloadPrompt: "Envie d’une version sans badge ou des styles Ticket & Collage ?",
+      tryReceiptBtn: "Voir le Ticket",
+      tryCollageBtn: "Voir le Collage",
     },
     rankings: {
       eyebrow: "ARCHIVE COMPLÈTE · TOP 100 & RECHERCHE",
@@ -821,6 +943,37 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       eyebrow: "RECAP PLUS · PAGO ÚNICO",
       upgradeTitle: `Compra única · Desbloqueo por ${RECAP_PLUS_PRICE_LABEL}`,
       upgradeSubtitle: "Sin suscripción ni renovación automática — exporta al instante. Incluye 30 días de acceso en YouTube y Spotify.",
+      upgradeSubtitleCompact: "Pago único · Sin suscripción · Válido para YouTube y Spotify",
+      sourceTitle: {
+        ai_roast: "Desbloquea tu Roast IA de 4 capítulos",
+        story_video: "Exporta tu video Story 9:16",
+        receipt_card: "Exporta tarjetas HD sin marca de agua",
+        csv_export: "Exporta tus hojas CSV limpias",
+        top_rankings: "Desbloquea los puestos #11–#100 y búsqueda",
+        general: `Desbloquear Recap Plus — ${RECAP_PLUS_PRICE_LABEL}`,
+      },
+      sourceCta: {
+        ai_roast: `Desbloquear Roast + Plus — ${RECAP_PLUS_PRICE_LABEL}`,
+        story_video: `Desbloquear video 9:16 + Plus — ${RECAP_PLUS_PRICE_LABEL}`,
+        receipt_card: `Desbloquear tarjetas HD + Plus — ${RECAP_PLUS_PRICE_LABEL}`,
+        csv_export: `Desbloquear CSV + Plus — ${RECAP_PLUS_PRICE_LABEL}`,
+        top_rankings: `Desbloquear Top 100 + Plus — ${RECAP_PLUS_PRICE_LABEL}`,
+        general: `Desbloquear al instante — ${RECAP_PLUS_PRICE_LABEL}`,
+      },
+      includedHeading: "También incluido en tu pago único (restauración 30 días):",
+      compactPerks: [
+        "Diagnóstico IA completo de 4 capítulos en 3 tonos",
+        "PNGs limpios + estilos Recibo, Cover, Ticket y Muro Collage",
+        "Rankings Top 100 y búsqueda instantánea en tu historial",
+        "3 videos Story 9:16 animados + hojas CSV limpias",
+      ],
+      highlightTemplates: {
+        rankings: "Puestos #11–#{max} y búsqueda listos en {total} registros de tu archivo.",
+        roastVerdict: "«{verdict}» — desbloquea los 4 capítulos y 3 tonos.",
+        video: "{template} · Video 9:16 1080×1920 listo para Reels, TikTok y Shorts.",
+        csv: "{rows} filas ({cols} columnas) listas en CSV UTF-8.",
+        card: "{style} listo para exportar en PNG HD sin marca de agua.",
+      },
       activeTitle: "Tu acceso Recap Plus está activo",
       activeSubtitle: "Las 4 funciones Plus están activas para YouTube y Spotify en este navegador.",
       restoreTitle: "Restaurar tu pase Recap Plus",
@@ -954,6 +1107,10 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       collageSpotifyLabel: "Muro Top Artistas",
       brightnessLabel: "Brillo del fondo",
       blurLabel: "Desenfoque del fondo",
+      postDownloadSaved: "Poster PNG con marca de agua guardado.",
+      postDownloadPrompt: "¿Lo prefieres sin insignia o probar el Recibo y Muro Collage?",
+      tryReceiptBtn: "Ver Recibo",
+      tryCollageBtn: "Ver Collage",
     },
     rankings: {
       eyebrow: "ARCHIVO COMPLETO · TOP 100 Y BÚSQUEDA",
@@ -1018,6 +1175,37 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       eyebrow: "RECAP PLUS · 買い切りアンロック",
       upgradeTitle: `1回買い切り · ${RECAP_PLUS_PRICE_LABEL} で即時アンロック`,
       upgradeSubtitle: "サブスク・自動更新なし。購入後すぐに動画・カード・AI診断を書き出せます（YouTube・Spotify両対応、30日間復元可）。",
+      upgradeSubtitleCompact: "1回買い切り · サブスクなし · YouTube・Spotify両対応",
+      sourceTitle: {
+        ai_roast: "全4章のAI詳細ローストを解放",
+        story_video: "縦型9:16ストーリー動画を書き出す",
+        receipt_card: "透かしなしHD＆Plusカードを書き出す",
+        csv_export: "クリーン済みCSVデータを書き出す",
+        top_rankings: "11位〜100位＆全履歴検索を解放",
+        general: `Recap Plus を解放 — ${RECAP_PLUS_PRICE_LABEL} 買い切り`,
+      },
+      sourceCta: {
+        ai_roast: `AI全文＋Plusを解放 — ${RECAP_PLUS_PRICE_LABEL}`,
+        story_video: `9:16動画＋Plusを解放 — ${RECAP_PLUS_PRICE_LABEL}`,
+        receipt_card: `透かしなしカード＋Plus — ${RECAP_PLUS_PRICE_LABEL}`,
+        csv_export: `CSV書き出し＋Plusを解放 — ${RECAP_PLUS_PRICE_LABEL}`,
+        top_rankings: `Top 100＋Plusを解放 — ${RECAP_PLUS_PRICE_LABEL}`,
+        general: `今すぐ解放する — ${RECAP_PLUS_PRICE_LABEL}`,
+      },
+      includedHeading: "1回の購入ですべて同梱（30日間メール復元対応）：",
+      compactPerks: [
+        "3トーン切替の全4章AI詳細診断（辛口・セラピスト・表彰式）",
+        "透かしなしPNG＋レシート・Cover・Ticket・動画サムネ壁",
+        "Top 100 全ランキング＆任意のチャンネル・動画即時検索",
+        "縦型9:16ストーリー動画3種＋クリーン済みCSV 2種",
+      ],
+      highlightTemplates: {
+        rankings: "全 {total} 件のアーカイブから #11〜#{max} 位＆履歴検索を解放できます。",
+        roastVerdict: "「{verdict}」— 全4章の詳細診断＆3トーンを解放。",
+        video: "{template} · Reels / TikTok / Shorts向け 1080×1920 無音動画。",
+        csv: "{rows} 行（{cols} 列）のUTF-8 CSVをすぐに書き出せます。",
+        card: "{style} を透かしなし高画質PNGで書き出せます。",
+      },
       activeTitle: "Recap Plus が有効です",
       activeSubtitle: "このブラウザでYouTube・Spotifyの4つのPlus特典がすべて利用できます。",
       restoreTitle: "Recap Plus パスを復元する",
@@ -1151,6 +1339,10 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       collageSpotifyLabel: "人気アーティスト壁",
       brightnessLabel: "背景の明るさ",
       blurLabel: "背景のぼかし",
+      postDownloadSaved: "透かし入りPoster PNGを保存しました。",
+      postDownloadPrompt: "透かしなし版や、レシート風・動画サムネ壁カードも試してみますか？",
+      tryReceiptBtn: "レシートを見る",
+      tryCollageBtn: "サムネ壁を見る",
     },
     rankings: {
       eyebrow: "ディープアーカイブ · TOP 100 ＆ 履歴検索",

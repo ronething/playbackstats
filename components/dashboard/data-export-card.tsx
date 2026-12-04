@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { trackEvent } from "@/lib/analytics"
 import type { CsvTablePreview } from "@/lib/csv-export"
 import type { Locale } from "@/lib/i18n"
-import { getRecapPlusCopy } from "@/lib/recap-plus-i18n"
+import { getRecapPlusCopy, type PlusUpgradeRequest } from "@/lib/recap-plus-i18n"
 
 interface DataExportCardProps {
   platform: "youtube" | "spotify"
@@ -18,7 +18,7 @@ interface DataExportCardProps {
   historyPreview?: CsvTablePreview | null
   onDownloadSummary: () => string | void
   onDownloadHistory?: () => string | void
-  onRequestPlusUpgrade?: () => void
+  onRequestPlusUpgrade?: (request?: PlusUpgradeRequest) => void
 }
 
 export default function DataExportCard({
@@ -45,7 +45,11 @@ export default function DataExportCard({
   const handleAction = (kind: "history" | "summary") => {
     if (!isPlus) {
       trackEvent("recap_plus_gate_click", { platform, feature: `csv_${kind}` })
-      onRequestPlusUpgrade?.()
+      const targetPreview = kind === "history" && historyPreview ? historyPreview : summaryPreview
+      const contextHighlight = getRecapPlusCopy(locale).modal.highlightTemplates.csv
+        .replace("{rows}", targetPreview.totalRows.toLocaleString("en-US"))
+        .replace("{cols}", String(targetPreview.headers.length))
+      onRequestPlusUpgrade?.({ contextHighlight })
       return
     }
     trackEvent("csv_export_download", { platform, kind, period: periodLabel })

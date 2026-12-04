@@ -86,12 +86,14 @@ export default function StoryRecapDialog({
   hourlyViews,
   monthlyChapters,
 }: StoryRecapDialogProps) {
-  const roastCopy = getRecapPlusCopy(locale).roast
+  const plusCopy = getRecapPlusCopy(locale)
+  const roastCopy = plusCopy.roast
   const dialogRef = useRef<HTMLDialogElement | null>(null)
   const maxSlideRef = useRef(0)
   const [slideIndex, setSlideIndex] = useState(0)
   const [paused, setPaused] = useState(false)
   const [exportState, setExportState] = useState<"idle" | "rendering" | "downloaded" | "shared" | "error">("idle")
+  const [lastPosterPreviewUrl, setLastPosterPreviewUrl] = useState<string | null>(null)
   const canNativeShare = useSyncExternalStore(
     () => () => {},
     canNativeShareCardImage,
@@ -292,24 +294,7 @@ export default function StoryRecapDialog({
     setExportState("rendering")
     try {
       const rendered = await renderDefaultStoryPosterBlob()
-      if (!isPlus && onRequestPlusUpgrade) {
-        setExportState("idle")
-        trackEvent("recap_plus_gate_click", {
-          platform: "youtube",
-          feature: "story_export_check_poster",
-          surface: "story_dialog",
-        })
-        onRequestPlusUpgrade("receipt_card", {
-          previewCardUrl: rendered.previewUrl,
-          freeDownloadFallback: () => {
-            trackEvent("recap_plus_export_check_free", { platform: "youtube" })
-            downloadShareCardBlob(rendered.blob, YOUTUBE_SHARE_CARD_FILENAME)
-            setExportState("downloaded")
-            trackEvent("story_recap_download_png", { period: periodLabel })
-          },
-        })
-        return
-      }
+      setLastPosterPreviewUrl(rendered.previewUrl)
       downloadShareCardBlob(rendered.blob, YOUTUBE_SHARE_CARD_FILENAME)
       setExportState("downloaded")
       trackEvent("story_recap_download_png", { period: periodLabel })
@@ -657,7 +642,11 @@ export default function StoryRecapDialog({
                         feature: "story_slide_roast",
                         surface: "story_dialog",
                       })
-                      onRequestPlusUpgrade?.("ai_roast")
+                      onRequestPlusUpgrade?.("ai_roast", {
+                        contextHighlight: roastVerdict
+                          ? plusCopy.modal.highlightTemplates.roastVerdict.replace("{verdict}", roastVerdict)
+                          : undefined,
+                      })
                     }}
                     className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-amber-300 px-3 text-xs font-semibold text-zinc-950 transition-colors hover:bg-amber-200"
                   >
@@ -712,9 +701,9 @@ export default function StoryRecapDialog({
                   compact
                   isPlus={isPlus}
                   onBeforeExport={() => setPaused(true)}
-                  onRequestPlusUpgrade={() => {
+                  onRequestPlusUpgrade={(req) => {
                     setPaused(true)
-                    onRequestPlusUpgrade?.("story_video")
+                    onRequestPlusUpgrade?.("story_video", req)
                   }}
                   youtubeInput={{
                     periodLabel,
@@ -761,6 +750,37 @@ export default function StoryRecapDialog({
                     <span className="truncate">DNA Studio →</span>
                   </button>
                 </div>
+
+                {!isPlus && exportState === "downloaded" && onRequestPlusUpgrade && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      trackEvent("story_post_download_nudge", {
+                        platform: "youtube",
+                        action: "unlock",
+                      })
+                      trackEvent("recap_plus_gate_click", {
+                        platform: "youtube",
+                        feature: "story_post_download_unlock",
+                        surface: "story_dialog",
+                      })
+                      onRequestPlusUpgrade("receipt_card", {
+                        previewCardUrl: lastPosterPreviewUrl,
+                        contextHighlight: plusCopy.modal.highlightTemplates.card.replace(
+                          "{style}",
+                          plusCopy.modal.jumpDna,
+                        ),
+                      })
+                    }}
+                    className="flex w-full items-center justify-between gap-2 rounded-xl border border-amber-300/30 bg-amber-400/10 px-3 py-2 text-left text-[11px] font-medium text-amber-100 transition-colors hover:bg-amber-400/20"
+                  >
+                    <span className="min-w-0 truncate">{plusCopy.shareCard.postDownloadPrompt}</span>
+                    <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-amber-200">
+                      <Lock className="h-3 w-3" aria-hidden="true" />
+                      <span>Plus</span>
+                    </span>
+                  </button>
+                )}
 
                 {isPlus && canNativeShare && (
                   <button

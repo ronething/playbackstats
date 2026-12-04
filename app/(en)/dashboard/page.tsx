@@ -128,6 +128,7 @@ export default function DashboardPage() {
     view: RecapPlusModalView
     source: PlusFeatureSource
     previewCardUrl?: string | null
+    contextHighlight?: string | null
     freeDownloadFallback?: (() => void) | null
   }>({ open: false, view: "upgrade", source: "general" })
 
@@ -331,6 +332,7 @@ export default function DashboardPage() {
       view: view ?? (isPlus ? "status" : "upgrade"),
       source,
       previewCardUrl: request?.previewCardUrl ?? null,
+      contextHighlight: request?.contextHighlight ?? null,
       freeDownloadFallback: request?.freeDownloadFallback ?? null,
     })
   }
@@ -745,7 +747,7 @@ export default function DashboardPage() {
                 locale={locale}
                 isPlus={isPlus}
                 retainedRecords={retainedRecords}
-                onRequestPlusUpgrade={() => openPlusModal("top_rankings", "upgrade")}
+                onRequestPlusUpgrade={(req) => openPlusModal("top_rankings", "upgrade", req)}
               />
 
               {/* AI Roast + Recap Plus ($3.99 One-Time Unlock) */}
@@ -813,7 +815,7 @@ export default function DashboardPage() {
                     platform="youtube"
                     locale={locale}
                     isPlus={isPlus}
-                    onRequestPlusUpgrade={() => openPlusModal("story_video", "upgrade")}
+                    onRequestPlusUpgrade={(req) => openPlusModal("story_video", "upgrade", req)}
                     youtubeInput={{
                       periodLabel,
                       dateRangeLabel,
@@ -838,7 +840,7 @@ export default function DashboardPage() {
                         ? () => downloadYoutubeHistoryCsv(retainedRecords, periodLabel)
                         : undefined
                     }
-                    onRequestPlusUpgrade={() => openPlusModal("csv_export", "upgrade")}
+                    onRequestPlusUpgrade={(req) => openPlusModal("csv_export", "upgrade", req)}
                   />
                 </section>
               )}
@@ -896,6 +898,7 @@ export default function DashboardPage() {
                 initialView={plusModal.view}
                 sourceFeature={plusModal.source}
                 previewCardUrl={plusModal.previewCardUrl}
+                contextHighlight={plusModal.contextHighlight}
                 onContinueFreeDownload={plusModal.freeDownloadFallback}
                 onBeforeCheckout={handleBeforeCheckout}
                 onJumpSection={handleJumpFromPlusModal}

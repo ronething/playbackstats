@@ -47,6 +47,7 @@ interface RecapPlusModalProps {
   initialView?: RecapPlusModalView
   sourceFeature?: PlusFeatureSource
   previewCardUrl?: string | null
+  contextHighlight?: string | null
   onContinueFreeDownload?: (() => void) | null
   onBeforeCheckout?: () => Promise<void>
   onUnlocked?: () => void
@@ -75,13 +76,13 @@ export default function RecapPlusModal({
   initialView = "upgrade",
   sourceFeature = "general",
   previewCardUrl = null,
+  contextHighlight = null,
   onContinueFreeDownload = null,
   onBeforeCheckout,
   onUnlocked,
   onJumpSection,
 }: RecapPlusModalProps) {
   const copy = getRecapPlusCopy(locale).modal
-  const perks = getRecapPlusCopy(locale).perks
   const dialogRef = useRef<HTMLDialogElement | null>(null)
   const openedAtRef = useRef<number>(0)
   const titleId = useId()
@@ -124,12 +125,14 @@ export default function RecapPlusModal({
           platform,
           source: sourceFeature,
           view: isPlus ? "status" : initialView,
+          has_preview: String(Boolean(previewCardUrl)),
+          has_context: String(Boolean(contextHighlight)),
         })
       }
     } else if (dialog.open) {
       dialog.close()
     }
-  }, [initialView, isPlus, open, platform, sourceFeature])
+  }, [contextHighlight, initialView, isPlus, open, platform, previewCardUrl, sourceFeature])
 
   // Native close listener + Safari light-dismiss fallback (Modern Web Guidance)
   useEffect(() => {
@@ -137,6 +140,7 @@ export default function RecapPlusModal({
     if (!dialog) return
 
     const handleClose = () => {
+      dialog.returnValue = ""
       if (openedAtRef.current > 0) {
         trackEvent("recap_plus_modal_close", {
           platform,
@@ -262,6 +266,8 @@ export default function RecapPlusModal({
       platform,
       source: sourceFeature,
       price_cents: RECAP_PLUS_AMOUNT_CENTS,
+      has_preview: String(Boolean(previewCardUrl)),
+      has_context: String(Boolean(contextHighlight)),
     })
 
     try {
@@ -353,9 +359,32 @@ export default function RecapPlusModal({
   }
 
   const activeTitle =
-    view === "status" ? copy.activeTitle : view === "restore" ? copy.restoreTitle : copy.upgradeTitle
+    view === "status"
+      ? copy.activeTitle
+      : view === "restore"
+        ? copy.restoreTitle
+        : copy.sourceTitle[sourceFeature]
   const activeSubtitle =
-    view === "status" ? copy.activeSubtitle : view === "restore" ? copy.restoreSubtitle : copy.upgradeSubtitle
+    view === "status"
+      ? copy.activeSubtitle
+      : view === "restore"
+        ? copy.restoreSubtitle
+        : copy.upgradeSubtitleCompact
+
+  const orderedPerks = useMemo(() => {
+    const leadIndex =
+      sourceFeature === "receipt_card"
+        ? 1
+        : sourceFeature === "top_rankings"
+          ? 2
+          : sourceFeature === "story_video" || sourceFeature === "csv_export"
+            ? 3
+            : 0
+    return [
+      copy.compactPerks[leadIndex],
+      ...copy.compactPerks.filter((_, idx) => idx !== leadIndex),
+    ]
+  }, [copy.compactPerks, sourceFeature])
 
   return (
     <dialog
@@ -409,7 +438,7 @@ export default function RecapPlusModal({
 
           {view === "upgrade" && (
             <>
-              {/* Contextual bundle reminder + Live Personalized Card Preview when available */}
+              {/* Trigger-contextual personalized hero card */}
               {previewCardUrl ? (
                 <div className="flex items-center gap-3.5 rounded-2xl border border-amber-400/25 bg-amber-400/[0.08] p-3">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -421,37 +450,33 @@ export default function RecapPlusModal({
                     height={90}
                     draggable={false}
                     onContextMenu={(e) => e.preventDefault()}
-                    className="h-20 w-16 shrink-0 select-none rounded-lg border border-white/20 object-cover shadow-md shadow-black/50"
+                    className="h-[88px] w-[70px] shrink-0 select-none rounded-lg border border-white/20 object-cover shadow-md shadow-black/50"
                   />
-                  <p className="text-xs leading-5 text-amber-100">
+                  <div className="min-w-0 space-y-1">
+                    {contextHighlight && (
+                      <p className="text-xs font-semibold leading-5 text-white">
+                        {contextHighlight}
+                      </p>
+                    )}
+                    <p className="text-xs leading-5 text-amber-100/90">
+                      {copy.contextLabel[sourceFeature]}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-1 rounded-2xl border border-amber-400/25 bg-amber-400/[0.08] px-4 py-3">
+                  {contextHighlight && (
+                    <p className="text-xs font-semibold leading-5 text-white">
+                      {contextHighlight}
+                    </p>
+                  )}
+                  <p className="text-xs leading-5 text-amber-100/90">
                     {copy.contextLabel[sourceFeature]}
                   </p>
                 </div>
-              ) : (
-                <div className="rounded-2xl border border-amber-400/20 bg-amber-400/[0.07] px-4 py-3 text-xs leading-5 text-amber-100">
-                  {copy.contextLabel[sourceFeature]}
-                </div>
               )}
 
-              {/* All 4 included perks */}
-              <div className="space-y-2 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs font-semibold text-white">{copy.allIncludedNote}</p>
-                  <span className="rounded-full border border-amber-300/30 bg-amber-400/15 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-amber-200">
-                    {copy.oneTimePill}
-                  </span>
-                </div>
-                <ul className="space-y-1.5 text-xs leading-5 text-zinc-300">
-                  {perks.map((perk) => (
-                    <li key={perk} className="flex items-start gap-2">
-                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
-                      <span>{perk}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              {/* One-click instant Checkout CTA + Payment Trust Badges + Optional Free Poster Fallback */}
+              {/* Primary CTA placed directly above the fold on mobile & desktop */}
               <div className="space-y-2">
                 <Button
                   type="button"
@@ -467,7 +492,7 @@ export default function RecapPlusModal({
                     </>
                   ) : (
                     <>
-                      {copy.checkoutCta}
+                      {copy.sourceCta[sourceFeature]}
                       <ExternalLink className="ml-2 h-4 w-4" aria-hidden="true" />
                     </>
                   )}
@@ -493,6 +518,27 @@ export default function RecapPlusModal({
                 <p className="text-center text-[11px] leading-4 text-zinc-400">
                   {copy.checkoutEmailNote}
                 </p>
+              </div>
+
+              {/* Compact bundle checklist ordered with the clicked feature first */}
+              <div className="space-y-2 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-semibold text-white">{copy.includedHeading}</p>
+                  <span className="rounded-full border border-amber-300/30 bg-amber-400/15 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-amber-200">
+                    {copy.oneTimePill}
+                  </span>
+                </div>
+                <ul className="space-y-1.5 text-xs leading-5 text-zinc-300">
+                  {orderedPerks.map((perk, idx) => (
+                    <li
+                      key={perk}
+                      className={`flex items-start gap-2 ${idx === 0 && sourceFeature !== "general" ? "font-medium text-white" : ""}`}
+                    >
+                      <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
+                      <span>{perk}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
 
               {pendingSessionId && (

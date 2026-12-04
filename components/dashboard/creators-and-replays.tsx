@@ -5,6 +5,7 @@ import { ArrowUpRight } from "lucide-react"
 import DeepRankingsVault from "@/components/dashboard/deep-rankings-vault"
 import YoutubeThumbnail from "@/components/dashboard/youtube-thumbnail"
 import type { Locale } from "@/lib/i18n"
+import type { PlusUpgradeRequest } from "@/lib/recap-plus-i18n"
 import type {
   YoutubeChannelCount,
   YoutubeNormalizedRecord,
@@ -19,7 +20,7 @@ interface CreatorsAndReplaysProps {
   locale?: Locale
   isPlus?: boolean
   retainedRecords?: YoutubeNormalizedRecord[]
-  onRequestPlusUpgrade?: () => void
+  onRequestPlusUpgrade?: (request?: PlusUpgradeRequest) => void
 }
 
 export default function CreatorsAndReplays({
