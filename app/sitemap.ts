@@ -1,5 +1,7 @@
 import { MetadataRoute } from "next"
 
+import { getGuideLanguageAlternates } from "@/lib/localized-guides"
+
 const baseUrl = "https://playbackstats.com"
 const homeLanguages = {
   en: baseUrl,
@@ -10,11 +12,8 @@ const homeLanguages = {
   "x-default": baseUrl,
 }
 
-const recapGuideLanguages = {
-  en: `${baseUrl}/guides/youtube-recap-not-showing`,
-  ja: `${baseUrl}/ja/guides/youtube-recap-not-showing`,
-  "x-default": `${baseUrl}/guides/youtube-recap-not-showing`,
-}
+const channelsGuideLanguages = getGuideLanguageAlternates("how-to-see-most-watched-youtube-channels")
+const recapGuideLanguages = getGuideLanguageAlternates("youtube-recap-not-showing")
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
@@ -70,10 +69,46 @@ export default function sitemap(): MetadataRoute.Sitemap {
       lastModified: "2026-12-02",
       changeFrequency: "monthly",
       priority: 0.8,
+      alternates: { languages: channelsGuideLanguages },
+    },
+    {
+      url: `${baseUrl}/de/guides/how-to-see-most-watched-youtube-channels`,
+      lastModified: "2026-12-04",
+      changeFrequency: "monthly",
+      priority: 0.8,
+      alternates: { languages: channelsGuideLanguages },
+    },
+    {
+      url: `${baseUrl}/es/guides/how-to-see-most-watched-youtube-channels`,
+      lastModified: "2026-12-04",
+      changeFrequency: "monthly",
+      priority: 0.8,
+      alternates: { languages: channelsGuideLanguages },
+    },
+    {
+      url: `${baseUrl}/ja/guides/how-to-see-most-watched-youtube-channels`,
+      lastModified: "2026-12-04",
+      changeFrequency: "monthly",
+      priority: 0.8,
+      alternates: { languages: channelsGuideLanguages },
     },
     {
       url: `${baseUrl}/guides/youtube-recap-not-showing`,
       lastModified: "2026-12-02",
+      changeFrequency: "monthly",
+      priority: 0.8,
+      alternates: { languages: recapGuideLanguages },
+    },
+    {
+      url: `${baseUrl}/de/guides/youtube-recap-not-showing`,
+      lastModified: "2026-12-04",
+      changeFrequency: "monthly",
+      priority: 0.8,
+      alternates: { languages: recapGuideLanguages },
+    },
+    {
+      url: `${baseUrl}/es/guides/youtube-recap-not-showing`,
+      lastModified: "2026-12-04",
       changeFrequency: "monthly",
       priority: 0.8,
       alternates: { languages: recapGuideLanguages },

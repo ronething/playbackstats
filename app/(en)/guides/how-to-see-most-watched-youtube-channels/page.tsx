@@ -20,6 +20,7 @@ import JsonLd, { buildGuideStructuredData } from "@/components/json-ld"
 import PlaybackFooter from "@/components/playback-footer"
 import PlaybackHeader from "@/components/playback-header"
 import { Button } from "@/components/ui/button"
+import { getGuideAlternateLinks, getGuideLanguageAlternates } from "@/lib/localized-guides"
 
 export const metadata: Metadata = {
   title: "How to See Your Most-Watched YouTube Channels (2026) | Playback Stats",
@@ -27,11 +28,14 @@ export const metadata: Metadata = {
     "Check your top YouTube channels for 2026 and all-time—even if YouTube Recap isn’t showing up. Export Google Takeout and rank channels privately in your browser.",
   alternates: {
     canonical: "https://playbackstats.com/guides/how-to-see-most-watched-youtube-channels",
+    languages: getGuideLanguageAlternates("how-to-see-most-watched-youtube-channels"),
   },
   openGraph: {
     type: "article",
     url: "https://playbackstats.com/guides/how-to-see-most-watched-youtube-channels",
     siteName: "Playback Stats",
+    locale: "en_US",
+    alternateLocale: ["de_DE", "es_ES", "ja_JP"],
     title: "How to See Your Most-Watched YouTube Channels (2026) | Playback Stats",
     description:
       "See your top YouTube channels and repeat videos across 2026 and your full history—even when YouTube Recap is missing.",
@@ -164,7 +168,7 @@ export default function MostWatchedYouTubeChannelsGuide() {
           </div>
 
           <div className="relative mx-auto w-full max-w-5xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8 lg:py-24">
-            <nav aria-label="Breadcrumb">
+            <nav aria-label="Breadcrumb" className="flex flex-wrap items-center justify-between gap-4">
               <Link
                 href="/"
                 className="inline-flex items-center gap-2 text-sm text-zinc-500 transition-colors hover:text-white"
@@ -172,6 +176,19 @@ export default function MostWatchedYouTubeChannelsGuide() {
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                 Playback Stats
               </Link>
+              <div className="flex flex-wrap items-center gap-3">
+                {getGuideAlternateLinks("how-to-see-most-watched-youtube-channels", "en").map((alt) => (
+                  <Link
+                    key={alt.locale}
+                    href={alt.href}
+                    hrefLang={alt.locale}
+                    lang={alt.locale}
+                    className="text-xs font-medium text-zinc-500 transition-colors hover:text-white"
+                  >
+                    {alt.label}
+                  </Link>
+                ))}
+              </div>
             </nav>
 
             <div className="mt-12 max-w-4xl">

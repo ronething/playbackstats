@@ -19,6 +19,7 @@ import JsonLd, { buildGuideStructuredData } from "@/components/json-ld"
 import PlaybackFooter from "@/components/playback-footer"
 import PlaybackHeader from "@/components/playback-header"
 import { Button } from "@/components/ui/button"
+import { getGuideAlternateLinks, getGuideLanguageAlternates } from "@/lib/localized-guides"
 
 export const metadata: Metadata = {
   title: "YouTube Recap Not Showing Up (2026)? Fixes & Full-History Alternative | Playback Stats",
@@ -26,18 +27,14 @@ export const metadata: Metadata = {
     "Fix a missing 2026 YouTube Recap (phased rollout, app update, paused or auto-deleted history) or export Google Takeout to see your top channels locally.",
   alternates: {
     canonical: "https://playbackstats.com/guides/youtube-recap-not-showing",
-    languages: {
-      en: "https://playbackstats.com/guides/youtube-recap-not-showing",
-      ja: "https://playbackstats.com/ja/guides/youtube-recap-not-showing",
-      "x-default": "https://playbackstats.com/guides/youtube-recap-not-showing",
-    },
+    languages: getGuideLanguageAlternates("youtube-recap-not-showing"),
   },
   openGraph: {
     type: "article",
     url: "https://playbackstats.com/guides/youtube-recap-not-showing",
     siteName: "Playback Stats",
     locale: "en_US",
-    alternateLocale: ["ja_JP"],
+    alternateLocale: ["de_DE", "es_ES", "ja_JP"],
     title: "YouTube Recap Not Showing Up (2026)? Fixes & Full-History Alternative | Playback Stats",
     description:
       "Check why your 2026 YouTube Recap says no recap available—and see your top channels and repeat videos right away from your Google Takeout export.",
@@ -187,7 +184,7 @@ export default function YouTubeRecapNotShowingGuide() {
           </div>
 
           <div className="relative mx-auto w-full max-w-5xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8 lg:py-24">
-            <nav aria-label="Breadcrumb" className="flex items-center justify-between gap-4">
+            <nav aria-label="Breadcrumb" className="flex flex-wrap items-center justify-between gap-4">
               <Link
                 href="/"
                 className="inline-flex items-center gap-2 text-sm text-zinc-500 transition-colors hover:text-white"
@@ -195,14 +192,19 @@ export default function YouTubeRecapNotShowingGuide() {
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                 Playback Stats
               </Link>
-              <Link
-                href="/ja/guides/youtube-recap-not-showing"
-                hrefLang="ja"
-                lang="ja"
-                className="text-xs font-medium text-zinc-500 transition-colors hover:text-white"
-              >
-                日本語ガイド
-              </Link>
+              <div className="flex flex-wrap items-center gap-3">
+                {getGuideAlternateLinks("youtube-recap-not-showing", "en").map((alt) => (
+                  <Link
+                    key={alt.locale}
+                    href={alt.href}
+                    hrefLang={alt.locale}
+                    lang={alt.locale}
+                    className="text-xs font-medium text-zinc-500 transition-colors hover:text-white"
+                  >
+                    {alt.label}
+                  </Link>
+                ))}
+              </div>
             </nav>
 
             <div className="mt-12 max-w-4xl">
