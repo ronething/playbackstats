@@ -46,6 +46,11 @@ export type YoutubeImportErrorReason =
   | "unsupported_json_root"
   | "no_history_collection"
   | "no_match_in_zip"
+  | "spotify_export_in_youtube"
+  | "youtube_search_only"
+  | "youtube_other_data_only"
+  | "multi_part_or_other_google_takeout"
+  | "saved_webpage_html"
   | "empty_records"
   | "json_too_large"
   | "html_too_large"
@@ -67,19 +72,31 @@ export interface ImportErrorGuidance {
 const JSON_FILE_PATH = /\.json$/i
 const HTML_FILE_PATH = /\.html?$/i
 const ARCHIVE_BROWSER_HTML = /(^|\/)archive_browser\.html?$/i
+const MEDIA_SIDECAR_JSON =
+  /(?:\.(?:jpe?g|png|gif|webp|heic|heif|bmp|tiff?|mp4|mov|m4v|avi|mkv|webm|3gp|mp3|wav|m4a|pdf)|\.supplemental-metadata)\.json$/i
+const SPOTIFY_EXPORT_PATH =
+  /(^|\/)(?:StreamingHistory(?:_music|_podcast)?\d*|Streaming_History_(?:Audio|Video)[^/]*|endsong_\d+)\.json$|(^|\/)(?:MyData|Spotify Extended Streaming History|Spotify Account Data)\//i
+const TAKEOUT_ROOT_PATH = /(^|\/)takeout\//i
+const FALLBACK_ENTRY_SCAN_LIMIT = 120
+const MIXED_ACTIVITY_MIN_WATCH_RECORDS = 5
 
 const WATCH_HISTORY_BASENAME =
-  "(?:watch-history|wiedergabeverlauf|historique[-_\\s]des[-_\\s]vid[eé]os[-_\\s]regard[eé]es|historial[-_\\s]de[-_\\s]reproducciones|cronologia[-_\\s]di[-_\\s]visualizzazione|hist[oó]rico[-_\\s]de[-_\\s](?:visualiza[cç][aã]o|exibi[cç][aã]o)|kijkgeschiedenis|historia[-_\\s]ogl[aą]dania|история[-_\\s]просмотров|історія[-_\\s]переглядів|izleme[-_\\s]ge[cç]mi[sş]i|再生履歴|观看记录|觀看記錄|시청[-_\\s]기록|(?:histori|riwayat)[-_\\s]tontonan|megtekint[eé]si[-_\\s]el[oő]zm[eé]nyek|ιστορικ[oό][-_\\s]παρακολο[uυ]θησης|katseluhistoria|seerlogg|visningslogg|istoricul[-_\\s]vizion[aă]rilor|historie[-_\\s]sledov[aá]n[ií])"
+  "(?:watch-history|wiedergabeverlauf|historique[-_\\s]des[-_\\s]vid[eé]os[-_\\s]regard[eé]es|historial[-_\\s]de[-_\\s](?:reproducci[oó]n(?:es)?|visualizaci[oó]n(?:es)?)|cronologia[-_\\s]di[-_\\s]visualizzazione|hist[oó]rico[-_\\s]de[-_\\s](?:visualiza[cç][aã]o|exibi[cç][aã]o)|kijkgeschiedenis|historia[-_\\s]ogl[aą]dania|история[-_\\s]просмотров|історія[-_\\s]переглядів|история[-_\\s]на[-_\\s]гледанията|izleme[-_\\s]ge[cç]mi[sş]i|再生履歴|視聴履歴|观看记录|观看历史记录|觀看記錄|觀看紀錄|觀看歷史記錄|시청[-_\\s]기록|(?:histori|riwayat)[-_\\s]tontonan|megtekint[eé]si[-_\\s]el[oő]zm[eé]nyek|ιστορικ[oό][-_\\s]παρακολο[uυ]θησης|katseluhistoria|seerlogg|visningslogg|visningshistorik|afspilningshistorik|istoricul[-_\\s]vizion[aă]rilor|historie[-_\\s]sledov[aá]n[ií]|hist[oó]ria[-_\\s]pozerania|vaatamisajalugu|l[iị]ch[-_\\s]s[uử][-_\\s]xem|ประวัติการดู|سجل[-_\\s]المشاهدة|היסטוריית[-_\\s]צפייה|istorija[-_\\s]gledanja|povijest[-_\\s]gledanja|[zž]i[uū]r[eė]jimo[-_\\s]istorija|skat[iī][sš]an[aā]s[-_\\s]v[eē]sture|zgodovina[-_\\s]ogledov|үзсэн[-_\\s]түүх)"
 
 const SEARCH_HISTORY_BASENAME =
-  "(?:search-history|suchverlauf|historique[-_\\s]des[-_\\s]recherches|historial[-_\\s]de[-_\\s]b[uú]squedas|cronologia[-_\\s]delle[-_\\s]ricerche|hist[oó]rico[-_\\s]de[-_\\s]pesquisa|zoekgeschiedenis|historia[-_\\s]wyszukiwania|история[-_\\s]поиска|історія[-_\\s]пошуку|arama[-_\\s]ge[cç]mi[sş]i|検索履歴|搜索记录|搜尋記錄|검색[-_\\s]기록|hakuhistoria|keres[eé]si[-_\\s]el[oő]zm[eé]nyek|s[oøö]kelogg|s[oö]khistorik)"
+  "(?:search-history|suchverlauf|historique[-_\\s]des[-_\\s]recherches|historial[-_\\s]de[-_\\s]b[uú]squedas|cronologia[-_\\s]delle[-_\\s]ricerche|hist[oó]rico[-_\\s]de[-_\\s]pesquisa|zoekgeschiedenis|historia[-_\\s]wyszukiwania|история[-_\\s]поиска|історія[-_\\s]пошуку|история[-_\\s]на[-_\\s]търсенията|arama[-_\\s]ge[cç]mi[sş]i|検索履歴|搜索记录|搜尋記錄|검색[-_\\s]기록|hakuhistoria|keres[eé]si[-_\\s]el[oő]zm[eé]nyek|s[oøö]kelogg|s[oö]khistorik|s[oø]gehistorik)"
 
-const WATCH_HISTORY_FILENAME = new RegExp(`(^|/)${WATCH_HISTORY_BASENAME}\\.json$`, "i")
-const WATCH_HISTORY_HTML_FILENAME = new RegExp(`(^|/)${WATCH_HISTORY_BASENAME}\\.html?$`, "i")
-const SEARCH_HISTORY_FILENAME = new RegExp(`(^|/)${SEARCH_HISTORY_BASENAME}\\.(?:json|html?)$`, "i")
+const COPY_SUFFIX = "(?:\\s*\\(\\d+\\))?"
+const WATCH_HISTORY_FILENAME = new RegExp(`(^|/)${WATCH_HISTORY_BASENAME}${COPY_SUFFIX}\\.json$`, "i")
+const WATCH_HISTORY_HTML_FILENAME = new RegExp(`(^|/)${WATCH_HISTORY_BASENAME}${COPY_SUFFIX}\\.html?$`, "i")
+const SEARCH_HISTORY_FILENAME = new RegExp(`(^|/)${SEARCH_HISTORY_BASENAME}${COPY_SUFFIX}\\.(?:json|html?)$`, "i")
 const YOUTUBE_PATH = /(^|\/)[^/]*youtube[^/]*(\/|$)/i
 const HISTORY_HINT_PATH =
-  /(^|\/)[^/]*(youtube|history|verlauf|historique|historial|cronologia|hist[oó]rico|geschiedenis|historia|activity|актив|истор|істор|履歴|记录|記錄|기록)[^/]*(\/|$)/i
+  /(^|\/)[^/]*(youtube|history|verlauf|historique|historial|cronologia|hist[oó]rico|geschiedenis|historia|activity|activit[eé]|актив|истор|істор|履歴|记录|記錄|기록|myactivity)[^/]*(\/|$)/i
+
+function normalizeEntryPath(path: string): string {
+  return path.replaceAll("\\", "/").normalize("NFC")
+}
 
 export class YoutubeImportError extends Error {
   readonly code: YoutubeImportErrorCode
@@ -163,6 +180,13 @@ function containsYoutubeFields(record: Record<string, unknown>): boolean {
   return ["title", "titleUrl", "time", "subtitles", "header", "products"].some((key) => key in record)
 }
 
+function isSpotifyStreamRecord(record: Record<string, unknown>): boolean {
+  return (
+    ("master_metadata_track_name" in record || "ms_played" in record || "spotify_track_uri" in record) ||
+    ("endTime" in record && "artistName" in record && ("trackName" in record || "msPlayed" in record))
+  )
+}
+
 export function parseYoutubeJson(text: string): ParsedYoutubeImport {
   let data: unknown
   try {
@@ -198,10 +222,34 @@ export function parseYoutubeJson(text: string): ParsedYoutubeImport {
   }
 
   const records = candidate.filter(isRecord)
+  if (records.length > 0 && records.slice(0, 10).some(isSpotifyStreamRecord)) {
+    throw new YoutubeImportError(
+      "incorrect_takeout_path",
+      "This looks like a Spotify streaming history JSON file.",
+      { reason: "spotify_export_in_youtube" },
+    )
+  }
+
   if (records.length === 0 || !records.some(containsYoutubeFields)) {
     throw new YoutubeImportError("empty_history", "No supported YouTube viewing records were found.", {
       reason: "empty_records",
     })
+  }
+
+  if (isYoutubeSearchOnlyRecords(records)) {
+    throw new YoutubeImportError(
+      "incorrect_takeout_path",
+      "The selected JSON contains YouTube search history rather than watch history.",
+      { reason: "youtube_search_only" },
+    )
+  }
+
+  const hasAnyUrl = records.some((record) => typeof record.titleUrl === "string")
+  if (hasAnyUrl && !hasWatchHistoryRecords(records)) {
+    const mixedWatchRecords = extractMixedYoutubeWatchRecords(records)
+    if (mixedWatchRecords.length > 0) {
+      return { records: mixedWatchRecords, inputFormat: "youtube_json", sourceFormat: "json" }
+    }
   }
 
   return { records, inputFormat: "youtube_json", sourceFormat: "json" }
@@ -227,9 +275,29 @@ function isYoutubeWatchUrl(value: unknown): boolean {
     return url.pathname === "/watch"
       || url.pathname.startsWith("/shorts/")
       || url.pathname.startsWith("/live/")
+      || url.pathname.startsWith("/embed/")
+      || url.pathname.startsWith("/clip/")
+      || url.pathname.startsWith("/v/")
   } catch {
     return false
   }
+}
+
+function isYoutubeSearchUrl(value: unknown): boolean {
+  if (typeof value !== "string") return false
+
+  try {
+    const url = new URL(value)
+    const hostname = url.hostname.toLowerCase().replace(/\.$/, "")
+    if (hostname !== "youtube.com" && !hostname.endsWith(".youtube.com")) return false
+    return url.pathname === "/results" || url.searchParams.has("search_query")
+  } catch {
+    return false
+  }
+}
+
+function hasValidTimestamp(record: Record<string, unknown>): boolean {
+  return typeof record.time === "string" && Number.isFinite(Date.parse(record.time))
 }
 
 function hasWatchHistorySignal(record: Record<string, unknown>): boolean {
@@ -248,7 +316,7 @@ function hasWatchHistoryRecords(records: Record<string, unknown>[]): boolean {
   let watchRecords = 0
 
   for (const record of records) {
-    if (typeof record.time !== "string" || !Number.isFinite(Date.parse(record.time))) continue
+    if (!hasValidTimestamp(record)) continue
     datedRecords += 1
     if (hasWatchHistorySignal(record)) watchRecords += 1
   }
@@ -256,26 +324,126 @@ function hasWatchHistoryRecords(records: Record<string, unknown>[]): boolean {
   return watchRecords > 0 && watchRecords * 2 >= datedRecords
 }
 
-function looksLikeWatchHistory(text: string): boolean {
-  try {
-    return hasWatchHistoryRecords(parseYoutubeJson(text).records)
-  } catch {
-    return false
+function isYoutubeSearchOnlyRecords(records: Record<string, unknown>[]): boolean {
+  let datedRecords = 0
+  let searchRecords = 0
+  let watchRecords = 0
+
+  for (const record of records) {
+    if (!hasValidTimestamp(record)) continue
+    datedRecords += 1
+    if (isYoutubeSearchUrl(record.titleUrl)) searchRecords += 1
+    else if (hasWatchHistorySignal(record)) watchRecords += 1
   }
+
+  return datedRecords > 0 && searchRecords > 0 && searchRecords * 2 >= datedRecords && watchRecords * 2 < datedRecords
+}
+
+/**
+ * Extracts genuine YouTube watch records from mixed Google Takeout activity files
+ * (e.g. `MyActivity.html` / `MyActivity.json` or histories with >50% removed videos/posts)
+ * while rejecting pure search-history exports.
+ */
+function extractMixedYoutubeWatchRecords(records: Record<string, unknown>[]): Record<string, unknown>[] {
+  if (isYoutubeSearchOnlyRecords(records)) return []
+  const watchRecords: Record<string, unknown>[] = []
+  for (const record of records) {
+    if (!hasValidTimestamp(record)) continue
+    if (isYoutubeWatchUrl(record.titleUrl)) {
+      watchRecords.push(record)
+    }
+  }
+  return watchRecords.length >= MIXED_ACTIVITY_MIN_WATCH_RECORDS ? watchRecords : []
+}
+
+function resolveWatchRecordsFromCollection(
+  records: Record<string, unknown>[],
+): { kind: "matched"; records: Record<string, unknown>[] } | { kind: "search_only" } | { kind: "none" } {
+  if (records.length === 0) return { kind: "none" }
+  const hasAnyUrl = records.some((record) => typeof record.titleUrl === "string")
+  if (!hasAnyUrl || hasWatchHistoryRecords(records)) {
+    return { kind: "matched", records }
+  }
+  if (isYoutubeSearchOnlyRecords(records)) {
+    return { kind: "search_only" }
+  }
+  const mixed = extractMixedYoutubeWatchRecords(records)
+  if (mixed.length > 0) {
+    return { kind: "matched", records: mixed }
+  }
+  return { kind: "none" }
+}
+
+function resolveWatchRecordsFromJsonText(
+  text: string,
+): { kind: "matched"; records: Record<string, unknown>[] } | { kind: "search_only" } | { kind: "none" } {
+  try {
+    const parsed = parseYoutubeJson(text)
+    return resolveWatchRecordsFromCollection(parsed.records)
+  } catch (error) {
+    if (error instanceof YoutubeImportError && error.reason === "youtube_search_only") {
+      return { kind: "search_only" }
+    }
+    return { kind: "none" }
+  }
+}
+
+function looksLikeSavedWebpageHtml(headSnippet: string): boolean {
+  if (!headSnippet) return false
+  const lower = headSnippet.toLowerCase()
+  return (
+    lower.includes("archive_browser") ||
+    lower.includes("saved from url=") ||
+    lower.includes("<ytd-app") ||
+    lower.includes("youtube.com/feed/history") ||
+    (lower.includes("<html") && (lower.includes("ytinitialdata") || lower.includes("google takeout")))
+  )
+}
+
+function classifyUnmatchedZipReason(
+  entries: ZipEntry[],
+  sawSearchOnlyContent: boolean,
+): YoutubeImportErrorReason {
+  let hasSpotify = false
+  let hasYoutubeSearch = sawSearchOnlyContent
+  let hasYoutubePath = false
+  let hasTakeoutRoot = false
+
+  for (const entry of entries) {
+    const normalized = normalizeEntryPath(entry.name)
+    if (normalized.startsWith("__MACOSX/")) continue
+    if (SPOTIFY_EXPORT_PATH.test(normalized)) hasSpotify = true
+    if (SEARCH_HISTORY_FILENAME.test(normalized)) hasYoutubeSearch = true
+    if (YOUTUBE_PATH.test(normalized)) hasYoutubePath = true
+    if (TAKEOUT_ROOT_PATH.test(normalized) || ARCHIVE_BROWSER_HTML.test(normalized)) hasTakeoutRoot = true
+  }
+
+  if (hasSpotify) return "spotify_export_in_youtube"
+  if (hasYoutubeSearch) return "youtube_search_only"
+  if (hasYoutubePath) return "youtube_other_data_only"
+  if (hasTakeoutRoot) return "multi_part_or_other_google_takeout"
+  return "no_match_in_zip"
 }
 
 function validateParsedHtml(
   result: YoutubeHtmlParseResult,
-  options: { inputFormat: YoutubeInputFormat; hasHtmlInZip: boolean },
+  options: { inputFormat: YoutubeInputFormat; hasHtmlInZip: boolean; headSnippet?: string },
 ): ParsedYoutubeImport {
   if (result.records.length > 0) {
-    const hasAnyUrl = result.records.some((record) => typeof record.titleUrl === "string")
-    if (!hasAnyUrl || hasWatchHistoryRecords(result.records)) {
+    const resolved = resolveWatchRecordsFromCollection(result.records)
+    if (resolved.kind === "matched") {
       return {
-        records: result.records,
+        records: resolved.records,
         inputFormat: options.inputFormat,
         sourceFormat: "html",
       }
+    }
+    if (resolved.kind === "search_only") {
+      throw new YoutubeImportError(
+        "incorrect_takeout_path",
+        "The selected HTML file contains YouTube search history rather than watch history.",
+        { hasHtmlInZip: options.hasHtmlInZip, reason: "youtube_search_only" },
+      )
     }
     throw new YoutubeImportError(
       "incorrect_takeout_path",
@@ -292,6 +460,14 @@ function validateParsedHtml(
     )
   }
 
+  if (looksLikeSavedWebpageHtml(options.headSnippet ?? "")) {
+    throw new YoutubeImportError(
+      "incorrect_takeout_path",
+      "This looks like a saved webpage or Takeout index page rather than watch-history.html.",
+      { hasHtmlInZip: options.hasHtmlInZip, reason: "saved_webpage_html" },
+    )
+  }
+
   throw new YoutubeImportError(
     "incorrect_takeout_path",
     "The selected HTML file does not contain Google Takeout YouTube viewing history.",
@@ -303,6 +479,7 @@ export function parseYoutubeHtmlExport(text: string): ParsedYoutubeImport {
   return validateParsedHtml(parseYoutubeHtml(text), {
     inputFormat: "youtube_html",
     hasHtmlInZip: false,
+    headSnippet: text.slice(0, 16_384),
   })
 }
 
@@ -323,17 +500,34 @@ async function parseHtmlZipEntry(source: ZipSource, entry: ZipEntry): Promise<Yo
 
 export async function extractWatchHistoryFromZip(source: ZipSource): Promise<ParsedYoutubeImport> {
   const entries = await inspectTakeoutZip(source)
-  const jsonEntries = entries.filter(
-    (entry) =>
-      JSON_FILE_PATH.test(entry.name) &&
-      !entry.name.startsWith("__MACOSX/") &&
-      !SEARCH_HISTORY_FILENAME.test(entry.name),
-  )
+  const normalizedNameMap = new Map<ZipEntry, string>()
+  for (const entry of entries) {
+    normalizedNameMap.set(entry, normalizeEntryPath(entry.name))
+  }
+  const getNormalizedName = (entry: ZipEntry) => normalizedNameMap.get(entry) ?? normalizeEntryPath(entry.name)
+
+  const jsonEntries = entries.filter((entry) => {
+    const normalized = getNormalizedName(entry)
+    return (
+      JSON_FILE_PATH.test(normalized) &&
+      !normalized.startsWith("__MACOSX/") &&
+      !SEARCH_HISTORY_FILENAME.test(normalized)
+    )
+  })
+  const htmlEntries = entries.filter((entry) => {
+    const normalized = getNormalizedName(entry)
+    return (
+      HTML_FILE_PATH.test(normalized) &&
+      !normalized.startsWith("__MACOSX/") &&
+      !ARCHIVE_BROWSER_HTML.test(normalized) &&
+      !SEARCH_HISTORY_FILENAME.test(normalized)
+    )
+  })
 
   // Tier 1: Exact watch-history.json (English and localized Takeout names).
   // Sorted largest-first so multi-channel or duplicate-folder archives pick the primary history.
   const exactJsonEntries = jsonEntries
-    .filter((entry) => WATCH_HISTORY_FILENAME.test(entry.name))
+    .filter((entry) => WATCH_HISTORY_FILENAME.test(getNormalizedName(entry)))
     .sort(bySizeDesc)
 
   let firstReadError: YoutubeImportError | undefined
@@ -349,50 +543,9 @@ export async function extractWatchHistoryFromZip(source: ZipSource): Promise<Par
     if (firstReadError) throw firstReadError
   }
 
-  // Tier 2: Other JSON files inside YouTube-named folders, then remaining JSON files.
-  const exactJsonNames = new Set(exactJsonEntries.map((entry) => entry.name))
-  const youtubeJsonEntries = jsonEntries
-    .filter((entry) => !exactJsonNames.has(entry.name) && YOUTUBE_PATH.test(entry.name))
-    .sort(bySizeDesc)
-  const youtubeJsonNames = new Set(youtubeJsonEntries.map((entry) => entry.name))
-  const fallbackJsonEntries = jsonEntries
-    .filter((entry) => !exactJsonNames.has(entry.name) && !youtubeJsonNames.has(entry.name))
-    .sort((left, right) => {
-      const leftHint = HISTORY_HINT_PATH.test(left.name) ? 1 : 0
-      const rightHint = HISTORY_HINT_PATH.test(right.name) ? 1 : 0
-      return rightHint - leftHint || right.uncompressedSize - left.uncompressedSize
-    })
-
-  let sawOversizedCandidate = false
-  for (const tier of [youtubeJsonEntries, fallbackJsonEntries]) {
-    for (const entry of tier) {
-      if (entry.uncompressedSize > YOUTUBE_IMPORT_LIMITS.entryBytes) {
-        sawOversizedCandidate = true
-        continue
-      }
-      try {
-        const text = await readZipEntryUtf8(source, entry, YOUTUBE_IMPORT_LIMITS.entryBytes)
-        if (looksLikeWatchHistory(text)) {
-          return { ...parseYoutubeJson(text), inputFormat: "takeout_zip" }
-        }
-      } catch (error) {
-        const mapped = mapZipReaderError(error)
-        if (!firstReadError) firstReadError = mapped
-      }
-    }
-  }
-
-  // Tier 3 & 4: Google Takeout HTML watch history (streamed directly from the ZIP).
-  const htmlEntries = entries.filter(
-    (entry) =>
-      HTML_FILE_PATH.test(entry.name) &&
-      !entry.name.startsWith("__MACOSX/") &&
-      !ARCHIVE_BROWSER_HTML.test(entry.name) &&
-      !SEARCH_HISTORY_FILENAME.test(entry.name),
-  )
-
+  // Tier 2: Exact watch-history.html (default Takeout format) before scanning unrelated archive files.
   const exactHtmlEntries = htmlEntries
-    .filter((entry) => WATCH_HISTORY_HTML_FILENAME.test(entry.name))
+    .filter((entry) => WATCH_HISTORY_HTML_FILENAME.test(getNormalizedName(entry)))
     .sort(bySizeDesc)
 
   let sawUnparsedHtmlDates = false
@@ -425,20 +578,69 @@ export async function extractWatchHistoryFromZip(source: ZipSource): Promise<Par
     if (lastHtmlError) throw lastHtmlError
   }
 
+  // Tier 3: Other JSON and HTML files inside YouTube-named folders (e.g. MyActivity.json / MyActivity.html).
+  const exactJsonNames = new Set(exactJsonEntries.map((entry) => entry.name))
+  const youtubeJsonEntries = jsonEntries
+    .filter((entry) => !exactJsonNames.has(entry.name) && YOUTUBE_PATH.test(getNormalizedName(entry)))
+    .sort(bySizeDesc)
+  const youtubeJsonNames = new Set(youtubeJsonEntries.map((entry) => entry.name))
+
   const exactHtmlNames = new Set(exactHtmlEntries.map((entry) => entry.name))
   const youtubeHtmlEntries = htmlEntries
-    .filter((entry) => !exactHtmlNames.has(entry.name) && YOUTUBE_PATH.test(entry.name))
+    .filter((entry) => !exactHtmlNames.has(entry.name) && YOUTUBE_PATH.test(getNormalizedName(entry)))
     .sort(bySizeDesc)
   const youtubeHtmlNames = new Set(youtubeHtmlEntries.map((entry) => entry.name))
+
+  // Tier 4: Fallback JSON and HTML files elsewhere in the ZIP, skipping media sidecar JSONs and capping scan count.
+  const fallbackJsonEntries = jsonEntries
+    .filter((entry) => {
+      if (exactJsonNames.has(entry.name) || youtubeJsonNames.has(entry.name)) return false
+      const normalized = getNormalizedName(entry)
+      return !MEDIA_SIDECAR_JSON.test(normalized) && !SPOTIFY_EXPORT_PATH.test(normalized)
+    })
+    .sort((left, right) => {
+      const leftHint = HISTORY_HINT_PATH.test(getNormalizedName(left)) ? 1 : 0
+      const rightHint = HISTORY_HINT_PATH.test(getNormalizedName(right)) ? 1 : 0
+      return rightHint - leftHint || right.uncompressedSize - left.uncompressedSize
+    })
+    .slice(0, FALLBACK_ENTRY_SCAN_LIMIT)
+
   const fallbackHtmlEntries = htmlEntries
     .filter((entry) => !exactHtmlNames.has(entry.name) && !youtubeHtmlNames.has(entry.name))
     .sort((left, right) => {
-      const leftHint = HISTORY_HINT_PATH.test(left.name) ? 1 : 0
-      const rightHint = HISTORY_HINT_PATH.test(right.name) ? 1 : 0
+      const leftHint = HISTORY_HINT_PATH.test(getNormalizedName(left)) ? 1 : 0
+      const rightHint = HISTORY_HINT_PATH.test(getNormalizedName(right)) ? 1 : 0
       return rightHint - leftHint || right.uncompressedSize - left.uncompressedSize
     })
+    .slice(0, FALLBACK_ENTRY_SCAN_LIMIT)
 
-  for (const tier of [youtubeHtmlEntries, fallbackHtmlEntries]) {
+  let sawOversizedCandidate = false
+  let sawSearchOnlyContent = false
+
+  const tryJsonEntries = async (tier: ZipEntry[]): Promise<ParsedYoutubeImport | null> => {
+    for (const entry of tier) {
+      if (entry.uncompressedSize > YOUTUBE_IMPORT_LIMITS.entryBytes) {
+        sawOversizedCandidate = true
+        continue
+      }
+      try {
+        const text = await readZipEntryUtf8(source, entry, YOUTUBE_IMPORT_LIMITS.entryBytes)
+        const resolved = resolveWatchRecordsFromJsonText(text)
+        if (resolved.kind === "matched") {
+          return { records: resolved.records, inputFormat: "takeout_zip", sourceFormat: "json" }
+        }
+        if (resolved.kind === "search_only") {
+          sawSearchOnlyContent = true
+        }
+      } catch (error) {
+        const mapped = mapZipReaderError(error)
+        if (!firstReadError) firstReadError = mapped
+      }
+    }
+    return null
+  }
+
+  const tryHtmlEntries = async (tier: ZipEntry[]): Promise<ParsedYoutubeImport | null> => {
     for (const entry of tier) {
       if (entry.uncompressedSize > YOUTUBE_IMPORT_LIMITS.htmlEntryBytes) {
         sawOversizedCandidate = true
@@ -446,11 +648,17 @@ export async function extractWatchHistoryFromZip(source: ZipSource): Promise<Par
       }
       try {
         const parsed = await parseHtmlZipEntry(source, entry)
-        if (parsed.records.length > 0 && hasWatchHistoryRecords(parsed.records)) {
-          return {
-            records: parsed.records,
-            inputFormat: "takeout_zip",
-            sourceFormat: "html",
+        if (parsed.records.length > 0) {
+          const resolved = resolveWatchRecordsFromCollection(parsed.records)
+          if (resolved.kind === "matched") {
+            return {
+              records: resolved.records,
+              inputFormat: "takeout_zip",
+              sourceFormat: "html",
+            }
+          }
+          if (resolved.kind === "search_only") {
+            sawSearchOnlyContent = true
           }
         }
         if (parsed.totalCards > 0 && parsed.records.length === 0) {
@@ -461,7 +669,20 @@ export async function extractWatchHistoryFromZip(source: ZipSource): Promise<Par
         if (!firstReadError) firstReadError = mapped
       }
     }
+    return null
   }
+
+  const youtubeJsonMatch = await tryJsonEntries(youtubeJsonEntries)
+  if (youtubeJsonMatch) return youtubeJsonMatch
+
+  const youtubeHtmlMatch = await tryHtmlEntries(youtubeHtmlEntries)
+  if (youtubeHtmlMatch) return youtubeHtmlMatch
+
+  const fallbackJsonMatch = await tryJsonEntries(fallbackJsonEntries)
+  if (fallbackJsonMatch) return fallbackJsonMatch
+
+  const fallbackHtmlMatch = await tryHtmlEntries(fallbackHtmlEntries)
+  if (fallbackHtmlMatch) return fallbackHtmlMatch
 
   if (sawUnparsedHtmlDates) {
     throw new YoutubeImportError(
@@ -483,24 +704,27 @@ export async function extractWatchHistoryFromZip(source: ZipSource): Promise<Par
     throw firstReadError
   }
 
+  const diagnosticReason = classifyUnmatchedZipReason(entries, sawSearchOnlyContent)
   throw new YoutubeImportError(
     "incorrect_takeout_path",
     "The archive does not contain recognizable YouTube viewing history.",
-    { reason: "no_match_in_zip" },
+    { reason: diagnosticReason },
   )
 }
 
 export async function extractWatchHistoryJsonFromZip(source: ZipSource): Promise<string> {
   const entries = await inspectTakeoutZip(source)
-  const jsonEntries = entries.filter(
-    (entry) =>
-      JSON_FILE_PATH.test(entry.name) &&
-      !entry.name.startsWith("__MACOSX/") &&
-      !SEARCH_HISTORY_FILENAME.test(entry.name),
-  )
+  const jsonEntries = entries.filter((entry) => {
+    const normalized = normalizeEntryPath(entry.name)
+    return (
+      JSON_FILE_PATH.test(normalized) &&
+      !normalized.startsWith("__MACOSX/") &&
+      !SEARCH_HISTORY_FILENAME.test(normalized)
+    )
+  })
 
   const exactEntries = jsonEntries
-    .filter((entry) => WATCH_HISTORY_FILENAME.test(entry.name))
+    .filter((entry) => WATCH_HISTORY_FILENAME.test(normalizeEntryPath(entry.name)))
     .sort(bySizeDesc)
 
   if (exactEntries.length > 0) {
@@ -517,14 +741,14 @@ export async function extractWatchHistoryJsonFromZip(source: ZipSource): Promise
 
   const exactNames = new Set(exactEntries.map((entry) => entry.name))
   const youtubeEntries = jsonEntries
-    .filter((entry) => !exactNames.has(entry.name) && YOUTUBE_PATH.test(entry.name))
+    .filter((entry) => !exactNames.has(entry.name) && YOUTUBE_PATH.test(normalizeEntryPath(entry.name)))
     .sort(bySizeDesc)
   const youtubeNames = new Set(youtubeEntries.map((entry) => entry.name))
   const fallbackEntries = jsonEntries
     .filter((entry) => !exactNames.has(entry.name) && !youtubeNames.has(entry.name))
     .sort((left, right) => {
-      const leftHint = HISTORY_HINT_PATH.test(left.name) ? 1 : 0
-      const rightHint = HISTORY_HINT_PATH.test(right.name) ? 1 : 0
+      const leftHint = HISTORY_HINT_PATH.test(normalizeEntryPath(left.name)) ? 1 : 0
+      const rightHint = HISTORY_HINT_PATH.test(normalizeEntryPath(right.name)) ? 1 : 0
       return rightHint - leftHint || right.uncompressedSize - left.uncompressedSize
     })
 
@@ -539,7 +763,7 @@ export async function extractWatchHistoryJsonFromZip(source: ZipSource): Promise
       }
       try {
         const text = await readZipEntryUtf8(source, entry, YOUTUBE_IMPORT_LIMITS.entryBytes)
-        if (looksLikeWatchHistory(text)) return text
+        if (resolveWatchRecordsFromJsonText(text).kind === "matched") return text
       } catch (error) {
         const mapped = mapZipReaderError(error)
         if (!firstReadError) firstReadError = mapped
@@ -590,7 +814,7 @@ export function getYoutubeFileSizeLimit(inputFormat: YoutubeInputFormat): number
  * Higher positive values are preferred; 0 means ignore.
  */
 export function rankYoutubeHistoryPath(path: string): number {
-  const normalized = path.replaceAll("\\", "/")
+  const normalized = normalizeEntryPath(path)
   if (
     normalized.startsWith("__MACOSX/") ||
     ARCHIVE_BROWSER_HTML.test(normalized) ||
@@ -608,20 +832,32 @@ export function rankYoutubeHistoryPath(path: string): number {
 async function readYoutubeHtmlFileStreaming(file: Blob): Promise<ParsedYoutubeImport> {
   const parser = new YoutubeHtmlStreamParser()
   const decoder = new TextDecoder("utf-8", { fatal: false })
+  let headSnippet = ""
 
   for (let offset = 0; offset < file.size; offset += FILE_STREAM_SLICE_BYTES) {
     const slice = file.slice(offset, Math.min(file.size, offset + FILE_STREAM_SLICE_BYTES))
     const buffer = await slice.arrayBuffer()
     const text = decoder.decode(new Uint8Array(buffer), { stream: true })
-    if (text) parser.push(text)
+    if (text) {
+      if (headSnippet.length < 16_384) {
+        headSnippet += text.slice(0, 16_384 - headSnippet.length)
+      }
+      parser.push(text)
+    }
   }
 
   const trailing = decoder.decode()
-  if (trailing) parser.push(trailing)
+  if (trailing) {
+    if (headSnippet.length < 16_384) {
+      headSnippet += trailing.slice(0, 16_384 - headSnippet.length)
+    }
+    parser.push(trailing)
+  }
 
   return validateParsedHtml(parser.finish(), {
     inputFormat: "youtube_html",
     hasHtmlInZip: false,
+    headSnippet,
   })
 }
 
