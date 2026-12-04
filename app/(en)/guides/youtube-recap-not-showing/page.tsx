@@ -5,7 +5,6 @@ import {
   ArrowRight,
   CalendarClock,
   CheckCircle2,
-  ExternalLink,
   FileDown,
   FolderArchive,
   History,
@@ -15,6 +14,9 @@ import {
   UserCheck,
 } from "lucide-react"
 
+import FileUploadForm from "@/components/file-upload-form"
+import GuideInteractivePreview from "@/components/guides/guide-interactive-preview"
+import GuideTakeoutAction from "@/components/guides/guide-takeout-action"
 import JsonLd, { buildGuideStructuredData } from "@/components/json-ld"
 import PlaybackFooter from "@/components/playback-footer"
 import PlaybackHeader from "@/components/playback-header"
@@ -183,7 +185,7 @@ export default function YouTubeRecapNotShowingGuide() {
             <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.025)_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:linear-gradient(to_bottom,black,transparent_88%)]" />
           </div>
 
-          <div className="relative mx-auto w-full max-w-5xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8 lg:py-24">
+          <div className="relative mx-auto w-full max-w-5xl px-4 py-10 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
             <nav aria-label="Breadcrumb" className="flex flex-wrap items-center justify-between gap-4">
               <Link
                 href="/"
@@ -207,52 +209,50 @@ export default function YouTubeRecapNotShowingGuide() {
               </div>
             </nav>
 
-            <div className="mt-12 max-w-4xl">
+            <div className="mt-8 max-w-4xl sm:mt-10">
               <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/25 bg-amber-400/10 px-3 py-1.5 text-xs font-medium text-amber-200">
                 <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
                 YouTube Recap 2026 troubleshooting
               </div>
-              <h1 className="mt-7 text-balance text-4xl font-bold tracking-[-0.04em] text-white sm:text-5xl lg:text-6xl">
+              <h1 className="mt-5 text-balance text-4xl font-bold tracking-[-0.04em] text-white sm:mt-7 sm:text-5xl lg:text-6xl">
                 YouTube Recap <span className="text-red-300">not showing up</span>? Fixes &amp; full-history alternative
               </h1>
-              <p className="mt-6 max-w-3xl text-base leading-8 text-zinc-400 sm:text-lg">
+              <p className="mt-5 max-w-3xl text-base leading-8 text-zinc-400 sm:mt-6 sm:text-lg">
                 If your 2026 YouTube Recap banner is missing or says no recap is available, start with the four official
                 checks below. If you do not want to wait for a phased rollout—or want your complete all-time top
                 channels—you can analyze your own Google Takeout export privately in your browser.
               </p>
             </div>
 
-            <div className="mt-10 rounded-3xl border border-red-500/20 bg-red-500/[0.07] p-6 sm:p-8">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-red-200">Fastest fix</p>
-              <p className="mt-4 max-w-4xl text-base leading-8 text-zinc-200 sm:text-lg">
-                If your 2026 Recap still will not load—or you want exact channel and repeat-video counts across all
-                years—export your watch history via Google Takeout and analyze it locally with Playback Stats. You can
-                also check the latest YouTube app under the <strong className="font-medium text-white">You</strong> tab
-                or visit <code className="font-mono text-red-200">youtube.com/recap</code> later as rollout waves expand.
-              </p>
-              <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-                <Button asChild className="h-11 bg-red-500 font-semibold text-white hover:bg-red-400">
-                  <Link href="/?period=2026#upload">
-                    Analyze your 2026 history
-                    <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
-                  </Link>
-                </Button>
-                <Button
-                  asChild
-                  variant="outline"
-                  className="h-11 border-white/15 bg-white/[0.05] text-white hover:bg-white/[0.1] hover:text-white"
-                >
-                  <Link href="https://takeout.google.com/" target="_blank" rel="noopener noreferrer">
-                    Open Google Takeout
-                    <ExternalLink className="ml-2 h-4 w-4" aria-hidden="true" />
-                  </Link>
-                </Button>
+            <div className="mt-8 grid gap-6 rounded-3xl border border-red-500/20 bg-red-500/[0.07] p-5 sm:mt-10 sm:p-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-8">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-red-200">Fastest fix</p>
+                <p className="mt-4 text-base leading-8 text-zinc-200 sm:text-lg">
+                  If your 2026 Recap still will not load—or you want exact channel and repeat-video counts across all
+                  years—export your watch history via Google Takeout and drop the ZIP right here. You can also check the
+                  latest YouTube app under the <strong className="font-medium text-white">You</strong> tab or visit{" "}
+                  <code className="font-mono text-red-200">youtube.com/recap</code> later as rollout waves expand.
+                </p>
+                <GuideTakeoutAction
+                  guide="youtube-recap-not-showing"
+                  locale="en"
+                  openTakeoutLabel="Open Google Takeout"
+                />
+              </div>
+
+              <div
+                id="guide-upload"
+                className="scroll-mt-24 rounded-[1.75rem] border border-white/10 bg-zinc-950/80 p-3 shadow-2xl shadow-black/30 sm:p-4"
+              >
+                <FileUploadForm locale="en" surface="guide" exportGuideHref="#steps-title" />
               </div>
             </div>
           </div>
         </section>
 
-        <article className="mx-auto w-full max-w-5xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
+        <article className="mx-auto w-full max-w-5xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+          <GuideInteractivePreview guide="youtube-recap-not-showing" locale="en" />
+
           <section aria-labelledby="causes-title">
             <div className="max-w-3xl">
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-red-300">Why it happens</p>
