@@ -6,9 +6,11 @@ import {
   findAnywayOrderByReference,
   isCheckoutSessionPaid,
   isOrderPaid,
+  isRecapPlusOrderNo,
+  isRecapPlusOrderTarget,
 } from "@/lib/anyway-server"
 import { getRuntimeCloudflareContext } from "@/lib/cloudflare-env"
-import { consumeRateLimit, getClientIp, maskEmail } from "@/lib/plus-db"
+import { consumeRateLimit, getClientIp, getPassByLookup, maskEmail } from "@/lib/plus-db"
 import { fulfillPaidPass } from "@/lib/plus-fulfillment"
 import { sha256Hex, signPlusToken } from "@/lib/plus-token"
 import { CHECKOUT_VERIFY_WINDOW_LIMIT } from "@/lib/recap-plus-config"
@@ -32,7 +34,7 @@ export async function GET(request: NextRequest) {
     return Response.json({ error: "Invalid session_id" }, { status: 400, headers: NO_STORE_HEADERS })
   }
 
-  if (orderNo && !/^pbplus-[a-z0-9_-]{6,100}$/i.test(orderNo)) {
+  if (orderNo && !isRecapPlusOrderNo(orderNo)) {
     return Response.json({ error: "Invalid order_no" }, { status: 400, headers: NO_STORE_HEADERS })
   }
 
@@ -53,6 +55,31 @@ export async function GET(request: NextRequest) {
 
     if (sessionId) {
       const session = await fetchAnywayCheckoutSession(sessionId)
+      const sessionOrderNo =
+        session.merchantReference || readMetadataString(session.metadata, "order_no")
+      const product = readMetadataString(session.metadata, "product")
+      const existingPass =
+        !sessionOrderNo && !product
+          ? await getPassByLookup(cf.db, {
+              sessionId: session.id,
+              anywayOrderId: session.orderId ?? undefined,
+            })
+          : null
+
+      if (
+        !isRecapPlusOrderTarget({
+          orderNo: sessionOrderNo,
+          product,
+          hasExistingPass: Boolean(existingPass),
+        }) ||
+        (orderNo && sessionOrderNo && sessionOrderNo !== orderNo)
+      ) {
+        return Response.json(
+          { error: "Checkout session not found" },
+          { status: 404, headers: NO_STORE_HEADERS },
+        )
+      }
+
       const paid = isCheckoutSessionPaid(session)
       if (!paid) {
         return Response.json(
@@ -65,8 +92,7 @@ export async function GET(request: NextRequest) {
         )
       }
 
-      const resolvedOrderNo =
-        session.merchantReference || readMetadataString(session.metadata, "order_no") || orderNo
+      const resolvedOrderNo = sessionOrderNo || existingPass?.order_no || orderNo
       let resolvedEmail = extractAnywayCustomerEmail(session)
       if (!resolvedEmail && resolvedOrderNo) {
         const matchedOrder = await findAnywayOrderByReference(resolvedOrderNo).catch(() => null)

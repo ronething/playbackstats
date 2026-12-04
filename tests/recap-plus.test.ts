@@ -2,7 +2,12 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import test from "node:test"
 
-import { extractAnywayCustomerEmail, isCheckoutSessionPaid } from "../lib/anyway-server.ts"
+import {
+  extractAnywayCustomerEmail,
+  isCheckoutSessionPaid,
+  isRecapPlusOrderNo,
+  isRecapPlusOrderTarget,
+} from "../lib/anyway-server.ts"
 import { locales } from "../lib/i18n.ts"
 import { maskEmail, normalizeClientIp, normalizeEmail } from "../lib/plus-db.ts"
 import { signPlusToken, verifyPlusToken } from "../lib/plus-token.ts"
@@ -63,6 +68,18 @@ test("Checkout session paid check rejects non-paid terminal states even when ord
   assert.equal(isCheckoutSessionPaid({ id: "s3", status: "REFUNDED", orderId: "ord_1" }), false)
   assert.equal(isCheckoutSessionPaid({ id: "s4", status: "EXPIRED", orderId: "ord_2" }), false)
   assert.equal(isCheckoutSessionPaid({ id: "s5", status: "PENDING", orderId: "ord_3" }), false)
+})
+
+test("Recap Plus order target check filters out non-Recap Plus orders", () => {
+  assert.equal(isRecapPlusOrderNo("pbplus-youtube-00000000000000000000000000000001"), true)
+  assert.equal(isRecapPlusOrderNo("10000000000000001"), false)
+
+  assert.equal(isRecapPlusOrderTarget({ orderNo: "pbplus-spotify-abc12345" }), true)
+  assert.equal(isRecapPlusOrderTarget({ orderNo: "10000000000000001", product: "recap_plus" }), false)
+  assert.equal(isRecapPlusOrderTarget({ product: "recap_plus" }), true)
+  assert.equal(isRecapPlusOrderTarget({ product: "starter_pack" }), false)
+  assert.equal(isRecapPlusOrderTarget({ hasExistingPass: true }), true)
+  assert.equal(isRecapPlusOrderTarget({}), false)
 })
 
 test("Anyway customer email extraction normalizes session/order/customer email variants", () => {
