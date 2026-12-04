@@ -302,3 +302,36 @@ test("Spotify landing includes accessible interactive sample preview, tracked Pr
   assert.match(spotifyUpload, /trackEvent\("spotify_privacy_outbound_click"/)
   assert.match(spotifyPrivacyLink, /trackEvent\("spotify_privacy_outbound_click"/)
 })
+
+test("Homepage includes interactive sample preview, hero preview anchor, and tracked Takeout export helper", () => {
+  const youtubePreview = readFileSync(
+    new URL("../components/youtube-interactive-preview.tsx", import.meta.url),
+    "utf8",
+  )
+  const landingTakeout = readFileSync(
+    new URL("../components/landing-takeout-action.tsx", import.meta.url),
+    "utf8",
+  )
+
+  assert.match(youtubeLanding, /<YoutubeInteractivePreview/)
+  assert.match(youtubeLanding, /<LandingTakeoutAction/)
+  assert.match(youtubeLanding, /data-rybbit-event="landing_hero_preview_jump"/)
+  assert.match(youtubeLanding, /href="#live-preview"/)
+
+  assert.match(youtubePreview, /Interactive sample preview/)
+  assert.doesNotMatch(youtubePreview, /Your viewing history/)
+  assert.match(youtubePreview, /role="tablist"/)
+  assert.match(youtubePreview, /role="tab"/)
+  assert.match(youtubePreview, /role="tabpanel"/)
+  assert.match(youtubePreview, /aria-selected=/)
+  assert.match(youtubePreview, /min-h-\[304px\]/)
+  assert.match(youtubePreview, /contain: "layout style paint"/)
+  assert.match(youtubePreview, /trackEvent\("landing_preview_tab_switch"/)
+  assert.match(youtubePreview, /trackEvent\("landing_preview_period_toggle"/)
+  assert.match(youtubePreview, /trackEvent\("landing_preview_upload_jump"/)
+  assert.match(youtubePreview, /trackEvent\("sample_recap_open"/)
+
+  assert.match(landingTakeout, /trackEvent\("takeout_outbound_click"/)
+  assert.match(landingTakeout, /surface: "landing_export"/)
+  assert.match(landingTakeout, /<TakeoutWaitPanel/)
+})
