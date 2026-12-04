@@ -1,17 +1,31 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { BarChart3, Clock3, Music2, ShieldCheck, Sparkles } from "lucide-react"
+import { startTransition, useCallback, useEffect, useState } from "react"
+import dynamic from "next/dynamic"
+import { ArrowDown, BarChart3, Clock3, Loader2, Music2, Play, ShieldCheck, Sparkles } from "lucide-react"
 
-import SpotifyDashboard from "@/components/spotify/spotify-dashboard"
+import SpotifyInteractivePreview from "@/components/spotify/spotify-interactive-preview"
 import SpotifyUpload from "@/components/spotify/spotify-upload"
-import { bucketRecordCount, trackEvent } from "@/lib/analytics"
+import { bucketRecordCount, trackEvent, type AnalyticsProperties } from "@/lib/analytics"
 import {
   clearPendingDataset,
   loadPendingDataset,
 } from "@/lib/recap-plus-client"
 import { createSampleSpotifyDataset } from "@/lib/sample-datasets"
-import type { SpotifyDataset } from "@/lib/spotify-analysis"
+import type { SpotifyAnalysisRange, SpotifyDataset } from "@/lib/spotify-analysis"
+
+const SpotifyDashboard = dynamic(
+  () => import("@/components/spotify/spotify-dashboard"),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex min-h-[720px] flex-col items-center justify-center gap-3 rounded-3xl border border-white/10 bg-white/[0.02] p-8 text-center">
+        <Loader2 className="h-7 w-7 animate-spin text-[#4ade80]" aria-hidden="true" />
+        <p className="text-sm font-medium text-zinc-300">Loading your Spotify dashboard…</p>
+      </div>
+    ),
+  },
+)
 
 const promises = [
   { icon: BarChart3, label: "Your timeline", detail: "Monthly and yearly listening trends" },
@@ -19,8 +33,27 @@ const promises = [
   { icon: Clock3, label: "Your rhythm", detail: "Hours, weekdays, and streaks" },
 ]
 
+interface SchedulerWithYield {
+  yield?: () => Promise<void>
+}
+
+async function yieldToMain(): Promise<void> {
+  if (typeof window !== "undefined") {
+    const schedulerApi = (window as Window & { scheduler?: SchedulerWithYield }).scheduler
+    if (schedulerApi && typeof schedulerApi.yield === "function") {
+      await schedulerApi.yield()
+      return
+    }
+  }
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, 0)
+  })
+}
+
 export default function SpotifyAnalyzer() {
   const [dataset, setDataset] = useState<SpotifyDataset | null>(null)
+  const [initialRange, setInitialRange] = useState<SpotifyAnalysisRange>("all")
+  const [isOpeningSample, setIsOpeningSample] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -28,11 +61,13 @@ export default function SpotifyAnalyzer() {
       const persisted = await loadPendingDataset<SpotifyDataset>("spotify")
       if (!cancelled && persisted?.streams?.length) {
         await clearPendingDataset("spotify")
+        setInitialRange("all")
         setDataset(persisted)
         return
       }
       const params = new URLSearchParams(window.location.search)
       if (!cancelled && params.get("sample") === "1") {
+        setInitialRange(params.get("period") === "2026" ? "year:2026" : "all")
         setDataset(createSampleSpotifyDataset())
       }
     })()
@@ -41,19 +76,46 @@ export default function SpotifyAnalyzer() {
     }
   }, [])
 
-  const handleComplete = (nextDataset: SpotifyDataset) => {
+  const handleComplete = useCallback((nextDataset: SpotifyDataset, nextRange: SpotifyAnalysisRange = "all") => {
     trackEvent("spotify_dashboard_view", {
       source_format: nextDataset.source.format,
       record_count_bucket: bucketRecordCount(nextDataset.streams.length),
+      is_sample: Boolean(nextDataset.isSample),
     })
-    setDataset(nextDataset)
+    setInitialRange(nextRange)
+    startTransition(() => {
+      setDataset(nextDataset)
+    })
     window.setTimeout(() => {
       document.getElementById("spotify-dashboard")?.scrollIntoView({ behavior: "smooth", block: "start" })
     }, 50)
-  }
+  }, [])
+
+  const handleOpenSample = useCallback(
+    async (
+      nextRange: SpotifyAnalysisRange = "all",
+      surface = "landing",
+      extraMeta?: AnalyticsProperties,
+    ) => {
+      if (isOpeningSample) return
+      setIsOpeningSample(true)
+      trackEvent("sample_recap_open", {
+        platform: "spotify",
+        surface,
+        ...extraMeta,
+      })
+      // Yield before constructing the sample dataset & mounting charts so click feedback paints cleanly (INP).
+      await yieldToMain()
+      const sampleDataset = createSampleSpotifyDataset()
+      handleComplete(sampleDataset, nextRange)
+      setIsOpeningSample(false)
+    },
+    [handleComplete, isOpeningSample],
+  )
 
   const handleReset = () => {
     setDataset(null)
+    setInitialRange("all")
     window.setTimeout(() => {
       document.getElementById("spotify-upload")?.scrollIntoView({ behavior: "smooth", block: "start" })
     }, 50)
@@ -62,66 +124,96 @@ export default function SpotifyAnalyzer() {
   if (dataset) {
     return (
       <section className="mx-auto w-full max-w-7xl px-4 pt-10 sm:px-6 lg:px-8">
-        <SpotifyDashboard dataset={dataset} onReset={handleReset} />
+        <SpotifyDashboard dataset={dataset} initialRange={initialRange} onReset={handleReset} />
       </section>
     )
   }
 
   return (
-    <section id="spotify-upload" className="relative overflow-hidden border-b border-white/[0.07]">
-      <div className="pointer-events-none absolute inset-0">
-        <div className="absolute left-[-14rem] top-[-12rem] h-[32rem] w-[32rem] rounded-full bg-[#1DB954]/10 blur-[100px]" />
-        <div className="absolute right-[-12rem] top-[6rem] h-[30rem] w-[30rem] rounded-full bg-emerald-300/[0.06] blur-[110px]" />
-        <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.025)_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:linear-gradient(to_bottom,black,transparent_80%)]" />
-      </div>
-
-      <div className="relative mx-auto grid w-full max-w-7xl items-center gap-7 px-4 py-8 sm:px-6 sm:py-14 lg:min-h-[720px] lg:grid-cols-[1.02fr_0.98fr] lg:gap-x-12 lg:gap-y-8 lg:px-8 lg:py-24">
-        <div className="max-w-2xl lg:col-start-1 lg:row-start-1 lg:self-end">
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#1DB954]/25 bg-[#1DB954]/10 px-3 py-1.5 text-xs font-medium text-[#4ade80]">
-            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            100% local — your files never leave this browser
-          </div>
-
-          <h1 className="mt-5 text-balance text-4xl font-bold tracking-[-0.04em] text-white sm:mt-7 sm:text-5xl lg:text-6xl">
-            Analyze your{" "}
-            <span className="bg-gradient-to-r from-[#1ed760] via-emerald-300 to-[#1DB954] bg-clip-text text-transparent">
-              Spotify listening history
-            </span>
-          </h1>
-          <p className="mt-4 max-w-xl text-base leading-7 text-zinc-400 sm:mt-6 sm:text-lg sm:leading-8">
-            Import Spotify streaming-history JSON files or your export ZIP to explore listening time, top artists and tracks, monthly trends, streaks, and playback habits in a private dashboard.
-          </p>
+    <>
+      <section id="spotify-upload" className="relative overflow-hidden border-b border-white/[0.07]">
+        <div className="pointer-events-none absolute inset-0">
+          <div className="absolute left-[-14rem] top-[-12rem] h-[32rem] w-[32rem] rounded-full bg-[#1DB954]/10 blur-[100px]" />
+          <div className="absolute right-[-12rem] top-[6rem] h-[30rem] w-[30rem] rounded-full bg-emerald-300/[0.06] blur-[110px]" />
+          <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.025)_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:linear-gradient(to_bottom,black,transparent_80%)]" />
         </div>
 
-        <div className="relative lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:pl-4">
-          <div className="absolute -inset-6 rounded-[2rem] bg-[#1DB954]/[0.1] blur-2xl" />
-          <div className="relative rounded-[2rem] border border-white/10 bg-zinc-950/70 p-3 shadow-2xl shadow-black/40 backdrop-blur-xl sm:p-5">
-            <SpotifyUpload onComplete={handleComplete} />
-          </div>
-        </div>
+        <div className="relative mx-auto grid w-full max-w-7xl items-center gap-7 px-4 py-8 sm:px-6 sm:py-14 lg:min-h-[720px] lg:grid-cols-[1.02fr_0.98fr] lg:gap-x-12 lg:gap-y-8 lg:px-8 lg:py-20">
+          <div className="max-w-2xl lg:col-start-1 lg:row-start-1 lg:self-end">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#1DB954]/25 bg-[#1DB954]/10 px-3 py-1.5 text-xs font-medium text-[#4ade80]">
+              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              100% local — your files never leave this browser
+            </div>
 
-        <div className="max-w-2xl lg:col-start-1 lg:row-start-2 lg:self-start">
-          <div className="grid gap-3 sm:grid-cols-3">
-            {promises.map((item) => {
-              const Icon = item.icon
-              return (
-                <div key={item.label} className="rounded-2xl border border-white/[0.08] bg-white/[0.035] p-4 backdrop-blur">
-                  <Icon className="h-4 w-4 text-[#4ade80]" aria-hidden="true" />
-                  <p className="mt-4 text-sm font-semibold text-white">{item.label}</p>
-                  <p className="mt-1 text-xs leading-5 text-zinc-500">{item.detail}</p>
-                </div>
-              )
-            })}
-          </div>
-
-          <div className="mt-6 flex items-start gap-3 text-sm leading-6 text-zinc-500 sm:mt-8">
-            <Sparkles className="mt-1 h-4 w-4 shrink-0 text-[#4ade80]" aria-hidden="true" />
-            <p>
-              No Spotify login, API key, or server upload. Core insights are generated deterministically in your tab without AI. Optional AI Roast and track players run only after you explicitly click them.
+            <h1 className="mt-5 text-balance text-4xl font-bold tracking-[-0.04em] text-white sm:mt-7 sm:text-5xl lg:text-6xl">
+              Analyze your{" "}
+              <span className="bg-gradient-to-r from-[#1ed760] via-emerald-300 to-[#1DB954] bg-clip-text text-transparent">
+                Spotify listening history
+              </span>
+            </h1>
+            <p className="mt-4 max-w-xl text-base leading-7 text-zinc-400 sm:mt-6 sm:text-lg sm:leading-8">
+              Import Spotify streaming-history JSON files or your export ZIP to explore listening time, top artists and tracks, monthly trends, streaks, and playback habits in a private dashboard.
             </p>
+
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                disabled={isOpeningSample}
+                onClick={() => void handleOpenSample("all", "hero_primary")}
+                className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#1DB954]/40 bg-[#1DB954]/15 px-4 py-2.5 text-sm font-semibold text-emerald-100 transition-colors hover:border-[#1DB954]/60 hover:bg-[#1DB954]/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4ade80] disabled:opacity-70"
+              >
+                <Play className="h-3.5 w-3.5 fill-current text-[#4ade80]" aria-hidden="true" />
+                <span>{isOpeningSample ? "Opening sample…" : "Explore interactive sample"}</span>
+              </button>
+              <a
+                href="#live-preview"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm font-medium text-zinc-300 transition-colors hover:border-white/20 hover:bg-white/[0.07] hover:text-white"
+              >
+                <span>Preview stats first</span>
+                <ArrowDown className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
+              </a>
+            </div>
+          </div>
+
+          <div className="relative lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:pl-4">
+            <div className="absolute -inset-6 rounded-[2rem] bg-[#1DB954]/[0.1] blur-2xl" />
+            <div className="relative rounded-[2rem] border border-white/10 bg-zinc-950/70 p-3 shadow-2xl shadow-black/40 backdrop-blur-xl sm:p-5">
+              <SpotifyUpload
+                onComplete={(nextDataset) => handleComplete(nextDataset, "all")}
+                onOpenSample={() => void handleOpenSample("all", "landing")}
+                isOpeningSample={isOpeningSample}
+              />
+            </div>
+          </div>
+
+          <div className="max-w-2xl lg:col-start-1 lg:row-start-2 lg:self-start">
+            <div className="grid gap-3 sm:grid-cols-3">
+              {promises.map((item) => {
+                const Icon = item.icon
+                return (
+                  <div key={item.label} className="rounded-2xl border border-white/[0.08] bg-white/[0.035] p-4 backdrop-blur">
+                    <Icon className="h-4 w-4 text-[#4ade80]" aria-hidden="true" />
+                    <p className="mt-4 text-sm font-semibold text-white">{item.label}</p>
+                    <p className="mt-1 text-xs leading-5 text-zinc-500">{item.detail}</p>
+                  </div>
+                )
+              })}
+            </div>
+
+            <div className="mt-6 flex items-start gap-3 text-sm leading-6 text-zinc-500 sm:mt-8">
+              <Sparkles className="mt-1 h-4 w-4 shrink-0 text-[#4ade80]" aria-hidden="true" />
+              <p>
+                No Spotify login, API key, or server upload. Core insights are generated deterministically in your tab without AI. Optional AI Roast and track players run only after you explicitly click them.
+              </p>
+            </div>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
+
+      <SpotifyInteractivePreview
+        onOpenSample={(nextRange, surface, meta) => void handleOpenSample(nextRange, surface, meta)}
+        isOpeningSample={isOpeningSample}
+      />
+    </>
   )
 }

@@ -14,6 +14,7 @@ import JsonLd from "@/components/json-ld"
 import PlaybackFooter from "@/components/playback-footer"
 import PlaybackHeader from "@/components/playback-header"
 import SpotifyAnalyzer from "@/components/spotify/spotify-analyzer"
+import SpotifyPrivacyLink from "@/components/spotify/spotify-privacy-link"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 
@@ -267,12 +268,7 @@ export default function SpotifyPage() {
                 Extended Streaming History covers the lifetime of your account. Spotify prepares it separately from the smaller account-data package.
               </p>
               <div className="mt-7 flex flex-col gap-3 sm:flex-row lg:flex-col lg:items-start">
-                <Button asChild className="bg-[#1DB954] font-semibold text-zinc-950 hover:bg-[#1ed760]">
-                  <Link href="https://www.spotify.com/account/privacy/" target="_blank" rel="noopener noreferrer">
-                    Open Spotify Account Privacy
-                    <ArrowUpRight className="ml-2 h-4 w-4" aria-hidden="true" />
-                  </Link>
-                </Button>
+                <SpotifyPrivacyLink surface="export_steps" />
                 <Link
                   href="/guides/spotify-extended-streaming-history"
                   className="inline-flex items-center text-sm font-medium text-[#4ade80] underline-offset-4 hover:text-emerald-300 hover:underline"

@@ -80,6 +80,7 @@ import {
 
 interface SpotifyDashboardProps {
   dataset: SpotifyDataset
+  initialRange?: SpotifyAnalysisRange
   onReset: () => void
 }
 
@@ -197,8 +198,8 @@ function RankingRow({
   )
 }
 
-export default function SpotifyDashboard({ dataset, onReset }: SpotifyDashboardProps) {
-  const [range, setRange] = useState<SpotifyAnalysisRange>("all")
+export default function SpotifyDashboard({ dataset, initialRange = "all", onReset }: SpotifyDashboardProps) {
+  const [range, setRange] = useState<SpotifyAnalysisRange>(initialRange)
   const [activeTrackId, setActiveTrackId] = useState<string | null>(null)
   const isPlus = useSyncExternalStore(subscribePlusStatus, getPlusStatusSnapshot, () => false)
   const [roastVerdict, setRoastVerdict] = useState<string | undefined>(undefined)

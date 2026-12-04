@@ -177,3 +177,50 @@ test("extractSpotifyStreamsFromZip handles >130k streams in one file without cal
   assert.equal(extracted.recognizedFiles, 1)
   assert.equal(extracted.extended.length, count)
 })
+
+test("extractSpotifyStreamsFromZip picks legacy StreamingHistory0.json and skips technical logs and video/podcast files", async () => {
+  const archive = zipSync({
+    "MyData/StreamingHistory0.json": new TextEncoder().encode(
+      JSON.stringify([
+        {
+          endTime: "2025-10-12 18:30",
+          artistName: "Tame Impala",
+          trackName: "Let It Happen",
+          msPlayed: 240_000,
+        },
+      ]),
+    ),
+    "MyData/Streaming_History_Video_2025_0.json": new TextEncoder().encode(
+      JSON.stringify([{ ts: "2025-10-12T18:30:00Z", ms_played: 120_000 }]),
+    ),
+    "MyData/StreamingHistory_podcast_0.json": new TextEncoder().encode(
+      JSON.stringify([{ endTime: "2025-10-12 19:00", msPlayed: 600_000 }]),
+    ),
+    "Spotify Technical Log Information/AudioStreaming.json": new TextEncoder().encode(
+      JSON.stringify([{ message: "diagnostic" }]),
+    ),
+  })
+
+  const extracted = await extractSpotifyStreamsFromZip(archive)
+  assert.equal(extracted.recognizedFiles, 1)
+  assert.equal(extracted.standard.length, 1)
+  assert.equal(extracted.standard[0].artist, "Tame Impala")
+  assert.equal(extracted.ignoredFiles, 3)
+})
+
+test("extractSpotifyStreamsFromZip skips Technical Log Information ZIPs cleanly without memory errors", async () => {
+  const archive = zipSync({
+    "Spotify Technical Log Information/PlaybackError.json": new TextEncoder().encode(
+      JSON.stringify([{ event: "error" }]),
+    ),
+    "TechnicalLogInformation/Download.json": new TextEncoder().encode(
+      JSON.stringify([{ event: "download" }]),
+    ),
+  })
+
+  const extracted = await extractSpotifyStreamsFromZip(archive)
+  assert.equal(extracted.recognizedFiles, 0)
+  assert.equal(extracted.extended.length, 0)
+  assert.equal(extracted.standard.length, 0)
+  assert.equal(extracted.ignoredFiles, 2)
+})
