@@ -34,7 +34,7 @@ export const metadata: Metadata = {
     url: "https://playbackstats.com/guides/youtube-recap-not-showing",
     siteName: "Playback Stats",
     locale: "en_US",
-    alternateLocale: ["de_DE", "es_ES", "ja_JP"],
+    alternateLocale: ["de_DE", "fr_FR", "es_ES", "ja_JP"],
     title: "YouTube Recap Not Showing Up (2026)? Fixes & Full-History Alternative | Playback Stats",
     description:
       "Check why your 2026 YouTube Recap says no recap available—and see your top channels and repeat videos right away from your Google Takeout export.",

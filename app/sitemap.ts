@@ -79,6 +79,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
       alternates: { languages: channelsGuideLanguages },
     },
     {
+      url: `${baseUrl}/fr/guides/how-to-see-most-watched-youtube-channels`,
+      lastModified: "2026-12-04",
+      changeFrequency: "monthly",
+      priority: 0.8,
+      alternates: { languages: channelsGuideLanguages },
+    },
+    {
       url: `${baseUrl}/es/guides/how-to-see-most-watched-youtube-channels`,
       lastModified: "2026-12-04",
       changeFrequency: "monthly",
@@ -101,6 +108,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
     {
       url: `${baseUrl}/de/guides/youtube-recap-not-showing`,
+      lastModified: "2026-12-04",
+      changeFrequency: "monthly",
+      priority: 0.8,
+      alternates: { languages: recapGuideLanguages },
+    },
+    {
+      url: `${baseUrl}/fr/guides/youtube-recap-not-showing`,
       lastModified: "2026-12-04",
       changeFrequency: "monthly",
       priority: 0.8,
