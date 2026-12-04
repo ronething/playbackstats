@@ -218,3 +218,52 @@ test("Dashboard guards against async CLS and browser auto-translate DOM mutation
   assert.match(viewingClock, /key="clock-hovered"/)
   assert.match(viewingClock, /key="clock-idle"/)
 })
+
+test("Top YouTube guides include interactive sample preview, tracked Takeout helper, and inline upload", () => {
+  const guidePreview = readFileSync(
+    new URL("../components/guides/guide-interactive-preview.tsx", import.meta.url),
+    "utf8",
+  )
+  const guideTakeout = readFileSync(
+    new URL("../components/guides/guide-takeout-action.tsx", import.meta.url),
+    "utf8",
+  )
+  const enRecapGuide = readFileSync(
+    new URL("../app/(en)/guides/youtube-recap-not-showing/page.tsx", import.meta.url),
+    "utf8",
+  )
+  const localizedChannelsGuide = readFileSync(
+    new URL("../components/guides/most-watched-channels-guide-view.tsx", import.meta.url),
+    "utf8",
+  )
+  const localizedRecapGuide = readFileSync(
+    new URL("../components/guides/recap-not-showing-guide-view.tsx", import.meta.url),
+    "utf8",
+  )
+
+  for (const guideSource of [
+    mostWatchedChannelsGuide,
+    enRecapGuide,
+    localizedChannelsGuide,
+    localizedRecapGuide,
+  ]) {
+    assert.match(guideSource, /<GuideInteractivePreview/)
+    assert.match(guideSource, /<GuideTakeoutAction/)
+    assert.match(guideSource, /<FileUploadForm/)
+    assert.match(guideSource, /id="guide-upload"/)
+  }
+
+  assert.match(guidePreview, /Interactive sample preview/)
+  assert.doesNotMatch(guidePreview, /Your viewing history/)
+  assert.match(guidePreview, /role="tablist"/)
+  assert.match(guidePreview, /role="tab"/)
+  assert.match(guidePreview, /role="tabpanel"/)
+  assert.match(guidePreview, /aria-selected=/)
+  assert.match(guidePreview, /min-h-\[304px\]/)
+  assert.match(guidePreview, /trackEvent\("guide_preview_tab_switch"/)
+  assert.match(guidePreview, /trackEvent\("guide_preview_period_toggle"/)
+  assert.match(guidePreview, /trackEvent\("sample_recap_open"/)
+
+  assert.match(guideTakeout, /trackEvent\("takeout_outbound_click"/)
+  assert.match(guideTakeout, /<TakeoutWaitPanel/)
+})

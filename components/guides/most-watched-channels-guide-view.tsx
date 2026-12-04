@@ -4,7 +4,6 @@ import {
   ArrowRight,
   BarChart3,
   CheckCircle2,
-  ExternalLink,
   FileDown,
   FileJson2,
   FolderArchive,
@@ -15,6 +14,8 @@ import {
 } from "lucide-react"
 
 import FileUploadForm from "@/components/file-upload-form"
+import GuideInteractivePreview from "@/components/guides/guide-interactive-preview"
+import GuideTakeoutAction from "@/components/guides/guide-takeout-action"
 import JsonLd, { buildGuideStructuredData } from "@/components/json-ld"
 import PlaybackFooter from "@/components/playback-footer"
 import PlaybackHeader from "@/components/playback-header"
@@ -66,7 +67,7 @@ export default function MostWatchedChannelsGuideView({ locale }: MostWatchedChan
             <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.025)_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:linear-gradient(to_bottom,black,transparent_88%)]" />
           </div>
 
-          <div className="relative mx-auto w-full max-w-5xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8 lg:py-24">
+          <div className="relative mx-auto w-full max-w-5xl px-4 py-10 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
             <nav aria-label={content.breadcrumbAriaLabel} className="flex flex-wrap items-center justify-between gap-4">
               <Link
                 href={homePath}
@@ -90,13 +91,13 @@ export default function MostWatchedChannelsGuideView({ locale }: MostWatchedChan
               </div>
             </nav>
 
-            <div className="mt-12 max-w-4xl">
+            <div className="mt-8 max-w-4xl sm:mt-10">
               <div className="inline-flex items-center gap-2 rounded-full border border-red-500/25 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-200">
                 <Users className="h-3.5 w-3.5" aria-hidden="true" />
                 {content.badge}
               </div>
               <h1
-                className={`mt-7 font-bold text-white ${
+                className={`mt-5 font-bold text-white sm:mt-7 ${
                   locale === "ja"
                     ? "text-3xl leading-[1.24] tracking-[-0.02em] sm:text-5xl sm:leading-[1.2] lg:text-[3.25rem]"
                     : "text-balance text-4xl tracking-[-0.04em] sm:text-5xl lg:text-6xl"
@@ -109,10 +110,10 @@ export default function MostWatchedChannelsGuideView({ locale }: MostWatchedChan
                 </span>
                 {content.h1Suffix ?? null}
               </h1>
-              <p className="mt-6 max-w-3xl text-base leading-8 text-zinc-400 sm:text-lg">{content.intro}</p>
+              <p className="mt-5 max-w-3xl text-base leading-8 text-zinc-400 sm:mt-6 sm:text-lg">{content.intro}</p>
             </div>
 
-            <div className="mt-10 grid gap-6 rounded-3xl border border-red-500/20 bg-red-500/[0.06] p-5 sm:p-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-8">
+            <div className="mt-8 grid gap-6 rounded-3xl border border-red-500/20 bg-red-500/[0.06] p-5 sm:mt-10 sm:p-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-8">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.18em] text-red-200">
                   {content.quickAnswerLabel}
@@ -128,34 +129,26 @@ export default function MostWatchedChannelsGuideView({ locale }: MostWatchedChan
                   <span className="font-semibold text-red-200">{content.formatNoticeLabel}</span>{" "}
                   {content.formatNoticeBody}
                 </div>
-                <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-                  <Button asChild className="bg-red-500 font-semibold text-white hover:bg-red-400">
-                    <Link href="https://takeout.google.com/" target="_blank" rel="noopener noreferrer">
-                      {content.openTakeoutLabel}
-                      <ExternalLink className="ml-2 h-4 w-4" aria-hidden="true" />
-                    </Link>
-                  </Button>
-                  <Button
-                    asChild
-                    variant="outline"
-                    className="border-white/15 bg-white/[0.04] text-white hover:bg-white/[0.09] hover:text-white"
-                  >
-                    <a href="#steps-title">
-                      {content.seeStepsLabel}
-                      <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
-                    </a>
-                  </Button>
-                </div>
+                <GuideTakeoutAction
+                  guide="most-watched-channels"
+                  locale={locale}
+                  openTakeoutLabel={content.openTakeoutLabel}
+                />
               </div>
 
-              <div className="rounded-[1.75rem] border border-white/10 bg-zinc-950/80 p-3 shadow-2xl shadow-black/30 sm:p-4">
+              <div
+                id="guide-upload"
+                className="scroll-mt-24 rounded-[1.75rem] border border-white/10 bg-zinc-950/80 p-3 shadow-2xl shadow-black/30 sm:p-4"
+              >
                 <FileUploadForm locale={locale} surface="guide" exportGuideHref="#steps-title" />
               </div>
             </div>
           </div>
         </section>
 
-        <article className="mx-auto w-full max-w-5xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
+        <article className="mx-auto w-full max-w-5xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+          <GuideInteractivePreview guide="most-watched-channels" locale={locale} />
+
           <section aria-labelledby="options-title">
             <div className="max-w-3xl">
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-red-300">{content.options.eyebrow}</p>
