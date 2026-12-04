@@ -38,6 +38,7 @@ import {
   type SpotifyStream,
 } from "@/lib/spotify-analysis"
 import {
+  SPOTIFY_EXCLUDED_FILE_PATTERN,
   SPOTIFY_STREAMING_FILE_PATTERN,
   SPOTIFY_ZIP_LIMITS,
   extractSpotifyStreamsFromZip,
@@ -46,6 +47,8 @@ import { ZipReaderError } from "@/lib/zip-reader"
 
 interface SpotifyUploadProps {
   onComplete: (dataset: SpotifyDataset) => void
+  onOpenSample?: () => void
+  isOpeningSample?: boolean
 }
 
 interface SelectedFiles {
@@ -63,7 +66,8 @@ const directoryInputProps: DirectoryInputProps = {
   webkitdirectory: "",
 }
 
-const MAX_TOTAL_BYTES = 250 * 1024 * 1024
+const MAX_SINGLE_JSON_BYTES = 250 * 1024 * 1024
+const MAX_TOTAL_JSON_BYTES = 1024 * 1024 * 1024
 
 function isZipFile(file: File): boolean {
   return (
@@ -80,7 +84,12 @@ function isJsonFile(file: File): boolean {
 function selectStreamingFiles(fileList: FileList | File[]): SelectedFiles {
   const allFiles = Array.from(fileList)
   const zipFiles = allFiles.filter(isZipFile)
-  const jsonFiles = allFiles.filter((file) => !isZipFile(file) && isJsonFile(file))
+  const jsonFiles = allFiles.filter(
+    (file) =>
+      !isZipFile(file) &&
+      isJsonFile(file) &&
+      !SPOTIFY_EXCLUDED_FILE_PATTERN.test(file.webkitRelativePath || file.name),
+  )
   const likelyStreamingFiles = jsonFiles.filter((file) =>
     SPOTIFY_STREAMING_FILE_PATTERN.test(file.webkitRelativePath || file.name),
   )
@@ -123,7 +132,11 @@ function nextFrame(): Promise<void> {
   return new Promise((resolve) => window.requestAnimationFrame(() => resolve()))
 }
 
-export default function SpotifyUpload({ onComplete }: SpotifyUploadProps) {
+export default function SpotifyUpload({
+  onComplete,
+  onOpenSample,
+  isOpeningSample = false,
+}: SpotifyUploadProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const directoryInputRef = useRef<HTMLInputElement>(null)
   const [selection, setSelection] = useState<SelectedFiles>({ files: [], ignoredCount: 0 })
@@ -162,18 +175,20 @@ export default function SpotifyUpload({ onComplete }: SpotifyUploadProps) {
       return
     }
 
-    const totalJsonBytes = nextSelection.files
-      .filter((file) => !isZipFile(file))
-      .reduce((sum, file) => sum + file.size, 0)
+    const jsonSelectedFiles = nextSelection.files.filter((file) => !isZipFile(file))
+    const totalJsonBytes = jsonSelectedFiles.reduce((sum, file) => sum + file.size, 0)
+    const oversizedJsonFile = jsonSelectedFiles.find((file) => file.size > MAX_SINGLE_JSON_BYTES)
     const oversizedZip = nextSelection.files.find(
       (file) => isZipFile(file) && file.size > SPOTIFY_ZIP_LIMITS.archiveBytes,
     )
-    if (oversizedZip || totalJsonBytes > MAX_TOTAL_BYTES) {
+    if (oversizedZip || oversizedJsonFile || totalJsonBytes > MAX_TOTAL_JSON_BYTES) {
       setSelection({ files: [], ignoredCount: 0 })
       reportError(
         oversizedZip
           ? "The selected Spotify ZIP archive exceeds the local archive size limit."
-          : "The selected streaming-history JSON files exceed the 250 MB local processing limit.",
+          : oversizedJsonFile
+            ? "One of the selected JSON files exceeds the 250 MB per-file local processing limit."
+            : "The selected streaming-history JSON files exceed the 1 GB local processing limit.",
         "memory_exhaustion",
         oversizedZip ? "archive_too_large" : "json_too_large",
         nextSelection.files,
@@ -395,44 +410,60 @@ export default function SpotifyUpload({ onComplete }: SpotifyUploadProps) {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-2 px-1">
-            <button
-              type="button"
-              onClick={() => {
-                trackEvent("sample_recap_open", { platform: "spotify", surface: "landing" })
-                onComplete(createSampleSpotifyDataset())
-              }}
-              className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[#1DB954]/30 bg-[#1DB954]/10 px-3 py-1 text-xs font-medium text-emerald-200 transition-colors hover:border-[#1DB954]/50 hover:bg-[#1DB954]/20"
-            >
-              <Play className="h-3 w-3 fill-current" aria-hidden="true" />
-              <span>Try sample Spotify recap</span>
-            </button>
-            <CopyDesktopLinkButton
-              url="https://playbackstats.com/spotify"
-              surface="spotify_landing"
-              showNativeShare
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 px-2 text-xs text-zinc-400">
-            <span className="text-zinc-500">Need your Spotify data?</span>
-            <a
-              href="https://www.spotify.com/account/privacy/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-[32px] items-center gap-1 font-medium text-emerald-200 underline-offset-4 transition-colors hover:text-emerald-100 hover:underline"
-            >
-              Open Spotify Privacy
-              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </a>
-            <span className="text-zinc-700" aria-hidden="true">·</span>
-            <a
-              href="#how-to-export"
-              className="inline-flex min-h-[32px] items-center gap-1 font-medium text-zinc-300 underline-offset-4 transition-colors hover:text-white hover:underline"
-            >
-              Export steps
-              <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-            </a>
+          <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-3.5 text-left">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-zinc-200">
+                Don&apos;t have your Spotify ZIP yet?
+              </p>
+              <a
+                href="#how-to-export"
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-400 underline-offset-4 transition-colors hover:text-white hover:underline"
+              >
+                <span>Export steps</span>
+                <ArrowDown className="h-3 w-3" aria-hidden="true" />
+              </a>
+            </div>
+            <p className="mt-1 text-xs leading-5 text-zinc-400">
+              Spotify takes a few days to email <strong className="font-medium text-zinc-200">Extended streaming history</strong> (leave Technical Logs unchecked, then confirm the email). Explore the live sample while you wait.
+            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <a
+                href="https://www.spotify.com/account/privacy/"
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() =>
+                  trackEvent("spotify_privacy_outbound_click", {
+                    platform: "spotify",
+                    surface: "hero_upload",
+                  })
+                }
+                className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[#1DB954]/35 bg-[#1DB954]/12 px-3 py-1 text-xs font-semibold text-emerald-200 transition-colors hover:border-[#1DB954]/60 hover:bg-[#1DB954]/20"
+              >
+                <span>Open Spotify Privacy</span>
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+              <button
+                type="button"
+                disabled={isOpeningSample}
+                onClick={() => {
+                  if (onOpenSample) {
+                    onOpenSample()
+                    return
+                  }
+                  trackEvent("sample_recap_open", { platform: "spotify", surface: "landing" })
+                  onComplete(createSampleSpotifyDataset())
+                }}
+                className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] px-3 py-1 text-xs font-medium text-zinc-200 transition-colors hover:border-white/25 hover:bg-white/[0.09] hover:text-white disabled:opacity-70"
+              >
+                <Play className="h-3 w-3 fill-current text-[#4ade80]" aria-hidden="true" />
+                <span>{isOpeningSample ? "Opening sample…" : "Try sample recap"}</span>
+              </button>
+              <CopyDesktopLinkButton
+                url="https://playbackstats.com/spotify"
+                surface="spotify_landing"
+                showNativeShare
+              />
+            </div>
           </div>
         </>
       ) : (

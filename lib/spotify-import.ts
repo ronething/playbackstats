@@ -9,11 +9,15 @@ import { ZipReaderError, inspectZipArchive, readZipEntryUtf8, type ZipSource } f
 export const SPOTIFY_ZIP_LIMITS = {
   archiveBytes: 2 * 1024 * 1024 * 1024,
   fileCount: 50_000,
-  entryBytes: 150 * 1024 * 1024,
-  totalExtractedBytes: 400 * 1024 * 1024,
+  entryBytes: 250 * 1024 * 1024,
+  totalExtractedBytes: 1536 * 1024 * 1024,
 } as const
 
-export const SPOTIFY_STREAMING_FILE_PATTERN = /(streaming[_-]?history[_-]?(audio|music)|endsong)/i
+export const SPOTIFY_EXCLUDED_FILE_PATTERN =
+  /(?:^|\/)(?:spotify[\s_-]*)?technical[\s_-]*log|streaming[_-]?history[_-]?(?:video|podcast)/i
+
+export const SPOTIFY_STREAMING_FILE_PATTERN =
+  /(?:streaming[_-]?history(?:[_-]?(?:audio|music))?(?:[_-]?\d+|\b)|endsong)/i
 
 export interface ExtractedSpotifyZip {
   extended: SpotifyStream[]
@@ -140,7 +144,10 @@ function appendStreams(target: SpotifyStream[], source: SpotifyStream[]): void {
 export async function extractSpotifyStreamsFromZip(source: ZipSource): Promise<ExtractedSpotifyZip> {
   const entries = await inspectZipArchive(source, SPOTIFY_ZIP_LIMITS)
   const jsonEntries = entries.filter(
-    (entry) => entry.name.toLowerCase().endsWith(".json") && !entry.name.startsWith("__MACOSX/"),
+    (entry) =>
+      entry.name.toLowerCase().endsWith(".json") &&
+      !entry.name.startsWith("__MACOSX/") &&
+      !SPOTIFY_EXCLUDED_FILE_PATTERN.test(entry.name),
   )
   const likelyStreaming = jsonEntries.filter((entry) => SPOTIFY_STREAMING_FILE_PATTERN.test(entry.name))
   const candidates = likelyStreaming.length > 0 ? likelyStreaming : jsonEntries

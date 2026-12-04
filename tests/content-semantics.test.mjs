@@ -267,3 +267,38 @@ test("Top YouTube guides include interactive sample preview, tracked Takeout hel
   assert.match(guideTakeout, /trackEvent\("takeout_outbound_click"/)
   assert.match(guideTakeout, /<TakeoutWaitPanel/)
 })
+
+test("Spotify landing includes accessible interactive sample preview, tracked Privacy links, and lazy dashboard", () => {
+  const spotifyPreview = readFileSync(
+    new URL("../components/spotify/spotify-interactive-preview.tsx", import.meta.url),
+    "utf8",
+  )
+  const spotifyUpload = readFileSync(
+    new URL("../components/spotify/spotify-upload.tsx", import.meta.url),
+    "utf8",
+  )
+  const spotifyPrivacyLink = readFileSync(
+    new URL("../components/spotify/spotify-privacy-link.tsx", import.meta.url),
+    "utf8",
+  )
+
+  assert.match(spotifyAnalyzer, /dynamic\(\s*\(\)\s*=>\s*import\("@\/components\/spotify\/spotify-dashboard"\)/)
+  assert.match(spotifyAnalyzer, /<SpotifyInteractivePreview/)
+  assert.match(spotifyAnalyzer, /yieldToMain/)
+  assert.match(spotifyPage, /<SpotifyPrivacyLink/)
+
+  assert.match(spotifyPreview, /Interactive sample preview/)
+  assert.doesNotMatch(spotifyPreview, /Your listening history/)
+  assert.match(spotifyPreview, /role="tablist"/)
+  assert.match(spotifyPreview, /role="tab"/)
+  assert.match(spotifyPreview, /role="tabpanel"/)
+  assert.match(spotifyPreview, /aria-selected=/)
+  assert.match(spotifyPreview, /min-h-\[312px\]/)
+  assert.match(spotifyPreview, /contain: "layout style paint"/)
+  assert.match(spotifyPreview, /trackEvent\("spotify_preview_tab_switch"/)
+  assert.match(spotifyPreview, /trackEvent\("spotify_preview_period_toggle"/)
+  assert.match(spotifyPreview, /trackEvent\("spotify_privacy_outbound_click"/)
+
+  assert.match(spotifyUpload, /trackEvent\("spotify_privacy_outbound_click"/)
+  assert.match(spotifyPrivacyLink, /trackEvent\("spotify_privacy_outbound_click"/)
+})
