@@ -19,6 +19,7 @@ import PlaybackHeader from "@/components/playback-header"
 import PromoVideoShowcase from "@/components/promo-video-showcase"
 import { Button } from "@/components/ui/button"
 import { getLandingContent, localizeHome, type Locale } from "@/lib/i18n"
+import { localizeGuidePath } from "@/lib/localized-guides"
 import { PROMO_VIDEO_EMBED_BASE_URL, PROMO_VIDEO_POSTER } from "@/lib/promo-video"
 
 const promiseIcons = [CalendarDays, Users, Clock3]
@@ -185,7 +186,7 @@ export default function LandingPage({ locale }: LandingPageProps) {
                       <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
                     </Link>
                     <Link
-                      href="/guides/how-to-see-most-watched-youtube-channels"
+                      href={localizeGuidePath(locale, "how-to-see-most-watched-youtube-channels")}
                       className="inline-flex items-center text-sm font-medium text-red-200 underline-offset-4 transition-colors hover:text-red-100 hover:underline"
                     >
                       {content.method.channelGuide}
@@ -199,7 +200,7 @@ export default function LandingPage({ locale }: LandingPageProps) {
                       <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
                     </Link>
                     <Link
-                      href={locale === "ja" ? "/ja/guides/youtube-recap-not-showing" : "/guides/youtube-recap-not-showing"}
+                      href={localizeGuidePath(locale, "youtube-recap-not-showing")}
                       className="inline-flex items-center text-sm font-medium text-red-200 underline-offset-4 transition-colors hover:text-red-100 hover:underline"
                     >
                       {content.footer.recapFix}

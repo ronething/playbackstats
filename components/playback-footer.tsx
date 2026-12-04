@@ -2,6 +2,7 @@ import Link from "next/link"
 import { HardDrive } from "lucide-react"
 
 import { getLandingContent, localizeHome, type Locale } from "@/lib/i18n"
+import { localizeGuidePath } from "@/lib/localized-guides"
 
 interface PlaybackFooterProps {
   locale?: Locale
@@ -21,10 +22,10 @@ export default function PlaybackFooter({ locale = "en" }: PlaybackFooterProps) {
           <Link href={localizeHome(locale)} className="transition-colors hover:text-white">YouTube</Link>
           <Link href="/spotify" className="transition-colors hover:text-white">Spotify</Link>
           <Link href="/guides/youtube-watch-history-json" className="transition-colors hover:text-white">{content.footer.jsonGuide}</Link>
-          <Link href="/guides/how-to-see-most-watched-youtube-channels" className="transition-colors hover:text-white">{content.footer.topChannels}</Link>
+          <Link href={localizeGuidePath(locale, "how-to-see-most-watched-youtube-channels")} className="transition-colors hover:text-white">{content.footer.topChannels}</Link>
           <Link href="/guides/how-to-see-most-watched-youtube-videos" className="transition-colors hover:text-white">{content.footer.topVideos}</Link>
           <Link
-            href={locale === "ja" ? "/ja/guides/youtube-recap-not-showing" : "/guides/youtube-recap-not-showing"}
+            href={localizeGuidePath(locale, "youtube-recap-not-showing")}
             className="transition-colors hover:text-white"
           >
             {content.footer.recapFix}

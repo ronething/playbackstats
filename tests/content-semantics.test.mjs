@@ -52,7 +52,8 @@ test("YouTube homepage does not present fabricated history as user data", () => 
   assert.match(youtubeSource, /YouTube History was paused/)
   assert.match(youtubeSource, /Google removed through auto-delete/)
   assert.match(youtubeSource, /href="\/guides\/youtube-watch-history-json"/)
-  assert.match(youtubeSource, /href="\/guides\/how-to-see-most-watched-youtube-channels"/)
+  assert.match(youtubeSource, /localizeGuidePath\(locale, "how-to-see-most-watched-youtube-channels"\)/)
+  assert.match(youtubeSource, /localizeGuidePath\(locale, "youtube-recap-not-showing"\)/)
 })
 
 test("Spotify page describes the input and calculations in visible content", () => {
@@ -87,14 +88,51 @@ test("Spotify weekday heatmap exposes exact values on hover and keyboard focus",
 
 test("Sitemap uses stable page-specific modification dates", () => {
   assert.doesNotMatch(sitemap, /new Date|currentDate/)
-  assert.equal((sitemap.match(/lastModified:/g) ?? []).length, 14)
+  assert.equal((sitemap.match(/lastModified:/g) ?? []).length, 19)
+  assert.match(sitemap, /lastModified: "2026-12-04"/)
   assert.match(sitemap, /lastModified: "2026-12-03"/)
   assert.match(sitemap, /lastModified: "2026-12-02"/)
   assert.match(sitemap, /lastModified: "2025-05-04"/)
   assert.match(sitemap, /guides\/youtube-recap-not-showing/)
+  assert.match(sitemap, /de\/guides\/youtube-recap-not-showing/)
+  assert.match(sitemap, /es\/guides\/youtube-recap-not-showing/)
   assert.match(sitemap, /ja\/guides\/youtube-recap-not-showing/)
+  assert.match(sitemap, /de\/guides\/how-to-see-most-watched-youtube-channels/)
+  assert.match(sitemap, /es\/guides\/how-to-see-most-watched-youtube-channels/)
+  assert.match(sitemap, /ja\/guides\/how-to-see-most-watched-youtube-channels/)
   assert.match(sitemap, /guides\/how-to-see-most-watched-youtube-videos/)
   assert.match(sitemap, /guides\/spotify-extended-streaming-history/)
+})
+
+test("Localized P0 guide pages provide bidirectional hreflang and native targeting", () => {
+  const localizedGuides = readFileSync(new URL("../lib/localized-guides.ts", import.meta.url), "utf8")
+  const channelsRoute = readFileSync(
+    new URL("../app/(localized)/[locale]/guides/how-to-see-most-watched-youtube-channels/page.tsx", import.meta.url),
+    "utf8",
+  )
+  const recapRoute = readFileSync(
+    new URL("../app/(localized)/[locale]/guides/youtube-recap-not-showing/page.tsx", import.meta.url),
+    "utf8",
+  )
+  const enRecapGuide = readFileSync(
+    new URL("../app/(en)/guides/youtube-recap-not-showing/page.tsx", import.meta.url),
+    "utf8",
+  )
+
+  assert.match(localizedGuides, /YouTube でよく視聴したチャンネルを見る方法/)
+  assert.match(localizedGuides, /Cómo ver tus canales más vistos en YouTube/)
+  assert.match(localizedGuides, /Meistgesehene YouTube-Kanäle anzeigen/)
+  assert.match(localizedGuides, /¿No te aparece YouTube Recap 2026\?/)
+  assert.match(localizedGuides, /YouTube Recap 2026 wird nicht angezeigt\?/)
+  assert.match(localizedGuides, /YouTube ハイライトが見れない・出ない対処法（2026）/)
+  assert.match(localizedGuides, /"x-default"/)
+  assert.doesNotMatch(localizedGuides, /\bkeywords\s*:/)
+  assert.match(channelsRoute, /dynamicParams = false/)
+  assert.match(channelsRoute, /generateStaticParams/)
+  assert.match(recapRoute, /dynamicParams = false/)
+  assert.match(recapRoute, /generateStaticParams/)
+  assert.match(mostWatchedChannelsGuide, /getGuideLanguageAlternates\("how-to-see-most-watched-youtube-channels"\)/)
+  assert.match(enRecapGuide, /getGuideLanguageAlternates\("youtube-recap-not-showing"\)/)
 })
 
 test("Localized homepages provide distinct content and language targeting", () => {

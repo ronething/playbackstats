@@ -3,6 +3,7 @@ import { BookOpen, Globe2, Music2, Youtube } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { getLandingContent, localeNames, locales, localizeHome, type Locale } from "@/lib/i18n"
+import { localizeGuidePath } from "@/lib/localized-guides"
 
 type Platform = "youtube" | "spotify"
 
@@ -24,8 +25,8 @@ export default function PlaybackHeader({
     activePlatform === "spotify"
       ? "/guides/spotify-extended-streaming-history"
       : locale === "ja"
-        ? "/ja/guides/youtube-recap-not-showing"
-        : "/guides/how-to-see-most-watched-youtube-channels"
+        ? localizeGuidePath(locale, "youtube-recap-not-showing")
+        : localizeGuidePath(locale, "how-to-see-most-watched-youtube-channels")
   const featuredGuideLabel =
     activePlatform === "spotify"
       ? content.footer.spotifyGuide
