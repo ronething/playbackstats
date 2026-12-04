@@ -173,7 +173,7 @@ jobs:
 
       - name: Verify production site
         run: |
-          for path in / /de /fr /es /ja /de/guides/how-to-see-most-watched-youtube-channels /de/guides/youtube-recap-not-showing /es/guides/how-to-see-most-watched-youtube-channels /es/guides/youtube-recap-not-showing /ja/guides/how-to-see-most-watched-youtube-channels /ja/guides/youtube-recap-not-showing /spotify /robots.txt /sitemap.xml; do
+          for path in / /de /fr /es /ja /de/guides/how-to-see-most-watched-youtube-channels /de/guides/youtube-recap-not-showing /fr/guides/how-to-see-most-watched-youtube-channels /fr/guides/youtube-recap-not-showing /es/guides/how-to-see-most-watched-youtube-channels /es/guides/youtube-recap-not-showing /ja/guides/how-to-see-most-watched-youtube-channels /ja/guides/youtube-recap-not-showing /spotify /robots.txt /sitemap.xml; do
             curl --fail --silent --show-error --location --output /dev/null \
               --retry 10 --retry-all-errors --retry-delay 3 \
               "https://playbackstats.com${path}"

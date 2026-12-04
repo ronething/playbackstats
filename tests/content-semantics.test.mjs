@@ -88,23 +88,25 @@ test("Spotify weekday heatmap exposes exact values on hover and keyboard focus",
 
 test("Sitemap uses stable page-specific modification dates", () => {
   assert.doesNotMatch(sitemap, /new Date|currentDate/)
-  assert.equal((sitemap.match(/lastModified:/g) ?? []).length, 19)
+  assert.equal((sitemap.match(/lastModified:/g) ?? []).length, 21)
   assert.match(sitemap, /lastModified: "2026-12-04"/)
   assert.match(sitemap, /lastModified: "2026-12-03"/)
   assert.match(sitemap, /lastModified: "2026-12-02"/)
   assert.match(sitemap, /lastModified: "2025-05-04"/)
   assert.match(sitemap, /guides\/youtube-recap-not-showing/)
   assert.match(sitemap, /de\/guides\/youtube-recap-not-showing/)
+  assert.match(sitemap, /fr\/guides\/youtube-recap-not-showing/)
   assert.match(sitemap, /es\/guides\/youtube-recap-not-showing/)
   assert.match(sitemap, /ja\/guides\/youtube-recap-not-showing/)
   assert.match(sitemap, /de\/guides\/how-to-see-most-watched-youtube-channels/)
+  assert.match(sitemap, /fr\/guides\/how-to-see-most-watched-youtube-channels/)
   assert.match(sitemap, /es\/guides\/how-to-see-most-watched-youtube-channels/)
   assert.match(sitemap, /ja\/guides\/how-to-see-most-watched-youtube-channels/)
   assert.match(sitemap, /guides\/how-to-see-most-watched-youtube-videos/)
   assert.match(sitemap, /guides\/spotify-extended-streaming-history/)
 })
 
-test("Localized P0 guide pages provide bidirectional hreflang and native targeting", () => {
+test("Localized guide pages provide bidirectional hreflang and native targeting", () => {
   const localizedGuides = readFileSync(new URL("../lib/localized-guides.ts", import.meta.url), "utf8")
   const channelsRoute = readFileSync(
     new URL("../app/(localized)/[locale]/guides/how-to-see-most-watched-youtube-channels/page.tsx", import.meta.url),
@@ -122,8 +124,10 @@ test("Localized P0 guide pages provide bidirectional hreflang and native targeti
   assert.match(localizedGuides, /YouTube でよく視聴したチャンネルを見る方法/)
   assert.match(localizedGuides, /Cómo ver tus canales más vistos en YouTube/)
   assert.match(localizedGuides, /Meistgesehene YouTube-Kanäle anzeigen/)
+  assert.match(localizedGuides, /Comment voir vos chaînes YouTube les plus regardées/)
   assert.match(localizedGuides, /¿No te aparece YouTube Recap 2026\?/)
   assert.match(localizedGuides, /YouTube Recap 2026 wird nicht angezeigt\?/)
+  assert.match(localizedGuides, /YouTube Recap 2026 ne s’affiche pas \?/)
   assert.match(localizedGuides, /YouTube ハイライトが見れない・出ない対処法（2026）/)
   assert.match(localizedGuides, /"x-default"/)
   assert.doesNotMatch(localizedGuides, /\bkeywords\s*:/)

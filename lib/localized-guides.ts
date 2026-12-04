@@ -4,7 +4,7 @@ import { localeNames, type Locale } from "@/lib/i18n"
 
 const baseUrl = "https://playbackstats.com"
 
-export const localizedGuideLocales = ["de", "es", "ja"] as const
+export const localizedGuideLocales = ["de", "fr", "es", "ja"] as const
 export type LocalizedGuideLocale = (typeof localizedGuideLocales)[number]
 
 export type LocalizedGuideSlug =
@@ -714,6 +714,176 @@ export const mostWatchedChannelsGuides: Record<LocalizedGuideLocale, MostWatched
       jsonGuideCta: "JSON-Felder erklärt (EN)",
     },
   },
+
+  fr: {
+    meta: {
+      title: "Comment voir vos chaînes YouTube les plus regardées (2026) | Playback Stats",
+      description:
+        "Découvrez vos chaînes YouTube les plus regardées en 2026 et sur tout votre historique, même sans Recap. Exportez Google Takeout et analysez en local.",
+      ogDescription:
+        "Classez vos chaînes YouTube favorites et vidéos revues sur 2026 et tout votre historique, en privé dans votre navigateur sans connexion Google.",
+      ogImageAlt: "Guide des chaînes YouTube les plus regardées",
+      twitterDescription:
+        "Méthode privée dans votre navigateur pour classer vos chaînes YouTube les plus regardées à partir de votre export Google Takeout.",
+    },
+    structuredData: {
+      headline: "Comment voir vos chaînes YouTube les plus regardées (2026)",
+      description:
+        "Consultez vos chaînes YouTube les plus regardées en 2026 et sur tout votre historique grâce à Google Takeout, en privé dans votre navigateur.",
+      homeBreadcrumbName: "Playback Stats (Français)",
+      pageBreadcrumbName: "Chaînes YouTube les plus regardées",
+    },
+    breadcrumbAriaLabel: "Fil d’Ariane",
+    homeLabel: "Playback Stats (Français)",
+    badge: "Guide d’historique YouTube",
+    h1Prefix: "Comment voir vos",
+    h1Highlight: "chaînes YouTube les plus regardées",
+    intro:
+      "Exportez votre historique de visionnage YouTube via Google Takeout, puis comptez précisément combien de fois chaque chaîne et chaque vidéo apparaît. Playback Stats calcule ces classements localement dans votre navigateur, sans connecter votre compte Google ni envoyer votre fichier.",
+    quickAnswerLabel: "Réponse rapide",
+    quickAnswerBeforeJson:
+      "Exportez votre historique YouTube depuis Google Takeout et déposez ici l’archive ZIP (HTML ou JSON), ",
+    quickAnswerMiddle: " ou ",
+    quickAnswerAfterHtml:
+      ". Vos chaînes les plus regardées sont classées par nombre de visionnages enregistrés avec nom de chaîne ; les vidéos revues sont regroupées par leur URL YouTube. Il s’agit d’un classement par fréquence réelle, et non par durée estimée.",
+    formatNoticeLabel: "HTML & JSON pris en charge :",
+    formatNoticeBody:
+      "L’archive ZIP par défaut de Google Takeout fonctionne directement (y compris historique-des-vidéos-regardées.html). Passer en JSON dans « Plusieurs formats » reste optionnel pour une lecture plus rapide et des horodatages UTC exacts.",
+    openTakeoutLabel: "Ouvrir Google Takeout",
+    seeStepsLabel: "Voir le guide en 4 étapes",
+    options: {
+      eyebrow: "Choisir la bonne méthode",
+      title: "Retrouver une vidéo précise ou créer votre classement",
+      description:
+        "La bonne approche dépend de votre objectif : retrouver un visionnage précis ou comparer vos chaînes favorites sur 2026 et tout votre historique.",
+      eventCard: {
+        title: "Retrouver un événement précis dans l’historique",
+        description:
+          "Utilisez l’historique natif de YouTube pour rechercher ou supprimer des vidéos précises par date. Si vous cherchiez plutôt votre récapitulatif annuel officiel, consultez notre guide de dépannage YouTube Recap.",
+        linkLabel: "YouTube Recap ne s’affiche pas ? Voir les solutions",
+      },
+      rankingCard: {
+        title: "Classer vos chaînes et vidéos les plus regardées",
+        description:
+          "Pour agréger des centaines ou des milliers de visionnages, exportez votre historique Google Takeout. Playback Stats regroupe les chaînes et vidéos localement dans cet onglet, sans envoi vers un serveur.",
+        linkLabel: "Comprendre les champs de watch-history.json (EN)",
+      },
+    },
+    stepsSection: {
+      eyebrow: "Étape par étape",
+      title: "Transformer votre export Takeout en classement de chaînes",
+      description:
+        "Google Takeout permet de ne sélectionner que les données utiles. Gardez uniquement l’historique YouTube pour obtenir une archive légère et rapide à analyser.",
+      note:
+        "Google précise qu’une archive Takeout peut ne pas refléter les modifications effectuées entre la demande et la création du fichier. Les formats HTML par défaut et JSON fonctionnent tous deux directement.",
+      items: [
+        {
+          title: "Demander votre historique YouTube dans Google Takeout",
+          description:
+            "Ouvrez Google Takeout, désélectionnez tous les produits, puis cochez uniquement « YouTube et YouTube Music ». Dans « Toutes les données YouTube incluses », ne gardez que l’historique. Le HTML par défaut fonctionne directement ; JSON dans « Plusieurs formats » est optionnel et plus rapide.",
+        },
+        {
+          title: "Télécharger votre archive ZIP Takeout",
+          description:
+            "Dès que Google vous envoie le lien par e-mail, enregistrez le fichier ZIP sur votre appareil. Playback Stats lit l’archive ZIP directement sans la décompresser, ou vous pouvez choisir watch-history.json ou votre fichier HTML.",
+        },
+        {
+          title: "Sélectionner le ZIP, JSON ou HTML ici",
+          description:
+            "Importez votre fichier dans l’encadré ci-dessus (ou sur la page d’accueil en français). Le fichier est lu localement dans cet onglet et ne quitte jamais votre appareil.",
+        },
+        {
+          title: "Explorer vos chaînes favorites et tendances",
+          description:
+            "Consultez vos chaînes les plus regardées, vos vidéos les plus revues, vos séries et vos heures de pointe. Filtrez en un clic sur 2026, les 12 derniers mois ou tout l’historique, avec possibilité d’exclure YouTube Music.",
+        },
+      ],
+    },
+    rankingSection: {
+      eyebrow: "Méthode de calcul",
+      title: "Comment sont calculés les classements de chaînes et vidéos",
+      description:
+        "Playback Stats compte chaque entrée valide dotée d’un titre ou d’une URL vidéo comme un visionnage enregistré et s’appuie sur les champs suivants.",
+      rules: [
+        {
+          title: "Classement des chaînes",
+          source: "subtitles[].name",
+          description:
+            "Chaque entrée valide contenant le nom de la chaîne ajoute un visionnage à cette chaîne. Les chaînes sont triées par ordre décroissant de fréquence.",
+        },
+        {
+          title: "Vidéos revues",
+          source: "titleUrl",
+          description:
+            "Les entrées partageant la même URL YouTube sont regroupées ensemble afin de conserver un identifiant stable même si le titre change.",
+        },
+        {
+          title: "Période et habitudes",
+          source: "time",
+          description:
+            "Les horodatages valides définissent la plage de dates, le filtre 2026, vos séries actives ainsi que vos jours et heures les plus actifs.",
+        },
+      ],
+    },
+    limitationsSection: {
+      title: "Pourquoi le classement peut différer de vos souvenirs",
+      description:
+        "Le résultat reflète uniquement les entrées présentes dans votre export Google Takeout : l’outil n’invente aucune donnée absente ou supprimée.",
+      items: [
+        "Les vidéos regardées lorsque l’historique était suspendu n’apparaissent pas dans l’export.",
+        "Les éléments supprimés manuellement ou effacés automatiquement (après 3, 18 ou 36 mois) ne peuvent pas être reconstitués.",
+        "Les entrées sans subtitles[].name (souvent des vidéos ou chaînes supprimées ou privées) ne peuvent pas être attribuées à une chaîne.",
+        "Sans titleUrl, les visionnages répétés d’une même vidéo ne peuvent pas être regroupés de façon fiable.",
+        "L’export Google Takeout ne contient pas la durée réelle regardée par vidéo : le classement repose donc sur le nombre de vues et non sur des minutes estimées.",
+      ],
+    },
+    privacySection: {
+      title: "Votre historique reste sur votre appareil",
+      description:
+        "Playback Stats lit votre archive Takeout localement dans votre navigateur et ne conserve qu’un résumé compact pour cette session. Le fichier original n’est jamais envoyé à un serveur et aucune connexion Google ni clé API n’est demandée.",
+    },
+    faqSection: {
+      eyebrow: "Bon à savoir",
+      title: "FAQ sur les chaînes YouTube les plus regardées",
+      items: [
+        {
+          question: "Quelle est la différence avec YouTube Recap 2026 ?",
+          answer:
+            "YouTube Recap 2026 résume environ la période janvier–novembre dans l’application YouTube et se déploie progressivement. Playback Stats analyse votre propre export Google Takeout pour afficher vos chaînes favorites sur 2026 et sur toutes vos années d’historique, même si Recap n’apparaît pas encore.",
+        },
+        {
+          question: "« Plus regardées » signifie-t-il le plus d’heures de visionnage ?",
+          answer:
+            "Non. Cela correspond au nombre le plus élevé de visionnages enregistrés dans votre export. Google Takeout ne fournit pas le temps exact regardé pour chaque vidéo.",
+        },
+        {
+          question: "Pourquoi une chaîne manque-t-elle dans mon classement ?",
+          answer:
+            "Certaines entrées ne comportent plus de métadonnées de chaîne lorsqu’une vidéo ou une chaîne est supprimée ou privée. Les périodes avec historique suspendu ou suppression automatique ne figurent pas non plus dans l’export.",
+        },
+        {
+          question: "Puis-je exclure YouTube Music du classement des chaînes ?",
+          answer:
+            "Oui. Google Takeout regroupe YouTube et YouTube Music dans le même export, mais un interrupteur dans le tableau de bord permet de masquer YouTube Music en un clic.",
+        },
+        {
+          question: "Playback Stats envoie-t-il mon historique YouTube sur un serveur ?",
+          answer:
+            "Non. L’extraction et le calcul s’exécutent entièrement dans votre onglet de navigateur, sans téléversement ni accès à votre compte Google.",
+        },
+      ],
+    },
+    nextSection: {
+      title: "Découvrez les chaînes et vidéos auxquelles vous revenez le plus",
+      description:
+        "Sélectionnez votre archive Takeout ZIP, JSON ou HTML pour générer instantanément votre tableau de bord privé à partir de vos propres données.",
+      primaryCta: "Analyser mon historique YouTube",
+      recapGuideCta: "Aide si YouTube Recap ne s’affiche pas",
+      homeCta: "Retour à l’accueil en français",
+      spotifyCta: "Analyser mon historique Spotify",
+      jsonGuideCta: "Guide des champs JSON (EN)",
+    },
+  },
 }
 
 export const recapNotShowingGuides: Record<LocalizedGuideLocale, RecapNotShowingGuideContent> = {
@@ -1227,6 +1397,177 @@ export const recapNotShowingGuides: Record<LocalizedGuideLocale, RecapNotShowing
       channelsGuideCta: "Guide: Meistgesehene Kanäle",
       homeCta: "Zur deutschen Startseite",
       spotifyCta: "Spotify-Verlauf analysieren",
+    },
+  },
+
+  fr: {
+    meta: {
+      title: "YouTube Recap 2026 ne s’affiche pas ? Solutions & alternative | Playback Stats",
+      description:
+        "Corrigez un YouTube Recap 2026 absent (déploiement progressif, app obsolète ou historique en pause) ou classez vos chaînes en local avec Google Takeout.",
+      ogDescription:
+        "Comprenez pourquoi YouTube affiche aucun récapitulatif disponible en 2026 et consultez vos chaînes favorites immédiatement depuis Google Takeout.",
+      ogImageAlt: "Guide lorsque YouTube Recap ne s’affiche pas",
+      twitterDescription:
+        "Liste de vérification si YouTube Recap 2026 est introuvable, plus une alternative privée dans votre navigateur avec Google Takeout.",
+    },
+    structuredData: {
+      headline: "YouTube Recap 2026 ne s’affiche pas ? Solutions & alternative",
+      description:
+        "Solutions lorsque YouTube Recap 2026 ne s’affiche pas et alternative locale via Google Takeout pour voir vos chaînes les plus regardées.",
+      homeBreadcrumbName: "Playback Stats (Français)",
+      pageBreadcrumbName: "YouTube Recap ne s’affiche pas",
+    },
+    breadcrumbAriaLabel: "Fil d’Ariane",
+    homeLabel: "Playback Stats (Français)",
+    badge: "Dépannage YouTube Recap 2026",
+    h1Prefix: "YouTube Recap",
+    h1Highlight: "ne s’affiche pas",
+    h1Suffix: " ? Solutions & alternative",
+    intro:
+      "Si votre récapitulatif annuel YouTube 2026 n’apparaît pas ou indique « Aucun récapitulatif disponible », commencez par les quatre vérifications officielles ci-dessous. Si vous ne souhaitez pas attendre le déploiement progressif — ou si vous voulez vos chaînes favorites sur toutes vos années — vous pouvez analyser votre export Google Takeout en privé dans votre navigateur.",
+    fastestFixLabel: "Solution la plus rapide",
+    fastestFixBeforeCode:
+      "Si votre YouTube Recap 2026 refuse toujours de s’afficher — ou si vous voulez le détail de vos chaînes favorites et vidéos revues sur plusieurs années — exportez votre historique avec Google Takeout et analysez-le localement sur Playback Stats. Pour le récapitulatif officiel, mettez l’app YouTube à jour, ouvrez l’onglet Vous ou vérifiez ",
+    fastestFixAfterCode: " à mesure que le déploiement progresse.",
+    primaryCta: "Analyser mon historique 2026",
+    openTakeoutLabel: "Ouvrir Google Takeout",
+    causesSection: {
+      eyebrow: "Causes fréquentes",
+      title: "4 raisons pour lesquelles YouTube Recap 2026 ne s’affiche pas",
+      checks: [
+        {
+          title: "Déploiement progressif par vagues",
+          description:
+            "YouTube active le récapitulatif annuel par vagues sur plusieurs jours. Même si d’autres utilisateurs l’ont déjà reçu, ouvrez youtube.com/recap directement pour vérifier si votre compte est débloqué.",
+        },
+        {
+          title: "Application YouTube non mise à jour",
+          description:
+            "Les bannières Recap n’apparaissent pas sur les anciennes versions mobiles. Mettez YouTube à jour depuis l’App Store ou Google Play, redémarrez l’application et ouvrez l’onglet « Vous » en bas.",
+        },
+        {
+          title: "Historique en pause ou suppression automatique",
+          description:
+            "Si votre historique YouTube était suspendu ou réglé sur une suppression automatique tous les 3 mois entre janvier et novembre, YouTube peut manquer de données pour générer votre récapitulatif.",
+        },
+        {
+          title: "Restrictions liées au type de compte",
+          description:
+            "Les comptes supervisés, les comptes de moins de 13 ans, la navigation privée ainsi que certains comptes de marque, scolaires ou professionnels ne reçoivent pas de cartes Recap personnalisées.",
+        },
+      ],
+    },
+    compareSection: {
+      eyebrow: "Comparatif",
+      title: "YouTube Recap 2026 vs Playback Stats",
+      description:
+        "Les deux approches répondent à des questions proches à partir de sources différentes. Utilisez YouTube Recap pour les cartes officielles, et Playback Stats pour obtenir à tout moment vos classements de chaînes, vidéos revues et tendances sur plusieurs années.",
+      tableAriaLabel: "Comparaison entre YouTube Recap 2026 et Playback Stats",
+      headers: {
+        dimension: "Critère",
+        recap: "YouTube Recap 2026",
+        playback: "Playback Stats (Takeout)",
+      },
+      rows: [
+        {
+          dimension: "Disponibilité",
+          recap: "Déploiement progressif en décembre ; visible quelques semaines seulement",
+          playback: "Disponible toute l’année dès que vous exportez votre archive Takeout",
+        },
+        {
+          dimension: "Période couverte",
+          recap: "Principalement janvier à novembre de l’année en cours",
+          playback: "Tout l’historique Takeout avec filtres 2026, 12 derniers mois et par année",
+        },
+        {
+          dimension: "Chaînes & vidéos revues",
+          recap: "Cartes éditoriales mettant en avant quelques créateurs et thèmes",
+          playback: "Classements complets par fréquence des chaînes, vidéos revues, séries et heures de pointe",
+        },
+        {
+          dimension: "Compte & vie privée",
+          recap: "Généré au sein de votre compte Google / YouTube connecté",
+          playback: "Sans connexion Google, clé API ni envoi de fichier — 100 % local dans votre navigateur",
+        },
+      ],
+    },
+    stepsSection: {
+      eyebrow: "Créer votre propre récap",
+      title: "Voir vos chaînes YouTube favorites en 3 étapes",
+      items: [
+        {
+          title: "Exporter votre historique via Google Takeout",
+          description:
+            "Ouvrez Google Takeout, désélectionnez tous les produits, choisissez YouTube et YouTube Music et laissez uniquement l’historique coché pour garder une archive compacte.",
+        },
+        {
+          title: "Télécharger l’archive ZIP Takeout",
+          description:
+            "Dès réception du lien par e-mail, enregistrez le ZIP sur votre téléphone ou ordinateur. Le HTML par défaut fonctionne directement, ou choisissez JSON pour une analyse plus rapide et des dates UTC exactes.",
+        },
+        {
+          title: "L’ouvrir localement dans Playback Stats",
+          description:
+            "Sélectionnez le ZIP Takeout, watch-history.json ou votre historique HTML sur Playback Stats. Votre navigateur l’analyse immédiatement et ouvre votre tableau de bord de chaînes favorites.",
+        },
+      ],
+    },
+    limitsSection: {
+      title: "Limites transparentes des données Google Takeout",
+      description:
+        "Playback Stats mesure uniquement les visionnages présents dans votre fichier exporté : il n’invente aucune durée de visionnage et ne récupère pas l’historique supprimé.",
+      items: [
+        "Google Takeout enregistre les dates, titres, URLs et noms de chaînes, mais pas de durée fiable en minutes par vidéo.",
+        "Les éléments supprimés, les sessions en navigation privée et les périodes où l’historique était suspendu n’apparaissent pas dans l’export.",
+        "Tout se déroule dans votre onglet : aucune connexion Google, aucune clé API et aucun stockage serveur.",
+      ],
+    },
+    faqSection: {
+      eyebrow: "Bon à savoir",
+      title: "FAQ YouTube Recap 2026",
+      items: [
+        {
+          question: "Pourquoi youtube.com/recap affiche-t-il « Aucun récapitulatif disponible » ?",
+          answer:
+            "Les causes les plus fréquentes sont un déploiement progressif qui n’a pas encore atteint votre compte, une application YouTube non à jour, un historique suspendu ou effacé tous les 3 mois, ou un compte de marque ou géré.",
+        },
+        {
+          question: "Puis-je voir mes chaînes favorites 2026 sans attendre Recap ?",
+          answer:
+            "Oui. En exportant votre historique YouTube via Google Takeout, Playback Stats classe immédiatement vos chaînes les plus regardées et vos vidéos revues dans votre navigateur.",
+        },
+        {
+          question: "Google Takeout peut-il récupérer un historique suspendu ou supprimé ?",
+          answer:
+            "Non. Ni YouTube Recap ni Playback Stats ne peuvent reconstruire des données que Google n’a jamais enregistrées ou déjà effacées. L’analyse porte sur toutes les entrées valides encore présentes dans l’archive.",
+        },
+        {
+          question: "Est-ce compatible avec iPhone et Android ?",
+          answer:
+            "Oui. Vous pouvez demander l’export Takeout depuis un navigateur mobile et sélectionner le fichier ZIP, JSON ou HTML directement sur Playback Stats ; les très grosses archives sur plusieurs années restent plus rapides sur ordinateur.",
+        },
+        {
+          question: "L’historique YouTube Music est-il aussi pris en compte ?",
+          answer:
+            "Google Takeout exporte YouTube et YouTube Music dans le même ensemble. Vous pouvez activer l’option permettant d’exclure YouTube Music dans le tableau de bord pour ne voir que vos vidéos.",
+        },
+        {
+          question: "Playback Stats téléverse-t-il mon historique YouTube ?",
+          answer:
+            "Non. La lecture du fichier et la génération des graphiques s’effectuent entièrement dans votre onglet de navigateur, sans point d’envoi serveur.",
+        },
+      ],
+    },
+    relatedSection: {
+      badge: "Analyse 100 % locale dans votre navigateur",
+      title: "Consultez dès maintenant vos chaînes favorites et vidéos revues",
+      description:
+        "Vous avez déjà votre archive Takeout ZIP ou watch-history.json ? Ouvrez-la localement pour créer votre tableau de bord 2026 et votre carte ADN partageable.",
+      primaryCta: "Analyser mon historique 2026",
+      channelsGuideCta: "Guide des chaînes les plus regardées",
+      homeCta: "Retour à l’accueil en français",
+      spotifyCta: "Analyser mon historique Spotify",
     },
   },
 }

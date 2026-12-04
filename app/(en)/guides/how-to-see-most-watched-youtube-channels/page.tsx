@@ -35,7 +35,7 @@ export const metadata: Metadata = {
     url: "https://playbackstats.com/guides/how-to-see-most-watched-youtube-channels",
     siteName: "Playback Stats",
     locale: "en_US",
-    alternateLocale: ["de_DE", "es_ES", "ja_JP"],
+    alternateLocale: ["de_DE", "fr_FR", "es_ES", "ja_JP"],
     title: "How to See Your Most-Watched YouTube Channels (2026) | Playback Stats",
     description:
       "See your top YouTube channels and repeat videos across 2026 and your full history—even when YouTube Recap is missing.",
