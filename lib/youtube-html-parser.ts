@@ -1,12 +1,13 @@
 const OUTER_CELL_MARKER = '<div class="outer-cell'
-const HEADER_TITLE_MARKER = '<p class="mdl-typography--title">'
-const BODY_CELL_MARKER = 'mdl-typography--body-1">'
-const CAPTION_CELL_MARKER = 'mdl-typography--caption">'
+const HEADER_TITLE_MARKER = '<p class="mdl-typography--title"'
+const BODY_CELL_CLASS = "mdl-typography--body-1"
+const BODY_RIGHT_CELL_CLASS = "mdl-typography--text-right"
+const CAPTION_CELL_CLASS = "mdl-typography--caption"
 
 const GOOGLE_ADS_CAPTION_PATTERN =
   /\bgoogle\s+ads\b|google\s*(?:广告|広告)|google-anzeigen|annonces\s+google|anuncios\s+de\s+google|anúncios\s+do\s+google|реклам\w*\s+google|reklamy\s+google|إعلانات\s+google/i
 
-const LINK_TAG_PATTERN = /<a\s+[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi
+const LINK_TAG_PATTERN = /<a\s+[^>]*href=(?:"([^"]+)"|'([^']+)')[^>]*>([\s\S]*?)<\/a>/gi
 const HTML_TAG_PATTERN = /<[^>]+>/g
 const BR_SPLIT_PATTERN = /<br\s*\/?>/gi
 const HTML_ENTITY_PATTERN = /&(?:#x([0-9a-f]+)|#(\d+)|([a-z]+));/gi
@@ -387,18 +388,34 @@ function extractFirstLink(segment: string): { href: string; text: string } | nul
   const match = LINK_TAG_PATTERN.exec(segment)
   if (!match) return null
   return {
-    href: detachString(decodeHtmlEntities(match[1]).trim()),
-    text: detachString(normalizeText(match[2].replace(HTML_TAG_PATTERN, ""))),
+    href: detachString(decodeHtmlEntities(match[1] ?? match[2] ?? "").trim()),
+    text: detachString(normalizeText((match[3] ?? "").replace(HTML_TAG_PATTERN, ""))),
+  }
+}
+
+function findBodyCellRange(block: string): { markerPos: number; start: number; end: number } | null {
+  let searchFrom = 0
+  while (true) {
+    const markerPos = block.indexOf(BODY_CELL_CLASS, searchFrom)
+    if (markerPos === -1) return null
+    const tagEnd = block.indexOf(">", markerPos)
+    if (tagEnd === -1) return null
+    const attrsAfterMarker = block.slice(markerPos, tagEnd)
+    if (!attrsAfterMarker.includes(BODY_RIGHT_CELL_CLASS)) {
+      const start = tagEnd + 1
+      const end = block.indexOf("</div>", start)
+      if (end === -1) return null
+      return { markerPos, start, end }
+    }
+    searchFrom = tagEnd + 1
   }
 }
 
 function parseOuterCell(block: string): { record: Record<string, unknown> | null; hadCard: boolean } {
-  const bodyMarkerPos = block.indexOf(BODY_CELL_MARKER)
-  if (bodyMarkerPos === -1) return { record: null, hadCard: false }
+  const bodyRange = findBodyCellRange(block)
+  if (!bodyRange) return { record: null, hadCard: false }
 
-  const bodyStart = bodyMarkerPos + BODY_CELL_MARKER.length
-  const bodyEnd = block.indexOf("</div>", bodyStart)
-  if (bodyEnd === -1) return { record: null, hadCard: false }
+  const { markerPos: bodyMarkerPos, start: bodyStart, end: bodyEnd } = bodyRange
 
   const bodyHtml = block.slice(bodyStart, bodyEnd)
   const rawLines = bodyHtml.split(BR_SPLIT_PATTERN)
@@ -424,13 +441,16 @@ function parseOuterCell(block: string): { record: Record<string, unknown> | null
   let header: string | undefined
   const headerMarkerPos = block.indexOf(HEADER_TITLE_MARKER)
   if (headerMarkerPos !== -1 && headerMarkerPos < bodyMarkerPos) {
-    const headerStart = headerMarkerPos + HEADER_TITLE_MARKER.length
-    const headerEnd = block.indexOf("</p>", headerStart)
-    if (headerEnd !== -1) {
-      const text = normalizeText(block.slice(headerStart, headerEnd).replace(HTML_TAG_PATTERN, ""))
-      if (text === "YouTube") header = "YouTube"
-      else if (text === "YouTube Music") header = "YouTube Music"
-      else if (text) header = detachString(text)
+    const headerTagEnd = block.indexOf(">", headerMarkerPos)
+    if (headerTagEnd !== -1 && headerTagEnd < bodyMarkerPos) {
+      const headerStart = headerTagEnd + 1
+      const headerEnd = block.indexOf("</p>", headerStart)
+      if (headerEnd !== -1) {
+        const text = normalizeText(block.slice(headerStart, headerEnd).replace(HTML_TAG_PATTERN, ""))
+        if (text === "YouTube") header = "YouTube"
+        else if (text === "YouTube Music") header = "YouTube Music"
+        else if (text) header = detachString(text)
+      }
     }
   }
 
@@ -454,16 +474,19 @@ function parseOuterCell(block: string): { record: Record<string, unknown> | null
   // Caption cell: detect YouTube Music and Google Ads language-agnostically
   let isAd = false
   let isYoutubeMusicCaption = false
-  const captionMarkerPos = block.indexOf(CAPTION_CELL_MARKER, bodyEnd)
+  const captionMarkerPos = block.indexOf(CAPTION_CELL_CLASS, bodyEnd)
   if (captionMarkerPos !== -1) {
-    const captionStart = captionMarkerPos + CAPTION_CELL_MARKER.length
-    const captionEnd = block.indexOf("</div>", captionStart)
-    const captionSlice = captionEnd !== -1 ? block.slice(captionStart, captionEnd) : block.slice(captionStart)
-    if (captionSlice.includes("YouTube Music")) {
-      isYoutubeMusicCaption = true
-    }
-    if (GOOGLE_ADS_CAPTION_PATTERN.test(captionSlice)) {
-      isAd = true
+    const captionTagEnd = block.indexOf(">", captionMarkerPos)
+    if (captionTagEnd !== -1) {
+      const captionStart = captionTagEnd + 1
+      const captionEnd = block.indexOf("</div>", captionStart)
+      const captionSlice = captionEnd !== -1 ? block.slice(captionStart, captionEnd) : block.slice(captionStart)
+      if (captionSlice.includes("YouTube Music")) {
+        isYoutubeMusicCaption = true
+      }
+      if (GOOGLE_ADS_CAPTION_PATTERN.test(captionSlice)) {
+        isAd = true
+      }
     }
   }
 

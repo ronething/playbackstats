@@ -5,6 +5,7 @@ import { zipSync } from "fflate"
 
 import { analyzeYoutubeHistory } from "../lib/youtube-analysis.ts"
 import {
+  IMPORT_ERROR_GUIDANCE,
   YOUTUBE_IMPORT_LIMITS,
   YoutubeImportError,
   asYoutubeImportError,
@@ -12,10 +13,12 @@ import {
   extractWatchHistoryJsonFromZip,
   getYoutubeInputFormat,
   inspectTakeoutZip,
+  parseYoutubeHtmlExport,
   parseYoutubeJson,
   rankYoutubeHistoryPath,
   readYoutubeHistoryFile,
 } from "../lib/youtube-import.ts"
+import { resolveYoutubeUploadRecovery } from "../lib/youtube-upload-recovery.ts"
 
 const fixtureUrls = [
   new URL("./fixtures/youtube/takeout-current.json", import.meta.url),
@@ -377,4 +380,123 @@ test("folder drop path ranker prioritizes watch-history JSON over HTML and skips
   assert.equal(rankYoutubeHistoryPath("Takeout/YouTube 和 YouTube Music/历史记录/搜索记录.html"), 0)
   assert.equal(rankYoutubeHistoryPath("Takeout/archive_browser.html"), 0)
   assert.equal(rankYoutubeHistoryPath("Takeout/YouTube/videos/clip.mp4"), 0)
+})
+
+test("ZIP extraction prioritizes exact watch-history.html over unrelated Photos JSON and handles NFD/localized/copy names", async () => {
+  const nfdFrenchPath = "Takeout/YouTube et YouTube Music/historique/historique-des-vidéos-regardées (1).html".normalize("NFD")
+  const multiProductArchive = zipSync({
+    "Takeout/Google Photos/IMG_0001.JPG.supplemental-metadata.json": new TextEncoder().encode("{broken"),
+    "Takeout/Google Photos/IMG_0002.JPG.json": new TextEncoder().encode('{"photo":true}'),
+    [nfdFrenchPath]: new TextEncoder().encode(sampleWatchHistoryHtml("2 déc. 2026, 15:45:12 UTC+1")),
+  })
+  const frenchResult = await extractWatchHistoryFromZip(multiProductArchive)
+  assert.equal(frenchResult.sourceFormat, "html")
+  assert.equal(frenchResult.records.length, 1)
+
+  const localizedArchives = [
+    "Takeout/YouTube/история/история-на-гледанията.html",
+    "Takeout/YouTube/historik/visningshistorik.html",
+    "Takeout/YouTube/履歴/視聴履歴.html",
+  ]
+  for (const path of localizedArchives) {
+    const archive = zipSync({ [path]: new TextEncoder().encode(sampleWatchHistoryHtml()) })
+    const res = await extractWatchHistoryFromZip(archive)
+    assert.equal(res.records.length, 1, `Failed for ${path}`)
+  }
+})
+
+test("mixed MyActivity HTML/JSON extracts YouTube watch records while rejecting search-only exports", async () => {
+  const watchCards = Array.from({ length: 6 }, (_, index) =>
+    '<div class="outer-cell mdl-cell mdl-cell--12-col mdl-shadow--2dp"><div class="mdl-grid">' +
+    '<div class="header-cell mdl-cell mdl-cell--12-col"><p class="mdl-typography--title">YouTube<br></p></div>' +
+    `<div class="content-cell mdl-cell mdl-cell--6-col mdl-typography--body-1">Watched\u00a0<a href="https://www.youtube.com/watch?v=mixed-${index}">Mixed Video ${index}</a><br><a href="https://www.youtube.com/channel/UC1">Mixed Channel</a><br>Dec ${index + 1}, 2026, 3:45:12 PM EST<br></div>` +
+    "</div></div>",
+  )
+  const otherActivityCards = Array.from({ length: 12 }, (_, index) =>
+    '<div class="outer-cell mdl-cell mdl-cell--12-col mdl-shadow--2dp"><div class="mdl-grid">' +
+    '<div class="header-cell mdl-cell mdl-cell--12-col"><p class="mdl-typography--title">Search<br></p></div>' +
+    `<div class="content-cell mdl-cell mdl-cell--6-col mdl-typography--body-1">Visited\u00a0<a href="https://example.com/page-${index}">Page ${index}</a><br>Dec 1, 2026, 3:45:12 PM EST<br></div>` +
+    "</div></div>",
+  )
+
+  const mixedHtml = `<html><body>${[...watchCards, ...otherActivityCards].join("")}</body></html>`
+  const mixedResult = parseYoutubeHtmlExport(mixedHtml)
+  assert.equal(mixedResult.sourceFormat, "html")
+  assert.equal(mixedResult.records.length, 6)
+
+  const mixedArchive = zipSync({
+    "Takeout/Mon activité/YouTube/MonActivité.html": new TextEncoder().encode(mixedHtml),
+  })
+  const zipMixed = await extractWatchHistoryFromZip(mixedArchive)
+  assert.equal(zipMixed.records.length, 6)
+
+  assert.throws(() => parseYoutubeHtmlExport(sampleSearchHistoryHtml()), (error: unknown) => {
+    assert.ok(error instanceof YoutubeImportError)
+    return error.code === "incorrect_takeout_path" && error.reason === "youtube_search_only"
+  })
+})
+
+test("unmatched uploads return privacy-safe diagnostic reasons and actionable localized recovery guidance", async () => {
+  const spotifyZip = zipSync({
+    "Spotify Extended Streaming History/Streaming_History_Audio_2025.json": new TextEncoder().encode(
+      JSON.stringify([{ ts: "2025-01-01T00:00:00Z", ms_played: 180000, master_metadata_track_name: "Track" }]),
+    ),
+  })
+  await assert.rejects(extractWatchHistoryFromZip(spotifyZip), (error: unknown) => {
+    assert.ok(error instanceof YoutubeImportError)
+    return error.code === "incorrect_takeout_path" && error.reason === "spotify_export_in_youtube"
+  })
+
+  assert.throws(
+    () => parseYoutubeJson(JSON.stringify([{ endTime: "2025-01-01 12:00", artistName: "A", trackName: "B", msPlayed: 50000 }])),
+    (error: unknown) => error instanceof YoutubeImportError && error.reason === "spotify_export_in_youtube",
+  )
+
+  const youtubeOtherOnlyZip = zipSync({
+    "Takeout/YouTube and YouTube Music/subscriptions/subscriptions.csv": new TextEncoder().encode("Channel Id\nUC1"),
+    "Takeout/YouTube and YouTube Music/playlists/Liked videos.csv": new TextEncoder().encode("Video Id\nabc"),
+  })
+  await assert.rejects(extractWatchHistoryFromZip(youtubeOtherOnlyZip), (error: unknown) => {
+    assert.ok(error instanceof YoutubeImportError)
+    return error.code === "incorrect_takeout_path" && error.reason === "youtube_other_data_only"
+  })
+
+  const otherTakeoutPartZip = zipSync({
+    "Takeout/archive_browser.html": new TextEncoder().encode("<html><body>Google Takeout</body></html>"),
+    "Takeout/Drive/notes.txt": new TextEncoder().encode("hello"),
+  })
+  await assert.rejects(extractWatchHistoryFromZip(otherTakeoutPartZip), (error: unknown) => {
+    assert.ok(error instanceof YoutubeImportError)
+    return error.code === "incorrect_takeout_path" && error.reason === "multi_part_or_other_google_takeout"
+  })
+
+  const savedWebpage = new File(
+    ["<!-- saved from url=(0035)https://www.youtube.com/feed/history --><html><body><ytd-app></ytd-app></body></html>"],
+    "YouTube.htm",
+    { type: "text/html" },
+  )
+  await assert.rejects(readYoutubeHistoryFile(savedWebpage), (error: unknown) => {
+    assert.ok(error instanceof YoutubeImportError)
+    return error.code === "incorrect_takeout_path" && error.reason === "saved_webpage_html"
+  })
+
+  const spotifyRecovery = resolveYoutubeUploadRecovery(
+    "en",
+    "incorrect_takeout_path",
+    "spotify_export_in_youtube",
+    IMPORT_ERROR_GUIDANCE.incorrect_takeout_path,
+  )
+  assert.equal(spotifyRecovery.showSpotifyLink, true)
+  assert.equal(spotifyRecovery.tone, "emerald")
+
+  const takeoutRecoveryFr = resolveYoutubeUploadRecovery(
+    "fr",
+    "incorrect_takeout_path",
+    "multi_part_or_other_google_takeout",
+    IMPORT_ERROR_GUIDANCE.incorrect_takeout_path,
+  )
+  assert.equal(takeoutRecoveryFr.showTakeoutLink, true)
+  assert.equal(takeoutRecoveryFr.showChooseAnother, true)
+  assert.equal(takeoutRecoveryFr.showSampleLink, true)
+  assert.ok(takeoutRecoveryFr.guidance.title.includes("Takeout"))
 })

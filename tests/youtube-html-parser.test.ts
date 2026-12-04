@@ -166,3 +166,20 @@ test("streaming HTML parser handles arbitrary chunk splits identically to full-s
 
   assert.deepEqual(streamed, expected)
 })
+
+test("parses HTML cards with extra cell attributes and single-quoted links while skipping right-aligned cells", () => {
+  const html =
+    '<html><body><div class="outer-cell mdl-cell mdl-cell--12-col"><div class="mdl-grid">' +
+    '<div class="header-cell"><p class="mdl-typography--title" dir="auto">YouTube<br></p></div>' +
+    '<div class="content-cell mdl-typography--body-1 mdl-typography--text-right"></div>' +
+    "<div class=\"content-cell mdl-typography--body-1\" dir=\"ltr\">Watched\u00a0<a href='https://www.youtube.com/watch?v=attr-1'>Attr Video</a><br><a href='https://www.youtube.com/channel/UC9'>Attr Channel</a><br>Dec 2, 2026, 3:45:12 PM EST<br></div>" +
+    '<div class="content-cell mdl-typography--caption" dir="ltr"><b>Products:</b><br>&emsp;YouTube Music<br></div>' +
+    "</div></div></body></html>"
+
+  const parsed = parseYoutubeHtml(html)
+  assert.equal(parsed.records.length, 1)
+  assert.equal(parsed.records[0].title, "Attr Video")
+  assert.equal(parsed.records[0].titleUrl, "https://www.youtube.com/watch?v=attr-1")
+  assert.deepEqual(parsed.records[0].subtitles, [{ name: "Attr Channel" }])
+  assert.deepEqual(parsed.records[0].products, ["YouTube Music"])
+})

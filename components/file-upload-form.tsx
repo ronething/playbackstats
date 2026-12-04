@@ -3,9 +3,9 @@
 import type React from "react"
 
 import Link from "next/link"
-import { useRef, useState, useSyncExternalStore } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { useRouter } from "next/navigation"
-import { ArrowDown, ArrowUpRight, CheckCircle2, FileArchive, FileCode2, FileJson, Loader2, Play, ShieldCheck, Smartphone, Upload, X } from "lucide-react"
+import { AlertCircle, ArrowDown, ArrowUpRight, CheckCircle2, FileArchive, FileCode2, FileJson, FolderOpen, Loader2, Music2, Play, ShieldCheck, Smartphone, Upload, X } from "lucide-react"
 
 import CopyDesktopLinkButton from "@/components/copy-desktop-link-button"
 import TakeoutWaitPanel from "@/components/takeout-wait-panel"
@@ -27,11 +27,14 @@ import {
   getYoutubeFileSizeLimit,
   getYoutubeInputFormat,
   rankYoutubeHistoryPath,
-  type ImportErrorGuidance,
   type YoutubeImportErrorCode,
   type YoutubeImportErrorReason,
   type YoutubeInputFormat,
 } from "@/lib/youtube-import"
+import {
+  resolveYoutubeUploadRecovery,
+  type ResolvedUploadRecovery,
+} from "@/lib/youtube-upload-recovery"
 import { processYoutubeFileLocally } from "@/lib/youtube-worker-client"
 import { getLandingContent, localizeHome, type Locale } from "@/lib/i18n"
 
@@ -46,6 +49,12 @@ const QUICK_ACTION_COPY: Record<Locale, { trySample: string; copyDesktop: string
 interface SelectedFile {
   file: File
   inputFormat: YoutubeInputFormat
+}
+
+interface UploadErrorState {
+  code: YoutubeImportErrorCode
+  reason: YoutubeImportErrorReason
+  recovery: ResolvedUploadRecovery
 }
 
 const IN_APP_BROWSER_PATTERN = /GSA\/|FBAN|FBAV|Instagram|Line\/|MicroMessenger|TikTok/i
@@ -134,12 +143,13 @@ export default function FileUploadForm({
   const router = useRouter()
   const content = getLandingContent(locale).upload
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const errorAlertRef = useRef<HTMLDivElement>(null)
   const [selection, setSelection] = useState<SelectedFile | null>(null)
   const [isDragging, setIsDragging] = useState(false)
   const [isProcessing, setIsProcessing] = useState(false)
   const [progress, setProgress] = useState(0)
   const [progressStage, setProgressStage] = useState("")
-  const [error, setError] = useState<ImportErrorGuidance | null>(null)
+  const [errorState, setErrorState] = useState<UploadErrorState | null>(null)
   const [showTakeoutWait, setShowTakeoutWait] = useState(false)
   const isInAppBrowser = useSyncExternalStore(
     () => () => {},
@@ -147,8 +157,14 @@ export default function FileUploadForm({
     () => false,
   )
 
-  const handleOpenSample = () => {
-    trackEvent("sample_recap_open", { platform: "youtube", locale, surface })
+  useEffect(() => {
+    if (errorState) {
+      errorAlertRef.current?.focus()
+    }
+  }, [errorState])
+
+  const handleOpenSample = (sampleSurface: string = surface) => {
+    trackEvent("sample_recap_open", { platform: "youtube", locale, surface: sampleSurface })
     const sampleSession = { ...createSampleYoutubeSession(), locale }
     setYoutubeDatasetSession(sampleSession)
     if (onComplete) {
@@ -160,17 +176,31 @@ export default function FileUploadForm({
     router.push(`/dashboard?${params.toString()}`)
   }
 
+  const trackRecoveryAction = (action: "choose_another" | "open_spotify" | "open_takeout" | "try_sample") => {
+    if (!errorState) return
+    trackEvent("upload_error_recovery_click", {
+      platform: "youtube",
+      locale,
+      surface,
+      error_code: errorState.code,
+      error_reason: errorState.reason,
+      action,
+    })
+  }
+
   const reportFailure = (
     code: YoutubeImportErrorCode,
     meta?: { file?: File; hasHtmlInZip?: boolean; reason?: YoutubeImportErrorReason },
   ) => {
-    setError(content.errors[code])
+    const reason: YoutubeImportErrorReason = meta?.reason ?? "read_failed"
+    const recovery = resolveYoutubeUploadRecovery(locale, code, reason, content.errors[code])
+    setErrorState({ code, reason, recovery })
     trackEvent("upload_error", {
       platform: "youtube",
       locale,
       surface,
       error_code: code,
-      error_reason: meta?.reason ?? "unknown",
+      error_reason: reason,
       file_ext: meta?.file ? getSafeFileExt(meta.file.name) : "unknown",
       size_bucket: meta?.file ? bucketFileSize(meta.file.size) : "0",
       has_html_in_zip: Boolean(meta?.hasHtmlInZip),
@@ -179,11 +209,12 @@ export default function FileUploadForm({
 
   const openFilePicker = () => {
     trackEvent("upload_picker_open", { platform: "youtube", locale, surface })
+    if (fileInputRef.current) fileInputRef.current.value = ""
     fileInputRef.current?.click()
   }
 
   const validateAndSetFile = (file: File) => {
-    setError(null)
+    setErrorState(null)
     let inputFormat: YoutubeInputFormat
     try {
       inputFormat = getYoutubeInputFormat(file)
@@ -247,7 +278,7 @@ export default function FileUploadForm({
 
   const removeFile = () => {
     setSelection(null)
-    setError(null)
+    setErrorState(null)
     setProgress(0)
     setProgressStage("")
     if (fileInputRef.current) fileInputRef.current.value = ""
@@ -258,7 +289,7 @@ export default function FileUploadForm({
     const { file, inputFormat } = selection
     const startedAt = performance.now()
     setIsProcessing(true)
-    setError(null)
+    setErrorState(null)
     setProgress(8)
     setProgressStage(
       inputFormat === "takeout_zip"
@@ -329,6 +360,10 @@ export default function FileUploadForm({
         hasHtmlInZip: importError.hasHtmlInZip,
         reason: importError.reason,
       })
+      if (importError.code !== "browser_failure") {
+        setSelection(null)
+        if (fileInputRef.current) fileInputRef.current.value = ""
+      }
       setIsProcessing(false)
       setProgress(0)
       setProgressStage("")
@@ -339,14 +374,111 @@ export default function FileUploadForm({
   const isZip = selection?.inputFormat === "takeout_zip"
   const isHtml = selection?.inputFormat === "youtube_html"
   const isAnchorGuide = exportGuideHref.startsWith("#")
+  const isSpotifyHint = errorState?.recovery.tone === "emerald"
 
   return (
     <div className="w-full">
-      {error && (
-        <div role="alert" className="mb-4 rounded-2xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-100 animate-scale-in">
-          <p className="font-semibold">{error.title}</p>
-          <p className="mt-1 leading-6 text-red-100/80">{error.message}</p>
-          <p className="mt-2 text-xs leading-5 text-zinc-400">{error.action}</p>
+      {/* Keep the file input mounted across states so recovery actions can always reopen the picker. */}
+      <input
+        ref={fileInputRef}
+        id={`file-upload-${surface}`}
+        type="file"
+        accept=".json,.zip,.html,.htm,application/json,application/zip,application/x-zip-compressed,text/html"
+        className="hidden"
+        onChange={(event) => {
+          const selectedFile = event.target.files?.[0]
+          if (selectedFile) validateAndSetFile(selectedFile)
+        }}
+      />
+
+      {errorState && (
+        <div
+          ref={errorAlertRef}
+          role="alert"
+          tabIndex={-1}
+          className={`mb-4 rounded-2xl border p-4 text-left text-sm animate-scale-in focus:outline-none focus-visible:ring-2 ${
+            isSpotifyHint
+              ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-50 focus-visible:ring-emerald-400/60"
+              : "border-red-500/25 bg-red-500/10 text-red-100 focus-visible:ring-red-400/60"
+          }`}
+        >
+          <div className="flex items-start gap-3">
+            {isSpotifyHint ? (
+              <Music2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-300" aria-hidden="true" />
+            ) : (
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-300" aria-hidden="true" />
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold text-white">{errorState.recovery.guidance.title}</p>
+              <p className={`mt-1 leading-6 ${isSpotifyHint ? "text-emerald-100/85" : "text-red-100/85"}`}>
+                {errorState.recovery.guidance.message}
+              </p>
+              <p className="mt-2 text-xs leading-5 text-zinc-300">{errorState.recovery.guidance.action}</p>
+
+              <div className="mt-3.5 flex flex-wrap items-center gap-2">
+                {errorState.recovery.showSpotifyLink && (
+                  <Link
+                    href="/spotify"
+                    onClick={() => trackRecoveryAction("open_spotify")}
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-emerald-400 px-3.5 py-1.5 text-xs font-semibold text-zinc-950 transition-colors hover:bg-emerald-300"
+                  >
+                    <Music2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{errorState.recovery.labels.openSpotify}</span>
+                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                )}
+
+                {errorState.recovery.showChooseAnother && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      trackRecoveryAction("choose_another")
+                      openFilePicker()
+                    }}
+                    className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                      isSpotifyHint
+                        ? "border border-white/15 bg-white/[0.06] text-white hover:bg-white/[0.12]"
+                        : "bg-white text-zinc-950 hover:bg-zinc-200"
+                    }`}
+                  >
+                    <FolderOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{errorState.recovery.labels.chooseAnother}</span>
+                  </button>
+                )}
+
+                {errorState.recovery.showTakeoutLink && (
+                  <a
+                    href="https://takeout.google.com/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => {
+                      trackRecoveryAction("open_takeout")
+                      trackEvent("takeout_outbound_click", { surface: `${surface}_error`, locale })
+                      setShowTakeoutWait(true)
+                    }}
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-white/[0.12]"
+                  >
+                    <span>{errorState.recovery.labels.openTakeout}</span>
+                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </a>
+                )}
+
+                {errorState.recovery.showSampleLink && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      trackRecoveryAction("try_sample")
+                      handleOpenSample(`${surface}_error`)
+                    }}
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-red-400/30 bg-red-500/15 px-3 py-1.5 text-xs font-medium text-red-100 transition-colors hover:bg-red-500/25"
+                  >
+                    <Play className="h-3 w-3 fill-current" aria-hidden="true" />
+                    <span>{errorState.recovery.labels.trySample}</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
       )}
 
@@ -405,19 +537,6 @@ export default function FileUploadForm({
             </div>
           </div>
 
-          {/* Keep the file input outside the clickable dropzone so synthetic click() never bubbles back. */}
-          <input
-            ref={fileInputRef}
-            id={`file-upload-${surface}`}
-            type="file"
-            accept=".json,.zip,.html,.htm,application/json,application/zip,application/x-zip-compressed,text/html"
-            className="hidden"
-            onChange={(event) => {
-              const selectedFile = event.target.files?.[0]
-              if (selectedFile) validateAndSetFile(selectedFile)
-            }}
-          />
-
           <p className="mt-2.5 flex items-center justify-center gap-1.5 px-2 text-center text-[11px] leading-4 text-zinc-500 sm:hidden">
             <Smartphone className="h-3.5 w-3.5 shrink-0 text-zinc-400" aria-hidden="true" />
             <span>{content.mobileFileHint}</span>
@@ -432,7 +551,7 @@ export default function FileUploadForm({
           <div className="mt-3 flex flex-wrap items-center justify-center gap-2 px-1">
             <button
               type="button"
-              onClick={handleOpenSample}
+              onClick={() => handleOpenSample()}
               className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-red-400/25 bg-red-500/10 px-3 py-1 text-xs font-medium text-red-100 transition-colors hover:border-red-400/40 hover:bg-red-500/20"
             >
               <Play className="h-3 w-3 fill-current" aria-hidden="true" />
@@ -489,7 +608,7 @@ export default function FileUploadForm({
           <TakeoutWaitPanel
             open={showTakeoutWait}
             onDismiss={() => setShowTakeoutWait(false)}
-            onTrySample={handleOpenSample}
+            onTrySample={() => handleOpenSample()}
             desktopUrl={
               locale === "en"
                 ? "https://playbackstats.com/?period=2026#upload"
@@ -510,7 +629,13 @@ export default function FileUploadForm({
                 ) : (
                   <FileJson className="h-6 w-6 text-red-300" />
                 )}
-                {!isProcessing && <div className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-zinc-900 bg-emerald-400" />}
+                {!isProcessing && (
+                  <div
+                    className={`absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-zinc-900 ${
+                      errorState ? "bg-red-400" : "bg-emerald-400"
+                    }`}
+                  />
+                )}
               </div>
               <div className="min-w-0">
                 <p className="truncate font-semibold">{file.name}</p>

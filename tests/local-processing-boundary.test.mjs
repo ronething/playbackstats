@@ -9,6 +9,7 @@ const localImportFiles = [
   "../lib/zip-reader.ts",
   "../lib/youtube-html-parser.ts",
   "../lib/youtube-import.ts",
+  "../lib/youtube-upload-recovery.ts",
   "../lib/youtube-import.worker.ts",
   "../lib/youtube-worker-client.ts",
   "../lib/youtube-analysis.ts",
