@@ -362,3 +362,12 @@ test("Dashboard empty state provides mobile-first instant sample activation, des
   assert.match(emptyState, /Explorar ejemplo interactivo/)
   assert.match(emptyState, /サンプルを今すぐ体験/)
 })
+
+test("JsonLd emits separate script tags per schema object rather than a top-level JSON array", () => {
+  const jsonLdComponent = readFileSync(new URL("../components/json-ld.tsx", import.meta.url), "utf8")
+
+  assert.match(jsonLdComponent, /normalizeJsonLdEntries\(data\)/)
+  assert.match(jsonLdComponent, /entries\.map\(/)
+  assert.match(jsonLdComponent, /serializeJsonLdEntry\(entry\)/)
+  assert.doesNotMatch(jsonLdComponent, /JSON\.stringify\(data\)/)
+})
