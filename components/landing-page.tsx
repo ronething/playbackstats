@@ -1,5 +1,6 @@
 import Link from "next/link"
 import {
+  ArrowDown,
   ArrowUpRight,
   BarChart3,
   CalendarDays,
@@ -14,9 +15,11 @@ import {
 import FileUploadForm from "@/components/file-upload-form"
 import FreeVsPlusSection from "@/components/free-vs-plus-section"
 import JsonLd from "@/components/json-ld"
+import LandingTakeoutAction from "@/components/landing-takeout-action"
 import PlaybackFooter from "@/components/playback-footer"
 import PlaybackHeader from "@/components/playback-header"
 import PromoVideoShowcase from "@/components/promo-video-showcase"
+import YoutubeInteractivePreview from "@/components/youtube-interactive-preview"
 import { Button } from "@/components/ui/button"
 import { getLandingContent, localizeHome, type Locale } from "@/lib/i18n"
 import { localizeGuidePath } from "@/lib/localized-guides"
@@ -24,6 +27,14 @@ import { PROMO_VIDEO_EMBED_BASE_URL, PROMO_VIDEO_POSTER } from "@/lib/promo-vide
 
 const promiseIcons = [CalendarDays, Users, Clock3]
 const discoveryIcons = [BarChart3, Repeat2, Sparkles, ShieldCheck]
+
+const HERO_PREVIEW_ANCHOR_COPY: Record<Locale, string> = {
+  en: "No file handy? Explore the interactive sample dashboard below",
+  de: "Keine Datei parat? Interaktive Beispielvorschau unten ansehen",
+  fr: "Pas encore de fichier ? Explorer l’aperçu interactif ci-dessous",
+  es: "¿Sin archivo a mano? Explora el panel interactivo de ejemplo abajo",
+  ja: "ファイルがなくてもOK：下のインタラクティブ見本を見る",
+}
 
 interface LandingPageProps {
   locale: Locale
@@ -134,9 +145,21 @@ export default function LandingPage({ locale }: LandingPageProps) {
                 <History className="mt-1 h-4 w-4 shrink-0 text-red-300" aria-hidden="true" />
                 <p>{content.hero.trustLine}</p>
               </div>
+
+              <a
+                href="#live-preview"
+                data-rybbit-event="landing_hero_preview_jump"
+                data-rybbit-prop-locale={locale}
+                className="mt-4 inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-red-200 underline-offset-4 transition-colors hover:text-red-100 hover:underline"
+              >
+                <span>{HERO_PREVIEW_ANCHOR_COPY[locale] ?? HERO_PREVIEW_ANCHOR_COPY.en}</span>
+                <ArrowDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              </a>
             </div>
           </div>
         </section>
+
+        <YoutubeInteractivePreview locale={locale} />
 
         <PromoVideoShowcase locale={locale} />
 
@@ -233,12 +256,7 @@ export default function LandingPage({ locale }: LandingPageProps) {
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-red-300">{content.export.eyebrow}</p>
               <h2 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">{content.export.title}</h2>
               <p className="mt-5 max-w-xl text-base leading-7 text-zinc-400">{content.export.description}</p>
-              <Button asChild className="mt-7 bg-red-500 font-semibold text-white hover:bg-red-400">
-                <Link href="https://takeout.google.com/" target="_blank" rel="noopener noreferrer">
-                  {content.export.action}
-                  <ArrowUpRight className="ml-2 h-4 w-4" aria-hidden="true" />
-                </Link>
-              </Button>
+              <LandingTakeoutAction locale={locale} openTakeoutLabel={content.export.action} />
               <Link
                 href="/guides/youtube-watch-history-json"
                 className="mt-5 block text-sm text-zinc-400 underline-offset-4 transition-colors hover:text-white hover:underline"
