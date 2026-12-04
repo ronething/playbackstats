@@ -238,6 +238,24 @@ export function isOrderPaid(order: AnywayOrderRecord): boolean {
   return normalized === "PAID" || normalized === "COMPLETED" || normalized === "SUCCEEDED"
 }
 
+export function isRecapPlusOrderNo(orderNo: string | null | undefined): boolean {
+  return typeof orderNo === "string" && /^pbplus-[a-z0-9_-]{6,100}$/i.test(orderNo.trim())
+}
+
+export function isRecapPlusOrderTarget(input: {
+  orderNo?: string | null
+  product?: string | null
+  hasExistingPass?: boolean
+}): boolean {
+  if (input.orderNo) {
+    return isRecapPlusOrderNo(input.orderNo)
+  }
+  if (input.product) {
+    return input.product === "recap_plus"
+  }
+  return Boolean(input.hasExistingPass)
+}
+
 function decodeBase64Url(value: string): Uint8Array {
   const normalized = value.replace(/-/g, "+").replace(/_/g, "/")
   const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4)

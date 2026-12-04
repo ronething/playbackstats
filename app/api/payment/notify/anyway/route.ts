@@ -3,11 +3,12 @@ import type { NextRequest } from "next/server"
 import {
   extractAnywayCustomerEmail,
   isOrderPaid,
+  isRecapPlusOrderTarget,
   verifyAnywayWebhookSignature,
 } from "@/lib/anyway-server"
 import { getRuntimeCloudflareContext } from "@/lib/cloudflare-env"
 import { notifyFeishuOrderEvent } from "@/lib/feishu-notify"
-import { markPassRefunded } from "@/lib/plus-db"
+import { getPassByLookup, markPassRefunded } from "@/lib/plus-db"
 import { fulfillPaidPass } from "@/lib/plus-fulfillment"
 
 interface AnywayWebhookPayload {
@@ -92,8 +93,32 @@ export async function POST(request: NextRequest) {
         ? payload.data.customer.email.trim().toLowerCase()
         : undefined)
     const platform = readMeta(order?.metadata, "platform") || readMeta(session?.metadata, "platform") || "youtube"
+    const product = readMeta(order?.metadata, "product") || readMeta(session?.metadata, "product")
 
     const cf = await getRuntimeCloudflareContext()
+    const existingPass =
+      !orderNo && !product
+        ? await getPassByLookup(cf.db, {
+            sessionId,
+            anywayOrderId: anywayOrderId ?? undefined,
+          })
+        : null
+
+    if (
+      !isRecapPlusOrderTarget({
+        orderNo,
+        product,
+        hasExistingPass: Boolean(existingPass),
+      })
+    ) {
+      return Response.json({
+        received: true,
+        ignored: true,
+        webhookId,
+        eventType,
+        orderId: anywayOrderId,
+      })
+    }
 
     const isRefundEvent =
       normalizedType.includes("refund") || String(order?.status || "").toUpperCase() === "REFUNDED"
