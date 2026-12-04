@@ -133,6 +133,8 @@ export default function MostWatchedChannelsGuideView({ locale }: MostWatchedChan
                   guide="most-watched-channels"
                   locale={locale}
                   openTakeoutLabel={content.openTakeoutLabel}
+                  secondaryHref="#steps-title"
+                  secondaryLabel={content.seeStepsLabel}
                 />
               </div>
 
@@ -147,8 +149,6 @@ export default function MostWatchedChannelsGuideView({ locale }: MostWatchedChan
         </section>
 
         <article className="mx-auto w-full max-w-5xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
-          <GuideInteractivePreview guide="most-watched-channels" locale={locale} />
-
           <section aria-labelledby="options-title">
             <div className="max-w-3xl">
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-red-300">{content.options.eyebrow}</p>
@@ -218,6 +218,12 @@ export default function MostWatchedChannelsGuideView({ locale }: MostWatchedChan
 
             <p className="mt-6 text-sm leading-6 text-zinc-500">{content.stepsSection.note}</p>
           </section>
+
+          <GuideInteractivePreview
+            guide="most-watched-channels"
+            locale={locale}
+            className="mt-20 scroll-mt-24 sm:mt-24"
+          />
 
           <section aria-labelledby="ranking-title" className="mt-20 sm:mt-24">
             <div className="max-w-3xl">

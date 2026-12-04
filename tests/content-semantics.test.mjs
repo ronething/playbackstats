@@ -265,7 +265,36 @@ test("Top YouTube guides include interactive sample preview, tracked Takeout hel
   assert.match(guidePreview, /trackEvent\("sample_recap_open"/)
 
   assert.match(guideTakeout, /trackEvent\("takeout_outbound_click"/)
+  assert.match(guideTakeout, /trackEvent\("guide_primary_cta_click"/)
+  assert.match(guideTakeout, /trackEvent\("guide_steps_jump_click"/)
+  assert.match(guideTakeout, /trackEvent\("sample_recap_open"/)
   assert.match(guideTakeout, /<TakeoutWaitPanel/)
+
+  // Intent-first ordering: answer core guide steps/causes before the interactive preview widget.
+  for (const channelsSource of [mostWatchedChannelsGuide, localizedChannelsGuide]) {
+    assert.match(channelsSource, /secondaryHref="#steps-title"/)
+    assert.ok(
+      channelsSource.indexOf('aria-labelledby="steps-title"') <
+        channelsSource.indexOf("<GuideInteractivePreview"),
+      "channels guide should render export steps before GuideInteractivePreview",
+    )
+  }
+
+  for (const recapSource of [enRecapGuide, localizedRecapGuide]) {
+    assert.match(recapSource, /primaryLinkHref=/)
+    assert.match(recapSource, /\?period=2026#upload/)
+    assert.match(recapSource, /showDirectSampleCta/)
+    assert.ok(
+      recapSource.indexOf('aria-labelledby="causes-title"') <
+        recapSource.indexOf("<FileUploadForm"),
+      "recap-not-showing guide should keep FileUploadForm below the fold after hero to protect CLS",
+    )
+    assert.ok(
+      recapSource.indexOf('aria-labelledby="steps-title"') <
+        recapSource.indexOf("<GuideInteractivePreview"),
+      "recap-not-showing guide should render troubleshooting causes and steps before GuideInteractivePreview",
+    )
+  }
 })
 
 test("Spotify landing includes accessible interactive sample preview, tracked Privacy links, and lazy dashboard", () => {

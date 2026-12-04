@@ -229,6 +229,8 @@ export default function MostWatchedYouTubeChannelsGuide() {
                   guide="most-watched-channels"
                   locale="en"
                   openTakeoutLabel="Open Google Takeout"
+                  secondaryHref="#steps-title"
+                  secondaryLabel="See 4-step export guide"
                 />
               </div>
 
@@ -243,8 +245,6 @@ export default function MostWatchedYouTubeChannelsGuide() {
         </section>
 
         <article className="mx-auto w-full max-w-5xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
-          <GuideInteractivePreview guide="most-watched-channels" locale="en" />
-
           <section aria-labelledby="options-title">
             <div className="max-w-3xl">
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-red-300">Choose the right view</p>
@@ -328,6 +328,12 @@ export default function MostWatchedYouTubeChannelsGuide() {
               optional for faster parsing and exact UTC timestamps.
             </p>
           </section>
+
+          <GuideInteractivePreview
+            guide="most-watched-channels"
+            locale="en"
+            className="mt-20 scroll-mt-24 sm:mt-24"
+          />
 
           <section aria-labelledby="ranking-title" className="mt-20 sm:mt-24">
             <div className="max-w-3xl">

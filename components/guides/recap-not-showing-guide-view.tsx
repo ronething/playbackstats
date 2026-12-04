@@ -111,36 +111,28 @@ export default function RecapNotShowingGuideView({ locale }: RecapNotShowingGuid
               <p className="mt-5 max-w-3xl text-base leading-8 text-zinc-400 sm:mt-6 sm:text-lg">{content.intro}</p>
             </div>
 
-            <div className="mt-8 grid gap-6 rounded-3xl border border-red-500/20 bg-red-500/[0.07] p-5 sm:mt-10 sm:p-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-8">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-red-200">
-                  {content.fastestFixLabel}
-                </p>
-                <p className="mt-4 text-base leading-8 text-zinc-200 sm:text-lg">
-                  {content.fastestFixBeforeCode}
-                  <code className="font-mono text-red-200">youtube.com/recap</code>
-                  {content.fastestFixAfterCode}
-                </p>
-                <GuideTakeoutAction
-                  guide="youtube-recap-not-showing"
-                  locale={locale}
-                  openTakeoutLabel={content.openTakeoutLabel}
-                />
-              </div>
-
-              <div
-                id="guide-upload"
-                className="scroll-mt-24 rounded-[1.75rem] border border-white/10 bg-zinc-950/80 p-3 shadow-2xl shadow-black/30 sm:p-4"
-              >
-                <FileUploadForm locale={locale} surface="guide" exportGuideHref="#steps-title" />
-              </div>
+            <div className="mt-10 rounded-3xl border border-red-500/20 bg-red-500/[0.07] p-6 sm:p-8">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-red-200">
+                {content.fastestFixLabel}
+              </p>
+              <p className="mt-4 max-w-4xl text-base leading-8 text-zinc-200 sm:text-lg">
+                {content.fastestFixBeforeCode}
+                <code className="font-mono text-red-200">youtube.com/recap</code>
+                {content.fastestFixAfterCode}
+              </p>
+              <GuideTakeoutAction
+                guide="youtube-recap-not-showing"
+                locale={locale}
+                primaryLinkHref={`${homePath}?period=2026#upload`}
+                primaryLinkLabel={content.primaryCta}
+                openTakeoutLabel={content.openTakeoutLabel}
+                showDirectSampleCta
+              />
             </div>
           </div>
         </section>
 
         <article className="mx-auto w-full max-w-5xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
-          <GuideInteractivePreview guide="youtube-recap-not-showing" locale={locale} />
-
           <section aria-labelledby="causes-title">
             <div className="max-w-3xl">
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-red-300">
@@ -234,7 +226,20 @@ export default function RecapNotShowingGuideView({ locale }: RecapNotShowingGuid
                 )
               })}
             </ol>
+
+            <div
+              id="guide-upload"
+              className="mt-8 scroll-mt-24 rounded-[1.75rem] border border-white/10 bg-zinc-950/80 p-3 shadow-2xl shadow-black/30 sm:p-4"
+            >
+              <FileUploadForm locale={locale} surface="guide" exportGuideHref="#steps-title" />
+            </div>
           </section>
+
+          <GuideInteractivePreview
+            guide="youtube-recap-not-showing"
+            locale={locale}
+            className="mt-20 scroll-mt-24 sm:mt-24"
+          />
 
           <section
             aria-labelledby="limits-title"

@@ -27,6 +27,7 @@ type PreviewPeriod = "2026" | "all"
 interface GuideInteractivePreviewProps {
   guide: GuidePreviewSlug
   locale?: Locale
+  className?: string
 }
 
 interface SampleChannelRow {
@@ -381,6 +382,7 @@ const TAB_ORDER: readonly PreviewTab[] = ["channels", "replays", "roast"]
 export default function GuideInteractivePreview({
   guide,
   locale = "en",
+  className = "mb-16 scroll-mt-24 sm:mb-20",
 }: GuideInteractivePreviewProps) {
   const router = useRouter()
   const baseId = useId()
@@ -463,7 +465,7 @@ export default function GuideInteractivePreview({
     <section
       id="live-preview"
       aria-labelledby={`${baseId}-heading`}
-      className="mb-16 scroll-mt-24 sm:mb-20"
+      className={className}
     >
       <div
         className="overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-b from-zinc-900/90 via-zinc-950 to-zinc-950 shadow-2xl shadow-black/40"
