@@ -25,6 +25,12 @@ type PreviewPeriod = "2026" | "all"
 interface SpotifyInteractivePreviewProps {
   onOpenSample: (range: SpotifyAnalysisRange, surface: string, meta?: Record<string, string>) => void
   isOpeningSample?: boolean
+  embedded?: boolean
+  uploadHref?: string
+  defaultPeriod?: PreviewPeriod
+  heading?: string
+  subheading?: string
+  className?: string
 }
 
 interface SampleArtistRow {
@@ -135,10 +141,16 @@ const TAB_ORDER: ReadonlyArray<{ id: PreviewTab; label: string }> = [
 export default function SpotifyInteractivePreview({
   onOpenSample,
   isOpeningSample = false,
+  embedded = false,
+  uploadHref = "#spotify-upload",
+  defaultPeriod = "2026",
+  heading = "See what Extended Streaming History unlocks — before your ZIP arrives",
+  subheading = "Sample Extended History dataset (18 months, 1,674 qualified 30s+ plays). Switch views or periods below, or open the full sample dashboard in one click.",
+  className,
 }: SpotifyInteractivePreviewProps) {
   const baseId = useId()
   const [activeTab, setActiveTab] = useState<PreviewTab>("artists")
-  const [period, setPeriod] = useState<PreviewPeriod>("2026")
+  const [period, setPeriod] = useState<PreviewPeriod>(defaultPeriod)
   const tabRefs = useRef<Record<PreviewTab, HTMLButtonElement | null>>({
     artists: null,
     habits: null,
@@ -198,9 +210,9 @@ export default function SpotifyInteractivePreview({
     <section
       id="live-preview"
       aria-labelledby={`${baseId}-heading`}
-      className="border-b border-white/[0.07] py-14 sm:py-18"
+      className={className ?? (embedded ? "scroll-mt-24" : "border-b border-white/[0.07] py-14 sm:py-18")}
     >
-      <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div className={embedded ? "w-full" : "mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8"}>
         <div
           className="overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-b from-zinc-900/90 via-zinc-950 to-zinc-950 shadow-2xl shadow-black/40"
           style={{ contain: "layout style paint" }}
@@ -216,10 +228,10 @@ export default function SpotifyInteractivePreview({
                   id={`${baseId}-heading`}
                   className="mt-3 text-xl font-bold tracking-tight text-white sm:text-2xl"
                 >
-                  See what Extended Streaming History unlocks — before your ZIP arrives
+                  {heading}
                 </h2>
                 <p className="mt-1.5 text-sm leading-6 text-zinc-400">
-                  Sample Extended History dataset (18 months, 1,674 qualified 30s+ plays). Switch views or periods below, or open the full sample dashboard in one click.
+                  {subheading}
                 </p>
               </div>
 
@@ -586,7 +598,7 @@ export default function SpotifyInteractivePreview({
                 showNativeShare
               />
               <a
-                href="#spotify-upload"
+                href={uploadHref}
                 className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1 text-xs font-medium text-zinc-300 transition-colors hover:border-white/20 hover:bg-white/[0.08] hover:text-white"
               >
                 <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />

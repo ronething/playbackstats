@@ -84,7 +84,7 @@ export default function FreeVsPlusSection({ locale = "en", platform }: FreeVsPlu
             <div className="mt-6 space-y-3 border-t border-white/10 pt-5">
               {copy.pricingCta && (
                 <a
-                  href="#upload"
+                  href={isSpotify ? "#spotify-upload" : "#upload"}
                   data-rybbit-event="pricing_plus_cta_click"
                   data-rybbit-prop-platform={platform}
                   data-rybbit-prop-locale={locale}

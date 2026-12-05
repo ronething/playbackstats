@@ -13,6 +13,7 @@ import {
 } from "@/lib/recap-plus-client"
 import { createSampleSpotifyDataset } from "@/lib/sample-datasets"
 import type { SpotifyAnalysisRange, SpotifyDataset } from "@/lib/spotify-analysis"
+import { consumeSpotifyDatasetSession } from "@/lib/spotify-dataset-store"
 
 const SpotifyDashboard = dynamic(
   () => import("@/components/spotify/spotify-dashboard"),
@@ -57,6 +58,12 @@ export default function SpotifyAnalyzer() {
 
   useEffect(() => {
     let cancelled = false
+    const inMemory = consumeSpotifyDatasetSession()
+    if (inMemory?.dataset?.streams?.length) {
+      setInitialRange(inMemory.range ?? "all")
+      setDataset(inMemory.dataset)
+      return
+    }
     void (async () => {
       const persisted = await loadPendingDataset<SpotifyDataset>("spotify")
       if (!cancelled && persisted?.streams?.length) {
@@ -152,7 +159,7 @@ export default function SpotifyAnalyzer() {
               </span>
             </h1>
             <p className="mt-4 max-w-xl text-base leading-7 text-zinc-400 sm:mt-6 sm:text-lg sm:leading-8">
-              Import Spotify streaming-history JSON files or your export ZIP to explore listening time, top artists and tracks, monthly trends, streaks, and playback habits in a private dashboard.
+              Go beyond Spotify Wrapped 2026 without logging in. Import your Spotify export ZIP or streaming-history JSON files to explore lifetime hours listened, revisit past years (2016–2026), and uncover top artists, tracks, streaks, and playback habits privately in your browser.
             </p>
 
             <div className="mt-6 flex flex-wrap items-center gap-3">

@@ -330,6 +330,23 @@ test("Spotify landing includes accessible interactive sample preview, tracked Pr
 
   assert.match(spotifyUpload, /trackEvent\("spotify_privacy_outbound_click"/)
   assert.match(spotifyPrivacyLink, /trackEvent\("spotify_privacy_outbound_click"/)
+
+  const freeVsPlus = readFileSync(
+    new URL("../components/free-vs-plus-section.tsx", import.meta.url),
+    "utf8",
+  )
+  const spotifyExtendedGuide = readFileSync(
+    new URL("../app/(en)/guides/spotify-extended-streaming-history/page.tsx", import.meta.url),
+    "utf8",
+  )
+  assert.match(freeVsPlus, /isSpotify \? "#spotify-upload" : "#upload"/)
+  assert.match(spotifyPage, /Beyond Wrapped/)
+  assert.match(spotifyPage, /How is this different from Spotify Wrapped 2026\?/)
+  assert.match(spotifyExtendedGuide, /<SpotifyGuideActions/)
+  assert.match(spotifyExtendedGuide, /<SpotifyGuideInlineUpload/)
+  assert.match(spotifyExtendedGuide, /<SpotifyGuidePreview/)
+  assert.match(spotifyExtendedGuide, /id="guide-upload"/)
+  assert.match(spotifyExtendedGuide, /no unzipping/i)
 })
 
 test("Homepage includes interactive sample preview, hero preview anchor, and tracked Takeout export helper", () => {
