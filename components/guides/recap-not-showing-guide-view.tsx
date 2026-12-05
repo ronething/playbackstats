@@ -27,6 +27,7 @@ import {
   recapNotShowingGuides,
   type LocalizedGuideLocale,
 } from "@/lib/localized-guides"
+import { localizeSpotifyPath } from "@/lib/spotify-i18n"
 
 const checkIcons = [CalendarClock, Smartphone, History, UserCheck]
 const stepIcons = [FileDown, FolderArchive, History]
@@ -323,7 +324,7 @@ export default function RecapNotShowingGuideView({ locale }: RecapNotShowingGuid
                   variant="outline"
                   className="h-11 border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.08] hover:text-white"
                 >
-                  <Link href="/spotify">{content.relatedSection.spotifyCta}</Link>
+                  <Link href={localizeSpotifyPath(locale)}>{content.relatedSection.spotifyCta}</Link>
                 </Button>
               </div>
             </div>

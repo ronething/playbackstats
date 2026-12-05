@@ -3,6 +3,7 @@ import { HardDrive } from "lucide-react"
 
 import { getLandingContent, localizeHome, type Locale } from "@/lib/i18n"
 import { localizeGuidePath } from "@/lib/localized-guides"
+import { localizeSpotifyPath } from "@/lib/spotify-i18n"
 
 interface PlaybackFooterProps {
   locale?: Locale
@@ -20,7 +21,7 @@ export default function PlaybackFooter({ locale = "en" }: PlaybackFooterProps) {
         </div>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
           <Link href={localizeHome(locale)} className="transition-colors hover:text-white">YouTube</Link>
-          <Link href="/spotify" className="transition-colors hover:text-white">Spotify</Link>
+          <Link href={localizeSpotifyPath(locale)} className="transition-colors hover:text-white">Spotify</Link>
           <Link href="/guides/youtube-watch-history-json" className="transition-colors hover:text-white">{content.footer.jsonGuide}</Link>
           <Link href={localizeGuidePath(locale, "how-to-see-most-watched-youtube-channels")} className="transition-colors hover:text-white">{content.footer.topChannels}</Link>
           <Link href="/guides/how-to-see-most-watched-youtube-videos" className="transition-colors hover:text-white">{content.footer.topVideos}</Link>

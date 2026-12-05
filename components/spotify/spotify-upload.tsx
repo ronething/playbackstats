@@ -22,7 +22,9 @@ import {
 import CopyDesktopLinkButton from "@/components/copy-desktop-link-button"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import type { Locale } from "@/lib/i18n"
 import { createSampleSpotifyDataset } from "@/lib/sample-datasets"
+import { getSpotifyContent, localizeSpotifyPath } from "@/lib/spotify-i18n"
 import {
   bucketDurationMs,
   bucketFileSize,
@@ -49,6 +51,7 @@ interface SpotifyUploadProps {
   onComplete: (dataset: SpotifyDataset) => void
   onOpenSample?: () => void
   isOpeningSample?: boolean
+  locale?: Locale
 }
 
 interface SelectedFiles {
@@ -136,7 +139,10 @@ export default function SpotifyUpload({
   onComplete,
   onOpenSample,
   isOpeningSample = false,
+  locale = "en",
 }: SpotifyUploadProps) {
+  const copy = getSpotifyContent(locale).upload
+  const desktopUrl = `https://playbackstats.com${localizeSpotifyPath(locale)}`
   const fileInputRef = useRef<HTMLInputElement>(null)
   const directoryInputRef = useRef<HTMLInputElement>(null)
   const [selection, setSelection] = useState<SelectedFiles>({ files: [], ignoredCount: 0 })
@@ -167,7 +173,7 @@ export default function SpotifyUpload({
     if (nextSelection.files.length === 0) {
       setSelection({ files: [], ignoredCount: 0 })
       reportError(
-        "No Spotify ZIP or JSON files were found. Choose your Spotify export ZIP, its streaming-history JSON files, or the unzipped folder.",
+        copy.errors.unsupportedFormat,
         "unsupported_format",
         "bad_extension",
         rawFiles,
@@ -185,10 +191,10 @@ export default function SpotifyUpload({
       setSelection({ files: [], ignoredCount: 0 })
       reportError(
         oversizedZip
-          ? "The selected Spotify ZIP archive exceeds the local archive size limit."
+          ? copy.errors.zipTooLarge
           : oversizedJsonFile
-            ? "One of the selected JSON files exceeds the 250 MB per-file local processing limit."
-            : "The selected streaming-history JSON files exceed the 1 GB local processing limit.",
+            ? copy.errors.jsonTooLarge
+            : copy.errors.totalJsonTooLarge,
         "memory_exhaustion",
         oversizedZip ? "archive_too_large" : "json_too_large",
         nextSelection.files,
@@ -237,7 +243,7 @@ export default function SpotifyUpload({
     try {
       for (let index = 0; index < selection.files.length; index += 1) {
         const file = selection.files[index]
-        setStage(isZipFile(file) ? `Extracting ${file.name}` : `Reading ${file.name}`)
+        setStage(isZipFile(file) ? `${copy.stageExtracting} ${file.name}` : `${copy.stageReading} ${file.name}`)
         setProgress(Math.round(5 + (index / selection.files.length) * 72))
         await nextFrame()
 
@@ -267,7 +273,7 @@ export default function SpotifyUpload({
 
       if (extended.length + standard.length === 0) {
         reportError(
-          "No music streaming history was found. Spotify Technical Log Information is not a listening-history export; choose Spotify Account Data or Extended Streaming History instead.",
+          copy.errors.emptyHistory,
           "empty_history",
           "empty_records",
           selection.files,
@@ -276,12 +282,12 @@ export default function SpotifyUpload({
       }
 
       setProgress(82)
-      setStage("Removing overlap and duplicate records")
+      setStage(copy.stageDedup)
       await nextFrame()
       const dataset = mergeSpotifyStreams(extended, standard, { recognizedFiles, ignoredFiles })
 
       setProgress(91)
-      setStage("Building your listening story")
+      setStage(copy.stageBuilding)
       await nextFrame()
       analyzeSpotifyStreams(dataset)
 
@@ -294,15 +300,15 @@ export default function SpotifyUpload({
       })
 
       setProgress(100)
-      setStage("Your dashboard is ready")
+      setStage(copy.stageReady)
       await nextFrame()
       onComplete(dataset)
     } catch (processingError) {
       if (processingError instanceof ZipReaderError) {
         reportError(
           processingError.code === "memory_exhaustion"
-            ? "This Spotify ZIP archive exceeds the local safety limit. Unzip it and select the streaming-history JSON files directly."
-            : "This ZIP archive could not be read locally. Try selecting the unzipped streaming-history JSON files instead.",
+            ? copy.errors.zipMemoryLimit
+            : copy.errors.zipReadFailed,
           processingError.code,
           processingError.reason,
           selection.files,
@@ -310,7 +316,7 @@ export default function SpotifyUpload({
       } else {
         const message = processingError instanceof Error
           ? processingError.message
-          : "We could not analyze those files. Check that they are unmodified Spotify ZIP or JSON exports."
+          : copy.errors.genericFailed
         reportError(message, "browser_failure", "read_failed", selection.files)
       }
     } finally {
@@ -355,9 +361,10 @@ export default function SpotifyUpload({
               <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#1DB954]/15 text-[#4ade80] ring-1 ring-inset ring-[#1DB954]/25 sm:mb-5 sm:h-16 sm:w-16">
                 <UploadCloud className="h-7 w-7 sm:h-8 sm:w-8" aria-hidden="true" />
               </div>
-              <h2 className="text-xl font-semibold text-white">Bring your Spotify history</h2>
+              <h2 className="text-xl font-semibold text-white">{copy.title}</h2>
               <p className="mt-2 text-sm leading-6 text-zinc-400">
-                Drop your Spotify export <span className="font-medium text-emerald-200">.zip</span> or JSON files here, or choose an unzipped folder.
+                {copy.subtitleBeforeZip} <span className="font-medium text-emerald-200">.zip</span>{" "}
+                {copy.subtitleAfterZip}
               </p>
 
               <div className="mt-5 flex w-full flex-col gap-3 sm:mt-6 sm:flex-row">
@@ -370,7 +377,7 @@ export default function SpotifyUpload({
                   }}
                 >
                   <Files className="mr-2 h-4 w-4" aria-hidden="true" />
-                  Choose ZIP or JSON
+                  {copy.chooseZipOrJson}
                 </Button>
                 <Button
                   type="button"
@@ -382,7 +389,7 @@ export default function SpotifyUpload({
                   }}
                 >
                   <FolderOpen className="mr-2 h-4 w-4" aria-hidden="true" />
-                  Choose export folder
+                  {copy.chooseFolder}
                 </Button>
               </div>
 
@@ -405,7 +412,7 @@ export default function SpotifyUpload({
 
               <div className="mt-5 flex items-center gap-2 text-xs text-zinc-500">
                 <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#4ade80]" aria-hidden="true" />
-                Files stay in this browser tab and are never uploaded
+                {copy.privacyLine}
               </div>
             </div>
           </div>
@@ -413,18 +420,20 @@ export default function SpotifyUpload({
           <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-3.5 text-left">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-semibold text-zinc-200">
-                Don&apos;t have your Spotify ZIP yet?
+                {copy.waitPrompt}
               </p>
               <a
                 href="#how-to-export"
                 className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-400 underline-offset-4 transition-colors hover:text-white hover:underline"
               >
-                <span>Export steps</span>
+                <span>{copy.exportStepsLink}</span>
                 <ArrowDown className="h-3 w-3" aria-hidden="true" />
               </a>
             </div>
             <p className="mt-1 text-xs leading-5 text-zinc-400">
-              Spotify takes a few days to email <strong className="font-medium text-zinc-200">Extended streaming history</strong> (leave Technical Logs unchecked, then confirm the email). Explore the live sample while you wait.
+              {copy.waitBodyBeforeStrong}{" "}
+              <strong className="font-medium text-zinc-200">{copy.waitBodyStrong}</strong>{" "}
+              {copy.waitBodyAfterStrong}
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <a
@@ -435,11 +444,12 @@ export default function SpotifyUpload({
                   trackEvent("spotify_privacy_outbound_click", {
                     platform: "spotify",
                     surface: "hero_upload",
+                    locale,
                   })
                 }
                 className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[#1DB954]/35 bg-[#1DB954]/12 px-3 py-1 text-xs font-semibold text-emerald-200 transition-colors hover:border-[#1DB954]/60 hover:bg-[#1DB954]/20"
               >
-                <span>Open Spotify Privacy</span>
+                <span>{copy.openPrivacy}</span>
                 <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
               </a>
               <button
@@ -450,16 +460,18 @@ export default function SpotifyUpload({
                     onOpenSample()
                     return
                   }
-                  trackEvent("sample_recap_open", { platform: "spotify", surface: "landing" })
+                  trackEvent("sample_recap_open", { platform: "spotify", surface: "landing", locale })
                   onComplete(createSampleSpotifyDataset())
                 }}
                 className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] px-3 py-1 text-xs font-medium text-zinc-200 transition-colors hover:border-white/25 hover:bg-white/[0.09] hover:text-white disabled:opacity-70"
               >
                 <Play className="h-3 w-3 fill-current text-[#4ade80]" aria-hidden="true" />
-                <span>{isOpeningSample ? "Opening sample…" : "Try sample recap"}</span>
+                <span>{isOpeningSample ? copy.openingSample : copy.trySample}</span>
               </button>
               <CopyDesktopLinkButton
-                url="https://playbackstats.com/spotify"
+                url={desktopUrl}
+                label={copy.copyDesktopLabel}
+                copiedLabel={copy.copiedDesktopLabel}
                 surface="spotify_landing"
                 showNativeShare
               />
@@ -476,11 +488,11 @@ export default function SpotifyUpload({
                 </div>
                 <div className="min-w-0">
                   <p className="font-semibold">
-                    {selection.files.length} Spotify {selection.files.length === 1 ? "file" : "files"}
+                    {selection.files.length} Spotify {selection.files.length === 1 ? copy.fileSingular : copy.filePlural}
                   </p>
                   <p className="mt-1 text-sm text-zinc-400">
-                    {formatBytes(totalBytes)} selected
-                    {selection.ignoredCount > 0 ? ` · ${selection.ignoredCount} other or duplicate files skipped` : ""}
+                    {formatBytes(totalBytes)} {copy.selectedSuffix}
+                    {selection.ignoredCount > 0 ? ` · ${selection.ignoredCount} ${copy.ignoredSuffix}` : ""}
                   </p>
                 </div>
               </div>
@@ -493,7 +505,7 @@ export default function SpotifyUpload({
                 onClick={clearSelection}
               >
                 <X className="h-4 w-4" aria-hidden="true" />
-                <span className="sr-only">Clear selected files</span>
+                <span className="sr-only">{copy.clearSelectionAria}</span>
               </Button>
             </div>
 
@@ -504,7 +516,11 @@ export default function SpotifyUpload({
                   <span className="shrink-0 font-mono text-zinc-500">{formatBytes(file.size)}</span>
                 </div>
               ))}
-              {selection.files.length > 8 && <p>+ {selection.files.length - 8} more files</p>}
+              {selection.files.length > 8 && (
+                <p>
+                  {copy.moreFilesPrefix} {selection.files.length - 8} {copy.moreFilesSuffix}
+                </p>
+              )}
             </div>
 
             {isProcessing ? (
@@ -533,7 +549,7 @@ export default function SpotifyUpload({
                 className="mt-5 h-12 w-full bg-[#1DB954] text-base font-semibold text-zinc-950 hover:bg-[#1ed760]"
                 onClick={processFiles}
               >
-                Analyze my listening history
+                {copy.analyzeCta}
               </Button>
             )}
           </CardContent>
@@ -541,9 +557,11 @@ export default function SpotifyUpload({
       )}
 
       <p className="text-center text-xs leading-5 text-zinc-500">
-        Best results: <strong className="font-medium text-zinc-400">my_spotify_data.zip</strong> or{" "}
-        <strong className="font-medium text-zinc-400">Streaming_History_Audio_*.json</strong> from
-        Extended Streaming History. Standard <strong className="font-medium text-zinc-400">StreamingHistory_music_*.json</strong> files also work.
+        {copy.bestResultsBeforeZip} <strong className="font-medium text-zinc-400">my_spotify_data.zip</strong>{" "}
+        {copy.bestResultsMiddle}{" "}
+        <strong className="font-medium text-zinc-400">Streaming_History_Audio_*.json</strong>{" "}
+        {copy.bestResultsAfterStandard}{" "}
+        <strong className="font-medium text-zinc-400">StreamingHistory_music_*.json</strong>
       </p>
     </div>
   )

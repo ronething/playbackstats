@@ -61,6 +61,7 @@ import {
   getSpotifyHistoryPreview,
   getSpotifySummaryPreview,
 } from "@/lib/csv-export"
+import type { Locale } from "@/lib/i18n"
 import {
   getPlusStatusSnapshot,
   savePendingDataset,
@@ -69,6 +70,7 @@ import {
 import { getRecapPlusCopy, type PlusFeatureSource, type PlusUpgradeRequest } from "@/lib/recap-plus-i18n"
 import type { RoastSummaryInput } from "@/lib/roast-schema"
 import type { ShareCardTemplate } from "@/lib/share-card-canvas"
+import { localizeSpotifyPath } from "@/lib/spotify-i18n"
 import { buildSpotifyShareCardModel } from "@/lib/spotify-share-card"
 import {
   analyzeSpotifyStreams,
@@ -81,6 +83,7 @@ import {
 interface SpotifyDashboardProps {
   dataset: SpotifyDataset
   initialRange?: SpotifyAnalysisRange
+  locale?: Locale
   onReset: () => void
 }
 
@@ -198,7 +201,14 @@ function RankingRow({
   )
 }
 
-export default function SpotifyDashboard({ dataset, initialRange = "all", onReset }: SpotifyDashboardProps) {
+export default function SpotifyDashboard({
+  dataset,
+  initialRange = "all",
+  locale = "en",
+  onReset,
+}: SpotifyDashboardProps) {
+  const spotifyPath = localizeSpotifyPath(locale)
+  const shareUrl = `https://playbackstats.com${spotifyPath}`
   const [range, setRange] = useState<SpotifyAnalysisRange>(initialRange)
   const [activeTrackId, setActiveTrackId] = useState<string | null>(null)
   const isPlus = useSyncExternalStore(subscribePlusStatus, getPlusStatusSnapshot, () => false)
@@ -267,7 +277,7 @@ export default function SpotifyDashboard({ dataset, initialRange = "all", onRese
     const peakHourLabel = `${h % 12 || 12}:00 ${suffix}`
     return {
       platform: "spotify",
-      locale: "en",
+      locale,
       periodLabel: (
         range === "all" ? "All time" : range === "last12Months" ? "Latest 12 months" : range.replace("year:", "")
       ).slice(0, 48),
@@ -369,7 +379,7 @@ export default function SpotifyDashboard({ dataset, initialRange = "all", onRese
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <CopyDesktopLinkButton
-              url="https://playbackstats.com/spotify"
+              url={shareUrl}
               surface="spotify_sample_banner"
               label="Copy link for desktop"
               showNativeShare
@@ -445,7 +455,7 @@ export default function SpotifyDashboard({ dataset, initialRange = "all", onRese
             ) : (
               <Lock className="h-3.5 w-3.5" aria-hidden="true" />
             )}
-            <span>{isPlus ? getRecapPlusCopy("en").badgeActive : getRecapPlusCopy("en").badgeIdle}</span>
+            <span>{isPlus ? getRecapPlusCopy(locale).badgeActive : getRecapPlusCopy(locale).badgeIdle}</span>
           </button>
         </div>
       </section>
@@ -491,7 +501,7 @@ export default function SpotifyDashboard({ dataset, initialRange = "all", onRese
 
       <AiRoastCard
         summary={roastSummary}
-        locale="en"
+        locale={locale}
         isPlus={isPlus}
         isSample={Boolean(dataset.isSample)}
         receiptModel={spotifyShareCardModel}
@@ -549,7 +559,7 @@ export default function SpotifyDashboard({ dataset, initialRange = "all", onRese
 
         <DeepRankingsVault
           platform="spotify"
-          locale="en"
+          locale={locale}
           isPlus={isPlus}
           onRequestPlusUpgrade={(req) => openPlusModal("top_rankings", "upgrade", req)}
           spotifyData={{
@@ -763,7 +773,7 @@ export default function SpotifyDashboard({ dataset, initialRange = "all", onRese
       <section id="spotify-plus-exports" aria-label="Spotify Story Video and CSV Exports" className="scroll-mt-24 space-y-6">
         <StoryVideoExportControls
           platform="spotify"
-          locale="en"
+          locale={locale}
           isPlus={isPlus}
           onRequestPlusUpgrade={(req) => openPlusModal("story_video", "upgrade", req)}
           spotifyInput={{
@@ -773,7 +783,7 @@ export default function SpotifyDashboard({ dataset, initialRange = "all", onRese
         />
         <DataExportCard
           platform="spotify"
-          locale="en"
+          locale={locale}
           periodLabel={analysis.range.label}
           isPlus={isPlus}
           summaryPreview={spotifySummaryCsvPreview}
@@ -843,8 +853,8 @@ export default function SpotifyDashboard({ dataset, initialRange = "all", onRese
           }))
         }
         platform="spotify"
-        returnPath={dataset.isSample ? "/spotify?sample=1" : "/spotify"}
-        locale="en"
+        returnPath={dataset.isSample ? `${spotifyPath}?sample=1` : spotifyPath}
+        locale={locale}
         isPlus={isPlus}
         initialView={plusModal.view}
         sourceFeature={plusModal.source}

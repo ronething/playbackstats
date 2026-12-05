@@ -11,10 +11,16 @@ const youtubeLanding = readFileSync(new URL("../components/landing-page.tsx", im
 const localizedContent = readFileSync(new URL("../lib/i18n.ts", import.meta.url), "utf8")
 const youtubeSource = `${youtubePage}\n${youtubeLanding}\n${localizedContent}`
 const spotifyPage = readFileSync(new URL("../app/(en)/spotify/page.tsx", import.meta.url), "utf8")
+const spotifyLandingView = readFileSync(
+  new URL("../components/spotify/spotify-landing-view.tsx", import.meta.url),
+  "utf8",
+)
+const spotifyI18n = readFileSync(new URL("../lib/spotify-i18n.ts", import.meta.url), "utf8")
 const spotifyAnalyzer = readFileSync(
   new URL("../components/spotify/spotify-analyzer.tsx", import.meta.url),
   "utf8",
 )
+const spotifySource = `${spotifyPage}\n${spotifyLandingView}\n${spotifyAnalyzer}\n${spotifyI18n}`
 const spotifyTrackRanking = readFileSync(
   new URL("../components/spotify/spotify-track-ranking-row.tsx", import.meta.url),
   "utf8",
@@ -57,14 +63,14 @@ test("YouTube homepage does not present fabricated history as user data", () => 
 })
 
 test("Spotify page describes the input and calculations in visible content", () => {
-  assert.match(spotifyAnalyzer, /Analyze your/)
-  assert.match(spotifyAnalyzer, /Spotify listening history/)
-  assert.match(spotifyPage, /Standard Streaming History or Extended Streaming History/)
-  assert.match(spotifyPage, /separates total listening time from qualified plays/)
-  assert.match(spotifyPage, /Can I see Spotify stats without logging in\?/)
-  assert.match(spotifyPage, /How far back will my Spotify stats go\?/)
-  assert.match(spotifyPage, /What happens to my Spotify stats when I refresh\?/)
-  assert.match(spotifyPage, /Can I preview tracks from my history\?/)
+  assert.match(spotifySource, /Analyze your/)
+  assert.match(spotifySource, /Spotify listening history/)
+  assert.match(spotifySource, /Standard Streaming History or Extended Streaming History/)
+  assert.match(spotifySource, /separates total listening time from qualified plays/)
+  assert.match(spotifySource, /Can I see Spotify stats without logging in\?/)
+  assert.match(spotifySource, /How far back will my Spotify stats go\?/)
+  assert.match(spotifySource, /What happens to my Spotify stats when I refresh\?/)
+  assert.match(spotifySource, /Can I preview tracks from my history\?/)
 })
 
 test("Spotify playback stays user-initiated and discloses the third-party boundary", () => {
@@ -88,12 +94,16 @@ test("Spotify weekday heatmap exposes exact values on hover and keyboard focus",
 
 test("Sitemap uses stable page-specific modification dates", () => {
   assert.doesNotMatch(sitemap, /new Date|currentDate/)
-  assert.equal((sitemap.match(/lastModified:/g) ?? []).length, 23)
+  assert.equal((sitemap.match(/lastModified:/g) ?? []).length, 27)
   assert.match(sitemap, /lastModified: "2026-12-05"/)
   assert.match(sitemap, /lastModified: "2026-12-04"/)
   assert.match(sitemap, /lastModified: "2026-12-03"/)
   assert.match(sitemap, /lastModified: "2026-12-02"/)
   assert.match(sitemap, /lastModified: "2025-05-04"/)
+  assert.match(sitemap, /url: `\$\{baseUrl\}\/de\/spotify`/)
+  assert.match(sitemap, /url: `\$\{baseUrl\}\/fr\/spotify`/)
+  assert.match(sitemap, /url: `\$\{baseUrl\}\/es\/spotify`/)
+  assert.match(sitemap, /url: `\$\{baseUrl\}\/ja\/spotify`/)
   assert.match(sitemap, /guides\/youtube-recap-not-showing/)
   assert.match(sitemap, /de\/guides\/youtube-recap-not-showing/)
   assert.match(sitemap, /fr\/guides\/youtube-recap-not-showing/)
@@ -164,6 +174,31 @@ test("Localized homepages provide distinct content and language targeting", () =
   assert.match(sitemap, /url: `\$\{baseUrl\}\/fr`/)
   assert.match(sitemap, /url: `\$\{baseUrl\}\/es`/)
   assert.match(sitemap, /url: `\$\{baseUrl\}\/ja`/)
+})
+
+test("Localized Spotify pages provide bidirectional hreflang and native targeting", () => {
+  const localizedSpotifyRoute = readFileSync(
+    new URL("../app/(localized)/[locale]/spotify/page.tsx", import.meta.url),
+    "utf8",
+  )
+  const header = readFileSync(new URL("../components/playback-header.tsx", import.meta.url), "utf8")
+
+  assert.match(spotifyI18n, /Spotify-Hörverlauf analysieren/)
+  assert.match(spotifyI18n, /Erweiterter Streaming-Verlauf/)
+  assert.match(spotifyI18n, /Analyser l’historique d’écoute Spotify/)
+  assert.match(spotifyI18n, /Historique de streaming étendu/)
+  assert.match(spotifyI18n, /Analizar historial de Spotify/)
+  assert.match(spotifyI18n, /Historial de reproducción ampliado/)
+  assert.match(spotifyI18n, /Spotify 再生履歴を分析/)
+  assert.match(spotifyI18n, /拡張ストリーミング履歴/)
+  assert.match(spotifyI18n, /"x-default"/)
+  assert.match(spotifyI18n, /alternateLocale/)
+  assert.doesNotMatch(spotifyI18n, /\bkeywords\s*:/)
+  assert.match(localizedSpotifyRoute, /dynamicParams = false/)
+  assert.match(localizedSpotifyRoute, /generateStaticParams/)
+  assert.match(localizedSpotifyRoute, /buildSpotifyMetadata/)
+  assert.match(spotifyPage, /buildSpotifyMetadata\("en"\)/)
+  assert.match(header, /activePlatform === "spotify" \? localizeSpotifyPath\(candidate\) : localizeHome\(candidate\)/)
 })
 
 test("YouTube JSON guide documents the supported Takeout fields and limitations", () => {
@@ -317,9 +352,9 @@ test("Spotify landing includes accessible interactive sample preview, tracked Pr
   assert.match(spotifyAnalyzer, /dynamic\(\s*\(\)\s*=>\s*import\("@\/components\/spotify\/spotify-dashboard"\)/)
   assert.match(spotifyAnalyzer, /<SpotifyInteractivePreview/)
   assert.match(spotifyAnalyzer, /yieldToMain/)
-  assert.match(spotifyPage, /<SpotifyPrivacyLink/)
+  assert.match(spotifyLandingView, /<SpotifyPrivacyLink/)
 
-  assert.match(spotifyPreview, /Interactive sample preview/)
+  assert.match(spotifyI18n, /Interactive sample preview/)
   assert.doesNotMatch(spotifyPreview, /Your listening history/)
   assert.match(spotifyPreview, /role="tablist"/)
   assert.match(spotifyPreview, /role="tab"/)
@@ -343,8 +378,8 @@ test("Spotify landing includes accessible interactive sample preview, tracked Pr
     "utf8",
   )
   assert.match(freeVsPlus, /isSpotify \? "#spotify-upload" : "#upload"/)
-  assert.match(spotifyPage, /Beyond Wrapped/)
-  assert.match(spotifyPage, /How is this different from Spotify Wrapped 2026\?/)
+  assert.match(spotifySource, /Beyond Wrapped/)
+  assert.match(spotifySource, /How is this different from Spotify Wrapped 2026\?/)
   assert.match(spotifyExtendedGuide, /<SpotifyGuideActions/)
   assert.match(spotifyExtendedGuide, /<SpotifyGuideInlineUpload/)
   assert.match(spotifyExtendedGuide, /<SpotifyGuidePreview/)

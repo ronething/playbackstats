@@ -4,6 +4,7 @@ import { BookOpen, Globe2, Music2, Youtube } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { getLandingContent, localeNames, locales, localizeHome, type Locale } from "@/lib/i18n"
 import { localizeGuidePath } from "@/lib/localized-guides"
+import { localizeSpotifyPath } from "@/lib/spotify-i18n"
 
 type Platform = "youtube" | "spotify"
 
@@ -43,7 +44,7 @@ export default function PlaybackHeader({
     },
     {
       id: "spotify" as const,
-      href: "/spotify",
+      href: localizeSpotifyPath(locale),
       label: "Spotify",
       icon: Music2,
       activeClass: "border-emerald-400/25 bg-emerald-400/15 text-emerald-200",
@@ -114,7 +115,7 @@ export default function PlaybackHeader({
               {locales.map((candidate) => (
                 <Link
                   key={candidate}
-                  href={localizeHome(candidate)}
+                  href={activePlatform === "spotify" ? localizeSpotifyPath(candidate) : localizeHome(candidate)}
                   hrefLang={candidate}
                   lang={candidate}
                   title={localeNames[candidate]}

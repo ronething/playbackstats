@@ -1,6 +1,7 @@
 import { MetadataRoute } from "next"
 
 import { getGuideLanguageAlternates } from "@/lib/localized-guides"
+import { getSpotifyLanguageAlternates } from "@/lib/spotify-i18n"
 
 const baseUrl = "https://playbackstats.com"
 const homeLanguages = {
@@ -14,6 +15,7 @@ const homeLanguages = {
 
 const channelsGuideLanguages = getGuideLanguageAlternates("how-to-see-most-watched-youtube-channels")
 const recapGuideLanguages = getGuideLanguageAlternates("youtube-recap-not-showing")
+const spotifyLanguages = getSpotifyLanguageAlternates()
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
@@ -57,6 +59,35 @@ export default function sitemap(): MetadataRoute.Sitemap {
       lastModified: "2026-12-05",
       changeFrequency: "monthly",
       priority: 0.9,
+      alternates: { languages: spotifyLanguages },
+    },
+    {
+      url: `${baseUrl}/de/spotify`,
+      lastModified: "2026-12-05",
+      changeFrequency: "monthly",
+      priority: 0.9,
+      alternates: { languages: spotifyLanguages },
+    },
+    {
+      url: `${baseUrl}/fr/spotify`,
+      lastModified: "2026-12-05",
+      changeFrequency: "monthly",
+      priority: 0.9,
+      alternates: { languages: spotifyLanguages },
+    },
+    {
+      url: `${baseUrl}/es/spotify`,
+      lastModified: "2026-12-05",
+      changeFrequency: "monthly",
+      priority: 0.9,
+      alternates: { languages: spotifyLanguages },
+    },
+    {
+      url: `${baseUrl}/ja/spotify`,
+      lastModified: "2026-12-05",
+      changeFrequency: "monthly",
+      priority: 0.9,
+      alternates: { languages: spotifyLanguages },
     },
     {
       url: `${baseUrl}/guides/youtube-watch-history-json`,

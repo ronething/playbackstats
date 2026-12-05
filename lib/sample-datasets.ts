@@ -458,16 +458,50 @@ const YOUTUBE_SAMPLE_ROASTS: Record<Locale, RoastPreviewResult> = {
   },
 }
 
-const SPOTIFY_SAMPLE_ROAST: RoastPreviewResult = {
-  badge: "Euphoric Sad-Banger Architect",
-  teaserLines: [
-    "Looping Fred again..'s “Delilah” into Tame Impala and Frank Ocean is the sonic equivalent of crying in a club bathroom with great lighting.",
-    "At this late-night replay pace, you don't build playlists — you curate emotional support loops on a schedule.",
-  ],
-  verdict: "Main-character synth loops, elite melancholy, zero skips.",
+const SPOTIFY_SAMPLE_ROASTS: Record<Locale, RoastPreviewResult> = {
+  en: {
+    badge: "Euphoric Sad-Banger Architect",
+    teaserLines: [
+      "Looping Fred again..'s “Delilah” into Tame Impala and Frank Ocean is the sonic equivalent of crying in a club bathroom with great lighting.",
+      "At this late-night replay pace, you don't build playlists — you curate emotional support loops on a schedule.",
+    ],
+    verdict: "Main-character synth loops, elite melancholy, zero skips.",
+  },
+  de: {
+    badge: "Euphorischer Melancholie-Architekt",
+    teaserLines: [
+      "Fred again..s „Delilah“ direkt in Tame Impala und Frank Ocean zu loopen ist das musikalische Äquivalent zu Tränen im perfekt beleuchteten Club-Bad.",
+      "Bei diesem Spätabend-Replay-Tempo baust du keine Playlists – du pflegst emotionale Endlosschleifen nach Dienstplan.",
+    ],
+    verdict: "Main-Character-Synths, erstklassige Melancholie, null Skips.",
+  },
+  fr: {
+    badge: "Architecte de la Mélancolie Euphorique",
+    teaserLines: [
+      "Enchaîner « Delilah » de Fred again.. avec Tame Impala et Frank Ocean, c’est l’équivalent sonore de pleurer dans un club avec une lumière sublime.",
+      "À ce rythme d’écoute nocturne, vous ne créez pas des playlists : vous programmez des boucles de soutien émotionnel.",
+    ],
+    verdict: "Synthés de personnage principal, mélancolie d’élite, zéro skip.",
+  },
+  es: {
+    badge: "Arquitecto del Bajón Eufórico",
+    teaserLines: [
+      "Encadenar «Delilah» de Fred again.. con Tame Impala y Frank Ocean es el equivalente sonoro de llorar en una discoteca con iluminación de cine.",
+      "A este ritmo nocturno de repeticiones no haces playlists: mantienes bucles de apoyo emocional con horario fijo.",
+    ],
+    verdict: "Sintetizadores de protagonista, melancolía premium y cero saltos.",
+  },
+  ja: {
+    badge: "深夜のエモ多幸感ループ職人",
+    teaserLines: [
+      "Fred again.. の「Delilah」から Tame Impala、Frank Ocean へ繋ぐ流れは、照明が完璧なクラブの隅で静かに泣いている音そのものです。",
+      "この深夜のリピート速度、もはやプレイリスト作成ではなくメンタル維持用ループの定期運用です。",
+    ],
+    verdict: "主人公感あふれるシンセと上質なメランコリー、スキップ率ゼロ。",
+  },
 }
 
 export function getSampleRoastPreview(platform: "youtube" | "spotify", locale: Locale = "en"): RoastPreviewResult {
-  if (platform === "spotify") return SPOTIFY_SAMPLE_ROAST
+  if (platform === "spotify") return SPOTIFY_SAMPLE_ROASTS[locale] ?? SPOTIFY_SAMPLE_ROASTS.en
   return YOUTUBE_SAMPLE_ROASTS[locale] ?? YOUTUBE_SAMPLE_ROASTS.en
 }
