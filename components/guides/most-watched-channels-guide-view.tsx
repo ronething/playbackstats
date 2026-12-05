@@ -27,6 +27,7 @@ import {
   mostWatchedChannelsGuides,
   type LocalizedGuideLocale,
 } from "@/lib/localized-guides"
+import { localizeSpotifyPath } from "@/lib/spotify-i18n"
 
 const stepIcons = [FileDown, FolderArchive, FileJson2, BarChart3]
 const ruleIcons = [Users, Video, BarChart3]
@@ -347,7 +348,7 @@ export default function MostWatchedChannelsGuideView({ locale }: MostWatchedChan
                   variant="outline"
                   className="border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.08] hover:text-white"
                 >
-                  <Link href="/spotify">{content.nextSection.spotifyCta}</Link>
+                  <Link href={localizeSpotifyPath(locale)}>{content.nextSection.spotifyCta}</Link>
                 </Button>
                 <Button
                   asChild

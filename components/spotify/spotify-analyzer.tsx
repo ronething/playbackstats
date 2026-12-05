@@ -7,6 +7,7 @@ import { ArrowDown, BarChart3, Clock3, Loader2, Music2, Play, ShieldCheck, Spark
 import SpotifyInteractivePreview from "@/components/spotify/spotify-interactive-preview"
 import SpotifyUpload from "@/components/spotify/spotify-upload"
 import { bucketRecordCount, trackEvent, type AnalyticsProperties } from "@/lib/analytics"
+import type { Locale } from "@/lib/i18n"
 import {
   clearPendingDataset,
   loadPendingDataset,
@@ -14,6 +15,7 @@ import {
 import { createSampleSpotifyDataset } from "@/lib/sample-datasets"
 import type { SpotifyAnalysisRange, SpotifyDataset } from "@/lib/spotify-analysis"
 import { consumeSpotifyDatasetSession } from "@/lib/spotify-dataset-store"
+import { getSpotifyContent } from "@/lib/spotify-i18n"
 
 const SpotifyDashboard = dynamic(
   () => import("@/components/spotify/spotify-dashboard"),
@@ -28,11 +30,7 @@ const SpotifyDashboard = dynamic(
   },
 )
 
-const promises = [
-  { icon: BarChart3, label: "Your timeline", detail: "Monthly and yearly listening trends" },
-  { icon: Music2, label: "Your favorites", detail: "Artists and tracks ranked clearly" },
-  { icon: Clock3, label: "Your rhythm", detail: "Hours, weekdays, and streaks" },
-]
+const promiseIcons = [BarChart3, Music2, Clock3] as const
 
 interface SchedulerWithYield {
   yield?: () => Promise<void>
@@ -51,7 +49,12 @@ async function yieldToMain(): Promise<void> {
   })
 }
 
-export default function SpotifyAnalyzer() {
+interface SpotifyAnalyzerProps {
+  locale?: Locale
+}
+
+export default function SpotifyAnalyzer({ locale = "en" }: SpotifyAnalyzerProps) {
+  const hero = getSpotifyContent(locale).hero
   const [dataset, setDataset] = useState<SpotifyDataset | null>(null)
   const [initialRange, setInitialRange] = useState<SpotifyAnalysisRange>("all")
   const [isOpeningSample, setIsOpeningSample] = useState(false)
@@ -131,7 +134,7 @@ export default function SpotifyAnalyzer() {
   if (dataset) {
     return (
       <section className="mx-auto w-full max-w-7xl px-4 pt-10 sm:px-6 lg:px-8">
-        <SpotifyDashboard dataset={dataset} initialRange={initialRange} onReset={handleReset} />
+        <SpotifyDashboard dataset={dataset} initialRange={initialRange} locale={locale} onReset={handleReset} />
       </section>
     )
   }
@@ -149,17 +152,24 @@ export default function SpotifyAnalyzer() {
           <div className="max-w-2xl lg:col-start-1 lg:row-start-1 lg:self-end">
             <div className="inline-flex items-center gap-2 rounded-full border border-[#1DB954]/25 bg-[#1DB954]/10 px-3 py-1.5 text-xs font-medium text-[#4ade80]">
               <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              100% local — your files never leave this browser
+              {hero.badge}
             </div>
 
-            <h1 className="mt-5 text-balance text-4xl font-bold tracking-[-0.04em] text-white sm:mt-7 sm:text-5xl lg:text-6xl">
-              Analyze your{" "}
+            <h1
+              className={`mt-5 text-balance font-bold text-white sm:mt-7 ${
+                locale === "ja"
+                  ? "text-3xl leading-[1.22] tracking-[-0.02em] sm:text-5xl sm:leading-[1.18] lg:text-[3.35rem]"
+                  : "text-4xl tracking-[-0.04em] sm:text-5xl lg:text-6xl"
+              }`}
+            >
+              {hero.titlePrefix ? `${hero.titlePrefix} ` : ""}
               <span className="bg-gradient-to-r from-[#1ed760] via-emerald-300 to-[#1DB954] bg-clip-text text-transparent">
-                Spotify listening history
+                {hero.titleHighlight}
               </span>
+              {hero.titleSuffix ?? ""}
             </h1>
             <p className="mt-4 max-w-xl text-base leading-7 text-zinc-400 sm:mt-6 sm:text-lg sm:leading-8">
-              Go beyond Spotify Wrapped 2026 without logging in. Import your Spotify export ZIP or streaming-history JSON files to explore lifetime hours listened, revisit past years (2016–2026), and uncover top artists, tracks, streaks, and playback habits privately in your browser.
+              {hero.description}
             </p>
 
             <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -170,13 +180,13 @@ export default function SpotifyAnalyzer() {
                 className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#1DB954]/40 bg-[#1DB954]/15 px-4 py-2.5 text-sm font-semibold text-emerald-100 transition-colors hover:border-[#1DB954]/60 hover:bg-[#1DB954]/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4ade80] disabled:opacity-70"
               >
                 <Play className="h-3.5 w-3.5 fill-current text-[#4ade80]" aria-hidden="true" />
-                <span>{isOpeningSample ? "Opening sample…" : "Explore interactive sample"}</span>
+                <span>{isOpeningSample ? hero.openingSample : hero.exploreSample}</span>
               </button>
               <a
                 href="#live-preview"
                 className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm font-medium text-zinc-300 transition-colors hover:border-white/20 hover:bg-white/[0.07] hover:text-white"
               >
-                <span>Preview stats first</span>
+                <span>{hero.previewFirst}</span>
                 <ArrowDown className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
               </a>
             </div>
@@ -186,6 +196,7 @@ export default function SpotifyAnalyzer() {
             <div className="absolute -inset-6 rounded-[2rem] bg-[#1DB954]/[0.1] blur-2xl" />
             <div className="relative rounded-[2rem] border border-white/10 bg-zinc-950/70 p-3 shadow-2xl shadow-black/40 backdrop-blur-xl sm:p-5">
               <SpotifyUpload
+                locale={locale}
                 onComplete={(nextDataset) => handleComplete(nextDataset, "all")}
                 onOpenSample={() => void handleOpenSample("all", "landing")}
                 isOpeningSample={isOpeningSample}
@@ -195,8 +206,8 @@ export default function SpotifyAnalyzer() {
 
           <div className="max-w-2xl lg:col-start-1 lg:row-start-2 lg:self-start">
             <div className="grid gap-3 sm:grid-cols-3">
-              {promises.map((item) => {
-                const Icon = item.icon
+              {hero.promises.map((item, index) => {
+                const Icon = promiseIcons[index]
                 return (
                   <div key={item.label} className="rounded-2xl border border-white/[0.08] bg-white/[0.035] p-4 backdrop-blur">
                     <Icon className="h-4 w-4 text-[#4ade80]" aria-hidden="true" />
@@ -209,15 +220,14 @@ export default function SpotifyAnalyzer() {
 
             <div className="mt-6 flex items-start gap-3 text-sm leading-6 text-zinc-500 sm:mt-8">
               <Sparkles className="mt-1 h-4 w-4 shrink-0 text-[#4ade80]" aria-hidden="true" />
-              <p>
-                No Spotify login, API key, or server upload. Core insights are generated deterministically in your tab without AI. Optional AI Roast and track players run only after you explicitly click them.
-              </p>
+              <p>{hero.trustLine}</p>
             </div>
           </div>
         </div>
       </section>
 
       <SpotifyInteractivePreview
+        locale={locale}
         onOpenSample={(nextRange, surface, meta) => void handleOpenSample(nextRange, surface, meta)}
         isOpeningSample={isOpeningSample}
       />

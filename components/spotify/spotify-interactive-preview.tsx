@@ -16,8 +16,10 @@ import {
 
 import CopyDesktopLinkButton from "@/components/copy-desktop-link-button"
 import { trackEvent } from "@/lib/analytics"
+import type { Locale } from "@/lib/i18n"
 import { getSampleRoastPreview } from "@/lib/sample-datasets"
 import type { SpotifyAnalysisRange } from "@/lib/spotify-analysis"
+import { getSpotifyContent, localizeSpotifyPath } from "@/lib/spotify-i18n"
 
 type PreviewTab = "artists" | "habits" | "roast"
 type PreviewPeriod = "2026" | "all"
@@ -25,6 +27,7 @@ type PreviewPeriod = "2026" | "all"
 interface SpotifyInteractivePreviewProps {
   onOpenSample: (range: SpotifyAnalysisRange, surface: string, meta?: Record<string, string>) => void
   isOpeningSample?: boolean
+  locale?: Locale
   embedded?: boolean
   uploadHref?: string
   defaultPeriod?: PreviewPeriod
@@ -132,20 +135,17 @@ const SPOTIFY_SAMPLE_SNAPSHOTS: Record<PreviewPeriod, SpotifySampleSnapshot> = {
   },
 }
 
-const TAB_ORDER: ReadonlyArray<{ id: PreviewTab; label: string }> = [
-  { id: "artists", label: "Top Artists & Tracks" },
-  { id: "habits", label: "Extended Habits" },
-  { id: "roast", label: "AI Roast & Receipt" },
-]
+const TAB_IDS: ReadonlyArray<PreviewTab> = ["artists", "habits", "roast"]
 
 export default function SpotifyInteractivePreview({
   onOpenSample,
   isOpeningSample = false,
+  locale = "en",
   embedded = false,
   uploadHref = "#spotify-upload",
   defaultPeriod = "2026",
-  heading = "See what Extended Streaming History unlocks — before your ZIP arrives",
-  subheading = "Sample Extended History dataset (18 months, 1,674 qualified 30s+ plays). Switch views or periods below, or open the full sample dashboard in one click.",
+  heading,
+  subheading,
   className,
 }: SpotifyInteractivePreviewProps) {
   const baseId = useId()
@@ -157,8 +157,12 @@ export default function SpotifyInteractivePreview({
     roast: null,
   })
 
+  const copy = getSpotifyContent(locale).preview
+  const resolvedHeading = heading ?? copy.heading
+  const resolvedSubheading = subheading ?? copy.subheading
+  const desktopUrl = `https://playbackstats.com${localizeSpotifyPath(locale)}`
   const snapshot = SPOTIFY_SAMPLE_SNAPSHOTS[period]
-  const sampleRoast = getSampleRoastPreview("spotify", "en")
+  const sampleRoast = getSampleRoastPreview("spotify", locale)
   const maxArtistHours = snapshot.topArtists[0]?.hours ?? 1
 
   const selectTab = (nextTab: PreviewTab) => {
@@ -184,16 +188,16 @@ export default function SpotifyInteractivePreview({
 
   // Manual activation per WAI-ARIA tabs guidance when switching tabs triggers analytics.
   const handleTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, currentTab: PreviewTab) => {
-    const idx = TAB_ORDER.findIndex((item) => item.id === currentTab)
+    const idx = TAB_IDS.indexOf(currentTab)
     let nextIdx = idx
-    if (event.key === "ArrowRight") nextIdx = (idx + 1) % TAB_ORDER.length
-    else if (event.key === "ArrowLeft") nextIdx = (idx - 1 + TAB_ORDER.length) % TAB_ORDER.length
+    if (event.key === "ArrowRight") nextIdx = (idx + 1) % TAB_IDS.length
+    else if (event.key === "ArrowLeft") nextIdx = (idx - 1 + TAB_IDS.length) % TAB_IDS.length
     else if (event.key === "Home") nextIdx = 0
-    else if (event.key === "End") nextIdx = TAB_ORDER.length - 1
+    else if (event.key === "End") nextIdx = TAB_IDS.length - 1
     else return
 
     event.preventDefault()
-    const targetTab = TAB_ORDER[nextIdx].id
+    const targetTab = TAB_IDS[nextIdx]
     const btn = tabRefs.current[targetTab]
     btn?.focus()
     btn?.scrollIntoView({ block: "nearest", inline: "nearest" })
@@ -222,22 +226,22 @@ export default function SpotifyInteractivePreview({
               <div className="max-w-2xl">
                 <div className="inline-flex items-center gap-2 rounded-full border border-[#1DB954]/30 bg-[#1DB954]/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#4ade80]">
                   <Sparkles className="h-3 w-3" aria-hidden="true" />
-                  <span>Interactive sample preview</span>
+                  <span>{copy.badge}</span>
                 </div>
                 <h2
                   id={`${baseId}-heading`}
                   className="mt-3 text-xl font-bold tracking-tight text-white sm:text-2xl"
                 >
-                  {heading}
+                  {resolvedHeading}
                 </h2>
                 <p className="mt-1.5 text-sm leading-6 text-zinc-400">
-                  {subheading}
+                  {resolvedSubheading}
                 </p>
               </div>
 
               <div
                 role="group"
-                aria-label="Sample preview period"
+                aria-label={copy.periodAriaLabel}
                 className="inline-flex shrink-0 self-start rounded-xl border border-white/10 bg-black/40 p-1 sm:self-end"
               >
                 {(["2026", "all"] as const).map((option) => {
@@ -254,7 +258,7 @@ export default function SpotifyInteractivePreview({
                           : "text-zinc-400 hover:text-white"
                       }`}
                     >
-                      {option === "2026" ? "2026" : "All-time"}
+                      {option === "2026" ? copy.period2026 : copy.periodAll}
                     </button>
                   )
                 })}
@@ -263,30 +267,30 @@ export default function SpotifyInteractivePreview({
 
             <div
               role="tablist"
-              aria-label="Spotify sample preview sections"
+              aria-label={copy.tablistAriaLabel}
               className="mt-5 flex flex-nowrap gap-1 overflow-x-auto border-b border-white/[0.08]"
             >
-              {TAB_ORDER.map((item) => {
-                const selected = activeTab === item.id
+              {TAB_IDS.map((tabId) => {
+                const selected = activeTab === tabId
                 const Icon =
-                  item.id === "artists" ? BarChart3 : item.id === "habits" ? HeartPulse : Flame
+                  tabId === "artists" ? BarChart3 : tabId === "habits" ? HeartPulse : Flame
                 return (
                   <button
-                    key={item.id}
+                    key={tabId}
                     ref={(node) => {
-                      tabRefs.current[item.id] = node
+                      tabRefs.current[tabId] = node
                     }}
-                    id={`${baseId}-tab-${item.id}`}
+                    id={`${baseId}-tab-${tabId}`}
                     type="button"
                     role="tab"
                     aria-selected={selected}
                     tabIndex={selected ? 0 : -1}
-                    onClick={() => selectTab(item.id)}
-                    onKeyDown={(event) => handleTabKeyDown(event, item.id)}
+                    onClick={() => selectTab(tabId)}
+                    onKeyDown={(event) => handleTabKeyDown(event, tabId)}
                     className="relative inline-flex shrink-0 items-center gap-2 whitespace-nowrap px-3.5 py-2.5 text-xs font-medium text-zinc-400 transition-colors hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4ade80]/70 aria-selected:text-white after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:border-b-2 after:border-transparent aria-selected:after:border-[#4ade80] sm:text-sm"
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0 text-[#4ade80]" aria-hidden="true" />
-                    <span>{item.label}</span>
+                    <span>{copy.tabs[tabId]}</span>
                   </button>
                 )
               })}
@@ -303,27 +307,27 @@ export default function SpotifyInteractivePreview({
               <div className="min-h-[312px] sm:min-h-[384px]">
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                   <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] px-3.5 py-2.5">
-                    <p className="text-[11px] text-zinc-500">Listening time</p>
+                    <p className="text-[11px] text-zinc-500">{copy.kpiHours}</p>
                     <p className="mt-0.5 font-mono text-lg font-bold tabular-nums text-white">
                       {snapshot.totalHours}
                     </p>
                   </div>
                   <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] px-3.5 py-2.5">
-                    <p className="text-[11px] text-zinc-500">Qualified 30s+ plays</p>
+                    <p className="text-[11px] text-zinc-500">{copy.kpiPlays}</p>
                     <p className="mt-0.5 font-mono text-lg font-bold tabular-nums text-[#4ade80]">
                       {snapshot.totalPlays}
                     </p>
                   </div>
                   <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] px-3.5 py-2.5">
-                    <p className="text-[11px] text-zinc-500">Active days</p>
+                    <p className="text-[11px] text-zinc-500">{copy.kpiActiveDays}</p>
                     <p className="mt-0.5 font-mono text-lg font-bold tabular-nums text-white">
                       {snapshot.activeDays}
                     </p>
                   </div>
                   <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] px-3.5 py-2.5">
-                    <p className="text-[11px] text-zinc-500">Longest streak</p>
+                    <p className="text-[11px] text-zinc-500">{copy.kpiStreak}</p>
                     <p className="mt-0.5 font-mono text-lg font-bold tabular-nums text-white">
-                      {snapshot.longestStreak} days
+                      {snapshot.longestStreak} {copy.daysUnit}
                     </p>
                   </div>
                 </div>
@@ -331,8 +335,10 @@ export default function SpotifyInteractivePreview({
                 <div className="mt-4 grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
                   <div className="space-y-2 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-zinc-200">Top Artists by listening hours</span>
-                      <span className="font-mono text-[11px] text-zinc-500">Sample · {period === "2026" ? "2026" : "All-time"}</span>
+                      <span className="font-semibold text-zinc-200">{copy.topArtistsHeading}</span>
+                      <span className="font-mono text-[11px] text-zinc-500">
+                        {copy.sampleTag} · {period === "2026" ? copy.period2026 : copy.periodAll}
+                      </span>
                     </div>
                     <ol className="space-y-2">
                       {snapshot.topArtists.map((artist, index) => {
@@ -365,8 +371,8 @@ export default function SpotifyInteractivePreview({
                   <div className="flex flex-col justify-between rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4">
                     <div>
                       <div className="flex items-center justify-between text-xs">
-                        <span className="font-semibold text-zinc-200">Most-replayed 30s+ tracks</span>
-                        <span className="font-mono text-[11px] text-zinc-500">Qualified plays</span>
+                        <span className="font-semibold text-zinc-200">{copy.topTracksHeading}</span>
+                        <span className="font-mono text-[11px] text-zinc-500">{copy.qualifiedPlaysTag}</span>
                       </div>
                       <ol className="mt-3 space-y-2.5">
                         {snapshot.topTracks.map((track, index) => (
@@ -392,7 +398,7 @@ export default function SpotifyInteractivePreview({
 
                     <div className="mt-3 flex items-center gap-2 rounded-xl border border-amber-400/20 bg-amber-500/[0.06] px-3 py-2 text-[11px] text-amber-200/90">
                       <Lock className="h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
-                      <span>Full dashboard also unlocks Top 100 Vault, instant history search, and CSV exports.</span>
+                      <span>{copy.vaultHint}</span>
                     </div>
                   </div>
                 </div>
@@ -409,32 +415,32 @@ export default function SpotifyInteractivePreview({
                 <div className="flex flex-col justify-between rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4 sm:p-5">
                   <div>
                     <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#4ade80]">
-                      Playback behavior (Extended History)
+                      {copy.habitsEyebrow}
                     </p>
                     <p className="mt-1.5 text-sm leading-6 text-zinc-400">
-                      Spotify Wrapped hides how you actually listen. Extended Streaming History exposes skip rate, natural completions, shuffle habits, and offline playback.
+                      {copy.habitsDescription}
                     </p>
                     <dl className="mt-4 grid grid-cols-2 gap-2.5">
                       <div className="rounded-2xl border border-emerald-400/20 bg-emerald-500/[0.07] p-3.5">
-                        <dt className="text-[11px] text-emerald-200/80">Played to natural end</dt>
+                        <dt className="text-[11px] text-emerald-200/80">{copy.metricNaturalEnd}</dt>
                         <dd className="mt-1 font-mono text-xl font-bold tabular-nums text-white">
                           {snapshot.completedPct}
                         </dd>
                       </div>
                       <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] p-3.5">
-                        <dt className="text-[11px] text-zinc-400">Skip rate</dt>
+                        <dt className="text-[11px] text-zinc-400">{copy.metricSkipRate}</dt>
                         <dd className="mt-1 font-mono text-xl font-bold tabular-nums text-white">
                           {snapshot.skipPct}
                         </dd>
                       </div>
                       <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] p-3.5">
-                        <dt className="text-[11px] text-zinc-400">Shuffle listening</dt>
+                        <dt className="text-[11px] text-zinc-400">{copy.metricShuffle}</dt>
                         <dd className="mt-1 font-mono text-xl font-bold tabular-nums text-white">
                           {snapshot.shufflePct}
                         </dd>
                       </div>
                       <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] p-3.5">
-                        <dt className="text-[11px] text-zinc-400">Offline playback</dt>
+                        <dt className="text-[11px] text-zinc-400">{copy.metricOffline}</dt>
                         <dd className="mt-1 font-mono text-xl font-bold tabular-nums text-white">
                           {snapshot.offlinePct}
                         </dd>
@@ -442,17 +448,19 @@ export default function SpotifyInteractivePreview({
                     </dl>
                   </div>
                   <p className="mt-4 border-t border-white/[0.07] pt-3 text-xs text-zinc-500">
-                    Tip: Request <strong className="font-medium text-zinc-300">Extended streaming history</strong> on Spotify Privacy for these metrics plus track preview embeds.
+                    {copy.habitsTipBeforeStrong}{" "}
+                    <strong className="font-medium text-zinc-300">{copy.habitsTipStrong}</strong>{" "}
+                    {copy.habitsTipAfterStrong}
                   </p>
                 </div>
 
                 <div className="flex flex-col justify-between rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4 sm:p-5">
                   <div>
                     <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#4ade80]">
-                      Devices &amp; weekly cadence
+                      {copy.devicesEyebrow}
                     </p>
                     <p className="mt-1.5 text-sm leading-6 text-zinc-400">
-                      Compare where your listening hours happen and whether your playlists peak during weekday focus blocks or weekend sessions.
+                      {copy.devicesDescription}
                     </p>
 
                     <div className="mt-4 space-y-3">
@@ -477,16 +485,16 @@ export default function SpotifyInteractivePreview({
 
                   <div className="mt-5 rounded-2xl border border-white/[0.07] bg-black/30 p-3.5">
                     <div className="flex items-center justify-between text-xs text-zinc-400">
-                      <span>Weekday share</span>
-                      <span>Weekend share</span>
+                      <span>{copy.weekdayShare}</span>
+                      <span>{copy.weekendShare}</span>
                     </div>
                     <div className="mt-2 flex h-2.5 overflow-hidden rounded-full bg-white/10">
                       <div className="bg-[#1DB954]" style={{ width: snapshot.weekdayPct }} />
                       <div className="bg-emerald-200/60" style={{ width: snapshot.weekendPct }} />
                     </div>
                     <div className="mt-2 flex items-center justify-between font-mono text-xs font-semibold tabular-nums">
-                      <span className="text-[#4ade80]">{snapshot.weekdayPct} Mon–Fri</span>
-                      <span className="text-zinc-300">{snapshot.weekendPct} Sat–Sun</span>
+                      <span className="text-[#4ade80]">{snapshot.weekdayPct} {copy.weekdayRange}</span>
+                      <span className="text-zinc-300">{snapshot.weekendPct} {copy.weekendRange}</span>
                     </div>
                   </div>
                 </div>
@@ -504,7 +512,7 @@ export default function SpotifyInteractivePreview({
                   <div>
                     <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-200">
                       <Flame className="h-3 w-3" aria-hidden="true" />
-                      <span>Sample AI Roast preview</span>
+                      <span>{copy.roastBadge}</span>
                     </div>
                     <p className="mt-3 text-lg font-bold tracking-tight text-white">
                       “{sampleRoast.badge}”
@@ -525,10 +533,10 @@ export default function SpotifyInteractivePreview({
                     <div className="flex items-center justify-between border-b border-dashed border-white/20 pb-2.5">
                       <span className="inline-flex items-center gap-1.5 font-semibold text-white">
                         <ReceiptText className="h-3.5 w-3.5 text-[#4ade80]" aria-hidden="true" />
-                        SPOTIFY RECEIPT
+                        {copy.receiptHeader}
                       </span>
                       <span className="text-[10px] text-zinc-400">
-                        {period === "2026" ? "2026" : "ALL-TIME"}
+                        {period === "2026" ? copy.period2026 : copy.periodAll}
                       </span>
                     </div>
                     <div className="mt-3 space-y-1.5">
@@ -543,21 +551,21 @@ export default function SpotifyInteractivePreview({
                     </div>
                     <div className="mt-3 space-y-1 border-t border-dashed border-white/20 pt-2.5 text-[11px] text-zinc-400">
                       <div className="flex justify-between">
-                        <span>TOTAL HOURS</span>
+                        <span>{copy.receiptTotalHours}</span>
                         <span className="text-zinc-200">{snapshot.totalHours}</span>
                       </div>
                       <div className="flex justify-between">
-                        <span>QUALIFIED 30S+ PLAYS</span>
+                        <span>{copy.receiptQualifiedPlays}</span>
                         <span className="text-zinc-200">{snapshot.totalPlays}</span>
                       </div>
                       <div className="flex justify-between">
-                        <span>LONGEST STREAK</span>
-                        <span className="text-[#4ade80]">{snapshot.longestStreak} DAYS</span>
+                        <span>{copy.receiptLongestStreak}</span>
+                        <span className="text-[#4ade80]">{snapshot.longestStreak} {copy.receiptDaysUnit}</span>
                       </div>
                     </div>
                   </div>
                   <p className="mt-3 border-t border-dashed border-white/20 pt-2.5 text-center text-[10px] tracking-[0.12em] text-zinc-400">
-                    SAMPLE · SHAREABLE PNG &amp; 9:16 STORY
+                    {copy.receiptFooter}
                   </p>
                 </div>
               </div>
@@ -572,7 +580,7 @@ export default function SpotifyInteractivePreview({
               className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-[#1DB954] px-4 py-2 text-sm font-semibold text-zinc-950 transition-colors hover:bg-[#1ed760] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4ade80] disabled:opacity-70"
             >
               <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-              <span>{isOpeningSample ? "Opening sample dashboard…" : "Explore full sample dashboard"}</span>
+              <span>{isOpeningSample ? copy.openingSampleCta : copy.openSampleCta}</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </button>
 
@@ -585,15 +593,18 @@ export default function SpotifyInteractivePreview({
                   trackEvent("spotify_privacy_outbound_click", {
                     platform: "spotify",
                     surface: "preview",
+                    locale,
                   })
                 }
                 className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[#1DB954]/30 bg-[#1DB954]/10 px-3 py-1 text-xs font-medium text-emerald-200 transition-colors hover:border-[#1DB954]/50 hover:bg-[#1DB954]/20"
               >
-                <span>Request Spotify export</span>
+                <span>{copy.requestExportCta}</span>
                 <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
               </a>
               <CopyDesktopLinkButton
-                url="https://playbackstats.com/spotify"
+                url={desktopUrl}
+                label={copy.copyDesktopLabel}
+                copiedLabel={copy.copiedDesktopLabel}
                 surface="spotify_preview"
                 showNativeShare
               />
@@ -602,7 +613,7 @@ export default function SpotifyInteractivePreview({
                 className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1 text-xs font-medium text-zinc-300 transition-colors hover:border-white/20 hover:bg-white/[0.08] hover:text-white"
               >
                 <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Upload my ZIP</span>
+                <span>{copy.uploadZipCta}</span>
               </a>
             </div>
           </div>

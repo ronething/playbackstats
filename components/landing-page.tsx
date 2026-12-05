@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button"
 import { getLandingContent, localizeHome, type Locale } from "@/lib/i18n"
 import { localizeGuidePath } from "@/lib/localized-guides"
 import { PROMO_VIDEO_EMBED_BASE_URL, PROMO_VIDEO_POSTER } from "@/lib/promo-video"
+import { localizeSpotifyPath } from "@/lib/spotify-i18n"
 
 const promiseIcons = [CalendarDays, Users, Clock3]
 const discoveryIcons = [BarChart3, Repeat2, Sparkles, ShieldCheck]
@@ -323,7 +324,7 @@ export default function LandingPage({ locale }: LandingPageProps) {
               </div>
               <div className="flex flex-wrap gap-3">
                 <Button asChild className="bg-[#1DB954] font-semibold text-zinc-950 hover:bg-[#1ed760]">
-                  <Link href="/spotify">
+                  <Link href={localizeSpotifyPath(locale)}>
                     Spotify Analyzer
                     <ArrowUpRight className="ml-1.5 h-4 w-4" aria-hidden="true" />
                   </Link>
