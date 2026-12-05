@@ -389,10 +389,13 @@ export default function SpotifyExtendedStreamingHistoryGuide() {
                   </Link>
                 </Button>
                 <Button asChild variant="outline" className="h-11 border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.08] hover:text-white">
-                  <Link href="/">YouTube Watch History Analyzer</Link>
+                  <Link href="/guides/how-to-see-old-spotify-wrapped">See old Spotify Wrapped guide</Link>
                 </Button>
                 <Button asChild variant="outline" className="h-11 border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.08] hover:text-white">
-                  <Link href="/guides/how-to-see-most-watched-youtube-channels">YouTube top channels guide</Link>
+                  <Link href="/guides/how-to-see-spotify-hours-listened">Total Spotify hours guide</Link>
+                </Button>
+                <Button asChild variant="outline" className="h-11 border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.08] hover:text-white">
+                  <Link href="/">YouTube Watch History Analyzer</Link>
                 </Button>
               </div>
             </div>
