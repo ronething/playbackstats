@@ -88,7 +88,8 @@ test("Spotify weekday heatmap exposes exact values on hover and keyboard focus",
 
 test("Sitemap uses stable page-specific modification dates", () => {
   assert.doesNotMatch(sitemap, /new Date|currentDate/)
-  assert.equal((sitemap.match(/lastModified:/g) ?? []).length, 21)
+  assert.equal((sitemap.match(/lastModified:/g) ?? []).length, 23)
+  assert.match(sitemap, /lastModified: "2026-12-05"/)
   assert.match(sitemap, /lastModified: "2026-12-04"/)
   assert.match(sitemap, /lastModified: "2026-12-03"/)
   assert.match(sitemap, /lastModified: "2026-12-02"/)
@@ -104,6 +105,8 @@ test("Sitemap uses stable page-specific modification dates", () => {
   assert.match(sitemap, /ja\/guides\/how-to-see-most-watched-youtube-channels/)
   assert.match(sitemap, /guides\/how-to-see-most-watched-youtube-videos/)
   assert.match(sitemap, /guides\/spotify-extended-streaming-history/)
+  assert.match(sitemap, /guides\/how-to-see-old-spotify-wrapped/)
+  assert.match(sitemap, /guides\/how-to-see-spotify-hours-listened/)
 })
 
 test("Localized guide pages provide bidirectional hreflang and native targeting", () => {
@@ -347,6 +350,26 @@ test("Spotify landing includes accessible interactive sample preview, tracked Pr
   assert.match(spotifyExtendedGuide, /<SpotifyGuidePreview/)
   assert.match(spotifyExtendedGuide, /id="guide-upload"/)
   assert.match(spotifyExtendedGuide, /no unzipping/i)
+
+  const oldWrappedGuide = readFileSync(
+    new URL("../app/(en)/guides/how-to-see-old-spotify-wrapped/page.tsx", import.meta.url),
+    "utf8",
+  )
+  const hoursGuide = readFileSync(
+    new URL("../app/(en)/guides/how-to-see-spotify-hours-listened/page.tsx", import.meta.url),
+    "utf8",
+  )
+  for (const guideSource of [oldWrappedGuide, hoursGuide]) {
+    assert.match(guideSource, /<SpotifyGuideActions/)
+    assert.match(guideSource, /<SpotifyGuideInlineUpload/)
+    assert.match(guideSource, /<SpotifyGuidePreview/)
+    assert.match(guideSource, /id="guide-upload"/)
+    assert.match(guideSource, /<caption className="sr-only">/)
+    assert.doesNotMatch(guideSource, /\bkeywords\s*:/)
+  }
+  assert.match(oldWrappedGuide, /Your Top Songs 2025/)
+  assert.match(hoursGuide, /stats\.fm/)
+  assert.match(hoursGuide, /ms_played/)
 })
 
 test("Homepage includes interactive sample preview, hero preview anchor, and tracked Takeout export helper", () => {

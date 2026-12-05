@@ -287,6 +287,20 @@ export default function SpotifyPage() {
                   Step-by-step guide: How to request &amp; download Spotify Extended Streaming History
                   <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
+                <Link
+                  href="/guides/how-to-see-old-spotify-wrapped"
+                  className="inline-flex items-center text-sm font-medium text-zinc-300 underline-offset-4 hover:text-white hover:underline"
+                >
+                  How to see old Spotify Wrapped (2025, 2024, 2023 &amp; all-time)
+                  <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+                <Link
+                  href="/guides/how-to-see-spotify-hours-listened"
+                  className="inline-flex items-center text-sm font-medium text-zinc-300 underline-offset-4 hover:text-white hover:underline"
+                >
+                  How to see total hours listened on Spotify (free)
+                  <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
               </div>
             </div>
 

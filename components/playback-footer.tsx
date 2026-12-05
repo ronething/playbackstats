@@ -31,6 +31,12 @@ export default function PlaybackFooter({ locale = "en" }: PlaybackFooterProps) {
             {content.footer.recapFix}
           </Link>
           <Link href="/guides/spotify-extended-streaming-history" className="transition-colors hover:text-white">{content.footer.spotifyGuide}</Link>
+          {locale === "en" && (
+            <>
+              <Link href="/guides/how-to-see-old-spotify-wrapped" className="transition-colors hover:text-white">Old Spotify Wrapped</Link>
+              <Link href="/guides/how-to-see-spotify-hours-listened" className="transition-colors hover:text-white">Spotify hours guide</Link>
+            </>
+          )}
           <Link href="/privacy" className="transition-colors hover:text-white">{content.footer.privacy}</Link>
           <Link href="/terms" className="transition-colors hover:text-white">{content.footer.terms}</Link>
           <Link

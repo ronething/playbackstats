@@ -147,6 +147,18 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.8,
     },
     {
+      url: `${baseUrl}/guides/how-to-see-old-spotify-wrapped`,
+      lastModified: "2026-12-05",
+      changeFrequency: "monthly",
+      priority: 0.8,
+    },
+    {
+      url: `${baseUrl}/guides/how-to-see-spotify-hours-listened`,
+      lastModified: "2026-12-05",
+      changeFrequency: "monthly",
+      priority: 0.8,
+    },
+    {
       url: `${baseUrl}/privacy`,
       lastModified: "2025-05-04",
       changeFrequency: "yearly",
