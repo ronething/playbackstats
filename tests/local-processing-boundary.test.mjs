@@ -20,6 +20,7 @@ const localImportFiles = [
   "../components/spotify/spotify-upload.tsx",
   "../lib/spotify-import.ts",
   "../lib/spotify-analysis.ts",
+  "../lib/spotify-dataset-store.ts",
   "../lib/spotify-links.ts",
   "../lib/spotify-share-card.ts",
 ]

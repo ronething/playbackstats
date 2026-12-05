@@ -5,7 +5,6 @@ import {
   ArrowRight,
   CheckCircle2,
   Clock3,
-  ExternalLink,
   FileDown,
   FileJson2,
   FolderArchive,
@@ -15,15 +14,20 @@ import {
   TriangleAlert,
 } from "lucide-react"
 
+import {
+  SpotifyGuideActions,
+  SpotifyGuideInlineUpload,
+  SpotifyGuidePreview,
+} from "@/components/guides/spotify-guide-actions"
 import JsonLd, { buildGuideStructuredData } from "@/components/json-ld"
 import PlaybackFooter from "@/components/playback-footer"
 import PlaybackHeader from "@/components/playback-header"
 import { Button } from "@/components/ui/button"
 
 export const metadata: Metadata = {
-  title: "How to Export & Analyze Spotify Extended Streaming History | Playback Stats",
+  title: "How to Request, Download & Analyze Spotify Extended Streaming History (2026) | Playback Stats",
   description:
-    "Request Spotify Extended Streaming History (Streaming_History_Audio_*.json), see what it unlocks beyond Spotify Wrapped, and analyze it locally.",
+    "Step-by-step guide to requesting Spotify Extended Streaming History (my_spotify_data.zip), what it unlocks beyond Spotify Wrapped 2026, and analyzing the ZIP or JSON locally.",
   alternates: {
     canonical: "https://playbackstats.com/guides/spotify-extended-streaming-history",
   },
@@ -31,16 +35,16 @@ export const metadata: Metadata = {
     type: "article",
     url: "https://playbackstats.com/guides/spotify-extended-streaming-history",
     siteName: "Playback Stats",
-    title: "How to Export & Analyze Spotify Extended Streaming History | Playback Stats",
+    title: "How to Request, Download & Analyze Spotify Extended Streaming History (2026) | Playback Stats",
     description:
-      "Step-by-step guide to downloading Spotify Extended Streaming History and exploring lifetime top artists, tracks, and playback habits locally.",
+      "Request Spotify Extended Streaming History, drop my_spotify_data.zip directly without unzipping, and explore lifetime listening hours, past years, and habits locally.",
     images: [{ url: "/og-spotify.jpg", width: 1200, height: 630, alt: "Spotify Extended Streaming History Guide" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "How to Export & Analyze Spotify Extended Streaming History | Playback Stats",
+    title: "How to Request, Download & Analyze Spotify Extended Streaming History (2026) | Playback Stats",
     description:
-      "Request Spotify Extended Streaming History and analyze your lifetime listening data privately in your browser.",
+      "Request Spotify Extended Streaming History and drop my_spotify_data.zip directly into your browser—no login or server upload.",
     images: ["/og-spotify.jpg"],
   },
   robots: {
@@ -64,15 +68,15 @@ const exportSteps = [
   },
   {
     icon: FolderArchive,
-    title: "Download and unzip the folder",
+    title: "Download my_spotify_data.zip",
     description:
-      "When Spotify emails the download link, unzip my_spotify_data.zip and locate the Streaming_History_Audio_*.json files inside.",
+      "When Spotify emails your download link, save my_spotify_data.zip to your computer or phone. No unzipping is required—Playback Stats reads the ZIP directly, though unzipped Streaming_History_Audio_*.json files also work.",
   },
   {
     icon: Headphones,
-    title: "Select the files on Playback Stats",
+    title: "Drop the ZIP right below or on Playback Stats",
     description:
-      "Open the Spotify analyzer and pick all Streaming_History_Audio_*.json files—or select the entire unzipped folder. Everything runs locally in your tab.",
+      "Select my_spotify_data.zip, individual Streaming_History_Audio_*.json files, or the unzipped folder in the inline analyzer below. Everything runs locally in your browser tab.",
   },
 ]
 
@@ -142,6 +146,11 @@ const faqs = [
       "No. Technical logs add huge diagnostic files that Playback Stats does not use. Leaving that option unchecked keeps your download smaller and faster.",
   },
   {
+    question: "Do I need to unzip my_spotify_data.zip first?",
+    answer:
+      "No. Playback Stats extracts Streaming_History_Audio_*.json directly from my_spotify_data.zip inside your browser tab, skipping technical logs and non-music files automatically. If you already unzipped the export, you can also select the JSON files or folder directly.",
+  },
+  {
     question: "Does Playback Stats upload my Spotify files or connect to my account?",
     answer:
       "No. Parsing and dashboard generation happen solely in your browser tab’s memory, and refreshing or closing the tab clears the dataset.",
@@ -208,28 +217,19 @@ export default function SpotifyExtendedStreamingHistoryGuide() {
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#4ade80]">Quick answer</p>
               <p className="mt-4 max-w-4xl text-base leading-8 text-zinc-200 sm:text-lg">
                 Request <strong className="font-medium text-white">Extended streaming history</strong> on Spotify’s
-                Account Privacy page, unzip the archive when Spotify emails it, and load your{" "}
-                <code className="font-mono text-[#4ade80]">Streaming_History_Audio_*.json</code> files into the
-                Playback Stats Spotify analyzer.
+                Account Privacy page, confirm the email, and drop{" "}
+                <code className="font-mono text-[#4ade80]">my_spotify_data.zip</code> directly into the analyzer below
+                (no unzipping needed) to see lifetime hours listened, past years, and playback habits locally.
               </p>
-              <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-                <Button asChild className="h-11 bg-[#1DB954] font-semibold text-zinc-950 hover:bg-[#1ed760]">
-                  <Link href="/spotify">
-                    Open Spotify Analyzer
-                    <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
-                  </Link>
-                </Button>
-                <Button
-                  asChild
-                  variant="outline"
-                  className="h-11 border-white/15 bg-white/[0.05] text-white hover:bg-white/[0.1] hover:text-white"
-                >
-                  <Link href="https://www.spotify.com/account/privacy/" target="_blank" rel="noopener noreferrer">
-                    Open Spotify Account Privacy
-                    <ExternalLink className="ml-2 h-4 w-4" aria-hidden="true" />
-                  </Link>
-                </Button>
-              </div>
+              <SpotifyGuideActions
+                guide="spotify-extended-streaming-history"
+                privacyFirst
+                openPrivacyLabel="Open Spotify Account Privacy"
+                primaryHref="#guide-upload"
+                primaryLabel="Drop my_spotify_data.zip below"
+                samplePeriod="2026"
+                sampleLabel="Explore 2026 sample dashboard"
+              />
             </div>
           </div>
         </section>
@@ -260,7 +260,20 @@ export default function SpotifyExtendedStreamingHistoryGuide() {
                 )
               })}
             </ol>
+
+            <div
+              id="guide-upload"
+              className="mt-8 scroll-mt-24 rounded-[1.75rem] border border-white/10 bg-zinc-950/80 p-3 shadow-2xl shadow-black/30 sm:p-4"
+            >
+              <SpotifyGuideInlineUpload guide="spotify-extended-streaming-history" />
+            </div>
           </section>
+
+          <SpotifyGuidePreview
+            guide="spotify-extended-streaming-history"
+            defaultPeriod="2026"
+            className="mt-20 scroll-mt-24 sm:mt-24"
+          />
 
           <section aria-labelledby="compare-title" className="mt-20 sm:mt-24">
             <div className="max-w-3xl">
@@ -278,6 +291,9 @@ export default function SpotifyExtendedStreamingHistoryGuide() {
                 className="overflow-x-auto"
               >
                 <table className="w-full min-w-[720px] border-collapse text-left text-sm">
+                  <caption className="sr-only">
+                    Comparison of Spotify Extended Streaming History, Standard Account Data, and Spotify Wrapped
+                  </caption>
                   <thead className="bg-white/[0.05] text-xs uppercase tracking-[0.12em] text-zinc-500">
                     <tr>
                       <th scope="col" className="px-5 py-4 font-semibold">Aspect</th>
@@ -361,8 +377,9 @@ export default function SpotifyExtendedStreamingHistoryGuide() {
                 Explore your lifetime Spotify stats locally
               </h2>
               <p className="mt-4 max-w-2xl text-sm leading-7 text-zinc-300 sm:text-base">
-                Drop your unzipped Spotify folder or Streaming_History_Audio_*.json files into the Spotify analyzer to
-                compare years, inspect listening heatmaps, and generate a local Spotify DNA card.
+                Drop your <code className="font-mono text-[#4ade80]">my_spotify_data.zip</code> archive, unzipped folder,
+                or <code className="font-mono text-[#4ade80]">Streaming_History_Audio_*.json</code> files into the Spotify
+                analyzer to compare years, inspect listening heatmaps, and generate a local Spotify DNA card.
               </p>
               <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                 <Button asChild className="h-11 bg-[#1DB954] font-semibold text-zinc-950 hover:bg-[#1ed760]">

@@ -19,9 +19,9 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 
 export const metadata: Metadata = {
-  title: "Spotify Listening History Analyzer & Stats | Playback Stats",
+  title: "Spotify Listening History Analyzer — Lifetime Stats Beyond Wrapped | Playback Stats",
   description:
-    "Analyze your Spotify streaming history locally. Explore listening time, top artists, tracks, trends, and playback habits without uploading your data.",
+    "Analyze your Spotify streaming history ZIP or JSON locally—no login required. See lifetime hours listened, past years (2016–2026) beyond Spotify Wrapped, top artists, tracks, and habits.",
   alternates: {
     canonical: "https://playbackstats.com/spotify",
   },
@@ -29,9 +29,9 @@ export const metadata: Metadata = {
     type: "website",
     url: "https://playbackstats.com/spotify",
     siteName: "Playback Stats",
-    title: "Spotify Listening History Analyzer & Stats | Playback Stats",
+    title: "Spotify Listening History Analyzer — Lifetime Stats Beyond Wrapped | Playback Stats",
     description:
-      "Turn your Spotify streaming history into private charts and personal listening insights — all in your browser.",
+      "Go beyond Spotify Wrapped 2026 without logging in. Turn your Spotify ZIP or JSON history into lifetime hours listened, past-year stats, and private charts in your browser.",
     images: [
       {
         url: "/og-spotify.jpg",
@@ -43,8 +43,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Spotify Listening History Analyzer & Stats | Playback Stats",
-    description: "Private, local Spotify listening analysis with charts, rankings, and personal insights.",
+    title: "Spotify Listening History Analyzer — Lifetime Stats Beyond Wrapped | Playback Stats",
+    description:
+      "Private, no-login Spotify history analyzer for lifetime listening hours, past years (2016–2026) beyond Wrapped, top artists, and habits.",
     images: ["/og-spotify.jpg"],
   },
   robots: {
@@ -117,7 +118,17 @@ const faqs = [
   {
     question: "Can I see Spotify stats without logging in?",
     answer:
-      "Yes. Playback Stats does not require a login or connect to your Spotify account. You only sign in to Spotify separately when requesting your data export, then analyze the downloaded JSON files here.",
+      "Yes. Playback Stats does not require a login or connect to your Spotify account. You only sign in to Spotify separately when requesting your data export, then analyze the downloaded ZIP or JSON files locally here.",
+  },
+  {
+    question: "How is this different from Spotify Wrapped 2026?",
+    answer:
+      "Spotify Wrapped 2026 highlights roughly January through mid-November inside the Spotify mobile app and hides previous years' story slideshows once a new cycle begins. Playback Stats analyzes your own export locally any day of the year so you can inspect lifetime hours listened, revisit any past year (2016–2026), and see skip, shuffle, and repeat habits.",
+  },
+  {
+    question: "Can I see my total lifetime hours listened on Spotify?",
+    answer:
+      "Yes. Requesting Extended Streaming History gives you exact milliseconds played (ms_played) for every music stream since your account opened. Playback Stats sums those records locally into lifetime hours and days listened—or filters them down to any single year—free and without connecting your account.",
   },
   {
     question: "Does my Spotify data get uploaded?",
@@ -176,7 +187,7 @@ export default function SpotifyPage() {
       applicationCategory: "UtilitiesApplication",
       operatingSystem: "Any",
       description:
-        "Analyze your Spotify streaming history locally. Explore listening time, top artists, tracks, trends, and playback habits without uploading your data.",
+        "Analyze your Spotify streaming history ZIP or JSON locally—no login required. See lifetime hours listened, past years (2016–2026) beyond Spotify Wrapped, top artists, tracks, and habits.",
       offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
     },
     {
@@ -265,7 +276,7 @@ export default function SpotifyPage() {
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#4ade80]">Bring your own data</p>
               <h2 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">How to export Spotify history</h2>
               <p className="mt-5 text-base leading-7 text-zinc-400">
-                Extended Streaming History covers the lifetime of your account. Spotify prepares it separately from the smaller account-data package.
+                Extended Streaming History covers every stream since your account opened (2016–2026 and earlier), going far beyond Spotify Wrapped or the smaller 1-year Account Data package.
               </p>
               <div className="mt-7 flex flex-col gap-3 sm:flex-row lg:flex-col lg:items-start">
                 <SpotifyPrivacyLink surface="export_steps" />
@@ -273,7 +284,7 @@ export default function SpotifyPage() {
                   href="/guides/spotify-extended-streaming-history"
                   className="inline-flex items-center text-sm font-medium text-[#4ade80] underline-offset-4 hover:text-emerald-300 hover:underline"
                 >
-                  Read the Extended Streaming History guide
+                  Step-by-step guide: How to request &amp; download Spotify Extended Streaming History
                   <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </div>

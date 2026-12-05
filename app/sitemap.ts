@@ -54,7 +54,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
     {
       url: `${baseUrl}/spotify`,
-      lastModified: "2026-12-02",
+      lastModified: "2026-12-05",
       changeFrequency: "monthly",
       priority: 0.9,
     },
@@ -142,8 +142,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
     {
       url: `${baseUrl}/guides/spotify-extended-streaming-history`,
-      lastModified: "2026-12-02",
-      changeFrequency: "yearly",
+      lastModified: "2026-12-05",
+      changeFrequency: "monthly",
       priority: 0.8,
     },
     {
