@@ -11,6 +11,7 @@ import {
   RedditIcon,
 } from "react-share"
 
+import NewYearPromoCard from "@/components/new-year-promo-card"
 import ShareCardStudio from "@/components/share-card-studio"
 import { trackEvent } from "@/lib/analytics"
 import type { Locale } from "@/lib/i18n"
@@ -121,6 +122,8 @@ export default function SocialShare({
         requestedTemplate={requestedTemplate}
         onRequestPlusUpgrade={onRequestPlusUpgrade}
       />
+
+      <NewYearPromoCard surface="youtube" />
 
       {/* Social Share Strip */}
       <div className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-white/[0.08] bg-white/[0.02] px-5 py-4 sm:flex-row">
