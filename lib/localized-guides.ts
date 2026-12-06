@@ -229,13 +229,13 @@ export const mostWatchedChannelsGuides: Record<LocalizedGuideLocale, MostWatched
     h1Highlight: "よく視聴したチャンネル",
     h1Suffix: "を見る方法",
     intro:
-      "Google Takeout（Google データ エクスポート）から YouTube の視聴履歴を出力すれば、どのチャンネルや動画を何回見たかを自分で正確に集計できます。Playback Stats は Google アカウント連携やサーバー送信なしで、ブラウザ内だけで視聴ランキングを作成します。",
+      "Google Takeout（Google データ エクスポート）の YouTube 履歴を読み込むだけで、どのチャンネルや動画を何回見たかをブラウザ内だけで集計できます。Google ログインやサーバー送信は不要です。",
     quickAnswerLabel: "最短で確認する方法",
     quickAnswerBeforeJson:
-      "Google Takeout から YouTube の履歴をダウンロードし、ZIP ファイル（HTML・JSON 両対応）、",
+      "Google Takeout で「選択をすべて解除」→「YouTube と YouTube Music」→「履歴」だけを書き出し、届いた ZIP（解凍不要）、",
     quickAnswerMiddle: "、または ",
     quickAnswerAfterHtml:
-      " をそのまま右の枠にドロップするだけです。よく視聴したチャンネルはチャンネル情報付きの再生回数順に並び、繰り返し見た動画は YouTube の URL ごとに集計されます（総視聴時間ではなく再生回数のランキングです）。",
+      " をそのままアップロード枠（スマホは下・PCは右）で選ぶだけです。よく視聴したチャンネルは再生回数順に並び、繰り返し見た動画は URL ごとに集計されます（総視聴時間ではなく再生回数のランキングです）。",
     formatNoticeLabel: "HTML・JSON 両対応：",
     formatNoticeBody:
       "Google Takeout 初期設定の ZIP（再生履歴.html）をそのまま読み込めます。「複数の形式」で JSON に切り替えると、より高速かつ正確な UTC タイムスタンプで処理できます。",
@@ -915,7 +915,7 @@ export const recapNotShowingGuides: Record<LocalizedGuideLocale, RecapNotShowing
       "2026年の YouTube ハイライト（YouTube Recap / リキャップ）が表示されない場合は、まず下の4つの公式チェック項目を確認してください。配信を待たずに今すぐ振り返りたい場合や、全期間のよく見るチャンネル・一番見た動画を詳しく知りたい場合は、Google Takeout の履歴をブラウザ内だけで安全に集計できます。",
     fastestFixLabel: "最短の確認手順",
     fastestFixBeforeCode:
-      "公式ハイライトが表示されない場合や、2026年・全期間の正確なチャンネル回数や繰り返し再生した動画を今すぐ確認したい場合は、Google Takeout の再生履歴を Playback Stats に読み込むとすぐに確認できます。公式ハイライト自体は YouTube アプリを最新版へ更新したうえ、マイページや ",
+      "配信を待たずに 2026 年・全期間のよく見るチャンネルや一番見た動画を確認したい場合は、Google Takeout の ZIP（初期設定の再生履歴.html / JSON 両対応）をそのままブラウザ内で集計できます。公式ハイライト自体は YouTube アプリを最新版へ更新し、マイページや ",
     fastestFixAfterCode: " から順次反映されます。",
     primaryCta: "2026年の視聴履歴を分析する",
     openTakeoutLabel: "Google Takeout を開く",
@@ -1022,7 +1022,7 @@ export const recapNotShowingGuides: Record<LocalizedGuideLocale, RecapNotShowing
         {
           question: "ハイライトを待たずに 2026 年のよく見るチャンネルを確認できますか？",
           answer:
-            "はい。Google Takeout（Google データ エクスポート）から YouTube の再生履歴を JSON 形式で出力し、Playback Stats に読み込めば、公式ハイライトを待たずに 2026 年や全期間のチャンネルランキング・一番見た動画を確認できます。",
+            "はい。Google Takeout（Google データ エクスポート）から YouTube の再生履歴 ZIP（初期設定の再生履歴.html または JSON）を出力して Playback Stats に読み込めば、公式ハイライトを待たずに 2026 年や全期間のチャンネルランキング・一番見た動画を確認できます。",
         },
         {
           question: "再生履歴を一時停止・自動削除していた期間は復元できますか？",
@@ -1032,7 +1032,7 @@ export const recapNotShowingGuides: Record<LocalizedGuideLocale, RecapNotShowing
         {
           question: "iPhone や Android のスマホだけでも使えますか？",
           answer:
-            "はい。スマホのブラウザから Google Takeout を作成し、ダウンロードした .zip または watch-history.json をそのまま Playback Stats で選択できます。ただし数年分の大容量データの場合は PC ブラウザの方が高速に処理できます。",
+            "はい。スマホのブラウザから Google Takeout を作成し、ダウンロードした .zip・再生履歴.html・watch-history.json をそのまま Playback Stats で選択できます。ファイルが手元にない場合は、上のサンプルボタンからスマホでも即座に画面を体験できます。",
         },
         {
           question: "YouTube Music の再生履歴も一緒に集計されますか？",
@@ -1050,7 +1050,7 @@ export const recapNotShowingGuides: Record<LocalizedGuideLocale, RecapNotShowing
       badge: "100% ブラウザ内ローカル分析",
       title: "今すぐ自分のよく見るチャンネル・一番見た動画を確認する",
       description:
-        "Google Takeout の ZIP または watch-history.json をお持ちなら、そのまま読み込むだけで 2026 年の視聴ダッシュボードとシェア用カードをローカル生成できます。",
+        "Google Takeout の ZIP（解凍不要）・再生履歴.html・watch-history.json をお持ちなら、そのまま読み込むだけで 2026 年の視聴ダッシュボードとシェア用カードをローカル生成できます。",
       primaryCta: "2026年の視聴履歴を分析する",
       channelsGuideCta: "よく視聴したチャンネル確認ガイド",
       homeCta: "日本語トップページへ戻る",

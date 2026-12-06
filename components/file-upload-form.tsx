@@ -757,6 +757,7 @@ export default function FileUploadForm({
                 : `https://playbackstats.com${localizeHome(locale)}#upload`
             }
             surface={`youtube_${surface}`}
+            locale={locale}
           />
         </>
       ) : (

@@ -42,6 +42,8 @@ export default function MostWatchedChannelsGuideView({ locale }: MostWatchedChan
   const canonicalUrl = `https://playbackstats.com/${locale}/guides/how-to-see-most-watched-youtube-channels`
   const recapGuidePath = localizeGuidePath(locale, "youtube-recap-not-showing")
   const alternateLinks = getGuideAlternateLinks("how-to-see-most-watched-youtube-channels", locale)
+  const primaryFilename = locale === "ja" ? "再生履歴.html" : "watch-history.json"
+  const secondaryFilename = locale === "ja" ? "watch-history.json" : "watch-history.html"
 
   const structuredData = buildGuideStructuredData({
     url: canonicalUrl,
@@ -121,9 +123,9 @@ export default function MostWatchedChannelsGuideView({ locale }: MostWatchedChan
                 </p>
                 <p className="mt-4 text-base leading-8 text-zinc-200 sm:text-lg">
                   {content.quickAnswerBeforeJson}
-                  <code className="font-mono text-red-200">watch-history.json</code>
+                  <code className="font-mono text-red-200">{primaryFilename}</code>
                   {content.quickAnswerMiddle}
-                  <code className="font-mono text-red-200">watch-history.html</code>
+                  <code className="font-mono text-red-200">{secondaryFilename}</code>
                   {content.quickAnswerAfterHtml}
                 </p>
                 <div className="mt-5 rounded-2xl border border-white/10 bg-zinc-950/60 px-4 py-3 text-xs leading-6 text-zinc-300">
@@ -136,6 +138,7 @@ export default function MostWatchedChannelsGuideView({ locale }: MostWatchedChan
                   openTakeoutLabel={content.openTakeoutLabel}
                   secondaryHref="#steps-title"
                   secondaryLabel={content.seeStepsLabel}
+                  showDirectSampleCta
                 />
               </div>
 

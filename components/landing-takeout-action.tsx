@@ -88,6 +88,7 @@ export default function LandingTakeoutAction({
         onTrySample={handleOpenSample}
         desktopUrl={desktopUrl}
         surface="takeout_wait_landing_export"
+        locale={locale}
       />
     </div>
   )
