@@ -306,7 +306,8 @@ export default function StoryVideoExportControls({
     return (
       <div
         ref={containerRef}
-        className="rounded-2xl border border-amber-400/30 bg-gradient-to-br from-amber-500/[0.12] via-[#121216] to-fuchsia-500/[0.08] p-3"
+        translate="no"
+        className="notranslate rounded-2xl border border-amber-400/30 bg-gradient-to-br from-amber-500/[0.12] via-[#121216] to-fuchsia-500/[0.08] p-3"
       >
         <div className="flex items-stretch gap-3">
           {/* Live 9:16 Animated Canvas Mini-Preview */}
@@ -390,33 +391,25 @@ export default function StoryVideoExportControls({
               }`}
             >
               {videoState === "recording" ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                  <span className="truncate">
-                    {stageText} {videoProgress}%
-                  </span>
-                </>
+                <span key="vid-rec" className="inline-flex min-w-0 items-center gap-1.5">
+                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden="true" />
+                  <span className="truncate">{`${stageText} ${videoProgress}%`}</span>
+                </span>
               ) : videoState === "done" ? (
-                <>
-                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span className="truncate">
-                    {copy.savedPrefix} {activeTemplateMeta.shortLabel}
-                  </span>
-                </>
+                <span key="vid-done" className="inline-flex min-w-0 items-center gap-1.5">
+                  <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{`${copy.savedPrefix} ${activeTemplateMeta.shortLabel}`}</span>
+                </span>
               ) : isPlus ? (
-                <>
-                  <Film className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span className="truncate">
-                    {copy.exportCtaPrefix} · {activeTemplateMeta.shortLabel}
-                  </span>
-                </>
+                <span key="vid-export" className="inline-flex min-w-0 items-center gap-1.5">
+                  <Film className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{`${copy.exportCtaPrefix} · ${activeTemplateMeta.shortLabel}`}</span>
+                </span>
               ) : (
-                <>
-                  <Film className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span className="truncate">
-                    {copy.unlockCtaPrefix} {activeTemplateMeta.shortLabel}
-                  </span>
-                </>
+                <span key="vid-unlock" className="inline-flex min-w-0 items-center gap-1.5">
+                  <Film className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{`${copy.unlockCtaPrefix} ${activeTemplateMeta.shortLabel}`}</span>
+                </span>
               )}
             </button>
           </div>
@@ -428,7 +421,8 @@ export default function StoryVideoExportControls({
   return (
     <div
       ref={containerRef}
-      className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-5 sm:p-6"
+      translate="no"
+      className="notranslate rounded-2xl border border-white/[0.08] bg-white/[0.025] p-5 sm:p-6"
     >
       <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[224px_minmax(0,1fr)] lg:items-center lg:gap-8">
         {/* Left: Live 9:16 Looping Phone Canvas */}
@@ -573,33 +567,25 @@ export default function StoryVideoExportControls({
             }`}
           >
             {videoState === "recording" ? (
-              <>
+              <span key="vid-rec" className="inline-flex items-center gap-2">
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                <span>
-                  {stageText} {videoProgress}%
-                </span>
-              </>
+                <span>{`${stageText} ${videoProgress}%`}</span>
+              </span>
             ) : videoState === "done" ? (
-              <>
+              <span key="vid-done" className="inline-flex items-center gap-2">
                 <Check className="h-4 w-4" aria-hidden="true" />
-                <span>
-                  {copy.savedPrefix} {activeTemplateMeta.shortLabel} 9:16
-                </span>
-              </>
+                <span>{`${copy.savedPrefix} ${activeTemplateMeta.shortLabel} 9:16`}</span>
+              </span>
             ) : isPlus ? (
-              <>
+              <span key="vid-export" className="inline-flex items-center gap-2">
                 <Film className="h-4 w-4" aria-hidden="true" />
-                <span>
-                  {copy.exportCtaPrefix} · {activeTemplateMeta.label}
-                </span>
-              </>
+                <span>{`${copy.exportCtaPrefix} · ${activeTemplateMeta.label}`}</span>
+              </span>
             ) : (
-              <>
+              <span key="vid-unlock" className="inline-flex items-center gap-2">
                 <Film className="h-4 w-4" aria-hidden="true" />
-                <span>
-                  {copy.unlockCtaPrefix} {activeTemplateMeta.shortLabel}
-                </span>
-              </>
+                <span>{`${copy.unlockCtaPrefix} ${activeTemplateMeta.shortLabel}`}</span>
+              </span>
             )}
           </button>
 

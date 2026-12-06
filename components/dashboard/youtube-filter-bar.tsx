@@ -48,7 +48,8 @@ export default function YoutubeFilterBar({
   return (
     <search
       aria-label="Dashboard filters"
-      className="block border-y border-white/[0.08] py-4"
+      translate="no"
+      className="notranslate block border-y border-white/[0.08] py-4"
     >
       <div className="space-y-3.5">
         {/* Row 1: Period quick pills & year selector */}

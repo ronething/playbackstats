@@ -255,6 +255,18 @@ test("Dashboard guards against async CLS and browser auto-translate DOM mutation
 
   assert.match(viewingClock, /key="clock-hovered"/)
   assert.match(viewingClock, /key="clock-idle"/)
+
+  const shareStudio = readFileSync(new URL("../components/share-card-studio.tsx", import.meta.url), "utf8")
+  const dataExportCard = readFileSync(new URL("../components/dashboard/data-export-card.tsx", import.meta.url), "utf8")
+  const filterBar = readFileSync(new URL("../components/dashboard/youtube-filter-bar.tsx", import.meta.url), "utf8")
+  const monthlyChronicle = readFileSync(new URL("../components/dashboard/monthly-chronicle.tsx", import.meta.url), "utf8")
+
+  assert.match(shareStudio, /translate="no"/)
+  assert.match(shareStudio, /key="dl-prep"/)
+  assert.match(shareStudio, /key="m-dl-prep"/)
+  assert.match(dataExportCard, /translate="no"/)
+  assert.match(filterBar, /translate="no"/)
+  assert.match(monthlyChronicle, /translate="no"/)
 })
 
 test("Top YouTube guides include interactive sample preview, tracked Takeout helper, and inline upload", () => {

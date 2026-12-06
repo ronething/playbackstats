@@ -181,7 +181,7 @@ export default function MonthlyChronicle({ dailyViews, monthlyChapters }: Monthl
         </p>
       </div>
 
-      <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-5 sm:p-7">
+      <div translate="no" className="notranslate rounded-2xl border border-white/[0.08] bg-white/[0.02] p-5 sm:p-7">
         {/* Selected Month Focus Strip */}
         <div className="flex flex-col gap-5 border-b border-white/[0.08] pb-6 md:flex-row md:items-end md:justify-between">
           <div className="min-w-0">
@@ -201,12 +201,15 @@ export default function MonthlyChronicle({ dailyViews, monthlyChapters }: Monthl
             </h3>
             <p className="mt-1 text-sm text-zinc-400">
               <span>
-                {activeChapter.topChannel && activeChapter.topChannelCount > 0
-                  ? `${activeChapter.topChannelCount.toLocaleString("en-US")} plays from your #1 channel that month.`
-                  : "Monthly playback activity across this period."}
-                {activeChapter.peakDate && activeChapter.peakCount > 0
-                  ? ` Busiest day was ${formatDateKey(activeChapter.peakDate, true)} with ${activeChapter.peakCount.toLocaleString("en-US")} videos.`
-                  : ""}
+                {`${
+                  activeChapter.topChannel && activeChapter.topChannelCount > 0
+                    ? `${activeChapter.topChannelCount.toLocaleString("en-US")} plays from your #1 channel that month.`
+                    : "Monthly playback activity across this period."
+                }${
+                  activeChapter.peakDate && activeChapter.peakCount > 0
+                    ? ` Busiest day was ${formatDateKey(activeChapter.peakDate, true)} with ${activeChapter.peakCount.toLocaleString("en-US")} videos.`
+                    : ""
+                }`}
               </span>
             </p>
           </div>

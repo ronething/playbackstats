@@ -76,12 +76,12 @@ export default function DataExportCard({
             {copy.eyebrow}
           </span>
           <h3 className="mt-1 text-lg font-semibold tracking-tight text-white">
-            {copy.titlePrefix} {periodLabel} {copy.titleSuffix}
+            <span>{`${copy.titlePrefix} ${periodLabel} ${copy.titleSuffix}`}</span>
           </h3>
           <p className="mt-1 text-xs leading-5 text-zinc-400">{copy.subtitle}</p>
         </div>
 
-        <div className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-white/10 bg-black/30 p-1">
+        <div translate="no" className="notranslate inline-flex shrink-0 items-center gap-1 rounded-xl border border-white/10 bg-black/30 p-1">
           {hasFullHistory && historyPreview && (
             <button
               type="button"
@@ -92,9 +92,7 @@ export default function DataExportCard({
               }`}
             >
               <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>
-                {copy.fullHistoryTab} ({historyPreview.totalRows.toLocaleString("en-US")})
-              </span>
+              <span>{`${copy.fullHistoryTab} (${historyPreview.totalRows.toLocaleString("en-US")})`}</span>
             </button>
           )}
           <button
@@ -106,15 +104,13 @@ export default function DataExportCard({
             }`}
           >
             <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>
-              {copy.summaryTab} ({summaryPreview.totalRows.toLocaleString("en-US")})
-            </span>
+            <span>{`${copy.summaryTab} (${summaryPreview.totalRows.toLocaleString("en-US")})`}</span>
           </button>
         </div>
       </div>
 
       {/* Live 5-row monospace table preview */}
-      <div className="overflow-hidden rounded-xl border border-white/10 bg-[#0b0b0e]">
+      <div translate="no" className="notranslate overflow-hidden rounded-xl border border-white/10 bg-[#0b0b0e]">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left font-mono text-[11px]">
             <thead>
@@ -163,7 +159,7 @@ export default function DataExportCard({
       </div>
 
       {/* Dual download buttons */}
-      <div className="flex flex-wrap items-center gap-2.5">
+      <div translate="no" className="notranslate flex flex-wrap items-center gap-2.5">
         {hasFullHistory && historyPreview && (
           <Button
             type="button"
@@ -175,17 +171,21 @@ export default function DataExportCard({
             }
           >
             {downloadedKey === "history" ? (
-              <Check className="mr-2 h-4 w-4" aria-hidden="true" />
+              <span key="hist-saved" className="inline-flex items-center">
+                <Check className="mr-2 h-4 w-4" aria-hidden="true" />
+                <span>{copy.savedHistory}</span>
+              </span>
             ) : isPlus ? (
-              <Download className="mr-2 h-4 w-4" aria-hidden="true" />
+              <span key="hist-dl" className="inline-flex items-center">
+                <Download className="mr-2 h-4 w-4" aria-hidden="true" />
+                <span>{`${copy.downloadHistory} (${historyPreview.totalRows.toLocaleString("en-US")})`}</span>
+              </span>
             ) : (
-              <Lock className="mr-2 h-4 w-4" aria-hidden="true" />
+              <span key="hist-lock" className="inline-flex items-center">
+                <Lock className="mr-2 h-4 w-4" aria-hidden="true" />
+                <span>{copy.unlockHistory}</span>
+              </span>
             )}
-            {downloadedKey === "history"
-              ? copy.savedHistory
-              : isPlus
-                ? `${copy.downloadHistory} (${historyPreview.totalRows.toLocaleString("en-US")})`
-                : copy.unlockHistory}
           </Button>
         )}
 
@@ -196,17 +196,21 @@ export default function DataExportCard({
           className="h-10 border-white/15 bg-white/[0.05] text-white hover:bg-white/10 hover:text-white"
         >
           {downloadedKey === "summary" ? (
-            <Check className="mr-2 h-4 w-4 text-emerald-300" aria-hidden="true" />
+            <span key="sum-saved" className="inline-flex items-center">
+              <Check className="mr-2 h-4 w-4 text-emerald-300" aria-hidden="true" />
+              <span>{copy.savedSummary}</span>
+            </span>
           ) : isPlus ? (
-            <Download className="mr-2 h-4 w-4 text-emerald-300" aria-hidden="true" />
+            <span key="sum-dl" className="inline-flex items-center">
+              <Download className="mr-2 h-4 w-4 text-emerald-300" aria-hidden="true" />
+              <span>{copy.downloadSummary}</span>
+            </span>
           ) : (
-            <Lock className="mr-2 h-4 w-4 text-amber-300" aria-hidden="true" />
+            <span key="sum-lock" className="inline-flex items-center">
+              <Lock className="mr-2 h-4 w-4 text-amber-300" aria-hidden="true" />
+              <span>{copy.unlockSummary}</span>
+            </span>
           )}
-          {downloadedKey === "summary"
-            ? copy.savedSummary
-            : isPlus
-              ? copy.downloadSummary
-              : copy.unlockSummary}
         </Button>
       </div>
 

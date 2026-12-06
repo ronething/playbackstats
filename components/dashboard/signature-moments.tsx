@@ -235,7 +235,7 @@ export default function SignatureMoments({
             {streakSpanLabel && <span className="text-zinc-400">{streakSpanLabel}</span>}
           </div>
 
-          <div className="my-5 flex items-baseline gap-2.5">
+          <div translate="no" className="notranslate my-5 flex items-baseline gap-2.5">
             <span className="font-mono text-5xl font-semibold tracking-[-0.04em] tabular-nums text-white">
               {advancedStats.longestStreak.toLocaleString("en-US")}
             </span>

@@ -369,7 +369,7 @@ export default function AiRoastCard({
         </p>
       </div>
 
-      <div className="overflow-hidden rounded-3xl border border-white/[0.1] bg-gradient-to-br from-[#161116] via-[#111114] to-[#0d1114] p-5 shadow-2xl shadow-black/30 sm:p-7">
+      <div translate="no" className="notranslate overflow-hidden rounded-3xl border border-white/[0.1] bg-gradient-to-br from-[#161116] via-[#111114] to-[#0d1114] p-5 shadow-2xl shadow-black/30 sm:p-7">
         {/* Top bar: status badge + manual fallback trigger if not yet loaded */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">

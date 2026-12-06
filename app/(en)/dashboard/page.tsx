@@ -587,7 +587,7 @@ export default function DashboardPage() {
           <section className="pb-8">
             <div className="flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between">
               <div className="max-w-2xl">
-                <div className="flex flex-wrap items-center gap-2.5 text-xs">
+                <div translate="no" className="notranslate flex flex-wrap items-center gap-2.5 text-xs">
                   <span key="issue-label" className="font-mono font-semibold uppercase tracking-[0.2em] text-red-400">
                     {issueLabel}
                   </span>
@@ -611,18 +611,22 @@ export default function DashboardPage() {
                 </div>
 
                 <h1 className="mt-4 text-balance text-3xl font-semibold leading-[1.08] tracking-[-0.04em] text-white sm:text-5xl">
-                  {stats ? buildEditorialHeadline(stats, advancedStats, dashboardCopy.intlLocale) : "Your YouTube archive"}
+                  <span>
+                    {stats ? buildEditorialHeadline(stats, advancedStats, dashboardCopy.intlLocale) : "Your YouTube archive"}
+                  </span>
                 </h1>
 
                 <p className="mt-4 max-w-xl text-sm leading-7 text-zinc-400 sm:text-base">
-                  {stats
-                    ? buildEditorialSubline(stats, advancedStats, channelCounts, dashboardCopy.intlLocale)
-                    : "Adjust your active filters to explore your local watch history."}
+                  <span>
+                    {stats
+                      ? buildEditorialSubline(stats, advancedStats, channelCounts, dashboardCopy.intlLocale)
+                      : "Adjust your active filters to explore your local watch history."}
+                  </span>
                 </p>
               </div>
 
               {stats && (
-                <div className="flex flex-wrap items-center gap-3 shrink-0">
+                <div translate="no" className="notranslate flex flex-wrap items-center gap-3 shrink-0">
                   <button
                     type="button"
                     onClick={() => setStoryOpen(true)}

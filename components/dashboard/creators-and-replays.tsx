@@ -71,7 +71,7 @@ export default function CreatorsAndReplays({
         </p>
       </div>
 
-      <div className="grid gap-10 lg:grid-cols-[1.12fr_0.88fr] lg:gap-12">
+      <div translate="no" className="notranslate grid gap-10 lg:grid-cols-[1.12fr_0.88fr] lg:gap-12">
         {/* LEFT: Top Creators Spotlight + Monochrome Ranking Ledger */}
         <div className="min-w-0">
           {topCreator ? (
@@ -84,7 +84,7 @@ export default function CreatorsAndReplays({
                       <span>NO. 01 CREATOR</span>
                       <span className="text-zinc-600">·</span>
                       <span className="tabular-nums">
-                        {((topCreator.count / safeTotal) * 100).toFixed(1)}% OF ALL PLAYS
+                        {`${((topCreator.count / safeTotal) * 100).toFixed(1)}% OF ALL PLAYS`}
                       </span>
                     </div>
                     <h3
@@ -122,7 +122,7 @@ export default function CreatorsAndReplays({
                 <div className="mt-5">
                   <div className="flex items-center justify-between font-mono text-[11px] text-zinc-500">
                     <span>Share of your watch history</span>
-                    <span className="tabular-nums">Top 3 combined: {top3Share}%</span>
+                    <span className="tabular-nums">{`Top 3 combined: ${top3Share}%`}</span>
                   </div>
                   <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
                     <div
@@ -166,7 +166,7 @@ export default function CreatorsAndReplays({
                             <span className="text-sm font-semibold text-white">
                               {channel.count.toLocaleString("en-US")}
                             </span>
-                            <span className="w-11 text-right text-xs text-zinc-500">{share}%</span>
+                            <span className="w-11 text-right text-xs text-zinc-500">{`${share}%`}</span>
                           </div>
                         </div>
                       )
@@ -196,7 +196,7 @@ export default function CreatorsAndReplays({
                       MOST REPLAYED · #01
                     </span>
                     <span className="rounded-md border border-white/15 bg-zinc-950/80 px-2 py-0.5 font-semibold tabular-nums text-zinc-100 backdrop-blur-sm">
-                      {featuredVideo.count.toLocaleString("en-US")}× PLAYED
+                      {`${featuredVideo.count.toLocaleString("en-US")}× PLAYED`}
                     </span>
                   </div>
                 </div>
@@ -221,13 +221,15 @@ export default function CreatorsAndReplays({
 
                   <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-zinc-400">
                     {featuredVideo.channel && (
-                      <span className="font-medium text-zinc-200">{featuredVideo.channel}</span>
+                      <span key="featured-channel" className="font-medium text-zinc-200">
+                        {featuredVideo.channel}
+                      </span>
                     )}
                     {featuredVideo.channel && featuredVideo.activeMonths && (
-                      <span className="text-zinc-600">·</span>
+                      <span key="featured-sep" className="text-zinc-600">·</span>
                     )}
                     {featuredVideo.activeMonths && (
-                      <span className="font-mono text-zinc-500">
+                      <span key="featured-months" className="font-mono text-zinc-500">
                         {featuredVideo.activeMonths > 1
                           ? `Revisited across ${featuredVideo.activeMonths} months`
                           : "Watched in 1 month"}
@@ -303,7 +305,7 @@ export default function CreatorsAndReplays({
                             )}
                           </div>
                           <span className="shrink-0 font-mono text-sm font-semibold tabular-nums text-zinc-200">
-                            {video.count.toLocaleString("en-US")}×
+                            {`${video.count.toLocaleString("en-US")}×`}
                           </span>
                         </>
                       )
