@@ -38,12 +38,75 @@ import {
 import { processYoutubeFileLocally } from "@/lib/youtube-worker-client"
 import { getLandingContent, localizeHome, type Locale } from "@/lib/i18n"
 
-const QUICK_ACTION_COPY: Record<Locale, { trySample: string; copyDesktop: string; copied: string }> = {
-  en: { trySample: "Try sample recap", copyDesktop: "Copy link for desktop", copied: "Link copied" },
-  de: { trySample: "Beispiel-Rückblick testen", copyDesktop: "Link für Desktop kopieren", copied: "Link kopiert" },
-  fr: { trySample: "Essayer l’exemple", copyDesktop: "Copier le lien pour ordinateur", copied: "Lien copié" },
-  es: { trySample: "Probar resumen de ejemplo", copyDesktop: "Copiar enlace para PC", copied: "Enlace copiado" },
-  ja: { trySample: "サンプル集計を試す", copyDesktop: "PC用にリンクをコピー", copied: "コピーしました" },
+const QUICK_ACTION_COPY: Record<
+  Locale,
+  {
+    trySample: string
+    copyDesktop: string
+    copied: string
+    mobileHandoffLead: string
+    takeoutTipPrefix: string
+    takeoutTipBody: string
+    pickerCancelTitle: string
+    pickerCancelBody: string
+    dismissLabel: string
+  }
+> = {
+  en: {
+    trySample: "Try sample recap",
+    copyDesktop: "Copy link for desktop",
+    copied: "Link copied",
+    mobileHandoffLead: "No Takeout file on your phone yet?",
+    takeoutTipPrefix: "Avoid huge multi-part ZIPs:",
+    takeoutTipBody: "In Takeout, click Deselect all first, then pick only YouTube and YouTube Music → history.",
+    pickerCancelTitle: "Don’t have the Takeout ZIP on this device yet?",
+    pickerCancelBody: "Explore the live sample dashboard right now, or copy this link to upload from your computer.",
+    dismissLabel: "Dismiss upload helper",
+  },
+  de: {
+    trySample: "Beispiel-Rückblick testen",
+    copyDesktop: "Link für Desktop kopieren",
+    copied: "Link kopiert",
+    mobileHandoffLead: "Noch keine Takeout-Datei auf dem Handy?",
+    takeoutTipPrefix: "Riesige Teil-ZIPs vermeiden:",
+    takeoutTipBody: "In Takeout zuerst „Auswahl aufheben“ klicken und nur YouTube und YouTube Music → Verlauf wählen.",
+    pickerCancelTitle: "Takeout-ZIP noch nicht auf diesem Gerät?",
+    pickerCancelBody: "Teste sofort das Beispiel-Dashboard oder kopiere den Link für deinen Computer.",
+    dismissLabel: "Upload-Hinweis schließen",
+  },
+  fr: {
+    trySample: "Essayer l’exemple",
+    copyDesktop: "Copier le lien pour ordinateur",
+    copied: "Lien copié",
+    mobileHandoffLead: "Pas encore de fichier Takeout sur votre téléphone ?",
+    takeoutTipPrefix: "Évitez les gros ZIP en plusieurs parties :",
+    takeoutTipBody: "Dans Takeout, cliquez d’abord sur « Tout désélectionner », puis cochez uniquement YouTube et YouTube Music → historique.",
+    pickerCancelTitle: "Pas encore de fichier Takeout sur cet appareil ?",
+    pickerCancelBody: "Explorez le tableau de bord exemple maintenant ou copiez le lien pour l’ouvrir sur ordinateur.",
+    dismissLabel: "Fermer l’aide à l’import",
+  },
+  es: {
+    trySample: "Probar resumen de ejemplo",
+    copyDesktop: "Copiar enlace para PC",
+    copied: "Enlace copiado",
+    mobileHandoffLead: "¿Aún no tienes el archivo Takeout en tu móvil?",
+    takeoutTipPrefix: "Evita ZIPs enormes en varias partes:",
+    takeoutTipBody: "En Takeout pulsa primero «Desmarcar todo» y elige solo YouTube y YouTube Music → historial.",
+    pickerCancelTitle: "¿Aún no tienes el ZIP de Takeout en este dispositivo?",
+    pickerCancelBody: "Explora el panel de ejemplo ahora o copia este enlace para subirlo desde tu ordenador.",
+    dismissLabel: "Cerrar ayuda de carga",
+  },
+  ja: {
+    trySample: "サンプル集計を試す",
+    copyDesktop: "PC用にリンクをコピー",
+    copied: "コピーしました",
+    mobileHandoffLead: "スマホに Takeout ファイルがまだありませんか？",
+    takeoutTipPrefix: "大容量の分割 ZIP を防ぐコツ：",
+    takeoutTipBody: "Takeout で最初に「選択をすべて解除」を押し、「YouTube と YouTube Music → 履歴」だけ選んでください。",
+    pickerCancelTitle: "この端末に Takeout ZIP がまだありませんか？",
+    pickerCancelBody: "今すぐサンプル画面を体験するか、リンクをコピーして PC から読み込めます。",
+    dismissLabel: "案内を閉じる",
+  },
 }
 
 interface SelectedFile {
@@ -151,6 +214,7 @@ export default function FileUploadForm({
   const [progressStage, setProgressStage] = useState("")
   const [errorState, setErrorState] = useState<UploadErrorState | null>(null)
   const [showTakeoutWait, setShowTakeoutWait] = useState(false)
+  const [pickerDismissed, setPickerDismissed] = useState(false)
   const isInAppBrowser = useSyncExternalStore(
     () => () => {},
     detectInAppBrowser,
@@ -162,6 +226,17 @@ export default function FileUploadForm({
       errorAlertRef.current?.focus()
     }
   }, [errorState])
+
+  useEffect(() => {
+    const input = fileInputRef.current
+    if (!input) return
+    const handleCancel = () => {
+      setPickerDismissed(true)
+      trackEvent("upload_picker_cancel", { platform: "youtube", locale, surface })
+    }
+    input.addEventListener("cancel", handleCancel)
+    return () => input.removeEventListener("cancel", handleCancel)
+  }, [locale, surface])
 
   const handleOpenSample = (sampleSurface: string = surface) => {
     trackEvent("sample_recap_open", { platform: "youtube", locale, surface: sampleSurface })
@@ -215,6 +290,7 @@ export default function FileUploadForm({
 
   const validateAndSetFile = (file: File) => {
     setErrorState(null)
+    setPickerDismissed(false)
     let inputFormat: YoutubeInputFormat
     try {
       inputFormat = getYoutubeInputFormat(file)
@@ -537,6 +613,62 @@ export default function FileUploadForm({
             </div>
           </div>
 
+          {pickerDismissed && (
+            <div
+              role="status"
+              className="mt-3 rounded-2xl border border-amber-400/25 bg-amber-400/[0.08] p-3.5 text-left animate-fade-in"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="space-y-1">
+                  <p className="text-xs font-semibold text-white">{QUICK_ACTION_COPY[locale].pickerCancelTitle}</p>
+                  <p className="text-xs leading-5 text-zinc-300">{QUICK_ACTION_COPY[locale].pickerCancelBody}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPickerDismissed(false)}
+                  aria-label={QUICK_ACTION_COPY[locale].dismissLabel}
+                  className="rounded-lg p-1 text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleOpenSample(`${surface}_picker_cancel`)}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-red-500 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-red-400"
+                >
+                  <Play className="h-3 w-3 fill-current" aria-hidden="true" />
+                  <span>{QUICK_ACTION_COPY[locale].trySample}</span>
+                </button>
+                <CopyDesktopLinkButton
+                  url={
+                    locale === "en"
+                      ? "https://playbackstats.com/?period=2026#upload"
+                      : `https://playbackstats.com${localizeHome(locale)}#upload`
+                  }
+                  label={QUICK_ACTION_COPY[locale].copyDesktop}
+                  copiedLabel={QUICK_ACTION_COPY[locale].copied}
+                  surface={`youtube_${surface}_picker_cancel`}
+                  showNativeShare
+                />
+                <a
+                  href="https://takeout.google.com/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => {
+                    trackEvent("takeout_outbound_click", { surface: `${surface}_picker_cancel`, locale })
+                    setShowTakeoutWait(true)
+                  }}
+                  className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-white/15 bg-white/[0.06] px-3 py-1.5 text-xs font-medium text-zinc-100 transition-colors hover:bg-white/[0.12]"
+                >
+                  <span>{content.openTakeout}</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+              </div>
+            </div>
+          )}
+
           <p className="mt-2.5 flex items-center justify-center gap-1.5 px-2 text-center text-[11px] leading-4 text-zinc-500 sm:hidden">
             <Smartphone className="h-3.5 w-3.5 shrink-0 text-zinc-400" aria-hidden="true" />
             <span>{content.mobileFileHint}</span>
@@ -548,26 +680,31 @@ export default function FileUploadForm({
             </p>
           )}
 
-          <div className="mt-3 flex flex-wrap items-center justify-center gap-2 px-1">
-            <button
-              type="button"
-              onClick={() => handleOpenSample()}
-              className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-red-400/25 bg-red-500/10 px-3 py-1 text-xs font-medium text-red-100 transition-colors hover:border-red-400/40 hover:bg-red-500/20"
-            >
-              <Play className="h-3 w-3 fill-current" aria-hidden="true" />
-              <span>{QUICK_ACTION_COPY[locale].trySample}</span>
-            </button>
-            <CopyDesktopLinkButton
-              url={
-                locale === "en"
-                  ? "https://playbackstats.com/?period=2026#upload"
-                  : `https://playbackstats.com${localizeHome(locale)}#upload`
-              }
-              label={QUICK_ACTION_COPY[locale].copyDesktop}
-              copiedLabel={QUICK_ACTION_COPY[locale].copied}
-              surface={`youtube_${surface}`}
-              showNativeShare
-            />
+          <div className="mt-3 rounded-2xl border border-white/[0.08] bg-white/[0.025] px-3 py-2.5 sm:border-0 sm:bg-transparent sm:p-0 sm:px-1">
+            <p className="mb-2 text-center text-[11px] font-medium text-zinc-400 sm:hidden">
+              {QUICK_ACTION_COPY[locale].mobileHandoffLead}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => handleOpenSample()}
+                className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-red-400/25 bg-red-500/10 px-3 py-1 text-xs font-medium text-red-100 transition-colors hover:border-red-400/40 hover:bg-red-500/20"
+              >
+                <Play className="h-3 w-3 fill-current" aria-hidden="true" />
+                <span>{QUICK_ACTION_COPY[locale].trySample}</span>
+              </button>
+              <CopyDesktopLinkButton
+                url={
+                  locale === "en"
+                    ? "https://playbackstats.com/?period=2026#upload"
+                    : `https://playbackstats.com${localizeHome(locale)}#upload`
+                }
+                label={QUICK_ACTION_COPY[locale].copyDesktop}
+                copiedLabel={QUICK_ACTION_COPY[locale].copied}
+                surface={`youtube_${surface}`}
+                showNativeShare
+              />
+            </div>
           </div>
 
           <div className="mt-2.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 px-2 text-xs text-zinc-400">
@@ -604,6 +741,11 @@ export default function FileUploadForm({
               </Link>
             )}
           </div>
+
+          <p className="mt-2 rounded-xl border border-white/[0.07] bg-white/[0.02] px-3 py-2 text-center text-[11px] leading-5 text-zinc-400">
+            <span className="font-semibold text-zinc-200">{QUICK_ACTION_COPY[locale].takeoutTipPrefix}</span>{" "}
+            <span>{QUICK_ACTION_COPY[locale].takeoutTipBody}</span>
+          </p>
 
           <TakeoutWaitPanel
             open={showTakeoutWait}
