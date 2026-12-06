@@ -355,7 +355,8 @@ export default function DeepRankingsVault({
   return (
     <div
       id="deep-rankings-vault"
-      className="mt-8 scroll-mt-24 overflow-hidden rounded-2xl border border-amber-400/20 bg-gradient-to-br from-amber-500/[0.06] via-[#111114] to-[#0b0b0e] p-5 sm:p-6"
+      translate="no"
+      className="notranslate mt-8 scroll-mt-24 overflow-hidden rounded-2xl border border-amber-400/20 bg-gradient-to-br from-amber-500/[0.06] via-[#111114] to-[#0b0b0e] p-5 sm:p-6"
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>

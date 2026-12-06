@@ -82,10 +82,10 @@ export default function StatsOverview({ stats, activeDays, comparison }: StatsOv
                 </span>
               )}
             </div>
-            <div className="mt-2.5 font-mono text-3xl font-semibold tracking-[-0.04em] tabular-nums text-white sm:text-4xl">
-              {metric.value}
+            <div translate="no" className="notranslate mt-2.5 font-mono text-3xl font-semibold tracking-[-0.04em] tabular-nums text-white sm:text-4xl">
+              <span>{metric.value}</span>
             </div>
-            <div className="mt-1.5 text-xs text-zinc-500">
+            <div translate="no" className="notranslate mt-1.5 text-xs text-zinc-500">
               <span>{metric.subtext}</span>
               {metric.delta && comparison ? (
                 <span key="metric-vs">{` · vs ${comparison.label}`}</span>

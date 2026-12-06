@@ -440,8 +440,9 @@ export default function ShareCardStudio({
 
   return (
     <section
+      translate="no"
       aria-labelledby={titleId}
-      className={`w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-br ${surfaceGradientClass} p-5 sm:p-6`}
+      className={`notranslate w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-br ${surfaceGradientClass} p-5 sm:p-6`}
     >
       <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,300px)_1fr] lg:items-start lg:gap-7">
         {/* Left: Live Card Preview + Export Actions */}
@@ -468,14 +469,20 @@ export default function ShareCardStudio({
                   className={`block h-auto w-full ${!isPlus ? "select-none" : ""}`}
                 />
                 {requiresPlusExport ? (
-                  <span className="pointer-events-none absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full border border-amber-300/35 bg-zinc-950/85 px-2.5 py-1 font-mono text-[10px] font-semibold text-amber-200 backdrop-blur">
+                  <span
+                    key="badge-plus"
+                    className="pointer-events-none absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full border border-amber-300/35 bg-zinc-950/85 px-2.5 py-1 font-mono text-[10px] font-semibold text-amber-200 backdrop-blur"
+                  >
                     <Lock className="h-3 w-3" aria-hidden="true" />
-                    {plusCardCopy.previewBadge}
+                    <span>{plusCardCopy.previewBadge}</span>
                   </span>
                 ) : (
-                  <span className="pointer-events-none absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-full border border-white/20 bg-zinc-950/75 px-2.5 py-1 text-[11px] font-medium text-zinc-100 opacity-0 backdrop-blur transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                  <span
+                    key="badge-zoom"
+                    className="pointer-events-none absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-full border border-white/20 bg-zinc-950/75 px-2.5 py-1 text-[11px] font-medium text-zinc-100 opacity-0 backdrop-blur transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+                  >
                     <Expand className="h-3 w-3" aria-hidden="true" />
-                    Zoom
+                    <span>Zoom</span>
                   </span>
                 )}
               </>
@@ -494,31 +501,43 @@ export default function ShareCardStudio({
             )}
           </button>
 
-          <div className="flex w-full max-w-72 flex-col gap-2">
+          <div translate="no" className="notranslate flex w-full max-w-72 flex-col gap-2">
             {requiresPlusExport ? (
               <Button
+                key="desktop-plus-export"
                 type="button"
                 onClick={() => handleLockedExportClick()}
                 className="min-h-10 h-auto w-full whitespace-normal bg-amber-300 px-3 py-2 text-center text-xs font-semibold leading-tight text-zinc-950 hover:bg-amber-200 sm:text-[13px]"
               >
-                <Lock className="mr-2 h-4 w-4" aria-hidden="true" />
-                {plusUnlockLabel}
+                <span className="inline-flex items-center justify-center">
+                  <Lock className="mr-2 h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{plusUnlockLabel}</span>
+                </span>
               </Button>
             ) : (
               <Button
+                key="desktop-free-export"
                 type="button"
                 onClick={handleDownloadClick}
                 disabled={!preview || actionState === "downloading"}
                 className="h-10 w-full bg-white text-zinc-950 hover:bg-zinc-200"
               >
                 {actionState === "downloading" || !preview ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                  <span key="dl-prep" className="inline-flex items-center">
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                    <span>Preparing…</span>
+                  </span>
                 ) : actionState === "downloaded" ? (
-                  <Check className="mr-2 h-4 w-4" aria-hidden="true" />
+                  <span key="dl-saved" className="inline-flex items-center">
+                    <Check className="mr-2 h-4 w-4" aria-hidden="true" />
+                    <span>Saved PNG</span>
+                  </span>
                 ) : (
-                  <Download className="mr-2 h-4 w-4" aria-hidden="true" />
+                  <span key="dl-ready" className="inline-flex items-center">
+                    <Download className="mr-2 h-4 w-4" aria-hidden="true" />
+                    <span>Download PNG</span>
+                  </span>
                 )}
-                {!preview ? "Preparing…" : actionState === "downloaded" ? "Saved PNG" : "Download PNG"}
               </Button>
             )}
 
@@ -533,11 +552,16 @@ export default function ShareCardStudio({
                     className="h-9 border-white/15 bg-white/[0.05] text-white hover:bg-white/10 hover:text-white"
                   >
                     {actionState === "shared" ? (
-                      <Check className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                      <span key="sh-done" className="inline-flex items-center">
+                        <Check className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                        <span>Shared</span>
+                      </span>
                     ) : (
-                      <Share2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                      <span key="sh-idle" className="inline-flex items-center">
+                        <Share2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                        <span>Share</span>
+                      </span>
                     )}
-                    {actionState === "shared" ? "Shared" : "Share"}
                   </Button>
                 )}
 
@@ -550,11 +574,16 @@ export default function ShareCardStudio({
                     className="h-9 border-white/15 bg-white/[0.05] text-white hover:bg-white/10 hover:text-white"
                   >
                     {actionState === "copied" ? (
-                      <Check className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                      <span key="cp-done" className="inline-flex items-center">
+                        <Check className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                        <span>Copied</span>
+                      </span>
                     ) : (
-                      <Copy className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                      <span key="cp-idle" className="inline-flex items-center">
+                        <Copy className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                        <span>Copy</span>
+                      </span>
                     )}
-                    {actionState === "copied" ? "Copied" : "Copy"}
                   </Button>
                 )}
               </div>
@@ -615,17 +644,19 @@ export default function ShareCardStudio({
             }`}
             aria-live="polite"
           >
-            {previewError || actionState === "error"
-              ? "Could not export the image in this browser. Please try again."
-              : requiresPlusExport
-                ? plusCardCopy.previewEnabledHint
-                : actionState === "shared"
-                  ? "PNG shared from your device."
-                  : actionState === "copied"
-                    ? "PNG copied to clipboard. Paste it anywhere you share."
-                    : actionState === "downloaded"
-                      ? "PNG downloaded locally. Attach it anywhere you choose."
-                      : "100% local in this browser tab — never uploaded."}
+            <span>
+              {previewError || actionState === "error"
+                ? "Could not export the image in this browser. Please try again."
+                : requiresPlusExport
+                  ? plusCardCopy.previewEnabledHint
+                  : actionState === "shared"
+                    ? "PNG shared from your device."
+                    : actionState === "copied"
+                      ? "PNG copied to clipboard. Paste it anywhere you share."
+                      : actionState === "downloaded"
+                        ? "PNG downloaded locally. Attach it anywhere you choose."
+                        : "100% local in this browser tab — never uploaded."}
+            </span>
           </p>
         </div>
 
@@ -811,7 +842,7 @@ export default function ShareCardStudio({
                       <SlidersHorizontal className="h-3 w-3 text-amber-300" aria-hidden="true" />
                       {plusCardCopy.brightnessLabel}
                     </label>
-                    <span className="font-mono text-zinc-400">{options.brightness}%</span>
+                    <span className="font-mono text-zinc-400">{`${options.brightness}%`}</span>
                   </div>
                   <input
                     id={brightnessSliderId}
@@ -832,7 +863,7 @@ export default function ShareCardStudio({
                     <label htmlFor={blurSliderId} className="font-medium">
                       {plusCardCopy.blurLabel}
                     </label>
-                    <span className="font-mono text-zinc-400">{options.blur ?? 0}px</span>
+                    <span className="font-mono text-zinc-400">{`${options.blur ?? 0}px`}</span>
                   </div>
                   <input
                     id={blurSliderId}
@@ -940,31 +971,43 @@ export default function ShareCardStudio({
           </div>
 
           {/* Mobile bottom export bar so users don't need to scroll back up after tweaking controls */}
-          <div className="flex flex-col gap-2 border-t border-white/[0.08] pt-4 lg:hidden">
+          <div translate="no" className="notranslate flex flex-col gap-2 border-t border-white/[0.08] pt-4 lg:hidden">
             {requiresPlusExport ? (
               <Button
+                key="mobile-plus-export"
                 type="button"
                 onClick={() => handleLockedExportClick("_mobile")}
                 className="h-11 w-full bg-amber-300 font-semibold text-zinc-950 hover:bg-amber-200"
               >
-                <Lock className="mr-2 h-4 w-4" aria-hidden="true" />
-                {plusUnlockLabel}
+                <span className="inline-flex items-center justify-center">
+                  <Lock className="mr-2 h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{plusUnlockLabel}</span>
+                </span>
               </Button>
             ) : (
               <Button
+                key="mobile-free-export"
                 type="button"
                 onClick={handleDownloadClick}
                 disabled={!preview || actionState === "downloading"}
                 className="h-11 w-full bg-white font-semibold text-zinc-950 hover:bg-zinc-200"
               >
                 {actionState === "downloading" || !preview ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                  <span key="m-dl-prep" className="inline-flex items-center">
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                    <span>Preparing…</span>
+                  </span>
                 ) : actionState === "downloaded" ? (
-                  <Check className="mr-2 h-4 w-4" aria-hidden="true" />
+                  <span key="m-dl-saved" className="inline-flex items-center">
+                    <Check className="mr-2 h-4 w-4" aria-hidden="true" />
+                    <span>Saved PNG</span>
+                  </span>
                 ) : (
-                  <Download className="mr-2 h-4 w-4" aria-hidden="true" />
+                  <span key="m-dl-ready" className="inline-flex items-center">
+                    <Download className="mr-2 h-4 w-4" aria-hidden="true" />
+                    <span>Download PNG</span>
+                  </span>
                 )}
-                {!preview ? "Preparing…" : actionState === "downloaded" ? "Saved PNG" : "Download PNG"}
               </Button>
             )}
 
@@ -1027,11 +1070,16 @@ export default function ShareCardStudio({
                     className="h-10 border-white/15 bg-white/[0.05] text-white hover:bg-white/10 hover:text-white"
                   >
                     {actionState === "shared" ? (
-                      <Check className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                      <span key="m-sh-done" className="inline-flex items-center">
+                        <Check className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                        <span>Shared</span>
+                      </span>
                     ) : (
-                      <Share2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                      <span key="m-sh-idle" className="inline-flex items-center">
+                        <Share2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                        <span>Share</span>
+                      </span>
                     )}
-                    {actionState === "shared" ? "Shared" : "Share"}
                   </Button>
                 )}
 
@@ -1044,11 +1092,16 @@ export default function ShareCardStudio({
                     className="h-10 border-white/15 bg-white/[0.05] text-white hover:bg-white/10 hover:text-white"
                   >
                     {actionState === "copied" ? (
-                      <Check className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                      <span key="m-cp-done" className="inline-flex items-center">
+                        <Check className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                        <span>Copied</span>
+                      </span>
                     ) : (
-                      <Copy className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                      <span key="m-cp-idle" className="inline-flex items-center">
+                        <Copy className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                        <span>Copy</span>
+                      </span>
                     )}
-                    {actionState === "copied" ? "Copied" : "Copy"}
                   </Button>
                 )}
               </div>

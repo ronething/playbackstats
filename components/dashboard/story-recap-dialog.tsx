@@ -527,8 +527,7 @@ export default function StoryRecapDialog({
                               isPeak ? "text-red-400" : "text-zinc-500"
                             }`}
                           >
-                            {formatChapterMonth(chapter.month)}
-                            {isPeak ? " · PEAK" : ""}
+                            <span>{`${formatChapterMonth(chapter.month)}${isPeak ? " · PEAK" : ""}`}</span>
                           </div>
                           <div className="mt-0.5 truncate text-base font-medium text-white">
                             {chapter.topChannel ?? `${chapter.activeDays} active days`}
@@ -546,7 +545,7 @@ export default function StoryRecapDialog({
                 </div>
               ) : (
                 <p className="text-sm text-zinc-400">
-                  Busiest single day: {advancedStats?.maxDailyDate} ({advancedStats?.maxDailyViews} videos).
+                  <span>{`Busiest single day: ${advancedStats?.maxDailyDate ?? ""} (${advancedStats?.maxDailyViews ?? 0} videos).`}</span>
                 </p>
               )}
             </div>
@@ -790,11 +789,16 @@ export default function StoryRecapDialog({
                     className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg text-xs font-medium text-zinc-400 transition-colors hover:bg-white/[0.05] hover:text-zinc-200 disabled:opacity-60"
                   >
                     {exportState === "shared" ? (
-                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span key="story-shared" className="inline-flex items-center gap-1.5">
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Shared Poster</span>
+                      </span>
                     ) : (
-                      <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span key="story-share" className="inline-flex items-center gap-1.5">
+                        <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Share Poster</span>
+                      </span>
                     )}
-                    <span>{exportState === "shared" ? "Shared Poster" : "Share Poster"}</span>
                   </button>
                 )}
 
@@ -809,14 +813,17 @@ export default function StoryRecapDialog({
         </div>
 
         {/* Bottom Prev / Next Bar */}
-        <div className="relative z-20 flex items-center justify-between border-t border-white/[0.08] bg-black/30 px-5 py-3.5 backdrop-blur">
+        <div
+          translate="no"
+          className="notranslate relative z-20 flex items-center justify-between border-t border-white/[0.08] bg-black/30 px-5 py-3.5 backdrop-blur"
+        >
           <button
             type="button"
             disabled={slideIndex === 0}
             onClick={() => setSlideIndex((current) => Math.max(0, current - 1))}
             className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:bg-white/10 disabled:opacity-30"
           >
-            ← Prev
+            <span>← Prev</span>
           </button>
 
           <span className="font-mono text-[11px] text-zinc-500">← / →</span>
@@ -832,7 +839,7 @@ export default function StoryRecapDialog({
             }}
             className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-1.5 text-xs font-semibold text-zinc-950 transition-colors hover:bg-zinc-200"
           >
-            {slideIndex === TOTAL_SLIDES - 1 ? "Done" : "Next →"}
+            <span>{slideIndex === TOTAL_SLIDES - 1 ? "Done" : "Next →"}</span>
           </button>
         </div>
       </div>

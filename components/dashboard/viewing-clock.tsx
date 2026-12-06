@@ -107,7 +107,8 @@ export default function ViewingClock({
         </div>
         <p
           aria-live="polite"
-          className={`font-mono text-xs tabular-nums ${hoveredSlot ? "text-red-300" : "text-zinc-400"}`}
+          translate="no"
+          className={`notranslate font-mono text-xs tabular-nums ${hoveredSlot ? "text-red-300" : "text-zinc-400"}`}
         >
           {hoveredSlot ? (
             <span key="clock-hovered">{hoveredSlot}</span>
@@ -117,7 +118,7 @@ export default function ViewingClock({
         </p>
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-[1.45fr_0.55fr] lg:items-start">
+      <div translate="no" className="notranslate grid gap-8 lg:grid-cols-[1.45fr_0.55fr] lg:items-start">
         {/* Left: 7x24 Weekday x Hour Matrix (or 24h waveform fallback for legacy snapshots) */}
         <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-5 sm:p-6">
           {hasMatrix && weekdayHours ? (
