@@ -61,6 +61,7 @@ interface SocialShareProps {
   periodLabel?: string
   locale?: Locale
   isPlus?: boolean
+  isSample?: boolean
   roastVerdict?: string
   requestedTemplate?: ShareCardTemplate | null
   onRequestPlusUpgrade?: (request?: PlusUpgradeRequest) => void
@@ -75,6 +76,7 @@ export default function SocialShare({
   periodLabel,
   locale = "en",
   isPlus = false,
+  isSample = false,
   roastVerdict,
   requestedTemplate,
   onRequestPlusUpgrade,
@@ -118,6 +120,7 @@ export default function SocialShare({
         defaultFilename={YOUTUBE_SHARE_CARD_FILENAME}
         locale={locale}
         isPlus={isPlus}
+        isSample={isSample}
         roastVerdict={roastVerdict}
         requestedTemplate={requestedTemplate}
         onRequestPlusUpgrade={onRequestPlusUpgrade}

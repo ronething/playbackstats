@@ -14,6 +14,7 @@ import {
 interface SpotifyDnaCardProps {
   analysis: SpotifyAnalysis
   isPlus?: boolean
+  isSample?: boolean
   roastVerdict?: string
   requestedTemplate?: ShareCardTemplate | null
   onRequestPlusUpgrade?: (request?: PlusUpgradeRequest) => void
@@ -22,6 +23,7 @@ interface SpotifyDnaCardProps {
 export default function SpotifyDnaCard({
   analysis,
   isPlus = false,
+  isSample = false,
   roastVerdict,
   requestedTemplate,
   onRequestPlusUpgrade,
@@ -36,6 +38,7 @@ export default function SpotifyDnaCard({
       description="Switch between poster, ticket, cover, or receipt layouts, adjust format and visible modules, or use your own backdrop photo."
       defaultFilename={SPOTIFY_SHARE_CARD_FILENAME}
       isPlus={isPlus}
+      isSample={isSample}
       roastVerdict={roastVerdict}
       requestedTemplate={requestedTemplate}
       onRequestPlusUpgrade={onRequestPlusUpgrade}

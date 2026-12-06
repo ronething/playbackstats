@@ -48,6 +48,7 @@ interface ShareCardStudioProps {
   defaultFilename: string
   locale?: Locale
   isPlus?: boolean
+  isSample?: boolean
   roastVerdict?: string
   requestedTemplate?: ShareCardTemplate | null
   onRequestPlusUpgrade?: (request?: PlusUpgradeRequest) => void
@@ -79,6 +80,7 @@ export default function ShareCardStudio({
   defaultFilename,
   locale = "en",
   isPlus = false,
+  isSample = false,
   roastVerdict,
   requestedTemplate,
   onRequestPlusUpgrade,
@@ -238,6 +240,7 @@ export default function ShareCardStudio({
         platform: model.platform,
         feature: `preview_${controlName}_${telemetryValue}`,
         surface: "dna_studio",
+        is_sample: Boolean(isSample),
       })
     }
   }
@@ -259,6 +262,7 @@ export default function ShareCardStudio({
           platform: model.platform,
           feature: "preview_custom_photo",
           surface: "dna_studio",
+          is_sample: Boolean(isSample),
         })
       }
     } catch (error) {
@@ -322,6 +326,7 @@ export default function ShareCardStudio({
       platform: model.platform,
       feature,
       surface: "dna_studio",
+      is_sample: Boolean(isSample),
     })
     onRequestPlusUpgrade?.({
       previewCardUrl: preview?.previewUrl ?? null,
@@ -359,6 +364,7 @@ export default function ShareCardStudio({
       platform: model.platform,
       feature: `${featureBase}${surfaceSuffix}`,
       surface: "dna_studio",
+      is_sample: Boolean(isSample),
     })
     onRequestPlusUpgrade?.({
       previewCardUrl: preview?.previewUrl ?? null,
@@ -400,6 +406,7 @@ export default function ShareCardStudio({
         platform: model.platform,
         feature: resolvedOptions.template === "receipt" ? "receipt_preview_zoom" : "plus_card_preview_zoom",
         surface: "dna_studio",
+        is_sample: Boolean(isSample),
       })
       onRequestPlusUpgrade?.({
         previewCardUrl: preview.previewUrl,
@@ -1148,6 +1155,7 @@ export default function ShareCardStudio({
                     platform: model.platform,
                     feature: "zoom_dialog_clean_unlock",
                     surface: "dna_studio",
+                    is_sample: Boolean(isSample),
                   })
                   onRequestPlusUpgrade?.({
                     previewCardUrl: preview.previewUrl,

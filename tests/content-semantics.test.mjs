@@ -386,6 +386,9 @@ test("Spotify landing includes accessible interactive sample preview, tracked Pr
   assert.match(spotifyAnalyzer, /dynamic\(\s*\(\)\s*=>\s*import\("@\/components\/spotify\/spotify-dashboard"\)/)
   assert.match(spotifyAnalyzer, /<SpotifyInteractivePreview/)
   assert.match(spotifyAnalyzer, /yieldToMain/)
+  assert.match(spotifyAnalyzer, /url\.searchParams\.set\("view", "dashboard"\)/)
+  assert.match(spotifyAnalyzer, /window\.history\.pushState/)
+  assert.match(spotifyAnalyzer, /addEventListener\("popstate"/)
   assert.match(spotifyLandingView, /<SpotifyPrivacyLink/)
 
   assert.match(spotifyI18n, /Interactive sample preview/)

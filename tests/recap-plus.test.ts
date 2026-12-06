@@ -205,6 +205,13 @@ test("RecapPlusModal puts primary checkout CTA above bundle perks and free downl
   assert.match(modalSource, /dialog\.returnValue\s*=\s*""/)
   assert.doesNotMatch(modalSource, /<ExternalLink/)
   assert.match(modalSource, /previewItems/)
+  assert.match(modalSource, /recap_plus_modal_open[\s\S]*is_sample:\s*Boolean\(isSample\)/)
+  assert.match(modalSource, /recap_plus_checkout_start[\s\S]*is_sample:\s*Boolean\(isSample\)/)
+
+  const ytDashboard = readFileSync(new URL("../app/(en)/dashboard/page.tsx", import.meta.url), "utf8")
+  const spDashboard = readFileSync(new URL("../components/spotify/spotify-dashboard.tsx", import.meta.url), "utf8")
+  assert.match(ytDashboard, /<RecapPlusModal[\s\S]*isSample=\{Boolean\(session\?\.isSample\)\}/)
+  assert.match(spDashboard, /<RecapPlusModal[\s\S]*isSample=\{Boolean\(dataset\.isSample\)\}/)
 
   assert.match(vaultSource, /handlePeekLockedRow/)
   assert.match(vaultSource, /previewItems/)

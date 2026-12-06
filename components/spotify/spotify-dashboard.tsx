@@ -442,7 +442,11 @@ export default function SpotifyDashboard({
             type="button"
             onClick={() => {
               if (!isPlus) {
-                trackEvent("recap_plus_gate_click", { platform: "spotify", feature: "header_badge" })
+                trackEvent("recap_plus_gate_click", {
+                  platform: "spotify",
+                  feature: "header_badge",
+                  is_sample: Boolean(dataset.isSample),
+                })
               }
               openPlusModal("general")
             }}
@@ -564,6 +568,7 @@ export default function SpotifyDashboard({
           platform="spotify"
           locale={locale}
           isPlus={isPlus}
+          isSample={Boolean(dataset.isSample)}
           onRequestPlusUpgrade={(req) => openPlusModal("top_rankings", "upgrade", req)}
           spotifyData={{
             topArtists: analysis.topArtists,
@@ -577,6 +582,7 @@ export default function SpotifyDashboard({
         <SpotifyDnaCard
           analysis={analysis}
           isPlus={isPlus}
+          isSample={Boolean(dataset.isSample)}
           roastVerdict={roastVerdict}
           requestedTemplate={requestedTemplate}
           onRequestPlusUpgrade={(req) => openPlusModal("receipt_card", "upgrade", req)}
@@ -778,6 +784,7 @@ export default function SpotifyDashboard({
           platform="spotify"
           locale={locale}
           isPlus={isPlus}
+          isSample={Boolean(dataset.isSample)}
           onRequestPlusUpgrade={(req) => openPlusModal("story_video", "upgrade", req)}
           spotifyInput={{
             analysis,
@@ -789,6 +796,7 @@ export default function SpotifyDashboard({
           locale={locale}
           periodLabel={analysis.range.label}
           isPlus={isPlus}
+          isSample={Boolean(dataset.isSample)}
           summaryPreview={spotifySummaryCsvPreview}
           historyPreview={spotifyHistoryCsvPreview}
           onDownloadSummary={() => downloadSpotifyCsv(analysis)}
@@ -859,6 +867,7 @@ export default function SpotifyDashboard({
         returnPath={dataset.isSample ? `${spotifyPath}?sample=1` : spotifyPath}
         locale={locale}
         isPlus={isPlus}
+        isSample={Boolean(dataset.isSample)}
         initialView={plusModal.view}
         sourceFeature={plusModal.source}
         previewCardUrl={plusModal.previewCardUrl}

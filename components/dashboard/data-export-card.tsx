@@ -14,6 +14,7 @@ interface DataExportCardProps {
   locale?: Locale
   periodLabel: string
   isPlus: boolean
+  isSample?: boolean
   summaryPreview: CsvTablePreview
   historyPreview?: CsvTablePreview | null
   onDownloadSummary: () => string | void
@@ -26,6 +27,7 @@ export default function DataExportCard({
   locale = "en",
   periodLabel,
   isPlus,
+  isSample = false,
   summaryPreview,
   historyPreview,
   onDownloadSummary,
@@ -44,7 +46,7 @@ export default function DataExportCard({
 
   const handleAction = (kind: "history" | "summary") => {
     if (!isPlus) {
-      trackEvent("recap_plus_gate_click", { platform, feature: `csv_${kind}` })
+      trackEvent("recap_plus_gate_click", { platform, feature: `csv_${kind}`, is_sample: Boolean(isSample) })
       const targetPreview = kind === "history" && historyPreview ? historyPreview : summaryPreview
       const contextHighlight = getRecapPlusCopy(locale).modal.highlightTemplates.csv
         .replace("{rows}", targetPreview.totalRows.toLocaleString("en-US"))

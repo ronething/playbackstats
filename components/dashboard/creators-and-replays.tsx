@@ -19,6 +19,7 @@ interface CreatorsAndReplaysProps {
   totalVideos: number
   locale?: Locale
   isPlus?: boolean
+  isSample?: boolean
   retainedRecords?: YoutubeNormalizedRecord[]
   onRequestPlusUpgrade?: (request?: PlusUpgradeRequest) => void
 }
@@ -29,6 +30,7 @@ export default function CreatorsAndReplays({
   totalVideos,
   locale = "en",
   isPlus = false,
+  isSample = false,
   retainedRecords,
   onRequestPlusUpgrade,
 }: CreatorsAndReplaysProps) {
@@ -348,6 +350,7 @@ export default function CreatorsAndReplays({
           platform="youtube"
           locale={locale}
           isPlus={isPlus}
+          isSample={isSample}
           onRequestPlusUpgrade={onRequestPlusUpgrade}
           youtubeData={{
             channelCounts,
