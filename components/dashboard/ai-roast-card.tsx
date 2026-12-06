@@ -19,6 +19,7 @@ import { trackEvent } from "@/lib/analytics"
 import type { Locale } from "@/lib/i18n"
 import {
   buildRoastPreviewCacheKey,
+  classifyRoastError,
   getCachedRoastPreview,
   getStoredPlusToken,
   requestRoastFull,
@@ -40,6 +41,7 @@ import {
 
 interface AiRoastCardProps {
   summary: RoastSummaryInput
+  datasetKey?: string
   locale?: Locale
   isPlus: boolean
   isSample?: boolean
@@ -138,6 +140,7 @@ function buildLockedChapterLeads(summary: RoastSummaryInput): [
 
 export default function AiRoastCard({
   summary,
+  datasetKey,
   locale = "en",
   isPlus,
   isSample = false,
@@ -161,9 +164,11 @@ export default function AiRoastCard({
   const [activeTone, setActiveTone] = useState<RoastTone>("savage")
   const [loadingPreview, setLoadingPreview] = useState(false)
   const [loadingFull, setLoadingFull] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const autoTriggeredKeyRef = useRef<string | null>(null)
+  const [errorState, setErrorState] = useState<{ key: string; message: string } | null>(null)
+  const autoTriggeredDatasetRef = useRef<string | null>(null)
   const autoTriggeredFullRef = useRef(false)
+  const resolvedDatasetKey = datasetKey ?? summary.platform
+  const error = errorState?.key === cacheKey ? errorState.message : null
 
   const cachedPreview = useMemo(() => {
     if (samplePreview) return samplePreview
@@ -225,7 +230,7 @@ export default function AiRoastCard({
         onVerdictReady?.(existing.verdict)
         return
       }
-      setError(null)
+      setErrorState(null)
       setLoadingPreview(true)
       trackEvent(trigger === "auto" ? "ai_roast_preview_auto" : "ai_roast_preview_click", {
         platform: summary.platform,
@@ -240,12 +245,19 @@ export default function AiRoastCard({
           trigger,
         })
       } catch (err) {
+        const errMeta = classifyRoastError(err)
         trackEvent("ai_roast_preview_error", {
           platform: summary.platform,
           trigger,
+          period: summary.periodLabel,
+          error_kind: errMeta.errorKind,
+          http_status: errMeta.httpStatus,
         })
         if (trigger === "click") {
-          setError(err instanceof Error ? err.message : "Could not generate AI roast right now.")
+          setErrorState({
+            key: cacheKey,
+            message: err instanceof Error ? err.message : "Could not generate AI roast right now.",
+          })
         }
       } finally {
         setLoadingPreview(false)
@@ -254,16 +266,22 @@ export default function AiRoastCard({
     [cacheKey, onVerdictReady, samplePreview, summary],
   )
 
-  // Auto-generate the free Savage Teaser once per uncached real dataset when scrolled near viewport
+  // Auto-generate the free Savage Teaser at most once per real dataset (initial period)
+  // so switching year/period filters does not spam API requests or exhaust rate limits.
   useEffect(() => {
-    if (isPlus || isSample || preview || loadingPreview || autoTriggeredKeyRef.current === cacheKey) return
+    if (isPlus || isSample) return
+    if (preview) {
+      autoTriggeredDatasetRef.current = resolvedDatasetKey
+      return
+    }
+    if (loadingPreview || autoTriggeredDatasetRef.current === resolvedDatasetKey) return
     const node = sectionRef.current
     if (!node || typeof IntersectionObserver === "undefined") return
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting) && autoTriggeredKeyRef.current !== cacheKey) {
-          autoTriggeredKeyRef.current = cacheKey
+        if (entries.some((entry) => entry.isIntersecting) && autoTriggeredDatasetRef.current !== resolvedDatasetKey) {
+          autoTriggeredDatasetRef.current = resolvedDatasetKey
           observer.disconnect()
           void runPreview("auto")
         }
@@ -273,7 +291,7 @@ export default function AiRoastCard({
 
     observer.observe(node)
     return () => observer.disconnect()
-  }, [cacheKey, isPlus, isSample, loadingPreview, preview, runPreview])
+  }, [isPlus, isSample, loadingPreview, preview, resolvedDatasetKey, runPreview])
 
   const handleGenerateFull = useCallback(
     async (tone: RoastTone, force = false) => {
@@ -285,7 +303,7 @@ export default function AiRoastCard({
       const token = getStoredPlusToken()
       if (!token) return
       setActiveTone(tone)
-      setError(null)
+      setErrorState(null)
       setLoadingFull(true)
       trackEvent("ai_roast_full_generate", { platform: summary.platform, tone })
       try {
@@ -293,12 +311,15 @@ export default function AiRoastCard({
         setFullByTone((prev) => ({ ...prev, [tone]: result }))
         onVerdictReady?.(result.verdict)
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Could not load full diagnosis.")
+        setErrorState({
+          key: cacheKey,
+          message: err instanceof Error ? err.message : "Could not load full diagnosis.",
+        })
       } finally {
         setLoadingFull(false)
       }
     },
-    [fullByTone, onVerdictReady, summary],
+    [cacheKey, fullByTone, onVerdictReady, summary],
   )
 
   // Auto-load full savage diagnosis once when user unlocks Plus
@@ -565,10 +586,11 @@ export default function AiRoastCard({
                   >
                     <div className="relative mx-auto w-full max-w-[186px] overflow-hidden rounded-xl border border-white/15 bg-zinc-900 shadow-lg shadow-black/50">
                       <div className="flex aspect-[4/5] items-center justify-center">
-                        <Loader2
-                          className={`h-4 w-4 text-amber-200/70 ${loadingPreview ? "animate-spin" : "opacity-60"}`}
-                          aria-hidden="true"
-                        />
+                        {loadingPreview ? (
+                          <Loader2 className="h-4 w-4 animate-spin text-amber-200/70" aria-hidden="true" />
+                        ) : (
+                          <Flame className="h-5 w-5 text-amber-200/60" aria-hidden="true" />
+                        )}
                       </div>
                       <span className="pointer-events-none absolute right-2 top-2 inline-flex items-center gap-1 rounded-full border border-amber-300/35 bg-zinc-950/85 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-200 backdrop-blur">
                         <Lock className="h-2.5 w-2.5" aria-hidden="true" />

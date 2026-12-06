@@ -756,6 +756,13 @@ export default function DashboardPage() {
               {roastSummary && (
                 <AiRoastCard
                   summary={roastSummary}
+                  datasetKey={
+                    session
+                      ? `youtube:${session.dataset.summary.totalRecords}:${session.dataset.summary.oldestTimestamp}:${session.dataset.summary.newestTimestamp}:${session.isSample ? "sample" : "real"}`
+                      : activeData
+                        ? `youtube:snapshot:${activeData.stats.totalVideos}:${activeData.stats.uniqueChannels}`
+                        : "youtube"
+                  }
                   locale={locale}
                   isPlus={isPlus}
                   isSample={Boolean(session?.isSample)}

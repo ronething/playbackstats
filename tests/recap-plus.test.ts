@@ -11,7 +11,13 @@ import {
 import { locales } from "../lib/i18n.ts"
 import { maskEmail, normalizeClientIp, normalizeEmail } from "../lib/plus-db.ts"
 import { signPlusToken, verifyPlusToken } from "../lib/plus-token.ts"
-import { buildRoastPreviewCacheKey, decodePlusTokenMeta } from "../lib/recap-plus-client.ts"
+import {
+  buildRoastPreviewCacheKey,
+  classifyHttpRoastError,
+  classifyRoastError,
+  decodePlusTokenMeta,
+  RoastRequestError,
+} from "../lib/recap-plus-client.ts"
 import { RECAP_PLUS_AMOUNT_CENTS, RECAP_PLUS_PRICE_LABEL } from "../lib/recap-plus-config.ts"
 import { getRecapPlusCopy } from "../lib/recap-plus-i18n.ts"
 import { isFreeShareCardConfig } from "../lib/share-card-canvas.ts"
@@ -109,6 +115,32 @@ test("Roast preview cache key reflects platform, locale, period, and top items",
     buildRoastPreviewCacheKey(base),
     buildRoastPreviewCacheKey({ ...base, periodLabel: "All time" }),
   )
+})
+
+test("Roast error classification distinguishes rate limits, upstream failures, timeouts, and network errors", () => {
+  assert.equal(classifyHttpRoastError(429), "rate_limited")
+  assert.equal(classifyHttpRoastError(400), "bad_request")
+  assert.equal(classifyHttpRoastError(402), "unauthorized")
+  assert.equal(classifyHttpRoastError(502), "upstream")
+
+  assert.deepEqual(
+    classifyRoastError(new RoastRequestError("Limit", { status: 429, errorKind: "rate_limited" })),
+    { errorKind: "rate_limited", httpStatus: 429 },
+  )
+  assert.deepEqual(classifyRoastError(new DOMException("Aborted", "TimeoutError")), {
+    errorKind: "timeout",
+  })
+  assert.deepEqual(classifyRoastError(new TypeError("Failed to fetch")), {
+    errorKind: "network",
+  })
+
+  const roastCardSource = readFileSync(
+    new URL("../components/dashboard/ai-roast-card.tsx", import.meta.url),
+    "utf8",
+  )
+  assert.match(roastCardSource, /autoTriggeredDatasetRef\.current\s*===\s*resolvedDatasetKey/)
+  assert.match(roastCardSource, /error_kind:\s*errMeta\.errorKind/)
+  assert.match(roastCardSource, /http_status:\s*errMeta\.httpStatus/)
 })
 
 test("All 5 locales have complete Recap Plus copy without leaking self-hosting pitch or exact AI caps", () => {

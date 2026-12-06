@@ -501,6 +501,7 @@ export default function SpotifyDashboard({
 
       <AiRoastCard
         summary={roastSummary}
+        datasetKey={`spotify:${dataset.source.retainedRecords}:${dataset.streams[0]?.timestamp ?? 0}:${dataset.streams.at(-1)?.timestamp ?? 0}:${dataset.isSample ? "sample" : "real"}`}
         locale={locale}
         isPlus={isPlus}
         isSample={Boolean(dataset.isSample)}
