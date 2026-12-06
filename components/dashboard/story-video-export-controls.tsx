@@ -223,7 +223,16 @@ export default function StoryVideoExportControls({
         "{template}",
         activeTemplateMeta.label,
       )
-      onRequestPlusUpgrade?.({ contextHighlight })
+      let previewCardUrl: string | null = null
+      try {
+        const canvas = canvasRef.current
+        if (canvas && canvas.width > 0 && canvas.height > 0) {
+          previewCardUrl = canvas.toDataURL("image/png")
+        }
+      } catch {
+        previewCardUrl = null
+      }
+      onRequestPlusUpgrade?.({ previewCardUrl, contextHighlight })
       return
     }
 

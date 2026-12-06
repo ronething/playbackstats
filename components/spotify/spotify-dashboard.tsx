@@ -219,6 +219,7 @@ export default function SpotifyDashboard({
     view: RecapPlusModalView
     source: PlusFeatureSource
     previewCardUrl?: string | null
+    previewItems?: PlusUpgradeRequest["previewItems"]
     contextHighlight?: string | null
     freeDownloadFallback?: (() => void) | null
   }>({ open: false, view: "upgrade", source: "general" })
@@ -233,6 +234,7 @@ export default function SpotifyDashboard({
       view: view ?? (isPlus ? "status" : "upgrade"),
       source,
       previewCardUrl: request?.previewCardUrl ?? null,
+      previewItems: request?.previewItems ?? null,
       contextHighlight: request?.contextHighlight ?? null,
       freeDownloadFallback: request?.freeDownloadFallback ?? null,
     })
@@ -860,6 +862,7 @@ export default function SpotifyDashboard({
         initialView={plusModal.view}
         sourceFeature={plusModal.source}
         previewCardUrl={plusModal.previewCardUrl}
+        previewItems={plusModal.previewItems}
         contextHighlight={plusModal.contextHighlight}
         onContinueFreeDownload={plusModal.freeDownloadFallback}
         onBeforeCheckout={async () => {

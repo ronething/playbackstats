@@ -192,12 +192,23 @@ test("RecapPlusModal puts primary checkout CTA above bundle perks and free downl
   const modalSource = readFileSync(new URL("../components/recap-plus-modal.tsx", import.meta.url), "utf8")
   const shareStudioSource = readFileSync(new URL("../components/share-card-studio.tsx", import.meta.url), "utf8")
   const storyDialogSource = readFileSync(new URL("../components/dashboard/story-recap-dialog.tsx", import.meta.url), "utf8")
+  const vaultSource = readFileSync(new URL("../components/dashboard/deep-rankings-vault.tsx", import.meta.url), "utf8")
+  const videoControlsSource = readFileSync(
+    new URL("../components/dashboard/story-video-export-controls.tsx", import.meta.url),
+    "utf8",
+  )
 
   const ctaIndex = modalSource.indexOf("copy.sourceCta[sourceFeature]")
   const perksIndex = modalSource.indexOf("orderedPerks.map")
   assert.ok(ctaIndex > 0, "modal renders trigger-specific checkout CTA")
   assert.ok(perksIndex > ctaIndex, "primary checkout CTA appears before compact perks bundle")
   assert.match(modalSource, /dialog\.returnValue\s*=\s*""/)
+  assert.doesNotMatch(modalSource, /<ExternalLink/)
+  assert.match(modalSource, /previewItems/)
+
+  assert.match(vaultSource, /handlePeekLockedRow/)
+  assert.match(vaultSource, /previewItems/)
+  assert.match(videoControlsSource, /canvas\.toDataURL\("image\/png"\)/)
 
   assert.doesNotMatch(shareStudioSource, /export_check_poster/)
   assert.doesNotMatch(storyDialogSource, /story_export_check_poster/)

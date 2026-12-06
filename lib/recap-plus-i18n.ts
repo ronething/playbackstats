@@ -9,8 +9,16 @@ export type PlusFeatureSource =
   | "top_rankings"
   | "general"
 
+export interface PlusPreviewRankItem {
+  rank: number
+  prefix: string
+  rest: string
+  meta?: string
+}
+
 export interface PlusUpgradeRequest {
   previewCardUrl?: string | null
+  previewItems?: readonly PlusPreviewRankItem[] | null
   contextHighlight?: string | null
   freeDownloadFallback?: (() => void) | null
 }
