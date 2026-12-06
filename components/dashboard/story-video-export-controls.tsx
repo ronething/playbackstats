@@ -24,6 +24,7 @@ interface StoryVideoExportControlsProps {
   platform: "youtube" | "spotify"
   locale?: Locale
   isPlus: boolean
+  isSample?: boolean
   onRequestPlusUpgrade?: (request?: PlusUpgradeRequest) => void
   onBeforeExport?: () => void
   youtubeInput?: Omit<StoryVideoInput, "template" | "includeThumbnails" | "hideWatermark">
@@ -35,6 +36,7 @@ export default function StoryVideoExportControls({
   platform,
   locale = "en",
   isPlus,
+  isSample = false,
   onRequestPlusUpgrade,
   onBeforeExport,
   youtubeInput,
@@ -218,6 +220,7 @@ export default function StoryVideoExportControls({
         feature: "story_video",
         template,
         surface,
+        is_sample: Boolean(isSample),
       })
       const contextHighlight = getRecapPlusCopy(locale).modal.highlightTemplates.video.replace(
         "{template}",

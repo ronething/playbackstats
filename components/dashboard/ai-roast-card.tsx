@@ -335,6 +335,7 @@ export default function AiRoastCard({
       platform: summary.platform,
       feature,
       surface: "ai_roast",
+      is_sample: Boolean(isSample),
     })
     const verdict = preview?.verdict?.trim()
     const contextHighlight = verdict
@@ -822,6 +823,7 @@ export default function AiRoastCard({
                       platform: summary.platform,
                       feature: "ai_roast_restore_link",
                       surface: "ai_roast",
+                      is_sample: Boolean(isSample),
                     })
                     onOpenPlusModal("restore")
                   }}

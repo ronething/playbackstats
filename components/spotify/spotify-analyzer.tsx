@@ -32,6 +32,34 @@ const SpotifyDashboard = dynamic(
 
 const promiseIcons = [BarChart3, Music2, Clock3] as const
 
+function syncSpotifyUrlView(
+  mode: "dashboard" | "upload",
+  options: { isSample?: boolean; replace?: boolean } = {},
+): void {
+  if (typeof window === "undefined") return
+  const url = new URL(window.location.href)
+  if (mode === "dashboard") {
+    url.searchParams.set("view", "dashboard")
+    if (options.isSample) {
+      url.searchParams.set("sample", "1")
+    } else {
+      url.searchParams.delete("sample")
+    }
+  } else {
+    url.searchParams.delete("view")
+    url.searchParams.delete("sample")
+    url.searchParams.delete("period")
+  }
+  const current = `${window.location.pathname}${window.location.search}${window.location.hash}`
+  const next = `${url.pathname}${url.search}${url.hash}`
+  if (current === next) return
+  if (options.replace) {
+    window.history.replaceState({ spotifyView: mode }, "", next)
+  } else {
+    window.history.pushState({ spotifyView: mode }, "", next)
+  }
+}
+
 interface SchedulerWithYield {
   yield?: () => Promise<void>
 }
@@ -65,6 +93,7 @@ export default function SpotifyAnalyzer({ locale = "en" }: SpotifyAnalyzerProps)
     if (inMemory?.dataset?.streams?.length) {
       setInitialRange(inMemory.range ?? "all")
       setDataset(inMemory.dataset)
+      syncSpotifyUrlView("dashboard", { isSample: Boolean(inMemory.dataset.isSample), replace: true })
       return
     }
     void (async () => {
@@ -73,12 +102,16 @@ export default function SpotifyAnalyzer({ locale = "en" }: SpotifyAnalyzerProps)
         await clearPendingDataset("spotify")
         setInitialRange("all")
         setDataset(persisted)
+        syncSpotifyUrlView("dashboard", { isSample: Boolean(persisted.isSample), replace: true })
         return
       }
       const params = new URLSearchParams(window.location.search)
       if (!cancelled && params.get("sample") === "1") {
         setInitialRange(params.get("period") === "2026" ? "year:2026" : "all")
         setDataset(createSampleSpotifyDataset())
+        syncSpotifyUrlView("dashboard", { isSample: true, replace: true })
+      } else if (!cancelled && params.get("view") === "dashboard") {
+        syncSpotifyUrlView("upload", { replace: true })
       }
     })()
     return () => {
@@ -86,7 +119,23 @@ export default function SpotifyAnalyzer({ locale = "en" }: SpotifyAnalyzerProps)
     }
   }, [])
 
+  useEffect(() => {
+    const onPopState = () => {
+      const params = new URLSearchParams(window.location.search)
+      if (params.get("view") !== "dashboard") {
+        setDataset(null)
+        setInitialRange("all")
+      } else if (params.get("sample") === "1") {
+        setInitialRange(params.get("period") === "2026" ? "year:2026" : "all")
+        setDataset((prev) => prev ?? createSampleSpotifyDataset())
+      }
+    }
+    window.addEventListener("popstate", onPopState)
+    return () => window.removeEventListener("popstate", onPopState)
+  }, [])
+
   const handleComplete = useCallback((nextDataset: SpotifyDataset, nextRange: SpotifyAnalysisRange = "all") => {
+    syncSpotifyUrlView("dashboard", { isSample: Boolean(nextDataset.isSample) })
     trackEvent("spotify_dashboard_view", {
       source_format: nextDataset.source.format,
       record_count_bucket: bucketRecordCount(nextDataset.streams.length),
@@ -124,6 +173,7 @@ export default function SpotifyAnalyzer({ locale = "en" }: SpotifyAnalyzerProps)
   )
 
   const handleReset = () => {
+    syncSpotifyUrlView("upload")
     setDataset(null)
     setInitialRange("all")
     window.setTimeout(() => {

@@ -651,7 +651,11 @@ export default function DashboardPage() {
                     type="button"
                     onClick={() => {
                       if (!isPlus) {
-                        trackEvent("recap_plus_gate_click", { platform: "youtube", feature: "header_badge" })
+                        trackEvent("recap_plus_gate_click", {
+                          platform: "youtube",
+                          feature: "header_badge",
+                          is_sample: Boolean(session?.isSample),
+                        })
                       }
                       openPlusModal("general")
                     }}
@@ -754,6 +758,7 @@ export default function DashboardPage() {
                 totalVideos={stats.totalVideos}
                 locale={locale}
                 isPlus={isPlus}
+                isSample={Boolean(session?.isSample)}
                 retainedRecords={retainedRecords}
                 onRequestPlusUpgrade={(req) => openPlusModal("top_rankings", "upgrade", req)}
               />
@@ -830,6 +835,7 @@ export default function DashboardPage() {
                     platform="youtube"
                     locale={locale}
                     isPlus={isPlus}
+                    isSample={Boolean(session?.isSample)}
                     onRequestPlusUpgrade={(req) => openPlusModal("story_video", "upgrade", req)}
                     youtubeInput={{
                       periodLabel,
@@ -847,6 +853,7 @@ export default function DashboardPage() {
                     locale={locale}
                     periodLabel={periodLabel}
                     isPlus={isPlus}
+                    isSample={Boolean(session?.isSample)}
                     summaryPreview={youtubeSummaryCsvPreview}
                     historyPreview={youtubeHistoryCsvPreview}
                     onDownloadSummary={() => downloadYoutubeCsv(activeData, periodLabel)}
@@ -871,6 +878,7 @@ export default function DashboardPage() {
                   periodLabel={session ? formatYoutubeRangeLabel(filters.range) : undefined}
                   locale={locale}
                   isPlus={isPlus}
+                  isSample={Boolean(session?.isSample)}
                   roastVerdict={roastVerdict}
                   requestedTemplate={requestedCardTemplate}
                   onRequestPlusUpgrade={(req) => openPlusModal("receipt_card", "upgrade", req)}
@@ -884,6 +892,7 @@ export default function DashboardPage() {
                 onJumpToDnaCard={handleJumpToDnaCard}
                 locale={locale}
                 isPlus={isPlus}
+                isSample={Boolean(session?.isSample)}
                 roastVerdict={roastVerdict}
                 onRequestPlusUpgrade={(src, req) => openPlusModal(src ?? "story_video", "upgrade", req)}
                 periodLabel={periodLabel}
@@ -910,6 +919,7 @@ export default function DashboardPage() {
                 returnPath={session?.isSample ? "/dashboard?sample=1" : "/dashboard"}
                 locale={locale}
                 isPlus={isPlus}
+                isSample={Boolean(session?.isSample)}
                 initialView={plusModal.view}
                 sourceFeature={plusModal.source}
                 previewCardUrl={plusModal.previewCardUrl}

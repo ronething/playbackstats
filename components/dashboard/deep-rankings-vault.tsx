@@ -29,6 +29,7 @@ interface DeepRankingsVaultProps {
   platform: "youtube" | "spotify"
   locale?: Locale
   isPlus: boolean
+  isSample?: boolean
   onRequestPlusUpgrade: (request?: PlusUpgradeRequest) => void
   youtubeData?: {
     channelCounts: YoutubeChannelCount[]
@@ -68,6 +69,7 @@ export default function DeepRankingsVault({
   platform,
   locale = "en",
   isPlus,
+  isSample = false,
   onRequestPlusUpgrade,
   youtubeData,
   spotifyData,
@@ -289,6 +291,7 @@ export default function DeepRankingsVault({
       platform,
       feature,
       surface: "rankings_vault",
+      is_sample: Boolean(isSample),
     })
     const maxRank = Math.min(100, Math.max(primaryEntries.length, secondaryEntries.length))
     const totalEntries = primaryEntries.length + secondaryEntries.length

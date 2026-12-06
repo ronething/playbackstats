@@ -31,6 +31,7 @@ interface StoryRecapDialogProps {
   onJumpToDnaCard: () => void
   locale?: Locale
   isPlus?: boolean
+  isSample?: boolean
   roastVerdict?: string
   onRequestPlusUpgrade?: (source?: PlusFeatureSource, request?: PlusUpgradeRequest) => void
   periodLabel: string
@@ -75,6 +76,7 @@ export default function StoryRecapDialog({
   onJumpToDnaCard,
   locale = "en",
   isPlus = false,
+  isSample = false,
   roastVerdict,
   onRequestPlusUpgrade,
   periodLabel,
@@ -640,6 +642,7 @@ export default function StoryRecapDialog({
                         platform: "youtube",
                         feature: "story_slide_roast",
                         surface: "story_dialog",
+                        is_sample: Boolean(isSample),
                       })
                       onRequestPlusUpgrade?.("ai_roast", {
                         contextHighlight: roastVerdict
@@ -699,6 +702,7 @@ export default function StoryRecapDialog({
                   locale={locale}
                   compact
                   isPlus={isPlus}
+                  isSample={isSample}
                   onBeforeExport={() => setPaused(true)}
                   onRequestPlusUpgrade={(req) => {
                     setPaused(true)
@@ -762,6 +766,7 @@ export default function StoryRecapDialog({
                         platform: "youtube",
                         feature: "story_post_download_unlock",
                         surface: "story_dialog",
+                        is_sample: Boolean(isSample),
                       })
                       onRequestPlusUpgrade("receipt_card", {
                         previewCardUrl: lastPosterPreviewUrl,

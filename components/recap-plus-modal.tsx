@@ -44,6 +44,7 @@ interface RecapPlusModalProps {
   returnPath: string
   locale?: Locale
   isPlus: boolean
+  isSample?: boolean
   initialView?: RecapPlusModalView
   sourceFeature?: PlusFeatureSource
   previewCardUrl?: string | null
@@ -74,6 +75,7 @@ export default function RecapPlusModal({
   returnPath,
   locale = "en",
   isPlus,
+  isSample = false,
   initialView = "upgrade",
   sourceFeature = "general",
   previewCardUrl = null,
@@ -131,12 +133,13 @@ export default function RecapPlusModal({
           view: isPlus ? "status" : initialView,
           has_preview: String(hasVisualPreview),
           has_context: String(Boolean(contextHighlight)),
+          is_sample: Boolean(isSample),
         })
       }
     } else if (dialog.open) {
       dialog.close()
     }
-  }, [contextHighlight, hasVisualPreview, initialView, isPlus, open, platform, sourceFeature])
+  }, [contextHighlight, hasVisualPreview, initialView, isPlus, isSample, open, platform, sourceFeature])
 
   // Native close listener + Safari light-dismiss fallback (Modern Web Guidance)
   useEffect(() => {
@@ -151,6 +154,7 @@ export default function RecapPlusModal({
           source: sourceFeature,
           view,
           dwell_bucket: bucketDurationMs(Date.now() - openedAtRef.current),
+          is_sample: Boolean(isSample),
         })
         openedAtRef.current = 0
       }
@@ -185,7 +189,7 @@ export default function RecapPlusModal({
       dialog.removeEventListener("close", handleClose)
       removeFallback?.()
     }
-  }, [onClose, platform, sourceFeature, view])
+  }, [isSample, onClose, platform, sourceFeature, view])
 
   const checkPendingSession = useCallback(
     async (target: string | { sessionId?: string; orderNo?: string }, silent = false) => {
@@ -201,7 +205,7 @@ export default function RecapPlusModal({
           setPendingSessionId(null)
           setPendingCheckoutUrl(null)
           setStatusMessage(copy.unlockedSuccess)
-          trackEvent("recap_plus_unlocked", { platform })
+          trackEvent("recap_plus_unlocked", { platform, is_sample: Boolean(isSample) })
           if (typeof window !== "undefined") {
             const url = new URL(window.location.href)
             if (url.searchParams.has("checkout") || url.searchParams.has("order_no")) {
@@ -226,7 +230,7 @@ export default function RecapPlusModal({
         if (!silent) setVerifyingPayment(false)
       }
     },
-    [copy.unlockedSuccess, onUnlocked, platform, setError, setStatusMessage, setView],
+    [copy.unlockedSuccess, isSample, onUnlocked, platform, setError, setStatusMessage, setView],
   )
 
   // Auto-verify returning checkout or track cancelled return even before modal opens
@@ -272,6 +276,7 @@ export default function RecapPlusModal({
       price_cents: RECAP_PLUS_AMOUNT_CENTS,
       has_preview: String(hasVisualPreview),
       has_context: String(Boolean(contextHighlight)),
+      is_sample: Boolean(isSample),
     })
 
     try {
@@ -300,6 +305,7 @@ export default function RecapPlusModal({
       trackEvent("recap_plus_checkout_error", {
         platform,
         source: sourceFeature,
+        is_sample: Boolean(isSample),
       })
       setError(err instanceof Error ? err.message : "Could not start checkout.")
     } finally {
