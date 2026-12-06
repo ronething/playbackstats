@@ -438,6 +438,12 @@ test("Homepage includes interactive sample preview, hero preview anchor, and tra
   assert.match(landingTakeout, /trackEvent\("takeout_outbound_click"/)
   assert.match(landingTakeout, /surface: "landing_export"/)
   assert.match(landingTakeout, /<TakeoutWaitPanel/)
+
+  const fileUploadForm = readFileSync(new URL("../components/file-upload-form.tsx", import.meta.url), "utf8")
+  assert.match(fileUploadForm, /upload_picker_cancel/)
+  assert.match(fileUploadForm, /addEventListener\("cancel"/)
+  assert.match(fileUploadForm, /Deselect all/)
+  assert.match(fileUploadForm, /選択をすべて解除/)
 })
 
 test("Dashboard empty state provides mobile-first instant sample activation, desktop handoff, and visual preview", () => {
