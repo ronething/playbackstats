@@ -72,11 +72,13 @@ export default function DeepRankingsVault({
   youtubeData,
   spotifyData,
 }: DeepRankingsVaultProps) {
-  const copy = getRecapPlusCopy(locale).rankings
+  const plusCopy = getRecapPlusCopy(locale)
+  const copy = plusCopy.rankings
   const searchInputId = useId()
   const [tab, setTab] = useState<"primary" | "secondary">("primary")
   const [query, setQuery] = useState("")
   const [expandedAll, setExpandedAll] = useState(false)
+  const [peekedRank, setPeekedRank] = useState<number | null>(null)
   const loggedSearchRef = useRef(false)
 
   // Build full searchable primary & secondary ranked lists (covering 100% of in-memory records when present, else Top 100)
@@ -282,7 +284,7 @@ export default function DeepRankingsVault({
     return null
   }
 
-  const handleTriggerUnlock = (feature: string, customHighlight?: string) => {
+  const handleTriggerUnlock = (feature: string, customHighlight?: string, focusRank?: number | null) => {
     trackEvent("recap_plus_gate_click", {
       platform,
       feature,
@@ -292,10 +294,29 @@ export default function DeepRankingsVault({
     const totalEntries = primaryEntries.length + secondaryEntries.length
     const highlight =
       customHighlight ||
-      getRecapPlusCopy(locale).modal.highlightTemplates.rankings
+      plusCopy.modal.highlightTemplates.rankings
         .replace("{max}", String(maxRank))
         .replace("{total}", totalEntries.toLocaleString("en-US"))
-    onRequestPlusUpgrade({ contextHighlight: highlight })
+
+    const startIdx = focusRank ? Math.max(0, beyondTop10.findIndex((item) => item.rank === focusRank)) : 0
+    const previewItems = beyondTop10.slice(startIdx, startIdx + 3).map((item) => {
+      const obscured = splitObscuredName(item.title)
+      return {
+        rank: item.rank,
+        prefix: obscured.prefix,
+        rest: obscured.rest,
+        meta: item.firstDate ? item.firstDate.slice(0, 4) : undefined,
+      }
+    })
+    onRequestPlusUpgrade({ contextHighlight: highlight, previewItems })
+  }
+
+  const handlePeekLockedRow = (rank: number) => {
+    setPeekedRank((current) => (current === rank ? null : rank))
+    trackEvent("recap_plus_vault_row_peek", {
+      platform,
+      rank,
+    })
   }
 
   const handleQueryChange = (nextValue: string) => {
@@ -452,12 +473,16 @@ export default function DeepRankingsVault({
           <div className="divide-y divide-white/[0.06] overflow-hidden rounded-xl border border-white/[0.08] bg-black/30">
             {lockedPreviewRows.map((row) => {
               const obscured = splitObscuredName(row.title)
+              const isPeeked = peekedRank === row.rank
               return (
                 <button
                   key={row.key}
                   type="button"
-                  onClick={() => handleTriggerUnlock(`rank_${row.rank}_row`)}
-                  className="group flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-amber-400/[0.06]"
+                  aria-pressed={isPeeked}
+                  onClick={() => handlePeekLockedRow(row.rank)}
+                  className={`group flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors ${
+                    isPeeked ? "bg-amber-400/[0.11]" : "hover:bg-amber-400/[0.06]"
+                  }`}
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <span className="w-7 shrink-0 font-mono text-xs font-semibold tabular-nums text-amber-300/90">
@@ -498,14 +523,42 @@ export default function DeepRankingsVault({
             })}
           </div>
 
-          <Button
-            type="button"
-            onClick={() => handleTriggerUnlock("top_100_cta")}
-            className="h-11 w-full bg-amber-300 text-sm font-semibold text-zinc-950 hover:bg-amber-200"
-          >
-            <Lock className="mr-2 h-4 w-4" aria-hidden="true" />
-            <span>{copy.unlockVaultCta}</span>
-          </Button>
+          {peekedRank !== null && (
+            <div
+              role="status"
+              className="flex flex-col gap-2.5 rounded-xl border border-amber-300/35 bg-amber-400/[0.1] px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="min-w-0 space-y-0.5">
+                <p className="text-xs font-semibold text-white">
+                  #{pad2(peekedRank)} · {plusCopy.modal.highlightTemplates.rankings
+                    .replace("{max}", String(Math.min(100, Math.max(primaryEntries.length, secondaryEntries.length))))
+                    .replace("{total}", (primaryEntries.length + secondaryEntries.length).toLocaleString("en-US"))}
+                </p>
+                <p className="font-mono text-[11px] text-amber-200/90">{plusCopy.modal.oneTimePill}</p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => handleTriggerUnlock(`rank_${peekedRank}_inline_unlock`, undefined, peekedRank)}
+                className="h-9 shrink-0 bg-amber-300 text-xs font-semibold text-zinc-950 hover:bg-amber-200"
+              >
+                <Sparkles className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                <span>{plusCopy.modal.sourceCta.top_rankings}</span>
+              </Button>
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <Button
+              type="button"
+              onClick={() => handleTriggerUnlock("top_100_cta", undefined, peekedRank)}
+              className="h-11 w-full bg-amber-300 text-sm font-semibold text-zinc-950 hover:bg-amber-200"
+            >
+              <Lock className="mr-2 h-4 w-4" aria-hidden="true" />
+              <span>{copy.unlockVaultCta}</span>
+            </Button>
+            <p className="text-center font-mono text-[11px] text-zinc-400">{plusCopy.modal.oneTimePill}</p>
+          </div>
         </div>
       )}
 

@@ -4,7 +4,6 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import {
   Check,
   CheckCircle2,
-  ExternalLink,
   Film,
   FileSpreadsheet,
   Flame,
@@ -14,6 +13,7 @@ import {
   Lock,
   Mail,
   ShieldCheck,
+  Sparkles,
   Unlock,
   X,
 } from "lucide-react"
@@ -33,7 +33,7 @@ import {
   verifyRecapPlusCheckout,
 } from "@/lib/recap-plus-client"
 import { RECAP_PLUS_AMOUNT_CENTS } from "@/lib/recap-plus-config"
-import { getRecapPlusCopy, type PlusFeatureSource } from "@/lib/recap-plus-i18n"
+import { getRecapPlusCopy, type PlusFeatureSource, type PlusPreviewRankItem } from "@/lib/recap-plus-i18n"
 
 export type RecapPlusModalView = "upgrade" | "restore" | "status"
 
@@ -47,6 +47,7 @@ interface RecapPlusModalProps {
   initialView?: RecapPlusModalView
   sourceFeature?: PlusFeatureSource
   previewCardUrl?: string | null
+  previewItems?: readonly PlusPreviewRankItem[] | null
   contextHighlight?: string | null
   onContinueFreeDownload?: (() => void) | null
   onBeforeCheckout?: () => Promise<void>
@@ -76,6 +77,7 @@ export default function RecapPlusModal({
   initialView = "upgrade",
   sourceFeature = "general",
   previewCardUrl = null,
+  previewItems = null,
   contextHighlight = null,
   onContinueFreeDownload = null,
   onBeforeCheckout,
@@ -109,6 +111,8 @@ export default function RecapPlusModal({
     return decodePlusTokenMeta(getStoredPlusToken())
   }, [isPlus])
 
+  const hasVisualPreview = Boolean(previewCardUrl || (previewItems && previewItems.length > 0))
+
   // Sync dialog open/close and view selection
   useEffect(() => {
     const dialog = dialogRef.current
@@ -125,14 +129,14 @@ export default function RecapPlusModal({
           platform,
           source: sourceFeature,
           view: isPlus ? "status" : initialView,
-          has_preview: String(Boolean(previewCardUrl)),
+          has_preview: String(hasVisualPreview),
           has_context: String(Boolean(contextHighlight)),
         })
       }
     } else if (dialog.open) {
       dialog.close()
     }
-  }, [contextHighlight, initialView, isPlus, open, platform, previewCardUrl, sourceFeature])
+  }, [contextHighlight, hasVisualPreview, initialView, isPlus, open, platform, sourceFeature])
 
   // Native close listener + Safari light-dismiss fallback (Modern Web Guidance)
   useEffect(() => {
@@ -266,7 +270,7 @@ export default function RecapPlusModal({
       platform,
       source: sourceFeature,
       price_cents: RECAP_PLUS_AMOUNT_CENTS,
-      has_preview: String(Boolean(previewCardUrl)),
+      has_preview: String(hasVisualPreview),
       has_context: String(Boolean(contextHighlight)),
     })
 
@@ -440,21 +444,28 @@ export default function RecapPlusModal({
             <>
               {/* Trigger-contextual personalized hero card */}
               {previewCardUrl ? (
-                <div className="flex items-center gap-3.5 rounded-2xl border border-amber-400/25 bg-amber-400/[0.08] p-3">
+                <div className="flex items-center gap-4 rounded-2xl border border-amber-400/25 bg-amber-400/[0.08] p-3.5">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={previewCardUrl}
                     alt=""
                     aria-hidden="true"
-                    width={72}
-                    height={90}
+                    width={sourceFeature === "story_video" ? 96 : 112}
+                    height={sourceFeature === "story_video" ? 170 : 140}
                     draggable={false}
                     onContextMenu={(e) => e.preventDefault()}
-                    className="h-[88px] w-[70px] shrink-0 select-none rounded-lg border border-white/20 object-cover shadow-md shadow-black/50"
+                    className={`shrink-0 select-none rounded-xl border border-white/20 object-cover shadow-lg shadow-black/60 ${
+                      sourceFeature === "story_video"
+                        ? "h-[144px] w-[82px] sm:h-[164px] sm:w-[92px]"
+                        : "h-[128px] w-[102px] sm:h-[144px] sm:w-[116px]"
+                    }`}
                   />
-                  <div className="min-w-0 space-y-1">
+                  <div className="min-w-0 space-y-1.5">
+                    <span className="inline-flex items-center rounded-full border border-amber-300/30 bg-amber-400/15 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-amber-200">
+                      {copy.oneTimePill}
+                    </span>
                     {contextHighlight && (
-                      <p className="text-xs font-semibold leading-5 text-white">
+                      <p className="text-xs font-semibold leading-5 text-white sm:text-sm">
                         {contextHighlight}
                       </p>
                     )}
@@ -463,8 +474,42 @@ export default function RecapPlusModal({
                     </p>
                   </div>
                 </div>
+              ) : previewItems && previewItems.length > 0 ? (
+                <div className="space-y-2.5 rounded-2xl border border-amber-400/25 bg-amber-400/[0.08] p-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    {contextHighlight ? (
+                      <p className="text-xs font-semibold leading-5 text-white">{contextHighlight}</p>
+                    ) : (
+                      <p className="text-xs font-semibold leading-5 text-amber-100">{copy.contextLabel[sourceFeature]}</p>
+                    )}
+                    <span className="rounded-full border border-amber-300/30 bg-amber-400/15 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-amber-200">
+                      {copy.oneTimePill}
+                    </span>
+                  </div>
+                  <div className="divide-y divide-white/[0.07] overflow-hidden rounded-xl border border-white/10 bg-black/40">
+                    {previewItems.slice(0, 3).map((item) => (
+                      <div key={item.rank} className="flex items-center justify-between gap-2 px-3 py-1.5 text-xs">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span className="w-7 shrink-0 font-mono font-semibold tabular-nums text-amber-300">
+                            #{String(item.rank).padStart(2, "0")}
+                          </span>
+                          <span className="truncate font-medium text-zinc-100">
+                            <span>{item.prefix}</span>
+                            <span aria-hidden="true" inert className="select-none text-zinc-400 blur-[4px]">
+                              {item.rest}
+                            </span>
+                          </span>
+                        </div>
+                        {item.meta && <span className="shrink-0 font-mono text-[10px] text-zinc-500">{item.meta}</span>}
+                      </div>
+                    ))}
+                  </div>
+                </div>
               ) : (
-                <div className="space-y-1 rounded-2xl border border-amber-400/25 bg-amber-400/[0.08] px-4 py-3">
+                <div className="space-y-1.5 rounded-2xl border border-amber-400/25 bg-amber-400/[0.08] px-4 py-3">
+                  <span className="inline-flex items-center rounded-full border border-amber-300/30 bg-amber-400/15 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-amber-200">
+                    {copy.oneTimePill}
+                  </span>
                   {contextHighlight && (
                     <p className="text-xs font-semibold leading-5 text-white">
                       {contextHighlight}
@@ -492,14 +537,14 @@ export default function RecapPlusModal({
                     </>
                   ) : (
                     <>
+                      <Sparkles className="mr-2 h-4 w-4" aria-hidden="true" />
                       {copy.sourceCta[sourceFeature]}
-                      <ExternalLink className="ml-2 h-4 w-4" aria-hidden="true" />
                     </>
                   )}
                 </Button>
 
                 <p className="text-center font-mono text-[10.5px] tracking-wide text-zinc-300">
-                  {copy.paymentMethodsNote}
+                  {copy.oneTimePill} · {copy.paymentMethodsNote}
                 </p>
 
                 {onContinueFreeDownload && (
