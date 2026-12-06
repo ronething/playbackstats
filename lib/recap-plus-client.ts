@@ -292,20 +292,73 @@ export function saveCachedRoastPreview(summary: RoastSummaryInput, preview: Roas
   }
 }
 
+export type RoastErrorKind =
+  | "rate_limited"
+  | "bad_request"
+  | "unauthorized"
+  | "upstream"
+  | "timeout"
+  | "network"
+
+export class RoastRequestError extends Error {
+  readonly status?: number
+  readonly errorKind: RoastErrorKind
+
+  constructor(
+    message: string,
+    options: { status?: number; errorKind: RoastErrorKind; cause?: unknown },
+  ) {
+    super(message, options.cause !== undefined ? { cause: options.cause } : undefined)
+    this.name = "RoastRequestError"
+    this.status = options.status
+    this.errorKind = options.errorKind
+  }
+}
+
+export function classifyHttpRoastError(status: number): RoastErrorKind {
+  if (status === 429) return "rate_limited"
+  if (status === 401 || status === 402 || status === 403) return "unauthorized"
+  if (status >= 400 && status < 500) return "bad_request"
+  return "upstream"
+}
+
+export function classifyRoastError(err: unknown): { errorKind: RoastErrorKind; httpStatus?: number } {
+  if (err instanceof RoastRequestError) {
+    return { errorKind: err.errorKind, httpStatus: err.status }
+  }
+  if (err instanceof DOMException && (err.name === "TimeoutError" || err.name === "AbortError")) {
+    return { errorKind: "timeout" }
+  }
+  return { errorKind: "network" }
+}
+
 export async function requestRoastPreview(summary: RoastSummaryInput): Promise<RoastPreviewResult> {
   const cached = getCachedRoastPreview(summary)
   if (cached) return cached
-  const res = await fetch("/api/roast", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ mode: "preview", tone: "savage", summary }),
-  })
-  const data = (await res.json()) as RoastPreviewResult & { error?: string }
-  if (!res.ok) {
-    throw new Error(data.error || "Could not generate AI roast preview")
+  let res: Response
+  try {
+    res = await fetch("/api/roast", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode: "preview", tone: "savage", summary }),
+    })
+  } catch (err) {
+    const errorKind =
+      err instanceof DOMException && (err.name === "TimeoutError" || err.name === "AbortError")
+        ? "timeout"
+        : "network"
+    throw new RoastRequestError("Could not reach AI roast service", { errorKind, cause: err })
   }
-  saveCachedRoastPreview(summary, data)
-  return data
+  const data = (await res.json().catch(() => ({}))) as Partial<RoastPreviewResult> & { error?: string }
+  if (!res.ok) {
+    throw new RoastRequestError(data.error || "Could not generate AI roast preview", {
+      status: res.status,
+      errorKind: classifyHttpRoastError(res.status),
+    })
+  }
+  const preview = data as RoastPreviewResult
+  saveCachedRoastPreview(summary, preview)
+  return preview
 }
 
 export async function requestRoastFull(
