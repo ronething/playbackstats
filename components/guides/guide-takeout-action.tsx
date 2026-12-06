@@ -180,6 +180,7 @@ export default function GuideTakeoutAction({
         onTrySample={() => handleOpenSample("guide_takeout_wait")}
         desktopUrl={desktopUrl}
         surface={`takeout_wait_guide_${guide}`}
+        locale={locale}
       />
     </div>
   )

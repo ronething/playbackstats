@@ -271,6 +271,7 @@ export default function DashboardEmptyState({
           onTrySample={() => onOpenSample("dashboard_empty_wait")}
           desktopUrl={desktopUrl}
           surface="takeout_wait_dashboard_empty"
+          locale={locale}
         />
       </header>
 

@@ -330,6 +330,28 @@ test("Top YouTube guides include interactive sample preview, tracked Takeout hel
     )
   }
 
+  // Localized Japanese guides & TakeoutWaitPanel use native Takeout filenames/labels and mobile-accurate CTAs.
+  assert.match(localizedChannelsGuide, /再生履歴\.html/)
+  assert.match(localizedChannelsGuide, /showDirectSampleCta/)
+  const localizedGuidesSource = readFileSync(new URL("../lib/localized-guides.ts", import.meta.url), "utf8")
+  assert.doesNotMatch(localizedGuidesSource, /右の枠にドロップするだけです/)
+
+  const waitPanelSource = readFileSync(new URL("../components/takeout-wait-panel.tsx", import.meta.url), "utf8")
+  assert.match(waitPanelSource, /選択をすべて解除/)
+  assert.match(waitPanelSource, /YouTube と YouTube Music/)
+  assert.match(waitPanelSource, /Auswahl aufheben/)
+  assert.match(waitPanelSource, /Tout désélectionner/)
+  assert.match(waitPanelSource, /Anular toda la selección/)
+  for (const callerPath of [
+    "../components/file-upload-form.tsx",
+    "../components/landing-takeout-action.tsx",
+    "../components/guides/guide-takeout-action.tsx",
+    "../components/dashboard/dashboard-empty-state.tsx",
+  ]) {
+    const callerSource = readFileSync(new URL(callerPath, import.meta.url), "utf8")
+    assert.match(callerSource, /<TakeoutWaitPanel[\s\S]*locale=\{locale\}/)
+  }
+
   for (const recapSource of [enRecapGuide, localizedRecapGuide]) {
     assert.match(recapSource, /primaryLinkHref=/)
     assert.match(recapSource, /\?period=2026#upload/)
