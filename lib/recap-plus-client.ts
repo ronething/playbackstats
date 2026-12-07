@@ -138,6 +138,81 @@ export function savePendingCheckout(state: PendingCheckoutState): void {
   }
 }
 
+const CHECKOUT_CALLBACK_STORAGE_KEY = "playbackstats:checkout_callback:v1"
+const CHECKOUT_PRIMARY_QUERY_PARAMS = ["checkout", "order_no", "anyway_order_id", "sig"] as const
+const CHECKOUT_CALLBACK_QUERY_PARAMS = [
+  ...CHECKOUT_PRIMARY_QUERY_PARAMS,
+  "status",
+  "platform",
+  "product",
+] as const
+
+export interface ReturnedCheckoutCallback {
+  state: "success" | "cancelled"
+  orderNo?: string
+}
+
+export function stripCheckoutCallbackParams(href: string): string | null {
+  const url = new URL(href)
+  if (!CHECKOUT_PRIMARY_QUERY_PARAMS.some((key) => url.searchParams.has(key))) {
+    return null
+  }
+  for (const key of CHECKOUT_CALLBACK_QUERY_PARAMS) {
+    url.searchParams.delete(key)
+  }
+  return `${url.pathname}${url.search}${url.hash}`
+}
+
+export function readReturnedCheckoutCallback(): ReturnedCheckoutCallback | null {
+  if (typeof window === "undefined") return null
+  try {
+    const raw = window.sessionStorage.getItem(CHECKOUT_CALLBACK_STORAGE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<ReturnedCheckoutCallback>
+    if (parsed.state !== "success" && parsed.state !== "cancelled") return null
+    return {
+      state: parsed.state,
+      orderNo: typeof parsed.orderNo === "string" && parsed.orderNo ? parsed.orderNo : undefined,
+    }
+  } catch {
+    return null
+  }
+}
+
+export function clearReturnedCheckoutCallback(): void {
+  if (typeof window === "undefined") return
+  try {
+    window.sessionStorage.removeItem(CHECKOUT_CALLBACK_STORAGE_KEY)
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+/**
+ * Stashes minimal return state (`checkout` + `order_no`) in sessionStorage before scrubbing
+ * sensitive Anyway callback params (`sig`, `anyway_order_id`, `order_no`, etc.) from the URL.
+ */
+export function cleanCheckoutCallbackUrl(): ReturnedCheckoutCallback | null {
+  if (typeof window === "undefined") return null
+  const url = new URL(window.location.href)
+  const state = url.searchParams.get("checkout")
+  const orderNo = url.searchParams.get("order_no")?.trim() || undefined
+  let stashed: ReturnedCheckoutCallback | null = null
+  if (state === "success" || state === "cancelled") {
+    stashed = state === "success" ? { state, orderNo } : { state }
+    try {
+      window.sessionStorage.setItem(CHECKOUT_CALLBACK_STORAGE_KEY, JSON.stringify(stashed))
+    } catch {
+      // Ignore storage errors
+    }
+  }
+  const cleaned = stripCheckoutCallbackParams(url.href)
+  if (cleaned) {
+    window.history.replaceState(window.history.state, "", cleaned)
+  }
+  return stashed ?? readReturnedCheckoutCallback()
+}
+
 export function clearPendingCheckout(): void {
   if (typeof window === "undefined") return
   try {

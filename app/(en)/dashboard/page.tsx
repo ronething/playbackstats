@@ -30,6 +30,7 @@ import {
 } from "@/lib/csv-export"
 import { getLandingContent, isLocale, localizeHome, type Locale } from "@/lib/i18n"
 import {
+  cleanCheckoutCallbackUrl,
   clearPendingDataset,
   getPlusStatusSnapshot,
   loadPendingDataset,
@@ -55,8 +56,10 @@ import {
 import { loadYoutubeDashboard, saveYoutubeDashboard } from "@/lib/youtube-dashboard-storage"
 import {
   getYoutubeDatasetSession,
+  resolvePendingYoutubeSource,
   setYoutubeDatasetSession,
   type InMemoryYoutubeSession,
+  type PersistedYoutubeSession,
 } from "@/lib/youtube-dataset-store"
 
 function formatMonthYearRange(oldestDate: string, newestDate: string, intlLocale: string): string {
@@ -166,6 +169,7 @@ export default function DashboardPage() {
       const queryLang = searchParams.get("lang")
       const requestedPeriod = searchParams.get("period")
       const wantsSample = searchParams.get("sample") === "1"
+      cleanCheckoutCallbackUrl()
 
       try {
         const memorySession = getYoutubeDatasetSession()
@@ -183,17 +187,22 @@ export default function DashboardPage() {
           return
         }
 
-        // Restore dataset persisted locally in IndexedDB before Anyway checkout redirect
-        const persistedSession = await loadPendingDataset<InMemoryYoutubeSession>("youtube")
+        // Restore dataset persisted locally in IndexedDB (checkout redirect or cross-locale upload handoff)
+        const persistedSession = await loadPendingDataset<PersistedYoutubeSession>("youtube")
+        if (cancelled) return
         if (persistedSession?.dataset) {
+          const { restoreSource, ...sessionPayload } = persistedSession
           await clearPendingDataset("youtube")
-          setYoutubeDatasetSession(persistedSession)
-          const resolvedLocale = resolveDashboardLocale(queryLang, persistedSession.locale)
+          setYoutubeDatasetSession(sessionPayload)
+          const resolvedLocale = resolveDashboardLocale(queryLang, sessionPayload.locale)
           if (cancelled) return
-          activateMemorySession(persistedSession, requestedPeriod, resolvedLocale)
+          activateMemorySession(sessionPayload, requestedPeriod, resolvedLocale)
           if (!trackedInitialViewRef.current) {
             trackedInitialViewRef.current = true
-            trackEvent("dashboard_view", { source: "checkout_restore", locale: resolvedLocale })
+            trackEvent("dashboard_view", {
+              source: resolvePendingYoutubeSource({ restoreSource }),
+              locale: resolvedLocale,
+            })
           }
           return
         }
@@ -372,7 +381,8 @@ export default function DashboardPage() {
 
   const handleBeforeCheckout = async () => {
     if (session) {
-      await savePendingDataset("youtube", session)
+      const pending: PersistedYoutubeSession = { ...session, restoreSource: "checkout_restore" }
+      await savePendingDataset("youtube", pending)
     }
   }
 
