@@ -874,6 +874,7 @@ export default function SpotifyDashboard({
         previewItems={plusModal.previewItems}
         contextHighlight={plusModal.contextHighlight}
         onContinueFreeDownload={plusModal.freeDownloadFallback}
+        onUploadOwnHistory={dataset.isSample ? onReset : null}
         onBeforeCheckout={async () => {
           await savePendingDataset("spotify", dataset)
         }}

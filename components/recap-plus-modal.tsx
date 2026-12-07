@@ -8,6 +8,7 @@ import {
   FileSpreadsheet,
   Flame,
   Image as ImageIcon,
+  Info,
   KeyRound,
   Loader2,
   Lock,
@@ -15,6 +16,7 @@ import {
   ShieldCheck,
   Sparkles,
   Unlock,
+  Upload,
   X,
 } from "lucide-react"
 
@@ -53,6 +55,7 @@ interface RecapPlusModalProps {
   previewItems?: readonly PlusPreviewRankItem[] | null
   contextHighlight?: string | null
   onContinueFreeDownload?: (() => void) | null
+  onUploadOwnHistory?: (() => void) | null
   onBeforeCheckout?: () => Promise<void>
   onUnlocked?: () => void
   onJumpSection?: (section: "ai_roast" | "video" | "dna" | "csv") => void
@@ -84,14 +87,17 @@ export default function RecapPlusModal({
   previewItems = null,
   contextHighlight = null,
   onContinueFreeDownload = null,
+  onUploadOwnHistory = null,
   onBeforeCheckout,
   onUnlocked,
   onJumpSection,
 }: RecapPlusModalProps) {
   const copy = getRecapPlusCopy(locale).modal
   const dialogRef = useRef<HTMLDialogElement | null>(null)
+  const sampleUploadButtonRef = useRef<HTMLButtonElement | null>(null)
   const openedAtRef = useRef<number>(0)
   const titleId = useId()
+  const sampleNoticeId = useId()
   const restoreEmailId = useId()
   const restoreHintId = useId()
   const verifyingRef = useRef(false)
@@ -129,6 +135,9 @@ export default function RecapPlusModal({
       if (!dialog.open) {
         openedAtRef.current = Date.now()
         dialog.showModal()
+        if (isSample && !isPlus && initialView === "upgrade") {
+          sampleUploadButtonRef.current?.focus()
+        }
         trackEvent("recap_plus_modal_open", {
           platform,
           source: sourceFeature,
@@ -522,27 +531,91 @@ export default function RecapPlusModal({
                 </div>
               )}
 
+              {/* Sample-mode notice so users do not accidentally pay before uploading their own file */}
+              {isSample && (
+                <div
+                  id={sampleNoticeId}
+                  role="note"
+                  className="flex items-start gap-2.5 rounded-xl border border-amber-300/35 bg-amber-400/[0.11] px-3.5 py-2.5 text-left"
+                >
+                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
+                  <div className="space-y-0.5 text-xs leading-5">
+                    <p className="font-semibold text-white">{copy.sampleNoticeTitle}</p>
+                    <p className="text-zinc-200">{copy.sampleNoticeBody}</p>
+                  </div>
+                </div>
+              )}
+
               {/* Primary CTA placed directly above the fold on mobile & desktop */}
               <div className="space-y-2">
-                <Button
-                  type="button"
-                  autoFocus
-                  disabled={checkoutBusy}
-                  onClick={() => void handleInstantCheckout()}
-                  className="h-12 w-full bg-amber-300 text-sm font-semibold text-zinc-950 shadow-lg shadow-amber-400/15 hover:bg-amber-200"
-                >
-                  {checkoutBusy ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
-                      {copy.checkoutBusy}
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="mr-2 h-4 w-4" aria-hidden="true" />
-                      {copy.sourceCta[sourceFeature]}
-                    </>
-                  )}
-                </Button>
+                {isSample && onUploadOwnHistory ? (
+                  <>
+                    <Button
+                      ref={sampleUploadButtonRef}
+                      type="button"
+                      autoFocus
+                      aria-describedby={sampleNoticeId}
+                      onClick={() => {
+                        trackEvent("recap_plus_sample_upload_click", {
+                          platform,
+                          source: sourceFeature,
+                        })
+                        closeDialog()
+                        onUploadOwnHistory()
+                      }}
+                      className={
+                        platform === "spotify"
+                          ? "h-12 w-full bg-[#1DB954] text-sm font-semibold text-zinc-950 shadow-lg shadow-[#1DB954]/20 hover:bg-[#1ed760]"
+                          : "h-12 w-full bg-red-500 text-sm font-semibold text-white shadow-lg shadow-red-500/20 hover:bg-red-400"
+                      }
+                    >
+                      <Upload className="mr-2 h-4 w-4" aria-hidden="true" />
+                      {copy.sampleUploadCta}
+                    </Button>
+
+                    <button
+                      type="button"
+                      disabled={checkoutBusy}
+                      aria-describedby={sampleNoticeId}
+                      onClick={() => void handleInstantCheckout()}
+                      className="inline-flex min-h-10 w-full items-center justify-center rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-center text-xs font-medium text-zinc-200 transition-colors hover:border-amber-300/40 hover:bg-white/[0.08] hover:text-white disabled:opacity-60"
+                    >
+                      {checkoutBusy ? (
+                        <>
+                          <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                          {copy.checkoutBusy}
+                        </>
+                      ) : (
+                        copy.sampleContinueCheckoutCta
+                      )}
+                    </button>
+                  </>
+                ) : (
+                  <Button
+                    type="button"
+                    autoFocus={!isSample}
+                    disabled={checkoutBusy}
+                    aria-describedby={isSample ? sampleNoticeId : undefined}
+                    onClick={() => void handleInstantCheckout()}
+                    className={
+                      isSample
+                        ? "h-11 w-full border border-white/15 bg-white/[0.06] text-xs font-medium text-zinc-100 hover:border-amber-300/40 hover:bg-white/[0.1]"
+                        : "h-12 w-full bg-amber-300 text-sm font-semibold text-zinc-950 shadow-lg shadow-amber-400/15 hover:bg-amber-200"
+                    }
+                  >
+                    {checkoutBusy ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                        {copy.checkoutBusy}
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="mr-2 h-4 w-4" aria-hidden="true" />
+                        {isSample ? copy.sampleContinueCheckoutCta : copy.sourceCta[sourceFeature]}
+                      </>
+                    )}
+                  </Button>
+                )}
 
                 <p className="text-center font-mono text-[10.5px] tracking-wide text-zinc-300">
                   {copy.oneTimePill} · {copy.paymentMethodsNote}

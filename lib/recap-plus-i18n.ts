@@ -75,6 +75,10 @@ export interface RecapPlusCopy {
     checkoutEmailNote: string
     checkoutCta: string
     checkoutBusy: string
+    sampleNoticeTitle: string
+    sampleNoticeBody: string
+    sampleUploadCta: string
+    sampleContinueCheckoutCta: string
     freeDownloadCta: string
     cancelledNotice: string
     paymentMethodsNote: string
@@ -307,6 +311,10 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       checkoutEmailNote: "Instant unlock after payment · receipt & 30-day restore code go to your checkout email.",
       checkoutCta: `Instant Unlock — ${RECAP_PLUS_PRICE_LABEL}`,
       checkoutBusy: "Preparing checkout…",
+      sampleNoticeTitle: "Viewing demo data",
+      sampleNoticeBody: "Upload your own history first to unlock your real stats, or buy the 30-day pass now for this browser.",
+      sampleUploadCta: "Upload my history",
+      sampleContinueCheckoutCta: `Unlock anyway — ${RECAP_PLUS_PRICE_LABEL}`,
       freeDownloadCta: "Continue with watermarked Poster PNG (Free)",
       cancelledNotice: "Checkout was cancelled — your local dashboard is still right here whenever you are ready.",
       paymentMethodsNote: "Apple Pay · Google Pay · Card · Encrypted one-time checkout",
@@ -539,6 +547,10 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       checkoutEmailNote: "Sofortige Freischaltung nach Zahlung · Beleg & 30-Tage-Code gehen an deine Checkout-E-Mail.",
       checkoutCta: `Sofort freischalten — ${RECAP_PLUS_PRICE_LABEL}`,
       checkoutBusy: "Kasse wird vorbereitet…",
+      sampleNoticeTitle: "Du siehst gerade Beispieldaten",
+      sampleNoticeBody: "Lade zuerst deinen eigenen Verlauf hoch, um deine echten Stats freizuschalten – oder hol dir den 30-Tage-Pass jetzt für diesen Browser.",
+      sampleUploadCta: "Meinen Verlauf hochladen",
+      sampleContinueCheckoutCta: `Trotzdem freischalten — ${RECAP_PLUS_PRICE_LABEL}`,
       freeDownloadCta: "Poster-PNG mit Wasserzeichen kostenlos laden",
       cancelledNotice: "Zahlung abgebrochen – dein lokales Dashboard bleibt hier jederzeit bereit.",
       paymentMethodsNote: "Apple Pay · Google Pay · Karte · Verschlüsselter Einmalkauf",
@@ -771,6 +783,10 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       checkoutEmailNote: "Activation immédiate après paiement · reçu et code 30 jours envoyés à l’e-mail du paiement.",
       checkoutCta: `Débloquer maintenant — ${RECAP_PLUS_PRICE_LABEL}`,
       checkoutBusy: "Préparation du paiement…",
+      sampleNoticeTitle: "Vous consultez des données de démonstration",
+      sampleNoticeBody: "Importez d’abord votre propre historique pour débloquer vos vraies stats, ou achetez le pass 30 jours dès maintenant pour ce navigateur.",
+      sampleUploadCta: "Importer mon historique",
+      sampleContinueCheckoutCta: `Débloquer quand même — ${RECAP_PLUS_PRICE_LABEL}`,
       freeDownloadCta: "Télécharger le Poster avec filigrane (Gratuit)",
       cancelledNotice: "Paiement annulé — votre tableau local reste disponible ici quand vous le souhaitez.",
       paymentMethodsNote: "Apple Pay · Google Pay · Carte · Paiement unique chiffré",
@@ -1003,6 +1019,10 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       checkoutEmailNote: "Desbloqueo inmediato tras pagar · recibo y código de 30 días enviados al correo del pago.",
       checkoutCta: `Desbloquear al instante — ${RECAP_PLUS_PRICE_LABEL}`,
       checkoutBusy: "Preparando pago…",
+      sampleNoticeTitle: "Estás viendo datos de demostración",
+      sampleNoticeBody: "Sube primero tu propio historial para desbloquear tus estadísticas reales, o compra el pase de 30 días ahora para este navegador.",
+      sampleUploadCta: "Subir mi historial",
+      sampleContinueCheckoutCta: `Desbloquear de todos modos — ${RECAP_PLUS_PRICE_LABEL}`,
       freeDownloadCta: "Descargar Poster con marca de agua (Gratis)",
       cancelledNotice: "Pago cancelado — tu panel local sigue aquí listo cuando quieras.",
       paymentMethodsNote: "Apple Pay · Google Pay · Tarjeta · Pago único cifrado",
@@ -1235,6 +1255,10 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       checkoutEmailNote: "決済後すぐに解放 · 領収書と30日間復元コードは決済時のメールに届きます。",
       checkoutCta: `今すぐ解放する — ${RECAP_PLUS_PRICE_LABEL}`,
       checkoutBusy: "決済画面を準備中…",
+      sampleNoticeTitle: "サンプルデータを表示中です",
+      sampleNoticeBody: "ご自身の履歴をアップロードしてから解放するのがおすすめです。このブラウザ向けに30日間パスを先に購入することもできます。",
+      sampleUploadCta: "自分の履歴をアップロード",
+      sampleContinueCheckoutCta: `このまま購入して解放 — ${RECAP_PLUS_PRICE_LABEL}`,
       freeDownloadCta: "透かし入りPoster PNGのまま保存（無料）",
       cancelledNotice: "決済はキャンセルされました。集計データはこのブラウザにそのまま残っています。",
       paymentMethodsNote: "Apple Pay · Google Pay · カード決済対応 · 1回買い切り",

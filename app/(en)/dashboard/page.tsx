@@ -936,6 +936,7 @@ export default function DashboardPage() {
                 previewItems={plusModal.previewItems}
                 contextHighlight={plusModal.contextHighlight}
                 onContinueFreeDownload={plusModal.freeDownloadFallback}
+                onUploadOwnHistory={session?.isSample ? handleBackToHome : null}
                 onBeforeCheckout={handleBeforeCheckout}
                 onJumpSection={handleJumpFromPlusModal}
               />
