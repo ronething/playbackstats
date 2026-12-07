@@ -23,6 +23,8 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp
 import { bucketDurationMs, trackEvent } from "@/lib/analytics"
 import type { Locale } from "@/lib/i18n"
 import {
+  cleanCheckoutCallbackUrl,
+  clearReturnedCheckoutCallback,
   decodePlusTokenMeta,
   getPendingCheckout,
   getStoredPlusToken,
@@ -205,15 +207,9 @@ export default function RecapPlusModal({
           setPendingSessionId(null)
           setPendingCheckoutUrl(null)
           setStatusMessage(copy.unlockedSuccess)
+          cleanCheckoutCallbackUrl()
+          clearReturnedCheckoutCallback()
           trackEvent("recap_plus_unlocked", { platform, is_sample: Boolean(isSample) })
-          if (typeof window !== "undefined") {
-            const url = new URL(window.location.href)
-            if (url.searchParams.has("checkout") || url.searchParams.has("order_no")) {
-              url.searchParams.delete("checkout")
-              url.searchParams.delete("order_no")
-              window.history.replaceState({}, "", url.pathname + url.search + url.hash)
-            }
-          }
           onUnlocked?.()
           setView("status")
         } else if (!silent) {
@@ -235,19 +231,18 @@ export default function RecapPlusModal({
 
   // Auto-verify returning checkout or track cancelled return even before modal opens
   useEffect(() => {
-    if (isPlus) return
+    const returned = cleanCheckoutCallbackUrl()
+    if (isPlus) {
+      clearReturnedCheckoutCallback()
+      return
+    }
     const pending = getPendingCheckout()
-    const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null
-    const checkoutState = params?.get("checkout")
-    const returnedOrderNo = checkoutState === "success" ? params?.get("order_no") ?? null : null
+    const returnedOrderNo = returned?.state === "success" ? returned.orderNo ?? null : null
 
-    if (checkoutState === "cancelled" && typeof window !== "undefined") {
+    if (returned?.state === "cancelled") {
+      clearReturnedCheckoutCallback()
       trackEvent("recap_plus_checkout_cancelled", { platform })
       setStatusMessage(copy.cancelledNotice)
-      const url = new URL(window.location.href)
-      url.searchParams.delete("checkout")
-      url.searchParams.delete("order_no")
-      window.history.replaceState({}, "", url.pathname + url.search + url.hash)
     }
 
     if (pending) {

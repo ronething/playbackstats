@@ -19,8 +19,13 @@ import {
   getSafeFileExt,
   trackEvent,
 } from "@/lib/analytics"
+import { savePendingDataset } from "@/lib/recap-plus-client"
 import { saveYoutubeDashboard } from "@/lib/youtube-dashboard-storage"
-import { setYoutubeDatasetSession, type InMemoryYoutubeSession } from "@/lib/youtube-dataset-store"
+import {
+  setYoutubeDatasetSession,
+  type InMemoryYoutubeSession,
+  type PersistedYoutubeSession,
+} from "@/lib/youtube-dataset-store"
 import {
   YoutubeImportError,
   asYoutubeImportError,
@@ -420,6 +425,12 @@ export default function FileUploadForm({
       if (onComplete) {
         onComplete(nextSession)
         return
+      }
+
+      if (locale !== "en") {
+        // Crossing (localized) -> (en) root layouts triggers a full reload and clears module memory.
+        const handoff: PersistedYoutubeSession = { ...nextSession, restoreSource: "fresh_upload" }
+        await savePendingDataset("youtube", handoff)
       }
 
       const dashboardParams = new URLSearchParams()

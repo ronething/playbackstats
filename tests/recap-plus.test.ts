@@ -17,6 +17,7 @@ import {
   classifyRoastError,
   decodePlusTokenMeta,
   RoastRequestError,
+  stripCheckoutCallbackParams,
 } from "../lib/recap-plus-client.ts"
 import { RECAP_PLUS_AMOUNT_CENTS, RECAP_PLUS_PRICE_LABEL } from "../lib/recap-plus-config.ts"
 import { getRecapPlusCopy } from "../lib/recap-plus-i18n.ts"
@@ -24,6 +25,7 @@ import { isFreeShareCardConfig } from "../lib/share-card-canvas.ts"
 import { createSampleSpotifyDataset, createSampleYoutubeSession } from "../lib/sample-datasets.ts"
 import { analyzeSpotifyStreams } from "../lib/spotify-analysis.ts"
 import { analyzeYoutubeDataset, DEFAULT_YOUTUBE_FILTERS } from "../lib/youtube-analysis.ts"
+import { resolvePendingYoutubeSource } from "../lib/youtube-dataset-store.ts"
 
 test("Plus token signs, verifies, includes email/expiry, and rejects expired tokens", async () => {
   const futureExp = Math.floor(Date.now() / 1000) + 3600
@@ -274,4 +276,25 @@ test("YouTube and Spotify analyses expose >10 ranked items with first/last dates
   assert.ok(spAnalysis.topArtists.length > 10)
   assert.ok(spAnalysis.topArtists[0].firstPlayedDate)
   assert.ok(spAnalysis.topTracks[0].firstPlayedDate)
+})
+
+test("stripCheckoutCallbackParams removes all Anyway callback params while preserving app query state", () => {
+  const paidUrl =
+    "https://playbackstats.com/dashboard?lang=fr&period=2026&anyway_order_id=ORD123&checkout=success&order_no=pbplus-youtube-abc&platform=youtube&product=recap_plus&sig=jwt.token.sig&status=paid#top"
+  assert.equal(stripCheckoutCallbackParams(paidUrl), "/dashboard?lang=fr&period=2026#top")
+
+  const bookmarkedResidual =
+    "https://playbackstats.com/dashboard?anyway_order_id=ORD123&platform=youtube&product=recap_plus&sig=jwt.token.sig&status=paid"
+  assert.equal(stripCheckoutCallbackParams(bookmarkedResidual), "/dashboard")
+
+  assert.equal(stripCheckoutCallbackParams("https://playbackstats.com/dashboard?lang=ja&status=keep"), null)
+})
+
+test("resolvePendingYoutubeSource distinguishes localized fresh uploads from checkout restores", () => {
+  assert.equal(resolvePendingYoutubeSource({ restoreSource: "fresh_upload" }), "fresh_upload")
+  assert.equal(resolvePendingYoutubeSource({ restoreSource: "checkout_restore" }), "checkout_restore")
+  assert.equal(resolvePendingYoutubeSource({}), "checkout_restore")
+
+  const uploadSource = readFileSync(new URL("../components/file-upload-form.tsx", import.meta.url), "utf8")
+  assert.match(uploadSource, /if \(locale !== "en"\)[\s\S]*savePendingDataset\("youtube", handoff\)/)
 })

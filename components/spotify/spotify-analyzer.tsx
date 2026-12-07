@@ -9,6 +9,7 @@ import SpotifyUpload from "@/components/spotify/spotify-upload"
 import { bucketRecordCount, trackEvent, type AnalyticsProperties } from "@/lib/analytics"
 import type { Locale } from "@/lib/i18n"
 import {
+  cleanCheckoutCallbackUrl,
   clearPendingDataset,
   loadPendingDataset,
 } from "@/lib/recap-plus-client"
@@ -89,6 +90,7 @@ export default function SpotifyAnalyzer({ locale = "en" }: SpotifyAnalyzerProps)
 
   useEffect(() => {
     let cancelled = false
+    cleanCheckoutCallbackUrl()
     const inMemory = consumeSpotifyDatasetSession()
     if (inMemory?.dataset?.streams?.length) {
       setInitialRange(inMemory.range ?? "all")

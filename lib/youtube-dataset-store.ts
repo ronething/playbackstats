@@ -2,11 +2,23 @@ import type { Locale } from "@/lib/i18n"
 import type { YoutubeDataset } from "@/lib/youtube-analysis"
 import type { YoutubeInputFormat } from "@/lib/youtube-import"
 
+export type PendingYoutubeSource = "fresh_upload" | "checkout_restore"
+
 export interface InMemoryYoutubeSession {
   dataset: YoutubeDataset
   inputFormat: YoutubeInputFormat
   locale?: Locale
   isSample?: boolean
+}
+
+export interface PersistedYoutubeSession extends InMemoryYoutubeSession {
+  restoreSource?: PendingYoutubeSource
+}
+
+export function resolvePendingYoutubeSource(
+  session: Pick<PersistedYoutubeSession, "restoreSource">,
+): PendingYoutubeSource {
+  return session.restoreSource === "fresh_upload" ? "fresh_upload" : "checkout_restore"
 }
 
 let activeSession: InMemoryYoutubeSession | null = null
