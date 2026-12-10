@@ -22,11 +22,11 @@ const DEFAULT_STEPS_LABEL: Record<Locale, string> = {
 }
 
 const DIRECT_SAMPLE_LABEL: Record<Locale, string> = {
-  en: "Explore 2026 sample dashboard",
+  en: "Try 2026 sample",
   de: "2026-Beispiel-Dashboard testen",
   fr: "Tester l’exemple 2026",
   es: "Probar panel de ejemplo 2026",
-  ja: "2026年サンプル画面を体験",
+  ja: "2026年サンプルを見る",
 }
 
 interface GuideTakeoutActionProps {
@@ -121,7 +121,7 @@ export default function GuideTakeoutAction({
           </>
         ) : (
           <>
-            <Button asChild className="bg-red-500 font-semibold text-white hover:bg-red-400">
+            <Button asChild className="h-11 bg-red-500 font-semibold text-white hover:bg-red-400">
               <a
                 href="https://takeout.google.com/"
                 target="_blank"
@@ -139,10 +139,21 @@ export default function GuideTakeoutAction({
                 <ExternalLink className="ml-2 h-4 w-4" aria-hidden="true" />
               </a>
             </Button>
+            {showDirectSampleCta && (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => handleOpenSample("guide_hero")}
+                className="h-11 border border-red-400/35 bg-red-500/15 px-4 font-semibold text-red-50 hover:bg-red-500/25 hover:text-white"
+              >
+                <Play className="mr-2 h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                {directSampleLabel}
+              </Button>
+            )}
             <Button
               asChild
               variant="outline"
-              className="border-white/15 bg-white/[0.04] text-white hover:bg-white/[0.09] hover:text-white"
+              className="h-11 border-white/15 bg-white/[0.04] text-white hover:bg-white/[0.09] hover:text-white"
             >
               <a
                 href={secondaryHref}
@@ -161,7 +172,7 @@ export default function GuideTakeoutAction({
           </>
         )}
 
-        {showDirectSampleCta && (
+        {hasPrimaryLink && showDirectSampleCta && (
           <Button
             type="button"
             variant="ghost"

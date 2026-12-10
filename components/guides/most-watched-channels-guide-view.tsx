@@ -70,7 +70,7 @@ export default function MostWatchedChannelsGuideView({ locale }: MostWatchedChan
             <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.025)_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:linear-gradient(to_bottom,black,transparent_88%)]" />
           </div>
 
-          <div className="relative mx-auto w-full max-w-5xl px-4 py-10 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
+          <div className="relative mx-auto w-full max-w-5xl px-4 py-7 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
             <nav aria-label={content.breadcrumbAriaLabel} className="flex flex-wrap items-center justify-between gap-4">
               <Link
                 href={homePath}
@@ -94,7 +94,7 @@ export default function MostWatchedChannelsGuideView({ locale }: MostWatchedChan
               </div>
             </nav>
 
-            <div className="mt-8 max-w-4xl sm:mt-10">
+            <div className="mt-6 max-w-4xl sm:mt-10">
               <div className="inline-flex items-center gap-2 rounded-full border border-red-500/25 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-200">
                 <Users className="h-3.5 w-3.5" aria-hidden="true" />
                 {content.badge}
@@ -116,7 +116,7 @@ export default function MostWatchedChannelsGuideView({ locale }: MostWatchedChan
               <p className="mt-5 max-w-3xl text-base leading-8 text-zinc-400 sm:mt-6 sm:text-lg">{content.intro}</p>
             </div>
 
-            <div className="mt-8 grid gap-6 rounded-3xl border border-red-500/20 bg-red-500/[0.06] p-5 sm:mt-10 sm:p-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-8">
+            <div className="mt-6 grid gap-5 rounded-3xl border border-red-500/20 bg-red-500/[0.06] p-5 sm:mt-10 sm:gap-6 sm:p-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-8">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.18em] text-red-200">
                   {content.quickAnswerLabel}

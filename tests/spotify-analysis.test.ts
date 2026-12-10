@@ -9,7 +9,11 @@ import {
   parseSpotifyExport,
   type SpotifyStream,
 } from "../lib/spotify-analysis.ts"
-import { extractSpotifyStreamsFromZip } from "../lib/spotify-import.ts"
+import {
+  classifySpotifyEmptyUpload,
+  extractSpotifyStreamsFromZip,
+  isYoutubeTakeoutJson,
+} from "../lib/spotify-import.ts"
 
 function stream(
   timestamp: string,
@@ -223,4 +227,39 @@ test("extractSpotifyStreamsFromZip skips Technical Log Information ZIPs cleanly 
   assert.equal(extracted.extended.length, 0)
   assert.equal(extracted.standard.length, 0)
   assert.equal(extracted.ignoredFiles, 2)
+  assert.deepEqual(classifySpotifyEmptyUpload(extracted.diagnostics), {
+    code: "empty_history",
+    reason: "technical_logs_only",
+  })
+})
+
+test("extractSpotifyStreamsFromZip classifies YouTube export, invalid JSON, and unmatched ZIPs", async () => {
+  const youtubeZip = zipSync({
+    "Takeout/YouTube and YouTube Music/history/watch-history.json": new TextEncoder().encode("[]"),
+  })
+  assert.deepEqual(
+    classifySpotifyEmptyUpload((await extractSpotifyStreamsFromZip(youtubeZip)).diagnostics),
+    { code: "incorrect_takeout_path", reason: "youtube_export_in_spotify" },
+  )
+
+  const invalidJsonZip = zipSync({
+    "Streaming_History_Audio_2025.json": new TextEncoder().encode("{broken json"),
+  })
+  assert.deepEqual(
+    classifySpotifyEmptyUpload((await extractSpotifyStreamsFromZip(invalidJsonZip)).diagnostics),
+    { code: "malformed_json", reason: "invalid_json" },
+  )
+
+  const unmatchedZip = zipSync({
+    "Spotify Account Data/YourLibrary.json": new TextEncoder().encode(JSON.stringify({ tracks: [] })),
+  })
+  assert.deepEqual(
+    classifySpotifyEmptyUpload((await extractSpotifyStreamsFromZip(unmatchedZip)).diagnostics),
+    { code: "empty_history", reason: "no_match_in_zip" },
+  )
+
+  assert.equal(
+    isYoutubeTakeoutJson([{ header: "YouTube", titleUrl: "https://www.youtube.com/watch?v=abc" }]),
+    true,
+  )
 })

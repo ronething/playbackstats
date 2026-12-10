@@ -2,6 +2,7 @@
 
 import type React from "react"
 
+import Link from "next/link"
 import { useRef, useState } from "react"
 import {
   AlertCircle,
@@ -22,7 +23,7 @@ import {
 import CopyDesktopLinkButton from "@/components/copy-desktop-link-button"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import type { Locale } from "@/lib/i18n"
+import { localizeHome, type Locale } from "@/lib/i18n"
 import { createSampleSpotifyDataset } from "@/lib/sample-datasets"
 import { getSpotifyContent, localizeSpotifyPath } from "@/lib/spotify-i18n"
 import {
@@ -43,7 +44,12 @@ import {
   SPOTIFY_EXCLUDED_FILE_PATTERN,
   SPOTIFY_STREAMING_FILE_PATTERN,
   SPOTIFY_ZIP_LIMITS,
+  classifySpotifyEmptyUpload,
   extractSpotifyStreamsFromZip,
+  isYoutubeTakeoutJson,
+  isYoutubeTakeoutPath,
+  type SpotifyEmptyUploadReason,
+  type SpotifyEmptyUploadSignals,
 } from "@/lib/spotify-import"
 import { ZipReaderError } from "@/lib/zip-reader"
 
@@ -57,6 +63,13 @@ interface SpotifyUploadProps {
 interface SelectedFiles {
   files: File[]
   ignoredCount: number
+  hasTechnicalLogs: boolean
+}
+
+interface SpotifyErrorState {
+  message: string
+  code: string
+  reason: string
 }
 
 type DirectoryInputProps = React.InputHTMLAttributes<HTMLInputElement> & {
@@ -86,6 +99,9 @@ function isJsonFile(file: File): boolean {
 
 function selectStreamingFiles(fileList: FileList | File[]): SelectedFiles {
   const allFiles = Array.from(fileList)
+  const hasTechnicalLogs = allFiles.some(
+    (file) => !isZipFile(file) && SPOTIFY_EXCLUDED_FILE_PATTERN.test(file.webkitRelativePath || file.name),
+  )
   const zipFiles = allFiles.filter(isZipFile)
   const jsonFiles = allFiles.filter(
     (file) =>
@@ -110,6 +126,7 @@ function selectStreamingFiles(fileList: FileList | File[]): SelectedFiles {
   return {
     files,
     ignoredCount: allFiles.length - files.length,
+    hasTechnicalLogs,
   }
 }
 
@@ -145,15 +162,16 @@ export default function SpotifyUpload({
   const desktopUrl = `https://playbackstats.com${localizeSpotifyPath(locale)}`
   const fileInputRef = useRef<HTMLInputElement>(null)
   const directoryInputRef = useRef<HTMLInputElement>(null)
-  const [selection, setSelection] = useState<SelectedFiles>({ files: [], ignoredCount: 0 })
+  const [selection, setSelection] = useState<SelectedFiles>({ files: [], ignoredCount: 0, hasTechnicalLogs: false })
   const [isDragging, setIsDragging] = useState(false)
   const [isProcessing, setIsProcessing] = useState(false)
   const [progress, setProgress] = useState(0)
   const [stage, setStage] = useState("")
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<SpotifyErrorState | null>(null)
+  const youtubeHomePath = localizeHome(locale)
 
   const reportError = (message: string, errorCode: string, errorReason: string, sampleFiles?: File[]) => {
-    setError(message)
+    setError({ message, code: errorCode, reason: errorReason })
     const firstFile = sampleFiles?.[0]
     const bytes = sampleFiles?.reduce((sum, file) => sum + file.size, 0) ?? 0
     trackEvent("upload_error", {
@@ -165,13 +183,46 @@ export default function SpotifyUpload({
     })
   }
 
+  const emptyReasonMessage = (reason: SpotifyEmptyUploadReason): string => {
+    switch (reason) {
+      case "youtube_export_in_spotify":
+        return copy.errors.youtubeExport
+      case "technical_logs_only":
+        return copy.errors.technicalLogsOnly
+      case "invalid_json":
+        return copy.errors.invalidJson
+      case "no_match_in_zip":
+        return copy.errors.noMatchInZip
+      case "empty_records":
+        return copy.errors.emptyHistory
+    }
+  }
+
   const setFiles = (files: FileList | File[]) => {
     const rawFiles = Array.from(files)
     const nextSelection = selectStreamingFiles(rawFiles)
     setError(null)
 
     if (nextSelection.files.length === 0) {
-      setSelection({ files: [], ignoredCount: 0 })
+      setSelection({ files: [], ignoredCount: 0, hasTechnicalLogs: false })
+      if (rawFiles.some((file) => isYoutubeTakeoutPath(file.webkitRelativePath || file.name))) {
+        reportError(
+          copy.errors.youtubeExport,
+          "incorrect_takeout_path",
+          "youtube_export_in_spotify",
+          rawFiles,
+        )
+        return
+      }
+      if (nextSelection.hasTechnicalLogs) {
+        reportError(
+          copy.errors.technicalLogsOnly,
+          "empty_history",
+          "technical_logs_only",
+          rawFiles,
+        )
+        return
+      }
       reportError(
         copy.errors.unsupportedFormat,
         "unsupported_format",
@@ -188,7 +239,7 @@ export default function SpotifyUpload({
       (file) => isZipFile(file) && file.size > SPOTIFY_ZIP_LIMITS.archiveBytes,
     )
     if (oversizedZip || oversizedJsonFile || totalJsonBytes > MAX_TOTAL_JSON_BYTES) {
-      setSelection({ files: [], ignoredCount: 0 })
+      setSelection({ files: [], ignoredCount: 0, hasTechnicalLogs: false })
       reportError(
         oversizedZip
           ? copy.errors.zipTooLarge
@@ -213,7 +264,7 @@ export default function SpotifyUpload({
   }
 
   const clearSelection = () => {
-    setSelection({ files: [], ignoredCount: 0 })
+    setSelection({ files: [], ignoredCount: 0, hasTechnicalLogs: false })
     setError(null)
     setProgress(0)
     setStage("")
@@ -239,6 +290,14 @@ export default function SpotifyUpload({
     const standard: SpotifyStream[] = []
     let recognizedFiles = 0
     let ignoredFiles = selection.ignoredCount
+    const emptySignals: SpotifyEmptyUploadSignals = {
+      hasYoutubeExport: false,
+      hasTechnicalLogs: selection.hasTechnicalLogs,
+      hasInvalidJson: false,
+      hasStreamingCandidate: false,
+      validJsonFiles: 0,
+      hasZip: false,
+    }
 
     try {
       for (let index = 0; index < selection.files.length; index += 1) {
@@ -251,31 +310,60 @@ export default function SpotifyUpload({
           const extracted = await extractSpotifyStreamsFromZip(file)
           recognizedFiles += extracted.recognizedFiles
           ignoredFiles += extracted.ignoredFiles
+          emptySignals.hasZip = true
+          emptySignals.hasYoutubeExport ||= extracted.diagnostics.hasYoutubeExport
+          emptySignals.hasTechnicalLogs ||= extracted.diagnostics.hasTechnicalLogs
+          emptySignals.hasInvalidJson ||= extracted.diagnostics.hasInvalidJson
+          emptySignals.hasStreamingCandidate ||= extracted.diagnostics.hasStreamingCandidate
+          emptySignals.validJsonFiles += extracted.diagnostics.validJsonFiles
           appendStreams(extended, extracted.extended)
           appendStreams(standard, extracted.standard)
           continue
         }
 
-        try {
-          const data: unknown = JSON.parse(await file.text())
-          const parsed = parseSpotifyExport(data)
-          if (parsed.extended.length + parsed.standard.length === 0) {
-            ignoredFiles += 1
-          } else {
-            recognizedFiles += 1
-            appendStreams(extended, parsed.extended)
-            appendStreams(standard, parsed.standard)
-          }
-        } catch {
+        const filePath = file.webkitRelativePath || file.name
+        if (isYoutubeTakeoutPath(filePath)) {
+          emptySignals.hasYoutubeExport = true
           ignoredFiles += 1
+          continue
+        }
+        if (SPOTIFY_STREAMING_FILE_PATTERN.test(filePath)) {
+          emptySignals.hasStreamingCandidate = true
+        }
+
+        const text = await file.text()
+        let data: unknown
+        try {
+          data = JSON.parse(text)
+        } catch {
+          emptySignals.hasInvalidJson = true
+          ignoredFiles += 1
+          continue
+        }
+
+        emptySignals.validJsonFiles += 1
+        if (isYoutubeTakeoutJson(data)) {
+          emptySignals.hasYoutubeExport = true
+          ignoredFiles += 1
+          continue
+        }
+
+        const parsed = parseSpotifyExport(data)
+        if (parsed.extended.length + parsed.standard.length === 0) {
+          ignoredFiles += 1
+        } else {
+          recognizedFiles += 1
+          appendStreams(extended, parsed.extended)
+          appendStreams(standard, parsed.standard)
         }
       }
 
       if (extended.length + standard.length === 0) {
+        const classification = classifySpotifyEmptyUpload(emptySignals)
         reportError(
-          copy.errors.emptyHistory,
-          "empty_history",
-          "empty_records",
+          emptyReasonMessage(classification.reason),
+          classification.code,
+          classification.reason,
           selection.files,
         )
         return
@@ -332,10 +420,53 @@ export default function SpotifyUpload({
       {error && (
         <div
           role="alert"
+          data-error-reason={error.reason}
           className="flex items-start gap-3 rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-red-100"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-300" aria-hidden="true" />
-          <p>{error}</p>
+          <div className="space-y-3">
+            <p className="leading-6">{error.message}</p>
+            {error.reason === "youtube_export_in_spotify" && (
+              <Link
+                href={youtubeHomePath}
+                onClick={() =>
+                  trackEvent("upload_error_recovery_click", {
+                    platform: "spotify",
+                    locale,
+                    error_code: error.code,
+                    error_reason: error.reason,
+                    action: "open_youtube",
+                  })
+                }
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-red-500 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-red-400"
+              >
+                <span>{copy.errors.openYoutubeAnalyzer}</span>
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            )}
+            {(error.reason === "technical_logs_only" ||
+              error.reason === "no_match_in_zip" ||
+              error.reason === "empty_records") && (
+              <a
+                href="https://www.spotify.com/account/privacy/"
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() =>
+                  trackEvent("upload_error_recovery_click", {
+                    platform: "spotify",
+                    locale,
+                    error_code: error.code,
+                    error_reason: error.reason,
+                    action: "open_spotify_privacy",
+                  })
+                }
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-white/[0.12]"
+              >
+                <span>{copy.errors.openSpotifyPrivacy}</span>
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+            )}
+          </div>
         </div>
       )}
 

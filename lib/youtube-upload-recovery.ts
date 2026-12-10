@@ -200,6 +200,74 @@ const REASON_GUIDANCE: Record<Locale, Record<DiagnosticUploadReason, ImportError
   },
 }
 
+const SMALL_TAKEOUT_ZIP_BYTES = 1024 * 1024
+const LARGE_TAKEOUT_ZIP_BYTES = 100 * 1024 * 1024
+
+type SizeSpecificUploadReason = "small_takeout_zip" | "large_youtube_other_data_zip"
+
+const SIZE_SPECIFIC_GUIDANCE: Record<Locale, Record<SizeSpecificUploadReason, ImportErrorGuidance>> = {
+  en: {
+    small_takeout_zip: {
+      title: "This ZIP is under 1 MB — it is likely the wrong Takeout part",
+      message: "Sub-1 MB Takeout ZIPs usually hold only the archive_browser.html index or an empty split part (-001) instead of YouTube watch history.",
+      action: "Look for a larger ZIP part (typically several MB+) from the same Google Takeout export, or click 'Deselect all' in Takeout and export only YouTube with 'history' checked.",
+    },
+    large_youtube_other_data_zip: {
+      title: "This 100 MB+ YouTube ZIP contains media/other data, not watch history",
+      message: "Large YouTube exports are usually filled with uploaded videos, Shorts, or playlists, while watch history sits in a separate smaller ZIP part (-002, -003…) or was unchecked.",
+      action: "First try the smaller sibling ZIP from the same export. If you only got one ZIP, reopen Google Takeout → YouTube and YouTube Music → 'All YouTube data included' and keep only 'history' checked for a tiny fast ZIP.",
+    },
+  },
+  de: {
+    small_takeout_zip: {
+      title: "Dieses ZIP ist kleiner als 1 MB – vermutlich der falsche Takeout-Teil",
+      message: "Takeout-ZIPs unter 1 MB enthalten meist nur archive_browser.html oder einen leeren Teil (-001) statt des YouTube-Wiedergabeverlaufs.",
+      action: "Prüfe einen größeren ZIP-Teil (oft mehrere MB+) aus demselben Export oder klicke in Google Takeout auf „Auswahl aufheben“ und exportiere nur YouTube mit aktiviertem „Verlauf“.",
+    },
+    large_youtube_other_data_zip: {
+      title: "Dieses 100-MB+-YouTube-ZIP enthält andere Daten, keinen Wiedergabeverlauf",
+      message: "Sehr große YouTube-ZIPs bestehen meist aus hochgeladenen Videos, Shorts oder Playlists – der Verlauf liegt oft in einem kleineren Teil-ZIP (-002, -003…) oder war abgewählt.",
+      action: "Teste zuerst das kleinere ZIP aus demselben Export. Sonst wähle in Google Takeout unter „YouTube und YouTube Music“ → „Alle YouTube-Daten enthalten“ nur „Verlauf“ für ein kleines, schnelles ZIP.",
+    },
+  },
+  fr: {
+    small_takeout_zip: {
+      title: "Ce ZIP fait moins de 1 Mo — c’est probablement la mauvaise partie Takeout",
+      message: "Les archives Takeout de moins de 1 Mo contiennent souvent uniquement archive_browser.html ou une partie vide (-001), sans l’historique YouTube.",
+      action: "Essayez une partie ZIP plus volumineuse (souvent plusieurs Mo+) du même export, ou cliquez sur « Tout désélectionner » dans Takeout pour n’exporter que YouTube avec « historique » coché.",
+    },
+    large_youtube_other_data_zip: {
+      title: "Ce ZIP YouTube de plus de 100 Mo ne contient pas l’historique de visionnage",
+      message: "Les archives YouTube très lourdes contiennent généralement vos vidéos, Shorts ou playlists ; l’historique se trouve dans une autre partie ZIP plus petite (-002, -003…) ou n’était pas coché.",
+      action: "Testez d’abord le ZIP plus petit du même export. Sinon, dans Google Takeout → YouTube et YouTube Music → « Toutes les données YouTube incluses », ne cochez que « historique » pour obtenir un petit ZIP rapide.",
+    },
+  },
+  es: {
+    small_takeout_zip: {
+      title: "Este ZIP pesa menos de 1 MB: suele ser la parte incorrecta de Takeout",
+      message: "Los ZIP de Takeout menores de 1 MB normalmente solo incluyen archive_browser.html o una parte dividida vacía (-001), sin tu historial de YouTube.",
+      action: "Busca otra parte ZIP más grande (varios MB+) de la misma exportación, o pulsa «Anular toda la selección» en Google Takeout y exporta solo YouTube con «historial» marcado.",
+    },
+    large_youtube_other_data_zip: {
+      title: "Este ZIP de YouTube (>100 MB) contiene otros datos, no tu historial",
+      message: "Los ZIP de YouTube tan grandes suelen llevar videos subidos, Shorts o listas, mientras que el historial quedó en otra parte ZIP más pequeña (-002, -003…) o desmarcado.",
+      action: "Prueba primero el ZIP más pequeño de la misma exportación. Si solo recibiste uno, abre Google Takeout → YouTube y YouTube Music → «Se incluyen todos los datos de YouTube» y deja marcado solo «historial».",
+    },
+  },
+  ja: {
+    small_takeout_zip: {
+      title: "1 MB 未満の ZIP のため、別の分割ファイルの可能性が高いです",
+      message: "1 MB 未満の Takeout ZIP には archive_browser.html や別サービスのデータだけが入っており、YouTube の再生履歴が含まれていないことがよくあります。",
+      action: "同じエクスポート内のより大きい ZIP（数 MB 以上）を選択するか、Google Takeout で「選択をすべて解除」し、「YouTube と YouTube Music」の「履歴」だけを再エクスポートしてください。",
+    },
+    large_youtube_other_data_zip: {
+      title: "100 MB 超の YouTube ZIP ですが、再生履歴が含まれていません",
+      message: "容量が大きい ZIP はアップロード動画やショート・再生リストなどが中心で、再生履歴は別の小さい分割 ZIP（-002 / -003…）に入っているか、選択から外れています。",
+      action: "まず同じエクスポートの小さい ZIP を試してください。1 つだけの場合は、Google Takeout で「YouTube と YouTube Music」→「すべての YouTube データが含まれます」から「履歴」だけを残すと小さく高速に出力できます。",
+    },
+  },
+}
+
 const DIAGNOSTIC_REASONS = new Set<string>([
   "spotify_export_in_youtube",
   "youtube_search_only",
@@ -208,16 +276,35 @@ const DIAGNOSTIC_REASONS = new Set<string>([
   "saved_webpage_html",
 ])
 
+function resolveSizeSpecificGuidance(
+  locale: Locale,
+  reason: YoutubeImportErrorReason,
+  fileSizeBytes?: number,
+): ImportErrorGuidance | null {
+  if (typeof fileSizeBytes !== "number" || fileSizeBytes <= 0) return null
+  const localized = SIZE_SPECIFIC_GUIDANCE[locale] ?? SIZE_SPECIFIC_GUIDANCE.en
+  if (reason === "multi_part_or_other_google_takeout" && fileSizeBytes < SMALL_TAKEOUT_ZIP_BYTES) {
+    return localized.small_takeout_zip
+  }
+  if (reason === "youtube_other_data_only" && fileSizeBytes > LARGE_TAKEOUT_ZIP_BYTES) {
+    return localized.large_youtube_other_data_zip
+  }
+  return null
+}
+
 export function resolveYoutubeUploadRecovery(
   locale: Locale,
   code: YoutubeImportErrorCode,
   reason: YoutubeImportErrorReason,
   fallbackGuidance: ImportErrorGuidance,
+  fileSizeBytes?: number,
 ): ResolvedUploadRecovery {
   const labels = ACTION_LABELS[locale] ?? ACTION_LABELS.en
-  const diagnosticCopy = DIAGNOSTIC_REASONS.has(reason)
-    ? (REASON_GUIDANCE[locale] ?? REASON_GUIDANCE.en)[reason as DiagnosticUploadReason]
-    : null
+  const diagnosticCopy =
+    resolveSizeSpecificGuidance(locale, reason, fileSizeBytes) ??
+    (DIAGNOSTIC_REASONS.has(reason)
+      ? (REASON_GUIDANCE[locale] ?? REASON_GUIDANCE.en)[reason as DiagnosticUploadReason]
+      : null)
   const guidance = diagnosticCopy ?? fallbackGuidance
 
   if (reason === "spotify_export_in_youtube") {

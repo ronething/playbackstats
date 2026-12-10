@@ -331,6 +331,7 @@ test("Top YouTube guides include interactive sample preview, tracked Takeout hel
   }
 
   // Localized Japanese guides & TakeoutWaitPanel use native Takeout filenames/labels and mobile-accurate CTAs.
+  assert.match(mostWatchedChannelsGuide, /showDirectSampleCta/)
   assert.match(localizedChannelsGuide, /再生履歴\.html/)
   assert.match(localizedChannelsGuide, /showDirectSampleCta/)
   const localizedGuidesSource = readFileSync(new URL("../lib/localized-guides.ts", import.meta.url), "utf8")
