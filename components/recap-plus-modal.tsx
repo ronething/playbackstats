@@ -25,6 +25,7 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp
 import { bucketDurationMs, trackEvent } from "@/lib/analytics"
 import type { Locale } from "@/lib/i18n"
 import {
+  classifyRoastError,
   cleanCheckoutCallbackUrl,
   clearReturnedCheckoutCallback,
   decodePlusTokenMeta,
@@ -333,6 +334,13 @@ export default function RecapPlusModal({
       setRestoreStep("code")
       setStatusMessage(copy.codeSentNotice)
     } catch (err) {
+      const errMeta = classifyRoastError(err)
+      trackEvent("recap_plus_restore_error", {
+        platform,
+        step: "request",
+        error_kind: errMeta.errorKind,
+        http_status: errMeta.httpStatus,
+      })
       setError(err instanceof Error ? err.message : "Could not send verification code.")
     } finally {
       setRestoreBusy(false)
@@ -357,6 +365,13 @@ export default function RecapPlusModal({
       onUnlocked?.()
       setView("status")
     } catch (err) {
+      const errMeta = classifyRoastError(err)
+      trackEvent("recap_plus_restore_error", {
+        platform,
+        step: "verify",
+        error_kind: errMeta.errorKind,
+        http_status: errMeta.httpStatus,
+      })
       setError(err instanceof Error ? err.message : "Could not verify code.")
     } finally {
       setRestoreBusy(false)

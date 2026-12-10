@@ -407,24 +407,41 @@ export function classifyRoastError(err: unknown): { errorKind: RoastErrorKind; h
   return { errorKind: "network" }
 }
 
-export async function requestRoastPreview(summary: RoastSummaryInput): Promise<RoastPreviewResult> {
-  const cached = getCachedRoastPreview(summary)
-  if (cached) return cached
+async function postRecapJson<T>(
+  url: string,
+  body: unknown,
+  networkMessage: string,
+  extraHeaders?: Record<string, string>,
+): Promise<{ res: Response; data: Partial<T> & { error?: string } }> {
   let res: Response
   try {
-    res = await fetch("/api/roast", {
+    res = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ mode: "preview", tone: "savage", summary }),
+      headers: {
+        "Content-Type": "application/json",
+        ...extraHeaders,
+      },
+      body: JSON.stringify(body),
     })
   } catch (err) {
     const errorKind =
       err instanceof DOMException && (err.name === "TimeoutError" || err.name === "AbortError")
         ? "timeout"
         : "network"
-    throw new RoastRequestError("Could not reach AI roast service", { errorKind, cause: err })
+    throw new RoastRequestError(networkMessage, { errorKind, cause: err })
   }
-  const data = (await res.json().catch(() => ({}))) as Partial<RoastPreviewResult> & { error?: string }
+  const data = (await res.json().catch(() => ({}))) as Partial<T> & { error?: string }
+  return { res, data }
+}
+
+export async function requestRoastPreview(summary: RoastSummaryInput): Promise<RoastPreviewResult> {
+  const cached = getCachedRoastPreview(summary)
+  if (cached) return cached
+  const { res, data } = await postRecapJson<RoastPreviewResult>(
+    "/api/roast",
+    { mode: "preview", tone: "savage", summary },
+    "Could not reach AI roast service",
+  )
   if (!res.ok) {
     throw new RoastRequestError(data.error || "Could not generate AI roast preview", {
       status: res.status,
@@ -441,22 +458,22 @@ export async function requestRoastFull(
   tone: RoastTone,
   token: string,
 ): Promise<RoastFullResult> {
-  const res = await fetch("/api/roast", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({ mode: "full", tone, summary }),
-  })
-  const data = (await res.json()) as RoastFullResult & { error?: string }
+  const { res, data } = await postRecapJson<RoastFullResult>(
+    "/api/roast",
+    { mode: "full", tone, summary },
+    "Could not reach AI roast service",
+    { Authorization: `Bearer ${token}` },
+  )
   if (!res.ok) {
     if (res.status === 402) {
       clearPlusToken()
     }
-    throw new Error(data.error || "Could not generate full AI diagnosis")
+    throw new RoastRequestError(data.error || "Could not generate full AI diagnosis", {
+      status: res.status,
+      errorKind: classifyHttpRoastError(res.status),
+    })
   }
-  return data
+  return data as RoastFullResult
 }
 
 export async function startRecapPlusCheckout(input: {
@@ -533,14 +550,16 @@ export async function verifyRecapPlusCheckout(
 }
 
 export async function requestPassRestoreCode(email: string): Promise<{ sent: boolean }> {
-  const res = await fetch("/api/plus/restore/request", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email }),
-  })
-  const data = (await res.json()) as { sent?: boolean; error?: string }
+  const { res, data } = await postRecapJson<{ sent: boolean }>(
+    "/api/plus/restore/request",
+    { email },
+    "Could not reach verification service",
+  )
   if (!res.ok) {
-    throw new Error(data.error || "Could not send verification code")
+    throw new RoastRequestError(data.error || "Could not send verification code", {
+      status: res.status,
+      errorKind: classifyHttpRoastError(res.status),
+    })
   }
   return { sent: Boolean(data.sent) }
 }
@@ -549,20 +568,21 @@ export async function verifyPassRestoreCode(
   email: string,
   code: string,
 ): Promise<{ unlocked: boolean; email?: string; expiresAt?: number | null }> {
-  const res = await fetch("/api/plus/restore/verify", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, code }),
-  })
-  const data = (await res.json()) as {
+  const { res, data } = await postRecapJson<{
     unlocked?: boolean
     token?: string
     email?: string
     expiresAt?: number | null
-    error?: string
-  }
+  }>(
+    "/api/plus/restore/verify",
+    { email, code },
+    "Could not reach verification service",
+  )
   if (!res.ok || !data.unlocked || !data.token) {
-    throw new Error(data.error || "Could not verify code")
+    throw new RoastRequestError(data.error || "Could not verify code", {
+      status: res.status,
+      errorKind: res.ok ? "upstream" : classifyHttpRoastError(res.status),
+    })
   }
   savePlusToken(data.token)
   clearPendingCheckout()

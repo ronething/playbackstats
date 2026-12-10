@@ -16,8 +16,11 @@ import {
   classifyHttpRoastError,
   classifyRoastError,
   decodePlusTokenMeta,
+  requestPassRestoreCode,
+  requestRoastFull,
   RoastRequestError,
   stripCheckoutCallbackParams,
+  verifyPassRestoreCode,
 } from "../lib/recap-plus-client.ts"
 import { RECAP_PLUS_AMOUNT_CENTS, RECAP_PLUS_PRICE_LABEL } from "../lib/recap-plus-config.ts"
 import { getRecapPlusCopy } from "../lib/recap-plus-i18n.ts"
@@ -157,6 +160,53 @@ test("Roast error classification distinguishes rate limits, upstream failures, t
   assert.match(roastCardSource, /autoTriggeredDatasetRef\.current\s*===\s*resolvedDatasetKey/)
   assert.match(roastCardSource, /error_kind:\s*errMeta\.errorKind/)
   assert.match(roastCardSource, /http_status:\s*errMeta\.httpStatus/)
+  assert.match(roastCardSource, /trackEvent\("ai_roast_full_success"/)
+  assert.match(roastCardSource, /trackEvent\("ai_roast_full_error"/)
+
+  const modalSource = readFileSync(
+    new URL("../components/recap-plus-modal.tsx", import.meta.url),
+    "utf8",
+  )
+  assert.match(modalSource, /trackEvent\("recap_plus_restore_error"[\s\S]*step:\s*"request"/)
+  assert.match(modalSource, /trackEvent\("recap_plus_restore_error"[\s\S]*step:\s*"verify"/)
+})
+
+test("requestRoastFull and pass restore helpers attach HTTP status and kind on failure", async () => {
+  const originalFetch = globalThis.fetch
+  const summary = {
+    platform: "youtube" as const,
+    locale: "en",
+    periodLabel: "2026",
+    totalEvents: 100,
+    uniqueCreators: 20,
+    dailyAverage: 1.5,
+    peakHourLabel: "11:00 PM",
+    favoriteDay: "Saturday",
+    longestStreak: 5,
+    topCreators: [{ name: "Veritasium", metric: "10 plays" }],
+    topRepeats: [{ title: "Test", plays: 3 }],
+  }
+  try {
+    globalThis.fetch = async () => new Response("Bad Gateway", { status: 502 })
+    await assert.rejects(
+      () => requestRoastFull(summary, "savage", "tok"),
+      (err: unknown) => err instanceof RoastRequestError && err.status === 502 && err.errorKind === "upstream",
+    )
+
+    globalThis.fetch = async () => Response.json({ error: "Too many" }, { status: 429 })
+    await assert.rejects(
+      () => requestPassRestoreCode("user@example.com"),
+      (err: unknown) => err instanceof RoastRequestError && err.status === 429 && err.errorKind === "rate_limited",
+    )
+
+    globalThis.fetch = async () => Response.json({ error: "Invalid code" }, { status: 400 })
+    await assert.rejects(
+      () => verifyPassRestoreCode("user@example.com", "123456"),
+      (err: unknown) => err instanceof RoastRequestError && err.status === 400 && err.errorKind === "bad_request",
+    )
+  } finally {
+    globalThis.fetch = originalFetch
+  }
 })
 
 test("All 5 locales have complete Recap Plus copy without leaking self-hosting pitch or exact AI caps", () => {
