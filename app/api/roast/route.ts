@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server"
 
 import { getRuntimeCloudflareContext } from "@/lib/cloudflare-env"
 import { notifyFeishuRoastFailure } from "@/lib/feishu-notify"
-import { consumeRateLimit, getClientIp, isPassRevoked } from "@/lib/plus-db"
+import { consumeRateLimit, getClientIp, isPassRevoked, releaseRateLimit } from "@/lib/plus-db"
 import { sha256Hex, verifyPlusToken } from "@/lib/plus-token"
 import {
   RECAP_PLUS_DURATION_SECONDS,
@@ -162,11 +162,14 @@ export async function POST(request: NextRequest) {
 
   const { mode, tone, summary } = parsed.data
   const cf = await getRuntimeCloudflareContext()
+  const refundableBuckets: string[] = []
 
   if (mode === "preview") {
     const ipHash = (await sha256Hex(`roast-preview:${getClientIp(request.headers)}`)).slice(0, 24)
+    const hourlyKey = `roast_preview_1h:${ipHash}`
+    const dailyKey = `roast_preview_24h:${ipHash}`
     const hourly = await consumeRateLimit(cf.db, {
-      bucketKey: `roast_preview_1h:${ipHash}`,
+      bucketKey: hourlyKey,
       limit: ROAST_PREVIEW_HOURLY_LIMIT,
       windowSeconds: 3600,
     })
@@ -177,7 +180,7 @@ export async function POST(request: NextRequest) {
       )
     }
     const daily = await consumeRateLimit(cf.db, {
-      bucketKey: `roast_preview_24h:${ipHash}`,
+      bucketKey: dailyKey,
       limit: ROAST_PREVIEW_DAILY_LIMIT,
       windowSeconds: 86400,
     })
@@ -198,6 +201,7 @@ export async function POST(request: NextRequest) {
         { status: 429, headers: NO_STORE_HEADERS },
       )
     }
+    refundableBuckets.push(hourlyKey, dailyKey)
   }
 
   if (mode === "full") {
@@ -219,8 +223,10 @@ export async function POST(request: NextRequest) {
     }
 
     const passHash = (await sha256Hex(`roast-full:${verified.sid}`)).slice(0, 24)
+    const dailyKey = `roast_full_24h:${passHash}`
+    const totalKey = `roast_full_pass:${passHash}`
     const daily = await consumeRateLimit(cf.db, {
-      bucketKey: `roast_full_24h:${passHash}`,
+      bucketKey: dailyKey,
       limit: ROAST_FULL_DAILY_LIMIT,
       windowSeconds: 86400,
     })
@@ -231,7 +237,7 @@ export async function POST(request: NextRequest) {
       )
     }
     const total = await consumeRateLimit(cf.db, {
-      bucketKey: `roast_full_pass:${passHash}`,
+      bucketKey: totalKey,
       limit: ROAST_FULL_PASS_LIMIT,
       windowSeconds: RECAP_PLUS_DURATION_SECONDS,
     })
@@ -241,6 +247,7 @@ export async function POST(request: NextRequest) {
         { status: 429, headers: NO_STORE_HEADERS },
       )
     }
+    refundableBuckets.push(dailyKey, totalKey)
   }
 
   const model = process.env.TOAPIS_ROAST_MODEL?.trim() || DEFAULT_TOAPIS_MODEL
@@ -332,6 +339,7 @@ Provide exactly 4 items in "sections". Reference real creator/artist names, repe
     return Response.json(fullResult, { headers: NO_STORE_HEADERS })
   } catch (error) {
     console.error("[roast generation failed]", error)
+    await Promise.allSettled(refundableBuckets.map((bucketKey) => releaseRateLimit(cf.db, bucketKey)))
     const alertWebhookUrl = cf.feishuAlertWebhookUrl
     if (alertWebhookUrl) {
       const errorMessage = error instanceof Error ? error.message : String(error)

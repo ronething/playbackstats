@@ -9,7 +9,7 @@ import {
   isRecapPlusOrderTarget,
 } from "../lib/anyway-server.ts"
 import { locales } from "../lib/i18n.ts"
-import { maskEmail, normalizeClientIp, normalizeEmail } from "../lib/plus-db.ts"
+import { consumeRateLimit, maskEmail, normalizeClientIp, normalizeEmail, releaseRateLimit } from "../lib/plus-db.ts"
 import { signPlusToken, verifyPlusToken } from "../lib/plus-token.ts"
 import {
   buildRoastPreviewCacheKey,
@@ -117,6 +117,20 @@ test("Roast preview cache key reflects platform, locale, period, and top items",
     buildRoastPreviewCacheKey(base),
     buildRoastPreviewCacheKey({ ...base, periodLabel: "All time" }),
   )
+})
+
+test("releaseRateLimit refunds a consumed active bucket without going negative", async () => {
+  const bucketKey = "test_roast_refund_bucket"
+  const first = await consumeRateLimit(null, { bucketKey, limit: 1, windowSeconds: 60 })
+  assert.equal(first.allowed, true)
+  assert.equal(first.count, 1)
+
+  await releaseRateLimit(null, bucketKey)
+  await releaseRateLimit(null, bucketKey)
+
+  const retry = await consumeRateLimit(null, { bucketKey, limit: 1, windowSeconds: 60 })
+  assert.equal(retry.allowed, true)
+  assert.equal(retry.count, 1)
 })
 
 test("Roast error classification distinguishes rate limits, upstream failures, timeouts, and network errors", () => {

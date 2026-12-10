@@ -408,3 +408,27 @@ export async function consumeRateLimit(
     remaining: Math.max(0, input.limit - count),
   }
 }
+
+export async function releaseRateLimit(
+  db: D1DatabaseLike | null,
+  bucketKey: string,
+): Promise<void> {
+  const now = Math.floor(Date.now() / 1000)
+
+  if (!db) {
+    const existing = memoryRateBuckets.get(bucketKey)
+    if (existing && existing.expiresAt > now && existing.count > 0) {
+      existing.count -= 1
+    }
+    return
+  }
+
+  await db
+    .prepare(
+      `UPDATE roast_rate_limits
+       SET count = MAX(0, count - 1)
+       WHERE bucket_key = ? AND expires_at > ?`,
+    )
+    .bind(bucketKey, now)
+    .run()
+}
