@@ -499,4 +499,22 @@ test("unmatched uploads return privacy-safe diagnostic reasons and actionable lo
   assert.equal(takeoutRecoveryFr.showChooseAnother, true)
   assert.equal(takeoutRecoveryFr.showSampleLink, true)
   assert.ok(takeoutRecoveryFr.guidance.title.includes("Takeout"))
+
+  const smallZipRecovery = resolveYoutubeUploadRecovery(
+    "en",
+    "incorrect_takeout_path",
+    "multi_part_or_other_google_takeout",
+    IMPORT_ERROR_GUIDANCE.incorrect_takeout_path,
+    256 * 1024,
+  )
+  assert.match(smallZipRecovery.guidance.title, /under 1 MB/i)
+
+  const largeYoutubeZipRecovery = resolveYoutubeUploadRecovery(
+    "ja",
+    "incorrect_takeout_path",
+    "youtube_other_data_only",
+    IMPORT_ERROR_GUIDANCE.incorrect_takeout_path,
+    150 * 1024 * 1024,
+  )
+  assert.match(largeYoutubeZipRecovery.guidance.title, /100 MB 超/)
 })

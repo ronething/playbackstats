@@ -273,7 +273,7 @@ export default function FileUploadForm({
     meta?: { file?: File; hasHtmlInZip?: boolean; reason?: YoutubeImportErrorReason },
   ) => {
     const reason: YoutubeImportErrorReason = meta?.reason ?? "read_failed"
-    const recovery = resolveYoutubeUploadRecovery(locale, code, reason, content.errors[code])
+    const recovery = resolveYoutubeUploadRecovery(locale, code, reason, content.errors[code], meta?.file?.size)
     setErrorState({ code, reason, recovery })
     trackEvent("upload_error", {
       platform: "youtube",

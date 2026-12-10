@@ -19,11 +19,75 @@ export const SPOTIFY_EXCLUDED_FILE_PATTERN =
 export const SPOTIFY_STREAMING_FILE_PATTERN =
   /(?:streaming[_-]?history(?:[_-]?(?:audio|music))?(?:[_-]?\d+|\b)|endsong)/i
 
+const YOUTUBE_TAKEOUT_PATH_PATTERN =
+  /(?:^|\/)takeout\/.*youtube|(?:^|\/)(?:watch|search)-history\.(?:json|html?)$|(?:^|\/)(?:再生履歴|検索履歴|wiedergabeverlauf|suchverlauf|historique-des-vid[^/]*|historial-de-reproducciones[^/]*)\.(?:json|html?)$/i
+
+export interface SpotifyEmptyUploadSignals {
+  hasYoutubeExport: boolean
+  hasTechnicalLogs: boolean
+  hasInvalidJson: boolean
+  hasStreamingCandidate: boolean
+  validJsonFiles: number
+  hasZip: boolean
+}
+
+export type SpotifyEmptyUploadReason =
+  | "youtube_export_in_spotify"
+  | "technical_logs_only"
+  | "invalid_json"
+  | "no_match_in_zip"
+  | "empty_records"
+
+export type SpotifyEmptyUploadCode =
+  | "incorrect_takeout_path"
+  | "malformed_json"
+  | "empty_history"
+
+export interface SpotifyEmptyUploadClassification {
+  code: SpotifyEmptyUploadCode
+  reason: SpotifyEmptyUploadReason
+}
+
 export interface ExtractedSpotifyZip {
   extended: SpotifyStream[]
   standard: SpotifyStream[]
   recognizedFiles: number
   ignoredFiles: number
+  diagnostics: SpotifyEmptyUploadSignals
+}
+
+export function isYoutubeTakeoutPath(path: string): boolean {
+  return YOUTUBE_TAKEOUT_PATH_PATTERN.test(path.replace(/\\/g, "/"))
+}
+
+export function isYoutubeTakeoutJson(data: unknown): boolean {
+  if (!Array.isArray(data)) return false
+  const limit = Math.min(data.length, 5)
+  for (let index = 0; index < limit; index += 1) {
+    const entry = data[index]
+    if (!isRecord(entry)) continue
+    if (typeof entry.header === "string" && /youtube/i.test(entry.header)) return true
+    if (typeof entry.titleUrl === "string" && /(?:youtube\.com|youtu\.be)/i.test(entry.titleUrl)) return true
+  }
+  return false
+}
+
+export function classifySpotifyEmptyUpload(
+  signals: SpotifyEmptyUploadSignals,
+): SpotifyEmptyUploadClassification {
+  if (signals.hasYoutubeExport) {
+    return { code: "incorrect_takeout_path", reason: "youtube_export_in_spotify" }
+  }
+  if (signals.hasInvalidJson && signals.validJsonFiles === 0) {
+    return { code: "malformed_json", reason: "invalid_json" }
+  }
+  if (signals.hasTechnicalLogs && !signals.hasStreamingCandidate) {
+    return { code: "empty_history", reason: "technical_logs_only" }
+  }
+  if (signals.hasZip && !signals.hasStreamingCandidate) {
+    return { code: "empty_history", reason: "no_match_in_zip" }
+  }
+  return { code: "empty_history", reason: "empty_records" }
 }
 
 interface MergeSpotifyOptions {
@@ -143,20 +207,42 @@ function appendStreams(target: SpotifyStream[], source: SpotifyStream[]): void {
 
 export async function extractSpotifyStreamsFromZip(source: ZipSource): Promise<ExtractedSpotifyZip> {
   const entries = await inspectZipArchive(source, SPOTIFY_ZIP_LIMITS)
-  const jsonEntries = entries.filter(
+  const nonMacEntries = entries.filter((entry) => !entry.name.startsWith("__MACOSX/"))
+  let hasYoutubeExport = nonMacEntries.some((entry) => isYoutubeTakeoutPath(entry.name))
+  const hasTechnicalLogs = nonMacEntries.some((entry) => SPOTIFY_EXCLUDED_FILE_PATTERN.test(entry.name))
+  const jsonEntries = nonMacEntries.filter(
     (entry) =>
       entry.name.toLowerCase().endsWith(".json") &&
-      !entry.name.startsWith("__MACOSX/") &&
       !SPOTIFY_EXCLUDED_FILE_PATTERN.test(entry.name),
   )
   const likelyStreaming = jsonEntries.filter((entry) => SPOTIFY_STREAMING_FILE_PATTERN.test(entry.name))
-  const candidates = likelyStreaming.length > 0 ? likelyStreaming : jsonEntries
+  const hasStreamingCandidate = likelyStreaming.length > 0
+  const candidates = hasStreamingCandidate ? likelyStreaming : jsonEntries
 
   const extended: SpotifyStream[] = []
   const standard: SpotifyStream[] = []
   let recognizedFiles = 0
   let ignoredFiles = entries.length - candidates.length
   let extractedBytes = 0
+  let hasInvalidJson = false
+  let validJsonFiles = 0
+
+  if (hasYoutubeExport && !hasStreamingCandidate) {
+    return {
+      extended,
+      standard,
+      recognizedFiles,
+      ignoredFiles: entries.length,
+      diagnostics: {
+        hasYoutubeExport: true,
+        hasTechnicalLogs,
+        hasInvalidJson: false,
+        hasStreamingCandidate: false,
+        validJsonFiles: 0,
+        hasZip: true,
+      },
+    }
+  }
 
   for (const entry of candidates) {
     if (entry.uncompressedSize > SPOTIFY_ZIP_LIMITS.entryBytes) {
@@ -173,7 +259,21 @@ export async function extractSpotifyStreamsFromZip(source: ZipSource): Promise<E
     }
     try {
       const text = await readZipEntryUtf8(source, entry, SPOTIFY_ZIP_LIMITS.entryBytes)
-      const parsed = parseSpotifyExport(JSON.parse(text))
+      let data: unknown
+      try {
+        data = JSON.parse(text)
+      } catch {
+        hasInvalidJson = true
+        ignoredFiles += 1
+        continue
+      }
+      validJsonFiles += 1
+      if (!hasYoutubeExport && isYoutubeTakeoutJson(data)) {
+        hasYoutubeExport = true
+        ignoredFiles += 1
+        continue
+      }
+      const parsed = parseSpotifyExport(data)
       if (parsed.extended.length + parsed.standard.length === 0) {
         ignoredFiles += 1
       } else {
@@ -186,7 +286,20 @@ export async function extractSpotifyStreamsFromZip(source: ZipSource): Promise<E
     }
   }
 
-  return { extended, standard, recognizedFiles, ignoredFiles }
+  return {
+    extended,
+    standard,
+    recognizedFiles,
+    ignoredFiles,
+    diagnostics: {
+      hasYoutubeExport,
+      hasTechnicalLogs,
+      hasInvalidJson,
+      hasStreamingCandidate,
+      validJsonFiles,
+      hasZip: true,
+    },
+  }
 }
 
 export function mergeSpotifyStreams(

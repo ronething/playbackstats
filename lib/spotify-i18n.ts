@@ -65,6 +65,12 @@ export interface SpotifyUploadCopy {
     jsonTooLarge: string
     totalJsonTooLarge: string
     emptyHistory: string
+    youtubeExport: string
+    technicalLogsOnly: string
+    invalidJson: string
+    noMatchInZip: string
+    openYoutubeAnalyzer: string
+    openSpotifyPrivacy: string
     zipMemoryLimit: string
     zipReadFailed: string
     genericFailed: string
@@ -263,7 +269,17 @@ export const spotifyContent: Record<Locale, SpotifyPageContent> = {
         jsonTooLarge: "One of the selected JSON files exceeds the 250 MB per-file local processing limit.",
         totalJsonTooLarge: "The selected streaming-history JSON files exceed the 1 GB local processing limit.",
         emptyHistory:
-          "No music streaming history was found. Spotify Technical Log Information is not a listening-history export; choose Spotify Account Data or Extended Streaming History instead.",
+          "No music streaming records were found in these JSON files. Make sure you selected Streaming_History_Audio_*.json (or StreamingHistory_music_*.json) with at least one played track.",
+        youtubeExport:
+          "This looks like a YouTube Takeout export, not Spotify streaming history. Open the YouTube Analyzer to process this exact file privately in your browser.",
+        technicalLogsOnly:
+          "These look like Spotify Technical Log Information or video/podcast-only history files, which do not include music streams. Request Spotify Account Data or Extended Streaming History and select Streaming_History_Audio_*.json.",
+        invalidJson:
+          "This JSON file appears incomplete or damaged and could not be parsed. Re-download the unmodified file or select the original Spotify ZIP archive directly.",
+        noMatchInZip:
+          "No Spotify streaming-history JSON files were found inside this ZIP. Make sure it is your Spotify Account Data or Extended Streaming History archive (containing Streaming_History_Audio_*.json or endsong_*.json).",
+        openYoutubeAnalyzer: "Open YouTube Analyzer",
+        openSpotifyPrivacy: "Open Spotify Privacy settings",
         zipMemoryLimit:
           "This Spotify ZIP archive exceeds the local safety limit. Unzip it and select the streaming-history JSON files directly.",
         zipReadFailed:
@@ -561,7 +577,17 @@ export const spotifyContent: Record<Locale, SpotifyPageContent> = {
         jsonTooLarge: "Eine der JSON-Dateien überschreitet das lokale Limit von 250 MB pro Datei.",
         totalJsonTooLarge: "Die ausgewählten JSON-Dateien überschreiten zusammen das lokale Limit von 1 GB.",
         emptyHistory:
-          "Kein Musik-Hörverlauf gefunden. „Technische Protokolldaten“ enthalten keine Hörhistorie – fordere stattdessen „Kontodaten“ oder „Erweiterter Streaming-Verlauf“ an.",
+          "In diesen JSON-Dateien wurden keine Musik-Streams gefunden. Wähle Streaming_History_Audio_*.json (oder StreamingHistory_music_*.json) mit abgespielten Titeln aus.",
+        youtubeExport:
+          "Das sieht nach einem YouTube-Takeout-Export statt nach einem Spotify-Export aus. Öffne die YouTube-Analyse, um genau diese Datei lokal im Browser auszuwerten.",
+        technicalLogsOnly:
+          "Das sind offenbar „Technische Protokolldaten“ oder reine Video-/Podcast-Verlaufsdateien ohne Musik-Streams. Fordere „Kontodaten“ oder „Erweiterter Streaming-Verlauf“ an und wähle Streaming_History_Audio_*.json.",
+        invalidJson:
+          "Diese JSON-Datei ist unvollständig oder beschädigt und konnte nicht gelesen werden. Lade sie unverändert erneut herunter oder wähle direkt das originale Spotify-ZIP.",
+        noMatchInZip:
+          "In diesem ZIP wurden keine Spotify-Streaming-History-JSON-Dateien gefunden. Prüfe, ob es dein Archiv für „Kontodaten“ oder „Erweiterter Streaming-Verlauf“ ist (mit Streaming_History_Audio_*.json).",
+        openYoutubeAnalyzer: "YouTube-Analyse öffnen",
+        openSpotifyPrivacy: "Spotify-Datenschutz öffnen",
         zipMemoryLimit:
           "Dieses Spotify-ZIP überschreitet das lokale Speicherlimit. Entpacke es kurz und wähle die Streaming-History-JSON-Dateien direkt aus.",
         zipReadFailed:
@@ -837,7 +863,17 @@ export const spotifyContent: Record<Locale, SpotifyPageContent> = {
         jsonTooLarge: "L’un des fichiers JSON dépasse la limite locale de 250 Mo par fichier.",
         totalJsonTooLarge: "Les fichiers JSON sélectionnés dépassent la limite totale de 1 Go en local.",
         emptyHistory:
-          "Aucun historique d’écoute musicale trouvé. Les « Informations de journal technique » ne contiennent pas votre historique : choisissez plutôt « Données du compte » ou « Historique de streaming étendu ».",
+          "Aucune écoute musicale trouvée dans ces fichiers JSON. Sélectionnez Streaming_History_Audio_*.json (ou StreamingHistory_music_*.json) contenant au moins un titre écouté.",
+        youtubeExport:
+          "Ce fichier ressemble à un export YouTube Google Takeout plutôt qu’à un export Spotify. Ouvrez l’analyse YouTube pour traiter ce fichier localement dans votre navigateur.",
+        technicalLogsOnly:
+          "Ces fichiers correspondent aux « Informations de journal technique » ou uniquement aux vidéos/podcasts, sans historique musical. Demandez « Données du compte » ou « Historique de streaming étendu » et choisissez Streaming_History_Audio_*.json.",
+        invalidJson:
+          "Ce fichier JSON semble incomplet ou endommagé et n’a pas pu être lu. Téléchargez-le à nouveau sans le modifier ou sélectionnez directement l’archive ZIP Spotify d’origine.",
+        noMatchInZip:
+          "Aucun fichier JSON d’historique Spotify n’a été trouvé dans ce ZIP. Vérifiez qu’il s’agit bien de l’archive « Données du compte » ou « Historique de streaming étendu » (contenant Streaming_History_Audio_*.json).",
+        openYoutubeAnalyzer: "Ouvrir l’analyse YouTube",
+        openSpotifyPrivacy: "Ouvrir la confidentialité Spotify",
         zipMemoryLimit:
           "Cette archive ZIP dépasse la limite de mémoire locale. Décompressez-la et sélectionnez directement les fichiers JSON d’historique.",
         zipReadFailed:
@@ -1113,7 +1149,17 @@ export const spotifyContent: Record<Locale, SpotifyPageContent> = {
         jsonTooLarge: "Uno de los archivos JSON supera el límite local de 250 MB por archivo.",
         totalJsonTooLarge: "Los archivos JSON seleccionados superan el límite local total de 1 GB.",
         emptyHistory:
-          "No se encontró historial de música. La «Información técnica del registro» no incluye tu historial de reproducción: solicita «Datos de la cuenta» o «Historial de reproducción ampliado».",
+          "No se encontraron reproducciones de música en estos archivos JSON. Asegúrate de elegir Streaming_History_Audio_*.json (o StreamingHistory_music_*.json) con canciones reproducidas.",
+        youtubeExport:
+          "Este archivo parece una exportación de YouTube de Google Takeout, no de Spotify. Abre el analizador de YouTube para procesar este mismo archivo en tu navegador.",
+        technicalLogsOnly:
+          "Estos archivos parecen ser «Información técnica del registro» o solo historial de video/pódcast, sin reproducciones de música. Solicita «Datos de la cuenta» o «Historial de reproducción ampliado» y elige Streaming_History_Audio_*.json.",
+        invalidJson:
+          "Este archivo JSON parece incompleto o dañado y no se pudo leer. Vuelve a descargarlo sin modificar o selecciona directamente el archivo ZIP original de Spotify.",
+        noMatchInZip:
+          "No se encontraron archivos JSON de historial de Spotify dentro de este ZIP. Comprueba que sea el archivo de «Datos de la cuenta» o «Historial de reproducción ampliado» (con Streaming_History_Audio_*.json).",
+        openYoutubeAnalyzer: "Abrir analizador de YouTube",
+        openSpotifyPrivacy: "Abrir privacidad de Spotify",
         zipMemoryLimit:
           "Este ZIP de Spotify supera el límite seguro de memoria local. Descomprímelo y selecciona directamente los archivos JSON.",
         zipReadFailed:
@@ -1390,7 +1436,17 @@ export const spotifyContent: Record<Locale, SpotifyPageContent> = {
         jsonTooLarge: "選択された JSON ファイルの中に 250 MB の上限を超えるものがあります。",
         totalJsonTooLarge: "選択された JSON ファイルの合計サイズがローカル処理上限（1 GB）を超えています。",
         emptyHistory:
-          "音楽の再生履歴が見つかりませんでした。「技術ログ情報」には再生履歴が含まれないため、「アカウントデータ」または「拡張ストリーミング履歴」を選択してください。",
+          "この JSON ファイル内に音楽の再生レコードが見つかりませんでした。再生履歴を含む Streaming_History_Audio_*.json（または StreamingHistory_music_*.json）を選択しているかご確認ください。",
+        youtubeExport:
+          "Spotify ではなく YouTube の Google Takeout ファイルのようです。YouTube 分析ページを開くと、このファイルをそのままブラウザ内でローカル集計できます。",
+        technicalLogsOnly:
+          "「技術ログ情報」または動画・ポッドキャスト専用ファイルのため、音楽の再生履歴が含まれていません。「アカウントデータ」または「拡張ストリーミング履歴」をリクエストし、Streaming_History_Audio_*.json を選択してください。",
+        invalidJson:
+          "JSON ファイルが破損しているか不完全なため読み込めませんでした。未加工のファイルを再ダウンロードするか、元の Spotify ZIP アーカイブをそのまま選択してください。",
+        noMatchInZip:
+          "この ZIP 内に Spotify の再生履歴 JSON が見つかりませんでした。Streaming_History_Audio_*.json や endsong_*.json を含む「アカウントデータ」または「拡張ストリーミング履歴」の ZIP かご確認ください。",
+        openYoutubeAnalyzer: "YouTube 分析を開く",
+        openSpotifyPrivacy: "Spotify プライバシー設定を開く",
         zipMemoryLimit:
           "この ZIP はブラウザの安全上限サイズを超えています。いったん解凍し、中の Streaming_History_Audio_*.json を直接選択してください。",
         zipReadFailed:
