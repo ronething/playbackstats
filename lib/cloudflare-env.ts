@@ -28,6 +28,7 @@ export interface RuntimeCloudflareContext {
   db: D1DatabaseLike | null
   email: SendEmailBindingLike | null
   feishuWebhookUrl: string | null
+  feishuAlertWebhookUrl: string | null
   waitUntil: (promise: Promise<unknown>) => void
 }
 
@@ -35,6 +36,7 @@ interface RawCloudflareEnv {
   DB?: D1DatabaseLike
   EMAIL?: SendEmailBindingLike
   FEISHU_WEBHOOK_URL?: string
+  FEISHU_ALERT_WEBHOOK_URL?: string
 }
 
 export async function getRuntimeCloudflareContext(): Promise<RuntimeCloudflareContext> {
@@ -47,6 +49,7 @@ export async function getRuntimeCloudflareContext(): Promise<RuntimeCloudflareCo
       db: env.DB ?? null,
       email: env.EMAIL ?? null,
       feishuWebhookUrl: env.FEISHU_WEBHOOK_URL?.trim() || process.env.FEISHU_WEBHOOK_URL?.trim() || null,
+      feishuAlertWebhookUrl: env.FEISHU_ALERT_WEBHOOK_URL?.trim() || process.env.FEISHU_ALERT_WEBHOOK_URL?.trim() || null,
       waitUntil: (promise: Promise<unknown>) => {
         const safe = promise.catch((err) => {
           console.error("[background task error]", err)
@@ -63,6 +66,7 @@ export async function getRuntimeCloudflareContext(): Promise<RuntimeCloudflareCo
       db: null,
       email: null,
       feishuWebhookUrl: process.env.FEISHU_WEBHOOK_URL?.trim() || null,
+      feishuAlertWebhookUrl: process.env.FEISHU_ALERT_WEBHOOK_URL?.trim() || null,
       waitUntil: (promise: Promise<unknown>) => {
         void promise.catch((err) => {
           console.error("[background task error]", err)

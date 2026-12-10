@@ -28,6 +28,58 @@ export type FeishuOrderEvent =
       platform: string
     }
 
+export interface FeishuRoastFailureEvent {
+  model: string
+  mode: "preview" | "full"
+  platform: string
+  locale: string
+  error: string
+}
+
+function formatUtcTimestamp(): string {
+  return new Date().toISOString().replace("T", " ").slice(0, 19) + " UTC"
+}
+
+async function postFeishuCard(
+  webhookUrl: string | null | undefined,
+  card: { template: "green" | "red" | "blue"; title: string; lines: string[] },
+): Promise<boolean> {
+  const url = webhookUrl?.trim()
+  if (!url) return false
+
+  const payload = {
+    msg_type: "interactive",
+    card: {
+      header: {
+        template: card.template,
+        title: {
+          tag: "plain_text",
+          content: card.title,
+        },
+      },
+      elements: [
+        {
+          tag: "markdown",
+          content: card.lines.join("\n"),
+        },
+      ],
+    },
+  }
+
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(4000),
+    })
+    return response.ok
+  } catch (error) {
+    console.error("[feishu notify failed]", error)
+    return false
+  }
+}
+
 function formatMoney(amountCents?: number, currency?: string): string {
   if (typeof amountCents !== "number") return RECAP_PLUS_PRICE_LABEL
   const cur = (currency || "USD").toUpperCase()
@@ -42,7 +94,7 @@ export async function notifyFeishuOrderEvent(
   const url = webhookUrl?.trim()
   if (!url) return false
 
-  const timestamp = new Date().toISOString().replace("T", " ").slice(0, 19) + " UTC"
+  const timestamp = formatUtcTimestamp()
   const template =
     event.type === "order_paid" ? "green" : event.type === "order_refunded" ? "red" : "blue"
   const title =
@@ -71,35 +123,23 @@ export async function notifyFeishuOrderEvent(
 
   lines.push(`**时间**：${timestamp}`)
 
-  const payload = {
-    msg_type: "interactive",
-    card: {
-      header: {
-        template,
-        title: {
-          tag: "plain_text",
-          content: title,
-        },
-      },
-      elements: [
-        {
-          tag: "markdown",
-          content: lines.join("\n"),
-        },
-      ],
-    },
-  }
+  return postFeishuCard(webhookUrl, { template, title, lines })
+}
 
-  try {
-    const response = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(4000),
-    })
-    return response.ok
-  } catch (error) {
-    console.error("[feishu notify failed]", error)
-    return false
-  }
+export async function notifyFeishuRoastFailure(
+  webhookUrl: string | null | undefined,
+  event: FeishuRoastFailureEvent,
+): Promise<boolean> {
+  const sanitizedError = event.error.replace(/\s+/g, " ").replace(/`/g, "'").trim().slice(0, 400) || "Unknown error"
+  return postFeishuCard(webhookUrl, {
+    template: "red",
+    title: "🚨 Playback Stats AI 调用失败",
+    lines: [
+      `**模型**：\`${event.model}\``,
+      `**模式**：${event.mode}`,
+      `**平台 / 语言**：${event.platform} / ${event.locale}`,
+      `**错误**：\`${sanitizedError}\``,
+      `**时间**：${formatUtcTimestamp()}`,
+    ],
+  })
 }
