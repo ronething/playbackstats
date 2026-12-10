@@ -310,7 +310,20 @@ export default function AiRoastCard({
         const result = await requestRoastFull(summary, tone, token)
         setFullByTone((prev) => ({ ...prev, [tone]: result }))
         onVerdictReady?.(result.verdict)
+        trackEvent("ai_roast_full_success", {
+          platform: summary.platform,
+          tone,
+          period: summary.periodLabel,
+        })
       } catch (err) {
+        const errMeta = classifyRoastError(err)
+        trackEvent("ai_roast_full_error", {
+          platform: summary.platform,
+          tone,
+          period: summary.periodLabel,
+          error_kind: errMeta.errorKind,
+          http_status: errMeta.httpStatus,
+        })
         setErrorState({
           key: cacheKey,
           message: err instanceof Error ? err.message : "Could not load full diagnosis.",
