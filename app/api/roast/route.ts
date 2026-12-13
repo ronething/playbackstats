@@ -18,11 +18,13 @@ import {
   type RoastPreviewResult,
   type RoastTone,
 } from "@/lib/roast-schema"
-import { callToapisGemini, resolveToapisRoastModel } from "@/lib/toapis-gemini"
+import { callToapisRoast, resolveToapisRoastModels } from "@/lib/toapis-roast"
 
 const MAX_PAYLOAD_CHARS = 12_000
-const ROAST_PREVIEW_MAX_OUTPUT_TOKENS = 1200
-const ROAST_FULL_MAX_OUTPUT_TOKENS = 2500
+const ROAST_PREVIEW_MAX_OUTPUT_TOKENS = 500
+const ROAST_FULL_MAX_OUTPUT_TOKENS = 1600
+const ROAST_PREVIEW_TIMEOUT_MS = 15_000
+const ROAST_FULL_TIMEOUT_MS = 22_000
 const ROAST_ALERT_COOLDOWN_SECONDS = 300
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" } as const
 const UNTRUSTED_DATA_RULE =
@@ -45,19 +47,6 @@ function buildLanguageInstruction(locale: string): string {
     ja: "Write all text values in natural, witty Japanese.",
   }
   return map[locale] || "Write all text values in sharp, punchy English."
-}
-
-function extractJsonObject(rawText: string): Record<string, unknown> {
-  const cleaned = rawText
-    .replace(/^```(?:json)?\s*/i, "")
-    .replace(/\s*```$/i, "")
-    .trim()
-  const firstBrace = cleaned.indexOf("{")
-  const lastBrace = cleaned.lastIndexOf("}")
-  if (firstBrace < 0 || lastBrace <= firstBrace) {
-    throw new Error("Model did not return JSON")
-  }
-  return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1)) as Record<string, unknown>
 }
 
 export async function POST(request: NextRequest) {
@@ -173,7 +162,10 @@ export async function POST(request: NextRequest) {
     refundableBuckets.push(dailyKey, totalKey)
   }
 
-  const model = resolveToapisRoastModel(process.env.TOAPIS_ROAST_MODEL)
+  const models = resolveToapisRoastModels(
+    process.env.TOAPIS_ROAST_MODEL,
+    process.env.TOAPIS_ROAST_FALLBACK_MODELS,
+  )
   const platformName = summary.platform === "spotify" ? "Spotify listening" : "YouTube watch"
   const langRule = buildLanguageInstruction(summary.locale)
 
@@ -185,19 +177,22 @@ ${langRule}
 ${UNTRUSTED_DATA_RULE}
 Return ONLY valid JSON (no markdown fences) matching:
 {
-  "badge": "3-5 word punchy persona badge",
+  "badge": "3-5 word punchy persona badge (specific to their taste; avoid clichés like 'goblin' or 'gremlin')",
   "teaserLines": ["line 1 specifically calling out their #1 creator/artist or top repeat", "line 2 calling out their peak hour, streak, or daily volume"],
   "verdict": "1 crisp thermal-receipt stamp verdict (max 14 words)"
 }`
 
-      const text = await callToapisGemini({
-        model,
+      const { model: usedModel, json } = await callToapisRoast({
+        models,
         systemInstruction,
         prompt: `Write a teaser roast for this anonymized ${platformName} summary:\n${JSON.stringify(summary)}`,
         maxOutputTokens: ROAST_PREVIEW_MAX_OUTPUT_TOKENS,
+        timeoutMs: ROAST_PREVIEW_TIMEOUT_MS,
       })
+      if (usedModel !== models[0]) {
+        console.warn("[roast fallback succeeded]", { primary: models[0], used: usedModel, mode })
+      }
 
-      const json = extractJsonObject(text)
       const lines = Array.isArray(json.teaserLines) ? json.teaserLines.map(String).filter(Boolean) : []
       const preview: RoastPreviewResult = {
         badge: String(json.badge || "Certified Algorithm Regular").slice(0, 64),
@@ -216,7 +211,7 @@ ${langRule}
 ${UNTRUSTED_DATA_RULE}
 Return ONLY valid JSON (no markdown fences) matching:
 {
-  "badge": "3-5 word memorable persona badge",
+  "badge": "3-5 word memorable persona badge (specific to their taste; avoid clichés like 'goblin' or 'gremlin')",
   "headline": "bold 6-11 word editorial headline",
   "teaserLines": ["punchy opening line 1 referencing a real creator/artist", "punchy opening line 2 referencing a real habit/repeat"],
   "verdict": "1 crisp thermal-receipt stamp verdict (max 14 words)",
@@ -227,14 +222,17 @@ Return ONLY valid JSON (no markdown fences) matching:
 }
 Provide exactly 4 items in "sections". Reference real creator/artist names, repeat titles, peak hours, and streaks from the summary.`
 
-    const text = await callToapisGemini({
-      model,
+    const { model: usedModel, json } = await callToapisRoast({
+      models,
       systemInstruction,
       prompt: `Generate the full ${tone} diagnosis for this anonymized ${platformName} summary:\n${JSON.stringify(summary)}`,
       maxOutputTokens: ROAST_FULL_MAX_OUTPUT_TOKENS,
+      timeoutMs: ROAST_FULL_TIMEOUT_MS,
     })
+    if (usedModel !== models[0]) {
+      console.warn("[roast fallback succeeded]", { primary: models[0], used: usedModel, mode })
+    }
 
-    const json = extractJsonObject(text)
     const rawSections = Array.isArray(json.sections) ? json.sections : []
     const sections = rawSections
       .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object")
@@ -274,7 +272,7 @@ Provide exactly 4 items in "sections". Reference real creator/artist names, repe
         }).then((gate) => {
           if (!gate.allowed) return
           return notifyFeishuRoastFailure(alertWebhookUrl, {
-            model,
+            model: models.join(" -> "),
             mode,
             platform: summary.platform,
             locale: summary.locale,
