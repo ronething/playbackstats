@@ -18,11 +18,11 @@ import {
   type RoastPreviewResult,
   type RoastTone,
 } from "@/lib/roast-schema"
+import { callToapisGemini, resolveToapisRoastModel } from "@/lib/toapis-gemini"
 
-const DEFAULT_TOAPIS_MODEL = "gemini-3-flash-preview-official"
-const TOAPIS_API_ORIGIN = "https://api.toapis.com/"
-const TOAPIS_MODEL_PATTERN = /^[a-z0-9]+(?:[._-][a-z0-9]+)*$/i
 const MAX_PAYLOAD_CHARS = 12_000
+const ROAST_PREVIEW_MAX_OUTPUT_TOKENS = 1200
+const ROAST_FULL_MAX_OUTPUT_TOKENS = 2500
 const ROAST_ALERT_COOLDOWN_SECONDS = 300
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" } as const
 const UNTRUSTED_DATA_RULE =
@@ -58,83 +58,6 @@ function extractJsonObject(rawText: string): Record<string, unknown> {
     throw new Error("Model did not return JSON")
   }
   return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1)) as Record<string, unknown>
-}
-
-interface GeminiGenerateContentResponse {
-  candidates?: Array<{
-    content?: { parts?: Array<{ text?: string; thought?: boolean }> }
-    finishReason?: string
-  }>
-  error?: { message?: string }
-}
-
-async function readGeminiJson(response: Response): Promise<GeminiGenerateContentResponse> {
-  const raw = await response.text()
-  if (!raw) return {}
-  try {
-    return JSON.parse(raw) as GeminiGenerateContentResponse
-  } catch {
-    return { error: { message: `Non-JSON upstream response (${response.status})` } }
-  }
-}
-
-async function callToapisGemini(input: {
-  model: string
-  systemInstruction: string
-  prompt: string
-  maxOutputTokens: number
-}): Promise<string> {
-  const apiKey = process.env.TOAPIS_API_KEY?.trim()
-  if (!apiKey) {
-    throw new Error("TOAPIS_API_KEY is not configured")
-  }
-  const { model } = input
-  if (!TOAPIS_MODEL_PATTERN.test(model)) {
-    throw new Error("Invalid TOAPIS_ROAST_MODEL configuration")
-  }
-
-  const thinkingConfig = model.toLowerCase().startsWith("gemini-2.")
-    ? { thinkingBudget: 0 }
-    : { thinkingLevel: "MINIMAL" }
-
-  const response = await fetch(`${TOAPIS_API_ORIGIN}v1beta/models/${model}:generateContent`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: input.systemInstruction }] },
-      contents: [{ role: "user", parts: [{ text: input.prompt }] }],
-      generationConfig: {
-        temperature: 0.9,
-        maxOutputTokens: input.maxOutputTokens,
-        responseMimeType: "application/json",
-        thinkingConfig,
-      },
-    }),
-    cache: "no-store",
-    signal: AbortSignal.timeout(45_000),
-  })
-
-  const data = await readGeminiJson(response)
-
-  if (!response.ok) {
-    throw new Error(data.error?.message || `ToAPIs API error (${response.status})`)
-  }
-
-  const parts = data.candidates?.[0]?.content?.parts ?? []
-  const text = parts
-    .filter((part) => !part.thought && typeof part.text === "string")
-    .map((part) => part.text)
-    .join("")
-
-  if (!text.trim()) {
-    const finishReason = data.candidates?.[0]?.finishReason
-    throw new Error(finishReason ? `Empty model output (${finishReason})` : "Empty model output")
-  }
-
-  return text
 }
 
 export async function POST(request: NextRequest) {
@@ -250,7 +173,7 @@ export async function POST(request: NextRequest) {
     refundableBuckets.push(dailyKey, totalKey)
   }
 
-  const model = process.env.TOAPIS_ROAST_MODEL?.trim() || DEFAULT_TOAPIS_MODEL
+  const model = resolveToapisRoastModel(process.env.TOAPIS_ROAST_MODEL)
   const platformName = summary.platform === "spotify" ? "Spotify listening" : "YouTube watch"
   const langRule = buildLanguageInstruction(summary.locale)
 
@@ -271,7 +194,7 @@ Return ONLY valid JSON (no markdown fences) matching:
         model,
         systemInstruction,
         prompt: `Write a teaser roast for this anonymized ${platformName} summary:\n${JSON.stringify(summary)}`,
-        maxOutputTokens: 350,
+        maxOutputTokens: ROAST_PREVIEW_MAX_OUTPUT_TOKENS,
       })
 
       const json = extractJsonObject(text)
@@ -308,7 +231,7 @@ Provide exactly 4 items in "sections". Reference real creator/artist names, repe
       model,
       systemInstruction,
       prompt: `Generate the full ${tone} diagnosis for this anonymized ${platformName} summary:\n${JSON.stringify(summary)}`,
-      maxOutputTokens: 1100,
+      maxOutputTokens: ROAST_FULL_MAX_OUTPUT_TOKENS,
     })
 
     const json = extractJsonObject(text)
