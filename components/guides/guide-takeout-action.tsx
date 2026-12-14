@@ -55,10 +55,7 @@ export default function GuideTakeoutAction({
   const resolvedSecondaryLabel = secondaryLabel ?? DEFAULT_STEPS_LABEL[locale] ?? DEFAULT_STEPS_LABEL.en
   const directSampleLabel = DIRECT_SAMPLE_LABEL[locale] ?? DIRECT_SAMPLE_LABEL.en
 
-  const desktopUrl =
-    locale === "en"
-      ? "https://playbackstats.com/?period=2026#upload"
-      : `https://playbackstats.com${localizeHome(locale)}#upload`
+  const desktopUrl = `https://playbackstats.com${localizeHome(locale)}?period=2026#upload`
 
   const handleOpenSample = (surface: "guide_hero" | "guide_takeout_wait") => {
     trackEvent("sample_recap_open", {

@@ -654,11 +654,7 @@ export default function FileUploadForm({
                   <span>{QUICK_ACTION_COPY[locale].trySample}</span>
                 </button>
                 <CopyDesktopLinkButton
-                  url={
-                    locale === "en"
-                      ? "https://playbackstats.com/?period=2026#upload"
-                      : `https://playbackstats.com${localizeHome(locale)}#upload`
-                  }
+                  url={`https://playbackstats.com${localizeHome(locale)}?period=2026#upload`}
                   label={QUICK_ACTION_COPY[locale].copyDesktop}
                   copiedLabel={QUICK_ACTION_COPY[locale].copied}
                   surface={`youtube_${surface}_picker_cancel`}
@@ -706,11 +702,7 @@ export default function FileUploadForm({
                 <span>{QUICK_ACTION_COPY[locale].trySample}</span>
               </button>
               <CopyDesktopLinkButton
-                url={
-                  locale === "en"
-                    ? "https://playbackstats.com/?period=2026#upload"
-                    : `https://playbackstats.com${localizeHome(locale)}#upload`
-                }
+                url={`https://playbackstats.com${localizeHome(locale)}?period=2026#upload`}
                 label={QUICK_ACTION_COPY[locale].copyDesktop}
                 copiedLabel={QUICK_ACTION_COPY[locale].copied}
                 surface={`youtube_${surface}`}
@@ -763,11 +755,7 @@ export default function FileUploadForm({
             open={showTakeoutWait}
             onDismiss={() => setShowTakeoutWait(false)}
             onTrySample={() => handleOpenSample()}
-            desktopUrl={
-              locale === "en"
-                ? "https://playbackstats.com/?period=2026#upload"
-                : `https://playbackstats.com${localizeHome(locale)}#upload`
-            }
+            desktopUrl={`https://playbackstats.com${localizeHome(locale)}?period=2026#upload`}
             surface={`youtube_${surface}`}
             locale={locale}
           />

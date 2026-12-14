@@ -31,10 +31,7 @@ export default function LandingTakeoutAction({
   const router = useRouter()
   const [showWaitPanel, setShowWaitPanel] = useState(false)
 
-  const desktopUrl =
-    locale === "en"
-      ? "https://playbackstats.com/?period=2026#upload"
-      : `https://playbackstats.com${localizeHome(locale)}#upload`
+  const desktopUrl = `https://playbackstats.com${localizeHome(locale)}?period=2026#upload`
 
   const handleOpenSample = () => {
     trackEvent("sample_recap_open", {

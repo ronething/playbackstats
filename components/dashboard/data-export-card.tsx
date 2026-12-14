@@ -67,7 +67,7 @@ export default function DataExportCard({
   }
 
   return (
-    <div id="csv-export-card" className="scroll-mt-24 space-y-4 rounded-2xl border border-white/[0.08] bg-white/[0.025] p-5 sm:p-6">
+    <div id="csv-export-card" className="space-y-4 rounded-2xl border border-white/[0.08] bg-white/[0.025] p-5 sm:p-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <span

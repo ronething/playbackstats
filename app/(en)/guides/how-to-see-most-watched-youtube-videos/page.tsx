@@ -358,6 +358,9 @@ export default function MostWatchedYouTubeVideosGuide() {
                 <Button asChild variant="outline" className="h-11 border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.08] hover:text-white">
                   <Link href="/guides/youtube-watch-history-json">watch-history.json field guide</Link>
                 </Button>
+                <Button asChild variant="outline" className="h-11 border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.08] hover:text-white">
+                  <Link href="/spotify">Spotify Listening History Analyzer</Link>
+                </Button>
               </div>
             </div>
           </section>

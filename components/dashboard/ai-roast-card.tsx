@@ -365,7 +365,7 @@ export default function AiRoastCard({
       ref={sectionRef}
       id="ai-roast-studio"
       aria-labelledby="ai-roast-title"
-      className="scroll-mt-24 border-b border-white/[0.08] py-12 sm:py-14"
+      className="border-b border-white/[0.08] py-12 sm:py-14"
     >
       <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>

@@ -890,7 +890,7 @@ export default function DashboardPage() {
                 <section
                   id="plus-export-studio"
                   aria-label="Story Video and CSV Data Export"
-                  className="dashboard-section-deferred scroll-mt-24 space-y-6 border-b border-white/[0.08] py-12 sm:py-14"
+                  className="dashboard-section-deferred space-y-6 border-b border-white/[0.08] py-12 sm:py-14"
                 >
                   <StoryVideoExportControls
                     platform="youtube"

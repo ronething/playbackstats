@@ -360,6 +360,13 @@ export default function YouTubeWatchHistoryJsonGuide() {
                     YouTube Recap not showing fix
                     <ArrowRight className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
                   </Link>
+                  <Link
+                    href="/spotify"
+                    className="inline-flex items-center text-sm font-medium text-emerald-300 underline-offset-4 hover:text-emerald-200 hover:underline"
+                  >
+                    Spotify Listening History Analyzer
+                    <ArrowRight className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
                 </div>
               </div>
               <div className="grid gap-px border-t border-white/10 bg-white/10 sm:grid-cols-3 lg:grid-cols-1 lg:border-l lg:border-t-0">

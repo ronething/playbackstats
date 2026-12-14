@@ -312,7 +312,7 @@ export function SpotifyGuidePreview({
   defaultPeriod = "2026",
   heading,
   subheading,
-  className = "mt-16 scroll-mt-24 sm:mt-20",
+  className = "mt-16 sm:mt-20",
 }: SpotifyGuidePreviewProps) {
   const router = useRouter()
   const spotifyPath = localizeSpotifyPath(locale)

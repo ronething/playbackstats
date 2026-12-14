@@ -235,7 +235,7 @@ export default function RecapNotShowingGuideView({ locale }: RecapNotShowingGuid
 
             <div
               id="guide-upload"
-              className="mt-8 scroll-mt-24 rounded-[1.75rem] border border-white/10 bg-zinc-950/80 p-3 shadow-2xl shadow-black/30 sm:p-4"
+              className="mt-8 rounded-[1.75rem] border border-white/10 bg-zinc-950/80 p-3 shadow-2xl shadow-black/30 sm:p-4"
             >
               <FileUploadForm locale={locale} surface="guide" exportGuideHref="#steps-title" />
             </div>
@@ -244,7 +244,7 @@ export default function RecapNotShowingGuideView({ locale }: RecapNotShowingGuid
           <GuideInteractivePreview
             guide="youtube-recap-not-showing"
             locale={locale}
-            className="mt-20 scroll-mt-24 sm:mt-24"
+            className="mt-20 sm:mt-24"
           />
 
           <section

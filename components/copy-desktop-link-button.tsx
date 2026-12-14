@@ -74,11 +74,13 @@ export default function CopyDesktopLinkButton({
     }, 2200)
   }
 
+  const resolveAbsoluteUrl = () =>
+    typeof window !== "undefined" && url.startsWith("/")
+      ? `${window.location.origin}${url}`
+      : url
+
   const handleCopy = async () => {
-    const resolvedUrl =
-      typeof window !== "undefined" && url.startsWith("/")
-        ? `${window.location.origin}${url}`
-        : url
+    const resolvedUrl = resolveAbsoluteUrl()
     try {
       await navigator.clipboard.writeText(resolvedUrl)
       trackEvent("copy_desktop_link", { surface, method: "clipboard" })
@@ -98,7 +100,7 @@ export default function CopyDesktopLinkButton({
     try {
       await navigator.share({
         title: "Playback Stats — Analyze your YouTube & Spotify history",
-        url,
+        url: resolveAbsoluteUrl(),
       })
       trackEvent("copy_desktop_link", { surface, method: "native_share" })
     } catch (error) {

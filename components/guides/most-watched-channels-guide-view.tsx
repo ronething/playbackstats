@@ -149,7 +149,7 @@ export default function MostWatchedChannelsGuideView({ locale }: MostWatchedChan
 
               <div
                 id="guide-upload"
-                className="scroll-mt-24 rounded-[1.75rem] border border-white/10 bg-zinc-950/80 p-3 shadow-2xl shadow-black/30 sm:p-4"
+                className="rounded-[1.75rem] border border-white/10 bg-zinc-950/80 p-3 shadow-2xl shadow-black/30 sm:p-4"
               >
                 <FileUploadForm locale={locale} surface="guide" exportGuideHref="#steps-title" />
               </div>
@@ -187,9 +187,10 @@ export default function MostWatchedChannelsGuideView({ locale }: MostWatchedChan
                 <p className="mt-3 text-sm leading-7 text-zinc-300">{content.options.rankingCard.description}</p>
                 <Link
                   href="/guides/youtube-watch-history-json"
+                  hrefLang="en"
                   className="mt-5 inline-flex items-center text-sm font-medium text-red-200 underline-offset-4 hover:text-red-100 hover:underline"
                 >
-                  {content.options.rankingCard.linkLabel}
+                  {content.options.rankingCard.linkLabel} (EN)
                   <ArrowRight className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </section>
@@ -231,7 +232,7 @@ export default function MostWatchedChannelsGuideView({ locale }: MostWatchedChan
           <GuideInteractivePreview
             guide="most-watched-channels"
             locale={locale}
-            className="mt-20 scroll-mt-24 sm:mt-24"
+            className="mt-20 sm:mt-24"
           />
 
           <section aria-labelledby="ranking-title" className="mt-20 sm:mt-24">
@@ -363,7 +364,9 @@ export default function MostWatchedChannelsGuideView({ locale }: MostWatchedChan
                   variant="outline"
                   className="border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.08] hover:text-white"
                 >
-                  <Link href="/guides/youtube-watch-history-json">{content.nextSection.jsonGuideCta}</Link>
+                  <Link href="/guides/youtube-watch-history-json" hrefLang="en">
+                    {content.nextSection.jsonGuideCta} (EN)
+                  </Link>
                 </Button>
               </div>
             </div>

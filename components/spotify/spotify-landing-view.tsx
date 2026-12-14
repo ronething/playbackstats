@@ -142,7 +142,7 @@ export default function SpotifyLandingView({ locale = "en" }: SpotifyLandingView
           </div>
         </section>
 
-        <section id="how-to-export" className="scroll-mt-20 border-b border-white/[0.07] py-20 sm:py-24">
+        <section id="how-to-export" className="border-b border-white/[0.07] py-20 sm:py-24">
           <div className="mx-auto grid w-full max-w-7xl gap-12 px-4 sm:px-6 lg:grid-cols-[0.8fr_1.2fr] lg:px-8">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#4ade80]">
@@ -172,9 +172,10 @@ export default function SpotifyLandingView({ locale = "en" }: SpotifyLandingView
                 </Link>
                 <Link
                   href="/guides/how-to-see-spotify-hours-listened"
+                  hrefLang="en"
                   className="inline-flex items-center text-sm font-medium text-zinc-300 underline-offset-4 hover:text-white hover:underline"
                 >
-                  {content.exportSection.hoursGuideLabel}
+                  {content.exportSection.hoursGuideLabel}{locale === "en" ? "" : " (EN)"}
                   <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </div>

@@ -218,7 +218,7 @@ export default function SpotifyInteractivePreview({
     <section
       id="live-preview"
       aria-labelledby={`${baseId}-heading`}
-      className={className ?? (embedded ? "scroll-mt-24" : "border-b border-white/[0.07] py-14 sm:py-18")}
+      className={className ?? (embedded ? undefined : "border-b border-white/[0.07] py-14 sm:py-18")}
     >
       <div className={embedded ? "w-full" : "mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8"}>
         <div

@@ -342,7 +342,7 @@ export default function YouTubeRecapNotShowingGuide() {
 
             <div
               id="guide-upload"
-              className="mt-8 scroll-mt-24 rounded-[1.75rem] border border-white/10 bg-zinc-950/80 p-3 shadow-2xl shadow-black/30 sm:p-4"
+              className="mt-8 rounded-[1.75rem] border border-white/10 bg-zinc-950/80 p-3 shadow-2xl shadow-black/30 sm:p-4"
             >
               <FileUploadForm locale="en" surface="guide" exportGuideHref="#steps-title" />
             </div>
@@ -351,7 +351,7 @@ export default function YouTubeRecapNotShowingGuide() {
           <GuideInteractivePreview
             guide="youtube-recap-not-showing"
             locale="en"
-            className="mt-20 scroll-mt-24 sm:mt-24"
+            className="mt-20 sm:mt-24"
           />
 
           <section aria-labelledby="limits-title" className="mt-20 overflow-hidden rounded-3xl border border-amber-300/15 bg-amber-300/[0.05] sm:mt-24">
@@ -428,6 +428,9 @@ export default function YouTubeRecapNotShowingGuide() {
                 </Button>
                 <Button asChild variant="outline" className="h-11 border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.08] hover:text-white">
                   <Link href="/guides/youtube-watch-history-json">watch-history.json field guide</Link>
+                </Button>
+                <Button asChild variant="outline" className="h-11 border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.08] hover:text-white">
+                  <Link href="/spotify">Spotify Listening History Analyzer</Link>
                 </Button>
               </div>
             </div>
