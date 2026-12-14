@@ -1,8 +1,9 @@
 "use client"
 
+import type React from "react"
 import { startTransition, useCallback, useEffect, useState } from "react"
 import dynamic from "next/dynamic"
-import { ArrowDown, BarChart3, Clock3, Loader2, Music2, Play, ShieldCheck, Sparkles } from "lucide-react"
+import { ArrowDown, BarChart3, Clock3, Music2, Play, ShieldCheck, Sparkles } from "lucide-react"
 
 import SpotifyInteractivePreview from "@/components/spotify/spotify-interactive-preview"
 import SpotifyUpload from "@/components/spotify/spotify-upload"
@@ -18,16 +19,45 @@ import type { SpotifyAnalysisRange, SpotifyDataset } from "@/lib/spotify-analysi
 import { consumeSpotifyDatasetSession } from "@/lib/spotify-dataset-store"
 import { getSpotifyContent } from "@/lib/spotify-i18n"
 
+function SpotifyDashboardSkeleton() {
+  return (
+    <div className="space-y-8 pb-20" aria-busy="true">
+      <div className="flex flex-col gap-5 border-b border-white/10 pb-8 lg:flex-row lg:items-end lg:justify-between">
+        <div className="max-w-2xl space-y-3">
+          <div className="flex gap-2">
+            <div className="h-6 w-32 animate-pulse rounded-full bg-[#1DB954]/20" />
+            <div className="h-6 w-28 animate-pulse rounded-full bg-white/[0.06]" />
+          </div>
+          <div className="h-10 w-full max-w-md animate-pulse rounded-xl bg-white/10" />
+          <div className="h-5 w-full max-w-sm animate-pulse rounded bg-white/[0.06]" />
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <div className="h-10 w-44 animate-pulse rounded-lg bg-white/[0.06]" />
+          <div className="h-10 w-40 animate-pulse rounded-lg bg-white/[0.06]" />
+          <div className="h-10 w-32 animate-pulse rounded-lg bg-amber-400/15" />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        <div className="h-32 animate-pulse rounded-2xl bg-white/[0.04]" />
+        <div className="h-32 animate-pulse rounded-2xl bg-white/[0.04]" />
+        <div className="h-32 animate-pulse rounded-2xl bg-white/[0.04]" />
+        <div className="h-32 animate-pulse rounded-2xl bg-white/[0.04]" />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="h-80 animate-pulse rounded-3xl bg-white/[0.03]" />
+        <div className="h-80 animate-pulse rounded-3xl bg-white/[0.03]" />
+      </div>
+    </div>
+  )
+}
+
 const SpotifyDashboard = dynamic(
   () => import("@/components/spotify/spotify-dashboard"),
   {
     ssr: false,
-    loading: () => (
-      <div className="flex min-h-[720px] flex-col items-center justify-center gap-3 rounded-3xl border border-white/10 bg-white/[0.02] p-8 text-center">
-        <Loader2 className="h-7 w-7 animate-spin text-[#4ade80]" aria-hidden="true" />
-        <p className="text-sm font-medium text-zinc-300">Loading your Spotify dashboard…</p>
-      </div>
-    ),
+    loading: () => <SpotifyDashboardSkeleton />,
   },
 )
 
@@ -80,9 +110,10 @@ async function yieldToMain(): Promise<void> {
 
 interface SpotifyAnalyzerProps {
   locale?: Locale
+  landingSections?: React.ReactNode
 }
 
-export default function SpotifyAnalyzer({ locale = "en" }: SpotifyAnalyzerProps) {
+export default function SpotifyAnalyzer({ locale = "en", landingSections }: SpotifyAnalyzerProps) {
   const hero = getSpotifyContent(locale).hero
   const [dataset, setDataset] = useState<SpotifyDataset | null>(null)
   const [initialRange, setInitialRange] = useState<SpotifyAnalysisRange>("all")
@@ -142,6 +173,7 @@ export default function SpotifyAnalyzer({ locale = "en" }: SpotifyAnalyzerProps)
       source_format: nextDataset.source.format,
       record_count_bucket: bucketRecordCount(nextDataset.streams.length),
       is_sample: Boolean(nextDataset.isSample),
+      locale,
     })
     setInitialRange(nextRange)
     startTransition(() => {
@@ -150,7 +182,7 @@ export default function SpotifyAnalyzer({ locale = "en" }: SpotifyAnalyzerProps)
     window.setTimeout(() => {
       document.getElementById("spotify-dashboard")?.scrollIntoView({ behavior: "smooth", block: "start" })
     }, 50)
-  }, [])
+  }, [locale])
 
   const handleOpenSample = useCallback(
     async (
@@ -162,6 +194,7 @@ export default function SpotifyAnalyzer({ locale = "en" }: SpotifyAnalyzerProps)
       setIsOpeningSample(true)
       trackEvent("sample_recap_open", {
         platform: "spotify",
+        locale,
         surface,
         ...extraMeta,
       })
@@ -171,7 +204,7 @@ export default function SpotifyAnalyzer({ locale = "en" }: SpotifyAnalyzerProps)
       handleComplete(sampleDataset, nextRange)
       setIsOpeningSample(false)
     },
-    [handleComplete, isOpeningSample],
+    [handleComplete, isOpeningSample, locale],
   )
 
   const handleReset = () => {
@@ -185,7 +218,11 @@ export default function SpotifyAnalyzer({ locale = "en" }: SpotifyAnalyzerProps)
 
   if (dataset) {
     return (
-      <section className="mx-auto w-full max-w-7xl px-4 pt-10 sm:px-6 lg:px-8">
+      <section
+        key="spotify-dashboard-shell"
+        aria-label={hero.loadingDashboard}
+        className="mx-auto min-h-[100dvh] w-full max-w-7xl px-4 pt-10 sm:px-6 lg:px-8"
+      >
         <SpotifyDashboard dataset={dataset} initialRange={initialRange} locale={locale} onReset={handleReset} />
       </section>
     )
@@ -283,6 +320,8 @@ export default function SpotifyAnalyzer({ locale = "en" }: SpotifyAnalyzerProps)
         onOpenSample={(nextRange, surface, meta) => void handleOpenSample(nextRange, surface, meta)}
         isOpeningSample={isOpeningSample}
       />
+
+      {landingSections}
     </>
   )
 }

@@ -4,15 +4,18 @@ import { ArrowUpRight } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { trackEvent } from "@/lib/analytics"
+import type { Locale } from "@/lib/i18n"
 
 interface SpotifyPrivacyLinkProps {
   surface: string
+  locale?: Locale
   label?: string
   className?: string
 }
 
 export default function SpotifyPrivacyLink({
   surface,
+  locale = "en",
   label = "Open Spotify Account Privacy",
   className = "bg-[#1DB954] font-semibold text-zinc-950 hover:bg-[#1ed760]",
 }: SpotifyPrivacyLinkProps) {
@@ -26,6 +29,7 @@ export default function SpotifyPrivacyLink({
           trackEvent("spotify_privacy_outbound_click", {
             platform: "spotify",
             surface,
+            locale,
           })
         }
       >

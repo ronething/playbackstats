@@ -171,6 +171,8 @@ export default function SpotifyInteractivePreview({
     tabRefs.current[nextTab]?.scrollIntoView({ block: "nearest", inline: "nearest" })
     trackEvent("spotify_preview_tab_switch", {
       platform: "spotify",
+      locale,
+      surface: embedded ? "guide_preview" : "landing_preview",
       tab: nextTab,
       period,
     })
@@ -181,6 +183,8 @@ export default function SpotifyInteractivePreview({
     setPeriod(nextPeriod)
     trackEvent("spotify_preview_period_toggle", {
       platform: "spotify",
+      locale,
+      surface: embedded ? "guide_preview" : "landing_preview",
       period: nextPeriod,
       tab: activeTab,
     })
@@ -592,7 +596,7 @@ export default function SpotifyInteractivePreview({
                 onClick={() =>
                   trackEvent("spotify_privacy_outbound_click", {
                     platform: "spotify",
-                    surface: "preview",
+                    surface: embedded ? "guide_preview" : "preview",
                     locale,
                   })
                 }

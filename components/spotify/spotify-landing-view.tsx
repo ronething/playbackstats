@@ -83,8 +83,10 @@ export default function SpotifyLandingView({ locale = "en" }: SpotifyLandingView
       />
 
       <main id="main-content">
-        <SpotifyAnalyzer locale={locale} />
-
+        <SpotifyAnalyzer
+          locale={locale}
+          landingSections={(
+            <>
         <section className="border-b border-white/[0.07] py-20 sm:py-24" aria-labelledby="discover-title">
           <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl">
@@ -163,7 +165,7 @@ export default function SpotifyLandingView({ locale = "en" }: SpotifyLandingView
                 {content.exportSection.description}
               </p>
               <div className="mt-7 flex flex-col gap-3 sm:flex-row lg:flex-col lg:items-start">
-                <SpotifyPrivacyLink surface="export_steps" label={content.exportSection.openPrivacyLabel} />
+                <SpotifyPrivacyLink surface="export_steps" locale={locale} label={content.exportSection.openPrivacyLabel} />
                 <Link
                   href="/guides/spotify-extended-streaming-history"
                   className="inline-flex items-center text-sm font-medium text-[#4ade80] underline-offset-4 hover:text-emerald-300 hover:underline"
@@ -283,6 +285,9 @@ export default function SpotifyLandingView({ locale = "en" }: SpotifyLandingView
             </div>
           </div>
         </section>
+            </>
+          )}
+        />
       </main>
 
       <PlaybackFooter locale={locale} />

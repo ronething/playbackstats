@@ -58,6 +58,7 @@ interface SpotifyUploadProps {
   onOpenSample?: () => void
   isOpeningSample?: boolean
   locale?: Locale
+  surface?: "landing" | "guide"
 }
 
 interface SelectedFiles {
@@ -157,6 +158,7 @@ export default function SpotifyUpload({
   onOpenSample,
   isOpeningSample = false,
   locale = "en",
+  surface = "landing",
 }: SpotifyUploadProps) {
   const copy = getSpotifyContent(locale).upload
   const desktopUrl = `https://playbackstats.com${localizeSpotifyPath(locale)}`
@@ -176,6 +178,8 @@ export default function SpotifyUpload({
     const bytes = sampleFiles?.reduce((sum, file) => sum + file.size, 0) ?? 0
     trackEvent("upload_error", {
       platform: "spotify",
+      locale,
+      surface,
       error_code: errorCode,
       error_reason: errorReason,
       file_ext: firstFile ? getSafeFileExt(firstFile.name) : "none",
@@ -257,6 +261,8 @@ export default function SpotifyUpload({
     setSelection(nextSelection)
     trackEvent("upload_file_selected", {
       platform: "spotify",
+      locale,
+      surface,
       format: describeSpotifyFormat(nextSelection.files),
       file_count: nextSelection.files.length,
       size_bucket: bucketFileSize(totalBytes),
@@ -381,6 +387,8 @@ export default function SpotifyUpload({
 
       trackEvent("upload_analysis_complete", {
         platform: "spotify",
+        locale,
+        surface,
         format: inputFormat,
         source_format: dataset.source.format,
         record_count_bucket: bucketRecordCount(dataset.streams.length),
@@ -433,6 +441,7 @@ export default function SpotifyUpload({
                   trackEvent("upload_error_recovery_click", {
                     platform: "spotify",
                     locale,
+                    surface,
                     error_code: error.code,
                     error_reason: error.reason,
                     action: "open_youtube",
@@ -455,6 +464,7 @@ export default function SpotifyUpload({
                   trackEvent("upload_error_recovery_click", {
                     platform: "spotify",
                     locale,
+                    surface,
                     error_code: error.code,
                     error_reason: error.reason,
                     action: "open_spotify_privacy",
@@ -503,7 +513,7 @@ export default function SpotifyUpload({
                   type="button"
                   className="h-11 flex-1 bg-[#1DB954] font-semibold text-zinc-950 hover:bg-[#1ed760]"
                   onClick={() => {
-                    trackEvent("upload_picker_open", { platform: "spotify", source: "files" })
+                    trackEvent("upload_picker_open", { platform: "spotify", locale, surface, source: "files" })
                     fileInputRef.current?.click()
                   }}
                 >
@@ -515,7 +525,7 @@ export default function SpotifyUpload({
                   variant="outline"
                   className="h-11 flex-1 border-white/15 bg-white/[0.04] text-white hover:bg-white/10 hover:text-white"
                   onClick={() => {
-                    trackEvent("upload_picker_open", { platform: "spotify", source: "folder" })
+                    trackEvent("upload_picker_open", { platform: "spotify", locale, surface, source: "folder" })
                     directoryInputRef.current?.click()
                   }}
                 >
@@ -574,7 +584,7 @@ export default function SpotifyUpload({
                 onClick={() =>
                   trackEvent("spotify_privacy_outbound_click", {
                     platform: "spotify",
-                    surface: "hero_upload",
+                    surface: surface === "guide" ? "guide_upload" : "hero_upload",
                     locale,
                   })
                 }
@@ -591,7 +601,7 @@ export default function SpotifyUpload({
                     onOpenSample()
                     return
                   }
-                  trackEvent("sample_recap_open", { platform: "spotify", surface: "landing", locale })
+                  trackEvent("sample_recap_open", { platform: "spotify", surface, locale })
                   onComplete(createSampleSpotifyDataset())
                 }}
                 className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] px-3 py-1 text-xs font-medium text-zinc-200 transition-colors hover:border-white/25 hover:bg-white/[0.09] hover:text-white disabled:opacity-70"
