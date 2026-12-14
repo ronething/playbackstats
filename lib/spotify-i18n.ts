@@ -350,19 +350,19 @@ export const spotifyContent: Record<Locale, SpotifyPageContent> = {
       items: [
         {
           title: "The shape of your time",
-          description: "Follow listening hours across months, years, weekdays, and every hour on the clock.",
+          description: "Follow listening hours from your earliest recorded stream across months, years, weekdays, and every hour on the clock.",
         },
         {
           title: "Favorites with context",
-          description: "See artists ranked by time and tracks ranked by qualified 30-second plays.",
+          description: "See top artists ranked by listening hours, top tracks by qualified 30-second plays, and top albums from Extended History.",
         },
         {
           title: "A story grounded in data",
-          description: "Get concise local insights about your rhythm, discovery mix, streaks, and repeat favorites.",
+          description: "Build a custom Wrapped for any past year, spot rising and cooling artists across periods, and track streaks and repeat favorites.",
         },
         {
           title: "How you listen",
-          description: "Extended exports reveal skip, shuffle, offline, platform, and natural-ending patterns.",
+          description: "Extended exports reveal skip rate, shuffle, offline playback, devices used, and natural-ending patterns.",
         },
       ],
     },
@@ -375,17 +375,17 @@ export const spotifyContent: Record<Locale, SpotifyPageContent> = {
         {
           title: "Listening time and trends",
           description:
-            "Sum Spotify's ms_played values into total hours, active days, monthly and yearly timelines, weekdays, and hours of the day.",
+            "Sum Spotify's ms_played values into lifetime and yearly hours, earliest recorded stream date, active days, monthly timelines, weekdays, and hours of the day.",
         },
         {
-          title: "Artists, tracks, and repeats",
+          title: "Artists, tracks, albums, and repeats",
           description:
-            "Rank artists by listening time and tracks by qualified plays, while showing variety, repeat behavior, and each top artist's share.",
+            "Rank top artists by listening time, top tracks by qualified 30s+ plays, and top albums, while highlighting rising and cooling artists across periods.",
         },
         {
           title: "Extended-history behavior",
           description:
-            "When those fields exist, compare platform use, skips, shuffle listening, offline playback, and tracks played to their natural end.",
+            "When those fields exist, compare listening devices, skip rate, shuffle listening, offline playback, and tracks played to their natural end.",
         },
       ],
       podcastNote:
@@ -489,6 +489,16 @@ export const spotifyContent: Record<Locale, SpotifyPageContent> = {
           question: "What happens to my Spotify stats when I refresh?",
           answer:
             "The selected files and generated dashboard stay in this browser tab's memory only. Refreshing or closing the tab clears them, so you can select the export again whenever you want to rebuild the analysis.",
+        },
+        {
+          question: "Can I see my top Spotify albums, skip rate, and devices used?",
+          answer:
+            "Yes. When you import Spotify Extended Streaming History, the free dashboard automatically breaks down your top albums, skip rate, natural track completion rate, shuffle share, offline playback, and listening time by device.",
+        },
+        {
+          question: "Can I make a Spotify Wrapped for any past year or compare years?",
+          answer:
+            "Yes. Switch between All-time, Latest 12 months, or any individual past year in your export (such as 2025, 2024, or 2023) to revisit your rankings, earliest recorded stream date, and rising or cooling artists between periods—without connecting your Spotify account.",
         },
         {
           question: "Can I preview tracks from my history?",
@@ -659,15 +669,15 @@ export const spotifyContent: Record<Locale, SpotifyPageContent> = {
       items: [
         {
           title: "Deine Hörzeit im Zeitverlauf",
-          description: "Verfolge Hörstunden über Monate, Jahre, Wochentage und alle 24 Stunden des Tages.",
+          description: "Verfolge Hörstunden ab deinem frühesten erfassten Stream über Monate, Jahre, Wochentage und alle 24 Stunden.",
         },
         {
           title: "Favoriten ehrlich gerankt",
-          description: "Artists werden nach echter Hörzeit sortiert, Songs nach gewerteten 30-Sekunden-Plays.",
+          description: "Top-Artists nach echter Hörzeit, Top-Songs nach 30-Sekunden-Plays und Top-Alben aus dem Erweiterten Verlauf.",
         },
         {
           title: "Daten statt Bauchgefühl",
-          description: "Kompakte lokale Insights zu Tagesrhythmus, Entdecker-Anteil, Serien und Dauerbrennern.",
+          description: "Erstelle dein eigenes Wrapped für jedes frühere Jahr, entdecke Aufsteiger-/Absteiger-Artists und deine Serien.",
         },
         {
           title: "Wie du wirklich hörst",
@@ -684,17 +694,17 @@ export const spotifyContent: Record<Locale, SpotifyPageContent> = {
         {
           title: "Hörzeit & Entwicklung",
           description:
-            "Summiert Spotifys ms_played-Werte zu exakten Gesamtstunden, aktiven Tagen sowie Monats-, Jahres- und Tageszeitprofilen.",
+            "Summiert Spotifys ms_played-Werte zu exakten Gesamt- und Jahresstunden inklusive frühestem Stream-Datum, aktiven Tagen und Tageszeitprofil.",
         },
         {
-          title: "Artists, Songs & Wiederholungen",
+          title: "Artists, Songs, Alben & Trends",
           description:
-            "Sortiert Artists nach Hörstunden und Songs nach 30s+-Plays – inklusive Abwechslungsgrad, Wiederholungsrate und Anteil deines Top-Artists.",
+            "Sortiert Top-Artists nach Hörstunden, Top-Songs nach 30s+-Plays und Top-Alben – plus Aufsteiger- und Absteiger-Artists im Zeitvergleich.",
         },
         {
           title: "Erweitertes Wiedergabeverhalten",
           description:
-            "Sind die Felder im Export vorhanden, siehst du Geräte-Anteile, Skips, Shuffle, Offline-Wiedergabe und vollständig abgespielte Titel.",
+            "Sind die Felder im Export vorhanden, siehst du Geräte-Anteile, Skip-Rate, Shuffle, Offline-Wiedergabe und vollständig abgespielte Titel.",
         },
       ],
       podcastNote:
@@ -775,6 +785,16 @@ export const spotifyContent: Record<Locale, SpotifyPageContent> = {
           question: "Warum werden Plays ab 30 Sekunden extra gezählt?",
           answer:
             "In deine gesamte Hörzeit fließt jede gehörte Millisekunde ein. Für die Song-Rankings zählen wir Plays ab 30 Sekunden, damit kurz angetippte oder sofort übersprungene Titel deine Favoriten nicht verfälschen.",
+        },
+        {
+          question: "Kann ich auch meine Top-Alben, Skip-Rate und genutzten Geräte sehen?",
+          answer:
+            "Ja. Mit dem Erweiterten Streaming-Verlauf zeigt das kostenlose Dashboard automatisch deine Top-Alben, Skip-Rate, vollständige Wiedergaben, Shuffle-Anteil, Offline-Nutzung sowie die Hörzeit pro Gerät.",
+        },
+        {
+          question: "Kann ich ein eigenes Spotify Wrapped für frühere Jahre erstellen und vergleichen?",
+          answer:
+            "Ja. Wechsle direkt zwischen Gesamtzeitraum, den letzten 12 Monaten oder jedem einzelnen Jahr deines Exports (z. B. 2025, 2024, 2023) und sieh früheste Aufzeichnung sowie Aufsteiger- und Absteiger-Artists im Jahresvergleich.",
         },
         {
           question: "Was passiert mit meinen Daten, wenn ich die Seite neu lade?",
@@ -945,19 +965,19 @@ export const spotifyContent: Record<Locale, SpotifyPageContent> = {
       items: [
         {
           title: "La forme de votre temps d’écoute",
-          description: "Suivez vos heures mois par mois, année par année, par jour de la semaine et sur 24 heures.",
+          description: "Suivez vos heures depuis votre première écoute enregistrée, mois par mois, année par année et sur 24 heures.",
         },
         {
           title: "Des classements lisibles",
-          description: "Les artistes sont classés par durée réelle et les titres par écoutes d’au moins 30 secondes.",
+          description: "Top artistes par durée réelle, top titres par écoutes 30 s+ et top albums issus de l’historique étendu.",
         },
         {
           title: "Des repères fondés sur vos données",
-          description: "Des synthèses locales claires sur votre rythme, votre curiosité musicale et vos séries.",
+          description: "Créez votre propre Wrapped pour n’importe quelle année passée et suivez vos artistes en hausse ou en retrait.",
         },
         {
           title: "Votre manière d’écouter",
-          description: "L’export étendu dévoile vos skips, le mode aléatoire, l’écoute hors ligne et vos appareils.",
+          description: "L’export étendu dévoile votre taux de skip, le mode aléatoire, l’écoute hors ligne et vos appareils.",
         },
       ],
     },
@@ -970,12 +990,12 @@ export const spotifyContent: Record<Locale, SpotifyPageContent> = {
         {
           title: "Durée d’écoute et tendances",
           description:
-            "Additionne chaque valeur ms_played en heures totales, jours actifs, courbes mensuelles/annuelles et profil horaire.",
+            "Additionne chaque valeur ms_played en heures totales et annuelles, avec votre date de première écoute enregistrée, jours actifs et profil horaire.",
         },
         {
-          title: "Artistes, titres et écoutes en boucle",
+          title: "Artistes, titres, albums et évolution",
           description:
-            "Classe vos artistes par heures et vos titres par écoutes 30 s+, avec taux de variété, répétition et part de votre artiste n° 1.",
+            "Classe vos top artistes par heures, vos top titres par écoutes 30 s+ et vos top albums, tout en mettant en lumière vos artistes en hausse et en baisse.",
         },
         {
           title: "Comportement de lecture avancé",
@@ -1061,6 +1081,16 @@ export const spotifyContent: Record<Locale, SpotifyPageContent> = {
           question: "Pourquoi distinguer le temps total des écoutes 30 s+ ?",
           answer:
             "Le temps total inclut chaque milliseconde écoutée. Le seuil de 30 secondes évite que les titres passés au bout de quelques secondes ne faussent votre classement des chansons les plus écoutées.",
+        },
+        {
+          question: "Puis-je voir mes top albums Spotify, mon taux de skip et mes appareils ?",
+          answer:
+            "Oui. Avec l’Historique de streaming étendu, le tableau de bord gratuit affiche automatiquement vos top albums, votre taux de skip, vos écoutes terminées naturellement, le mode aléatoire, le hors ligne et la répartition par appareil.",
+        },
+        {
+          question: "Puis-je recréer un Spotify Wrapped pour n’importe quelle année passée ?",
+          answer:
+            "Oui. Filtrez sur toute la durée, les 12 derniers mois ou chaque année de votre export (2025, 2024, 2023…) pour consulter vos classements, votre date de première écoute et l’évolution de vos artistes d’une période à l’autre, sans connexion Spotify.",
         },
         {
           question: "Que deviennent mes statistiques si j’actualise la page ?",
@@ -1231,19 +1261,19 @@ export const spotifyContent: Record<Locale, SpotifyPageContent> = {
       items: [
         {
           title: "La forma de tu tiempo",
-          description: "Sigue tus horas escuchadas por mes, año, día de la semana y franja horaria.",
+          description: "Sigue tus horas desde tu primera reproducción registrada por mes, año, día de la semana y franja horaria.",
         },
         {
           title: "Favoritos bien medidos",
-          description: "Artistas ordenados por horas reales y canciones por reproducciones válidas de 30 s+.",
+          description: "Top artistas por horas reales, top canciones por reproducciones válidas de 30 s+ y top álbumes del historial ampliado.",
         },
         {
           title: "Tu historia respaldada por datos",
-          description: "Lecturas locales sobre tu ritmo diario, variedad musical, rachas y temas en bucle.",
+          description: "Crea tu propio Wrapped para cualquier año pasado, detecta artistas al alza o a la baja y sigue tus rachas.",
         },
         {
           title: "Cómo escuchas música",
-          description: "El historial ampliado destapa saltos, modo aleatorio, modo offline y dispositivos.",
+          description: "El historial ampliado destapa tasa de saltos, modo aleatorio, modo offline y dispositivos.",
         },
       ],
     },
@@ -1256,17 +1286,17 @@ export const spotifyContent: Record<Locale, SpotifyPageContent> = {
         {
           title: "Horas escuchadas y tendencias",
           description:
-            "Suma los valores ms_played de Spotify en horas totales, días activos, gráficas mensuales/anuales y reloj de 24 horas.",
+            "Suma los valores ms_played de Spotify en horas totales y anuales, fecha de tu primera escucha registrada, días activos y reloj de 24 horas.",
         },
         {
-          title: "Artistas, canciones y repeticiones",
+          title: "Artistas, canciones, álbumes y cambios",
           description:
-            "Clasifica artistas por tiempo y temas por reproducciones 30 s+, mostrando variedad, repetición y cuota de tu artista #1.",
+            "Clasifica top artistas por tiempo, top temas por reproducciones 30 s+ y top álbumes, mostrando también artistas en subida y enfriamiento entre periodos.",
         },
         {
           title: "Comportamiento del historial ampliado",
           description:
-            "Cuando existen esos campos, compara plataformas, saltos, modo aleatorio, reproducción sin conexión y canciones completas.",
+            "Cuando existen esos campos, compara dispositivos, tasa de saltos, modo aleatorio, reproducción sin conexión y canciones completas.",
         },
       ],
       podcastNote:
@@ -1347,6 +1377,16 @@ export const spotifyContent: Record<Locale, SpotifyPageContent> = {
           question: "¿Por qué se marcan las reproducciones de 30 s+?",
           answer:
             "Tus horas totales incluyen cada milisegundo escuchado, pero el ranking de canciones exige al menos 30 segundos para que los toques accidentales o saltos inmediatos no alteren tus temas favoritos.",
+        },
+        {
+          question: "¿Puedo ver mis álbumes más escuchados, tasa de saltos y dispositivos usados?",
+          answer:
+            "Sí. Al importar el Historial de reproducción ampliado, el panel gratuito muestra automáticamente tus álbumes más escuchados, tasa de saltos, canciones terminadas de forma natural, modo aleatorio, uso sin conexión y horas por dispositivo.",
+        },
+        {
+          question: "¿Puedo generar un Spotify Wrapped de cualquier año pasado o comparar años?",
+          answer:
+            "Sí. Cambia entre Todo el historial, Últimos 12 meses o cualquier año individual incluido en tu archivo (2025, 2024, 2023…) para revisar rankings, fecha de primera reproducción y artistas que subieron o bajaron entre periodos, sin iniciar sesión.",
         },
         {
           question: "¿Qué pasa con mis datos cuando recargo la página?",
@@ -1517,15 +1557,15 @@ export const spotifyContent: Record<Locale, SpotifyPageContent> = {
       items: [
         {
           title: "聴取時間のカーブ",
-          description: "月別・年別の推移から曜日×24時間のヒートマップまで一目で把握できます。",
+          description: "最初の再生記録日から月別・年別の推移、曜日×24時間のヒートマップまで一目で把握できます。",
         },
         {
           title: "納得感のあるランキング",
-          description: "アーティストは実再生時間、楽曲は30秒以上の有効再生回数で明確に集計します。",
+          description: "アーティストは実再生時間、楽曲は30秒以上の有効再生回数、さらに拡張履歴からトップアルバムも集計します。",
         },
         {
           title: "データに基づく発見",
-          description: "時間帯タイプ、新規開拓度、最長連続聴取日数、リピート傾向をローカル算出。",
+          description: "過去の任意年ごとのマイまとめ（Wrapped）作成に加え、急上昇・落ち着いたアーティストの変化や連続日数を算出。",
         },
         {
           title: "聴き方のクセまで可視化",
@@ -1541,11 +1581,11 @@ export const spotifyContent: Record<Locale, SpotifyPageContent> = {
       details: [
         {
           title: "総再生時間と推移",
-          description: "全レコードの ms_played を合計し、総再生時間・聴取日数・月別／年別グラフ・時間帯分布を算出します。",
+          description: "全レコードの ms_played を合計し、全期間・年別の総再生時間、最古の再生記録日、聴取日数、時間帯分布を算出します。",
         },
         {
-          title: "アーティスト・曲・リピート傾向",
-          description: "再生時間ベースのアーティスト順位と30秒以上再生ベースの曲順位に加え、多様性やトップ1組の占有率も表示します。",
+          title: "アーティスト・曲・アルバムと推移",
+          description: "再生時間ベースのトップアーティスト、30秒以上再生ベースのトップ楽曲、トップアルバムに加え、期間比較での上昇／減少アーティストも表示します。",
         },
         {
           title: "拡張履歴の再生行動",
@@ -1630,6 +1670,16 @@ export const spotifyContent: Record<Locale, SpotifyPageContent> = {
           question: "なぜ30秒以上の再生を別に集計しているのですか？",
           answer:
             "総再生時間にはすべての再生ミリ秒を含めますが、曲別ランキングでは誤タップや即スキップの影響を省くため、30秒以上聴いた再生を有効カウントとして集計しています。",
+        },
+        {
+          question: "トップアルバムやスキップ率、再生端末ごとの割合も見られますか？",
+          answer:
+            "はい。拡張ストリーミング履歴を読み込むと、無料ダッシュボード上でトップアルバム、スキップ率、自然完聴率、シャッフル比率、オフライン再生比率、端末ごとの聴取時間を自動で表示します。",
+        },
+        {
+          question: "過去の任意の年で自分用の Spotify まとめを作ったり年別比較はできますか？",
+          answer:
+            "はい。全期間・直近12か月・任意の過去年（2025年・2024年・2023年など）を切り替えてランキングや最初の記録日、期間をまたいだアーティストの増減トレンドをログイン不要で確認できます。",
         },
         {
           question: "ページを再読み込みするとデータはどうなりますか？",

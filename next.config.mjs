@@ -3,6 +3,20 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
+  async redirects() {
+    return [
+      {
+        source: "/pricing",
+        destination: "/#pricing",
+        permanent: true,
+      },
+      {
+        source: "/:locale(de|fr|es|ja)/pricing",
+        destination: "/:locale#pricing",
+        permanent: true,
+      },
+    ]
+  },
   async headers() {
     return [
       {

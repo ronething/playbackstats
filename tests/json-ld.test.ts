@@ -2,7 +2,13 @@ import assert from "node:assert/strict"
 import test from "node:test"
 
 import {
+  PLAYBACK_STATS_GITHUB_URL,
+  PLAYBACK_STATS_MIT_LICENSE_URL,
+  buildBreadcrumbSchema,
   buildGuideStructuredData,
+  buildOrganizationSchema,
+  buildWebApplicationSchema,
+  buildWebSiteSchema,
   normalizeJsonLdEntries,
   serializeJsonLdEntry,
 } from "../lib/json-ld.ts"
@@ -48,4 +54,29 @@ test("normalizeJsonLdEntries wraps single object and serializeJsonLdEntry escape
   assert.doesNotMatch(serialized, /</)
   assert.match(serialized, /\\u003cStats>/)
   assert.deepEqual(JSON.parse(serialized), single)
+})
+
+test("landing schema builders expose free accessibility, open-source repository, and offers", () => {
+  const app = buildWebApplicationSchema({
+    name: "Playback Stats",
+    url: "https://playbackstats.com/",
+    inLanguage: "en",
+    description: "Private browser-local YouTube history analyzer.",
+    featureList: ["Top channels", "Repeat videos"],
+  })
+  const org = buildOrganizationSchema()
+  const site = buildWebSiteSchema("en")
+  const crumbs = buildBreadcrumbSchema([
+    { name: "Playback Stats", url: "https://playbackstats.com/" },
+    { name: "Spotify Analyzer", url: "https://playbackstats.com/spotify" },
+  ])
+
+  assert.equal(app["@type"], "WebApplication")
+  assert.equal(app.isAccessibleForFree, true)
+  assert.equal(app.license, PLAYBACK_STATS_MIT_LICENSE_URL)
+  assert.deepEqual(app.sameAs, [PLAYBACK_STATS_GITHUB_URL])
+  assert.equal((app.offers as unknown[]).length, 2)
+  assert.deepEqual(org.sameAs, [PLAYBACK_STATS_GITHUB_URL])
+  assert.equal(site["@type"], "WebSite")
+  assert.equal((crumbs.itemListElement as unknown[]).length, 2)
 })

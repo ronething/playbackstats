@@ -22,6 +22,14 @@ import PromoVideoShowcase from "@/components/promo-video-showcase"
 import YoutubeInteractivePreview from "@/components/youtube-interactive-preview"
 import { Button } from "@/components/ui/button"
 import { getLandingContent, localizeHome, type Locale } from "@/lib/i18n"
+import {
+  PLAYBACK_STATS_GITHUB_URL,
+  PLAYBACK_STATS_SITE_URL,
+  buildBreadcrumbSchema,
+  buildOrganizationSchema,
+  buildWebApplicationSchema,
+  buildWebSiteSchema,
+} from "@/lib/json-ld"
 import { localizeGuidePath } from "@/lib/localized-guides"
 import { PROMO_VIDEO_EMBED_BASE_URL, PROMO_VIDEO_POSTER } from "@/lib/promo-video"
 import { localizeSpotifyPath } from "@/lib/spotify-i18n"
@@ -44,19 +52,26 @@ interface LandingPageProps {
 export default function LandingPage({ locale }: LandingPageProps) {
   const content = getLandingContent(locale)
   const [methodBeforeJson, methodAfterJson] = content.method.description.split("watch-history.json")
-  const pageUrl = `https://playbackstats.com${localizeHome(locale)}`
+  const pageUrl = `${PLAYBACK_STATS_SITE_URL}${localizeHome(locale)}`
   const structuredData = [
-    {
-      "@context": "https://schema.org",
-      "@type": "WebApplication",
+    buildWebApplicationSchema({
       name: "Playback Stats",
       url: pageUrl,
       inLanguage: locale,
-      applicationCategory: "UtilitiesApplication",
-      operatingSystem: "Any",
       description: content.meta.description,
-      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-    },
+      featureList: [
+        "100% browser-local Google Takeout ZIP, watch-history.json, and watch-history.html parsing with no file upload or account login",
+        "All-time and per-year YouTube top channels and most-rewatched video rankings",
+        "7x24 weekday-by-hour viewing clock, monthly chapters, longest streak, and earliest recorded video",
+        "Filter toggles to exclude YouTube Music, Shorts URLs, and ads",
+        "Interactive sample dashboard, 6-slide Story Recap, and local DNA share card PNG export",
+      ],
+    }),
+    buildOrganizationSchema(),
+    buildWebSiteSchema(locale),
+    buildBreadcrumbSchema([
+      { name: "Playback Stats", url: pageUrl },
+    ]),
     {
       "@context": "https://schema.org",
       "@type": "FAQPage",
@@ -71,7 +86,7 @@ export default function LandingPage({ locale }: LandingPageProps) {
       "@type": "VideoObject",
       name: content.video.iframeTitle,
       description: content.video.description,
-      thumbnailUrl: [`https://playbackstats.com${PROMO_VIDEO_POSTER}`],
+      thumbnailUrl: [`${PLAYBACK_STATS_SITE_URL}${PROMO_VIDEO_POSTER}`],
       uploadDate: "2026-12-02T00:00:00Z",
       duration: "PT1M17S",
       embedUrl: PROMO_VIDEO_EMBED_BASE_URL,
@@ -287,10 +302,21 @@ export default function LandingPage({ locale }: LandingPageProps) {
                 <p className="mt-4 max-w-xl text-sm leading-7 text-zinc-300">{content.privacy.description}</p>
               </div>
               <div className="grid gap-px border-t border-white/10 bg-white/10 sm:grid-cols-3 lg:grid-cols-1 lg:border-l lg:border-t-0">
-                {content.privacy.facts.map((fact) => (
+                {content.privacy.facts.map((fact, index) => (
                   <div key={fact.title} className="bg-zinc-950/90 p-5 sm:p-6">
                     <p className="text-sm font-semibold text-white">{fact.title}</p>
                     <p className="mt-1 text-xs text-zinc-500">{fact.detail}</p>
+                    {index === content.privacy.facts.length - 1 && (
+                      <a
+                        href={PLAYBACK_STATS_GITHUB_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-2 inline-flex max-w-full items-center gap-1 text-xs font-medium text-red-200 underline-offset-4 transition-colors hover:text-red-100 hover:underline"
+                      >
+                        <span className="min-w-0 [overflow-wrap:anywhere]">github.com/ronething/playbackstats (MIT)</span>
+                        <ArrowUpRight className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      </a>
+                    )}
                   </div>
                 ))}
               </div>
