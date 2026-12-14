@@ -267,6 +267,24 @@ test("Dashboard guards against async CLS and browser auto-translate DOM mutation
   assert.match(dataExportCard, /translate="no"/)
   assert.match(filterBar, /translate="no"/)
   assert.match(monthlyChronicle, /translate="no"/)
+
+  const spotifyDashboard = readFileSync(
+    new URL("../components/spotify/spotify-dashboard.tsx", import.meta.url),
+    "utf8",
+  )
+  const spotifyDnaCard = readFileSync(
+    new URL("../components/spotify/spotify-dna-card.tsx", import.meta.url),
+    "utf8",
+  )
+  assert.match(spotifyDashboard, /translate="no"/)
+  assert.match(spotifyInsightsExplorer, /translate="no"/)
+  assert.match(spotifyTrackRanking, /translate="no"/)
+  assert.doesNotMatch(spotifyTrackRanking, /h-\[72px\]/)
+  assert.match(spotifyDashboard, /<NewYearPromoCard surface="spotify" \/>/)
+  assert.match(spotifyDashboard, /<SpotifyDnaCard[\s\S]*locale=\{locale\}/)
+  assert.match(spotifyDnaCard, /<ShareCardStudio[\s\S]*locale=\{locale\}/)
+  assert.match(spotifyLandingView, /landingSections=/)
+  assert.match(spotifyAnalyzer, /\{landingSections\}/)
 })
 
 test("Top YouTube guides include interactive sample preview, tracked Takeout helper, and inline upload", () => {

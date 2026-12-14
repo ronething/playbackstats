@@ -48,6 +48,7 @@ import AiRoastCard from "@/components/dashboard/ai-roast-card"
 import DataExportCard from "@/components/dashboard/data-export-card"
 import DeepRankingsVault from "@/components/dashboard/deep-rankings-vault"
 import StoryVideoExportControls from "@/components/dashboard/story-video-export-controls"
+import NewYearPromoCard from "@/components/new-year-promo-card"
 import RecapPlusModal, { type RecapPlusModalView } from "@/components/recap-plus-modal"
 import SpotifyDnaCard from "@/components/spotify/spotify-dna-card"
 import SpotifyInsightsExplorer from "@/components/spotify/spotify-insights-explorer"
@@ -85,6 +86,59 @@ interface SpotifyDashboardProps {
   initialRange?: SpotifyAnalysisRange
   locale?: Locale
   onReset: () => void
+}
+
+const SAMPLE_BANNER_COPY: Record<
+  Locale,
+  {
+    regionLabel: string
+    title: string
+    body: string
+    copyDesktop: string
+    copiedDesktop: string
+    uploadCta: string
+  }
+> = {
+  en: {
+    regionLabel: "Sample Spotify recap preview notice",
+    title: "Interactive sample Spotify recap",
+    body: " — explore every chart, AI Roast preview, and DNA card. Ready for your own export?",
+    copyDesktop: "Copy link for desktop",
+    copiedDesktop: "Link copied",
+    uploadCta: "Upload my files",
+  },
+  de: {
+    regionLabel: "Hinweis zur Spotify-Beispielvorschau",
+    title: "Interaktiver Spotify-Beispielrückblick",
+    body: " — teste alle Diagramme, KI-Roast-Vorschau und DNA-Karte. Bereit für deinen eigenen Export?",
+    copyDesktop: "Link für Desktop kopieren",
+    copiedDesktop: "Link kopiert",
+    uploadCta: "Eigene Dateien laden",
+  },
+  fr: {
+    regionLabel: "Bannière d’aperçu exemple Spotify",
+    title: "Récapitulatif Spotify interactif (exemple)",
+    body: " — explorez chaque graphique, l’aperçu Roast IA et la carte ADN. Prêt pour votre export ?",
+    copyDesktop: "Copier le lien pour ordinateur",
+    copiedDesktop: "Lien copié",
+    uploadCta: "Importer mes fichiers",
+  },
+  es: {
+    regionLabel: "Aviso de vista previa de ejemplo de Spotify",
+    title: "Resumen interactivo de Spotify (ejemplo)",
+    body: " — explora cada gráfico, vista previa de Roast IA y tarjeta ADN. ¿Listo para subir tu archivo?",
+    copyDesktop: "Copiar enlace para PC",
+    copiedDesktop: "Enlace copiado",
+    uploadCta: "Subir mis archivos",
+  },
+  ja: {
+    regionLabel: "Spotify サンプル表示のご案内",
+    title: "Spotify インタラクティブ見本",
+    body: " — すべてのグラフ・AI毒舌プレビュー・DNAカードを体験できます。ご自身のデータもすぐ分析できます。",
+    copyDesktop: "PC用にリンクをコピー",
+    copiedDesktop: "コピーしました",
+    uploadCta: "自分のファイルを読み込む",
+  },
 }
 
 const insightToneClasses: Record<SpotifyAnalysis["insights"][number]["tone"], string> = {
@@ -209,6 +263,7 @@ export default function SpotifyDashboard({
 }: SpotifyDashboardProps) {
   const spotifyPath = localizeSpotifyPath(locale)
   const shareUrl = `https://playbackstats.com${spotifyPath}`
+  const sampleBannerCopy = SAMPLE_BANNER_COPY[locale] ?? SAMPLE_BANNER_COPY.en
   const [range, setRange] = useState<SpotifyAnalysisRange>(initialRange)
   const [activeTrackId, setActiveTrackId] = useState<string | null>(null)
   const isPlus = useSyncExternalStore(subscribePlusStatus, getPlusStatusSnapshot, () => false)
@@ -310,7 +365,7 @@ export default function SpotifyDashboard({
         }))
         .filter((track) => track.title.length > 0 && track.plays > 0),
     }
-  }, [analysis, range])
+  }, [analysis, locale, range])
   const { summary, source, behavior } = analysis
   const maxArtistHours = analysis.topArtists[0]?.hours || 1
   const maxTrackPlays = Math.max(1, ...analysis.topTracks.map((track) => track.plays))
@@ -368,22 +423,24 @@ export default function SpotifyDashboard({
     <div id="spotify-dashboard" className="scroll-mt-28 space-y-8 pb-20">
       {dataset.isSample && (
         <div
+          key="spotify-sample-banner"
           role="region"
-          aria-label="Sample Spotify recap preview notice"
+          aria-label={sampleBannerCopy.regionLabel}
           className="flex flex-col gap-3 rounded-2xl border border-[#1DB954]/30 bg-[#1DB954]/[0.08] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
         >
           <div className="flex items-start gap-2.5 text-sm text-emerald-100">
             <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#4ade80]" aria-hidden="true" />
             <div>
-              <span className="font-semibold text-white">Interactive sample Spotify recap</span>
-              <span className="text-zinc-300"> — explore every chart, AI Roast preview, and DNA card. Ready for your own export?</span>
+              <span className="font-semibold text-white">{sampleBannerCopy.title}</span>
+              <span className="text-zinc-300">{sampleBannerCopy.body}</span>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
             <CopyDesktopLinkButton
               url={shareUrl}
               surface="spotify_sample_banner"
-              label="Copy link for desktop"
+              label={sampleBannerCopy.copyDesktop}
+              copiedLabel={sampleBannerCopy.copiedDesktop}
               showNativeShare
             />
             <Button
@@ -392,7 +449,7 @@ export default function SpotifyDashboard({
               onClick={onReset}
               className="h-8 bg-[#1DB954] text-xs font-semibold text-zinc-950 hover:bg-[#1ed760]"
             >
-              Upload my files
+              {sampleBannerCopy.uploadCta}
             </Button>
           </div>
         </div>
@@ -400,21 +457,22 @@ export default function SpotifyDashboard({
 
       <section className="flex flex-col justify-between gap-5 border-b border-white/10 pb-8 lg:flex-row lg:items-end">
         <div>
-          <div className="mb-3 flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-2 rounded-full border border-[#1DB954]/25 bg-[#1DB954]/10 px-3 py-1 text-xs font-medium text-[#4ade80]">
+          <div translate="no" className="notranslate mb-3 flex flex-wrap items-center gap-2">
+            <span key="source-label" className="inline-flex items-center gap-2 rounded-full border border-[#1DB954]/25 bg-[#1DB954]/10 px-3 py-1 text-xs font-medium text-[#4ade80]">
               <Database className="h-3.5 w-3.5" aria-hidden="true" />
-              {sourceLabel}
+              <span>{sourceLabel}</span>
             </span>
-            <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs text-zinc-400">
-              {source.recognizedFiles} {source.recognizedFiles === 1 ? "file" : "files"} analyzed
+            <span key="file-count" className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs text-zinc-400">
+              {`${source.recognizedFiles} ${source.recognizedFiles === 1 ? "file" : "files"} analyzed`}
             </span>
           </div>
           <h2 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">Your listening, in full view</h2>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-zinc-400">
-            {formatDate(summary.firstPlayedAt)} – {formatDate(summary.lastPlayedAt)} · Times are displayed in this browser&apos;s local timezone.
+          <p translate="no" className="notranslate mt-3 max-w-2xl text-sm leading-6 text-zinc-400">
+            <span>{`${formatDate(summary.firstPlayedAt)} – ${formatDate(summary.lastPlayedAt)}`}</span>
+            <span> · Times are displayed in this browser&apos;s local timezone.</span>
           </p>
         </div>
-        <div className="flex w-full flex-col gap-3 sm:flex-row lg:w-auto">
+        <div translate="no" className="notranslate flex w-full flex-col gap-3 sm:flex-row lg:w-auto">
           <label className="flex min-w-[190px] flex-col gap-1.5 text-xs text-zinc-500">
             Analysis period
             <select
@@ -436,7 +494,7 @@ export default function SpotifyDashboard({
             onClick={onReset}
           >
             <RotateCcw className="mr-2 h-4 w-4" aria-hidden="true" />
-            Analyze different files
+            <span>Analyze different files</span>
           </Button>
           <button
             type="button"
@@ -445,6 +503,7 @@ export default function SpotifyDashboard({
                 trackEvent("recap_plus_gate_click", {
                   platform: "spotify",
                   feature: "header_badge",
+                  locale,
                   is_sample: Boolean(dataset.isSample),
                 })
               }
@@ -457,16 +516,22 @@ export default function SpotifyDashboard({
             }`}
           >
             {isPlus ? (
-              <Unlock className="h-3.5 w-3.5" aria-hidden="true" />
+              <span key="plus-icon" className="inline-flex items-center" aria-hidden="true">
+                <Unlock className="h-3.5 w-3.5" />
+              </span>
             ) : (
-              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+              <span key="lock-icon" className="inline-flex items-center" aria-hidden="true">
+                <Lock className="h-3.5 w-3.5" />
+              </span>
             )}
-            <span>{isPlus ? getRecapPlusCopy(locale).badgeActive : getRecapPlusCopy(locale).badgeIdle}</span>
+            <span key="plus-label">
+              {isPlus ? getRecapPlusCopy(locale).badgeActive : getRecapPlusCopy(locale).badgeIdle}
+            </span>
           </button>
         </div>
       </section>
 
-      <section aria-label="Listening summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+      <section aria-label="Listening summary" translate="no" className="notranslate grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         {statCards.map((stat) => {
           const Icon = stat.icon
           return (
@@ -526,7 +591,7 @@ export default function SpotifyDashboard({
       />
 
       <section className="space-y-4">
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div translate="no" className="notranslate grid gap-4 lg:grid-cols-2">
           <ChartCard
             title="Artists that stayed"
             description="Ranked by total listening time, not raw event count."
@@ -578,9 +643,10 @@ export default function SpotifyDashboard({
         />
       </section>
 
-      <div id="spotify-dna-studio" className="scroll-mt-24">
+      <div id="spotify-dna-studio" className="dashboard-section-deferred scroll-mt-24">
         <SpotifyDnaCard
           analysis={analysis}
+          locale={locale}
           isPlus={isPlus}
           isSample={Boolean(dataset.isSample)}
           roastVerdict={roastVerdict}
@@ -589,7 +655,7 @@ export default function SpotifyDashboard({
         />
       </div>
 
-      <section className="grid gap-4 lg:grid-cols-3">
+      <section translate="no" className="notranslate dashboard-section-deferred grid gap-4 lg:grid-cols-3">
         <ChartCard
           className="lg:col-span-2"
           title="Listening over time"
@@ -653,7 +719,7 @@ export default function SpotifyDashboard({
         </ChartCard>
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-2">
+      <section translate="no" className="notranslate dashboard-section-deferred grid gap-4 lg:grid-cols-2">
         <ChartCard
           title="Your listening clock"
           description="Total minutes by hour of day, converted to your current browser timezone."
@@ -715,9 +781,11 @@ export default function SpotifyDashboard({
         </ChartCard>
       </section>
 
-      <SpotifyInsightsExplorer analysis={analysis} />
+      <div className="dashboard-section-deferred">
+        <SpotifyInsightsExplorer analysis={analysis} />
+      </div>
 
-      <section className="grid gap-4 lg:grid-cols-3">
+      <section translate="no" className="notranslate dashboard-section-deferred grid gap-4 lg:grid-cols-3">
         <ChartCard
           className="lg:col-span-2"
           title="How you press play"
@@ -779,7 +847,7 @@ export default function SpotifyDashboard({
         </ChartCard>
       </section>
 
-      <section id="spotify-plus-exports" aria-label="Spotify Story Video and CSV Exports" className="scroll-mt-24 space-y-6">
+      <section id="spotify-plus-exports" aria-label="Spotify Story Video and CSV Exports" className="dashboard-section-deferred scroll-mt-24 space-y-6">
         <StoryVideoExportControls
           platform="spotify"
           locale={locale}
@@ -805,6 +873,10 @@ export default function SpotifyDashboard({
         />
       </section>
 
+      <div className="dashboard-section-deferred">
+        <NewYearPromoCard surface="spotify" />
+      </div>
+
       <div className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-white/[0.08] bg-white/[0.02] px-5 py-4 sm:flex-row">
         <div className="text-center sm:text-left">
           <h3 className="text-sm font-semibold text-white">Share Playback Stats</h3>
@@ -814,24 +886,24 @@ export default function SpotifyDashboard({
         </div>
         <div className="flex shrink-0 items-center gap-2.5">
           <FacebookShareButton
-            url="https://playbackstats.com/spotify"
-            onClick={() => trackEvent("social_link_share", { platform: "spotify", network: "facebook" })}
+            url={shareUrl}
+            onClick={() => trackEvent("social_link_share", { platform: "spotify", network: "facebook", locale })}
             className="transition-transform hover:scale-110"
           >
             <FacebookIcon size={36} round />
           </FacebookShareButton>
           <TwitterShareButton
-            url="https://playbackstats.com/spotify"
+            url={shareUrl}
             title="I analyzed my Spotify listening history privately with Playback Stats!"
-            onClick={() => trackEvent("social_link_share", { platform: "spotify", network: "twitter" })}
+            onClick={() => trackEvent("social_link_share", { platform: "spotify", network: "twitter", locale })}
             className="transition-transform hover:scale-110"
           >
             <XIcon size={36} round />
           </TwitterShareButton>
           <WhatsappShareButton
-            url="https://playbackstats.com/spotify"
+            url={shareUrl}
             title="I analyzed my Spotify listening history privately with Playback Stats!"
-            onClick={() => trackEvent("social_link_share", { platform: "spotify", network: "whatsapp" })}
+            onClick={() => trackEvent("social_link_share", { platform: "spotify", network: "whatsapp", locale })}
             className="transition-transform hover:scale-110"
           >
             <WhatsappIcon size={36} round />
@@ -839,9 +911,9 @@ export default function SpotifyDashboard({
           <button
             type="button"
             onClick={() => {
-              trackEvent("social_link_share", { platform: "spotify", network: "reddit" })
+              trackEvent("social_link_share", { platform: "spotify", network: "reddit", locale })
               window.open(
-                `https://www.reddit.com/submit?url=${encodeURIComponent("https://playbackstats.com/spotify")}&title=${encodeURIComponent("I analyzed my Spotify listening history privately with Playback Stats!")}`,
+                `https://www.reddit.com/submit?url=${encodeURIComponent(shareUrl)}&title=${encodeURIComponent("I analyzed my Spotify listening history privately with Playback Stats!")}`,
                 "_blank",
                 "noopener,noreferrer,width=600,height=600",
               )
@@ -881,7 +953,7 @@ export default function SpotifyDashboard({
         onJumpSection={handleJumpFromPlusModal}
       />
 
-      <section className="grid gap-3 rounded-2xl border border-white/10 bg-white/[0.025] p-5 text-sm text-zinc-400 sm:grid-cols-3">
+      <section translate="no" className="notranslate grid gap-3 rounded-2xl border border-white/10 bg-white/[0.025] p-5 text-sm text-zinc-400 sm:grid-cols-3">
         <div className="flex items-start gap-3">
           <CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-[#4ade80]" aria-hidden="true" />
           <p>

@@ -157,6 +157,7 @@ export function SpotifyGuideInlineUpload({
 
   return (
     <SpotifyUpload
+      surface="guide"
       onComplete={handleComplete}
       onOpenSample={handleOpenSample}
     />

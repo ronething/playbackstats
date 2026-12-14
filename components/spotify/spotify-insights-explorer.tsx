@@ -42,7 +42,7 @@ export default function SpotifyInsightsExplorer({ analysis }: SpotifyInsightsExp
     : []
 
   return (
-    <div className="space-y-4">
+    <div translate="no" className="notranslate space-y-4">
       {comparison ? (
         <section aria-labelledby="spotify-period-comparison-title">
           <div className="mb-4">
