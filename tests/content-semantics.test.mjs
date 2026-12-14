@@ -285,7 +285,15 @@ test("Dashboard guards against async CLS and browser auto-translate DOM mutation
   assert.match(spotifyDashboard, /<SpotifyFilterBar/)
   assert.match(spotifyDashboard, /<SpotifyMonthlyChronicle/)
   assert.match(spotifyDashboard, /<SpotifySignatureMoments/)
+  assert.match(spotifyDashboard, /<SpotifyStoryRecapDialog/)
   assert.doesNotMatch(spotifyDashboard, /from "recharts"/)
+  const spotifyStoryDialog = readFileSync(
+    new URL("../components/spotify/spotify-story-recap-dialog.tsx", import.meta.url),
+    "utf8",
+  )
+  assert.match(spotifyStoryDialog, /<dialog/)
+  assert.match(spotifyStoryDialog, /translate="no"/)
+  assert.match(spotifyStoryDialog, /<StoryVideoExportControls/)
   assert.match(spotifyDnaCard, /<ShareCardStudio[\s\S]*locale=\{locale\}/)
   assert.match(spotifyLandingView, /landingSections=/)
   assert.match(spotifyAnalyzer, /\{landingSections\}/)
