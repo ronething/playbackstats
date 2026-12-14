@@ -123,9 +123,9 @@ const steps = [
   },
   {
     icon: Headphones,
-    title: "Drop the ZIP below for instant totals",
+    title: "Drop the ZIP for instant totals",
     description:
-      "Your browser calculates lifetime hours, days listened, top artists by time, and yearly breakdowns locally in seconds—with zero server upload.",
+      "Import the ZIP in the analyzer at the top of this page to calculate lifetime hours, days listened, top artists by time, and yearly breakdowns locally in seconds—with zero server upload.",
   },
 ]
 
@@ -192,7 +192,7 @@ export default function HowToSeeSpotifyHoursListenedGuide() {
             <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.025)_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:linear-gradient(to_bottom,black,transparent_88%)]" />
           </div>
 
-          <div className="relative mx-auto w-full max-w-5xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
+          <div className="relative mx-auto w-full max-w-5xl px-4 py-7 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
             <nav aria-label="Breadcrumb">
               <Link
                 href="/spotify"
@@ -203,7 +203,7 @@ export default function HowToSeeSpotifyHoursListenedGuide() {
               </Link>
             </nav>
 
-            <div className="mt-8 max-w-4xl sm:mt-10">
+            <div className="mt-6 max-w-4xl sm:mt-10">
               <div className="inline-flex items-center gap-2 rounded-full border border-[#1DB954]/30 bg-[#1DB954]/10 px-3 py-1.5 text-xs font-medium text-[#4ade80]">
                 <Clock3 className="h-3.5 w-3.5" aria-hidden="true" />
                 All-time Spotify listening time guide
@@ -218,27 +218,42 @@ export default function HowToSeeSpotifyHoursListenedGuide() {
               </p>
             </div>
 
-            <div className="mt-10 rounded-3xl border border-[#1DB954]/25 bg-[#1DB954]/[0.07] p-6 sm:p-8">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#4ade80]">Quick answer</p>
-              <p className="mt-4 max-w-4xl text-base leading-8 text-zinc-200 sm:text-lg">
-                Request <strong className="font-medium text-white">Extended streaming history</strong> from Spotify’s
-                Account Privacy page, then drop <code className="font-mono text-[#4ade80]">my_spotify_data.zip</code>{" "}
-                into the local analyzer below. Playback Stats sums every <code className="font-mono text-[#4ade80]">ms_played</code>{" "}
-                record in your browser to reveal exact lifetime hours, days with music, and per-year totals for free.
-              </p>
-              <SpotifyGuideActions
-                guide="how-to-see-spotify-hours-listened"
-                primaryHref="#guide-upload"
-                primaryLabel="Calculate your Spotify hours"
-                openPrivacyLabel="Open Spotify Account Privacy"
-                samplePeriod="all"
-                sampleLabel="Explore all-time sample"
-              />
+            <div className="mt-6 grid gap-5 rounded-3xl border border-[#1DB954]/25 bg-[#1DB954]/[0.07] p-5 sm:mt-10 sm:gap-6 sm:p-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-8">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#4ade80]">Quick answer</p>
+                <p className="mt-4 text-base leading-8 text-zinc-200 sm:text-lg">
+                  Request <strong className="font-medium text-white">Extended streaming history</strong> from Spotify’s
+                  Account Privacy page, then drop <code className="font-mono text-[#4ade80]">my_spotify_data.zip</code>{" "}
+                  into the local analyzer. Playback Stats sums every{" "}
+                  <code className="font-mono text-[#4ade80]">ms_played</code> record in your browser to reveal exact
+                  lifetime hours, days with music, and per-year totals for free.
+                </p>
+                <div className="mt-5 rounded-2xl border border-white/10 bg-zinc-950/60 px-4 py-3 text-xs leading-6 text-zinc-300">
+                  <span className="font-semibold text-[#4ade80]">Exact ms_played math:</span> No Spotify login or paid
+                  Plus tier required—drop <code className="font-mono text-zinc-100">my_spotify_data.zip</code> directly
+                  without unzipping.
+                </div>
+                <SpotifyGuideActions
+                  guide="how-to-see-spotify-hours-listened"
+                  openPrivacyLabel="Open Spotify Account Privacy"
+                  secondaryHref="#steps-title"
+                  secondaryLabel="See 3-step export guide"
+                  samplePeriod="all"
+                  sampleLabel="Try all-time sample"
+                />
+              </div>
+
+              <div
+                id="guide-upload"
+                className="scroll-mt-24 rounded-[1.75rem] border border-white/10 bg-zinc-950/80 p-3 shadow-2xl shadow-black/30 sm:p-4"
+              >
+                <SpotifyGuideInlineUpload guide="how-to-see-spotify-hours-listened" defaultRange="all" />
+              </div>
             </div>
           </div>
         </section>
 
-        <article className="mx-auto w-full max-w-5xl px-4 py-14 sm:px-6 sm:py-18 lg:px-8">
+        <article className="mx-auto w-full max-w-5xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
           <section aria-labelledby="compare-title">
             <div className="max-w-3xl">
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#4ade80]">Method comparison</p>
@@ -349,13 +364,6 @@ export default function HowToSeeSpotifyHoursListenedGuide() {
                 )
               })}
             </ol>
-
-            <div
-              id="guide-upload"
-              className="mt-8 scroll-mt-24 rounded-[1.75rem] border border-white/10 bg-zinc-950/80 p-3 shadow-2xl shadow-black/30 sm:p-4"
-            >
-              <SpotifyGuideInlineUpload guide="how-to-see-spotify-hours-listened" defaultRange="all" />
-            </div>
           </section>
 
           <SpotifyGuidePreview

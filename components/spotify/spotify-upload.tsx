@@ -52,6 +52,7 @@ interface SpotifyUploadProps {
   isOpeningSample?: boolean
   locale?: Locale
   surface?: "landing" | "guide"
+  exportGuideHref?: string
 }
 
 interface SelectedFileEntry {
@@ -289,6 +290,7 @@ export default function SpotifyUpload({
   isOpeningSample = false,
   locale = "en",
   surface = "landing",
+  exportGuideHref = "#how-to-export",
 }: SpotifyUploadProps) {
   const copy = getSpotifyContent(locale).upload
   const helperCopy = UPLOAD_HELPER_COPY[locale] ?? UPLOAD_HELPER_COPY.en
@@ -817,7 +819,7 @@ export default function SpotifyUpload({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-semibold text-zinc-200">{copy.waitPrompt}</p>
               <a
-                href="#how-to-export"
+                href={exportGuideHref}
                 className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-400 underline-offset-4 transition-colors hover:text-white hover:underline"
               >
                 <span>{copy.exportStepsLink}</span>
@@ -859,7 +861,7 @@ export default function SpotifyUpload({
                 url={desktopUrl}
                 label={copy.copyDesktopLabel}
                 copiedLabel={copy.copiedDesktopLabel}
-                surface="spotify_landing"
+                surface={surface === "guide" ? "spotify_guide" : "spotify_landing"}
                 showNativeShare
               />
             </div>
