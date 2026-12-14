@@ -312,3 +312,31 @@ test("processSpotifyFileBatch extracts ZIP & JSON batches, reports stages, and c
       err.reason === "youtube_export_in_spotify",
   )
 })
+
+test("analyzeSpotifyStreams exposes daily cadence, monthly chapters, bookends, streak span, and peak day artist", () => {
+  const dataset = mergeSpotifyStreams(
+    [
+      stream("2026-01-01T10:00:00Z", { artist: "Artist A", track: "Opening Track", msPlayed: 240_000 }),
+      stream("2026-01-02T14:00:00Z", { artist: "Artist B", track: "Day Two", msPlayed: 300_000 }),
+      stream("2026-01-03T18:00:00Z", { artist: "Artist B", track: "Peak Track 1", msPlayed: 360_000 }),
+      stream("2026-01-03T19:00:00Z", { artist: "Artist B", track: "Peak Track 2", msPlayed: 360_000 }),
+      stream("2026-02-10T22:00:00Z", { artist: "Artist C", track: "Latest Track", msPlayed: 210_000 }),
+    ],
+    [],
+    { recognizedFiles: 1, ignoredFiles: 0 },
+  )
+
+  const analysis = analyzeSpotifyStreams(dataset, "all")
+  assert.equal(analysis.daily.length, 4)
+  assert.equal(analysis.monthlyChapters.length, 2)
+  assert.equal(analysis.monthlyChapters[0].month, "2026-01")
+  assert.equal(analysis.monthlyChapters[0].topArtist, "Artist B")
+  assert.equal(analysis.monthlyChapters[0].activeDays, 3)
+  assert.equal(analysis.summary.longestStreak, 3)
+  assert.equal(analysis.summary.longestStreakStart, "2026-01-01")
+  assert.equal(analysis.summary.longestStreakEnd, "2026-01-03")
+  assert.equal(analysis.bookends.first.track, "Opening Track")
+  assert.equal(analysis.bookends.latest.track, "Latest Track")
+  assert.equal(analysis.peakDay.date, "2026-01-03")
+  assert.equal(analysis.peakDay.topArtist, "Artist B")
+})

@@ -73,6 +73,7 @@ export interface SpotifyDataset {
 export interface SpotifyComparison {
   label: string
   totalHoursChange?: number
+  totalPlaysChange?: number
   activeDaysChange?: number
   uniqueArtistsChange?: number
   uniqueTracksChange?: number
@@ -91,6 +92,32 @@ export interface SpotifyInsight {
   title: string
   body: string
   tone: "green" | "violet" | "amber" | "sky"
+}
+
+export interface SpotifyDailyEntry {
+  date: string
+  hours: number
+  minutes: number
+  plays: number
+}
+
+export interface SpotifyMonthlyChapter {
+  month: string
+  hours: number
+  plays: number
+  activeDays: number
+  topArtist?: string
+  topArtistHours?: number
+  peakDate?: string
+  peakHours?: number
+}
+
+export interface SpotifyBookend {
+  track: string
+  artist: string
+  album?: string
+  timestamp: number
+  trackUri?: string
 }
 
 export interface SpotifyAnalysis {
@@ -114,10 +141,14 @@ export interface SpotifyAnalysis {
     spanDays: number
     averageMinutesPerActiveDay: number
     longestStreak: number
+    longestStreakStart?: string
+    longestStreakEnd?: string
     firstPlayedAt: number
     lastPlayedAt: number
   }
   monthly: { month: string; hours: number; plays: number }[]
+  monthlyChapters: SpotifyMonthlyChapter[]
+  daily: SpotifyDailyEntry[]
   hourly: { hour: number; minutes: number; plays: number }[]
   weekdays: { day: string; shortDay: string; minutes: number; plays: number }[]
   weekdayHours: { day: string; shortDay: string; hour: number; minutes: number; plays: number }[]
@@ -154,7 +185,8 @@ export interface SpotifyAnalysis {
     varietyRate: number
     repeatRate: number
   }
-  peakDay: { date: string; hours: number; plays: number }
+  peakDay: { date: string; hours: number; plays: number; topArtist?: string }
+  bookends: { first: SpotifyBookend; latest: SpotifyBookend }
   insights: SpotifyInsight[]
 }
 
@@ -193,21 +225,36 @@ function rate(numerator: number, denominator: number): number | undefined {
   return denominator > 0 ? round((numerator / denominator) * 100, 2) : undefined
 }
 
-function calculateLongestStreak(keys: string[]): number {
-  const days = [...new Set(keys)].map(dayNumber).sort((left, right) => left - right)
-  if (days.length === 0) return 0
+function calculateLongestStreakStats(keys: string[]): {
+  length: number
+  start?: string
+  end?: string
+} {
+  const uniqueDays = [...new Set(keys)]
+    .map((key) => ({ key, num: dayNumber(key) }))
+    .sort((left, right) => left.num - right.num)
+  if (uniqueDays.length === 0) return { length: 0 }
 
-  let longest = 1
-  let current = 1
-  for (let index = 1; index < days.length; index += 1) {
-    if (days[index] - days[index - 1] === 1) {
-      current += 1
-      longest = Math.max(longest, current)
+  let bestLen = 1
+  let bestStart = uniqueDays[0].key
+  let bestEnd = uniqueDays[0].key
+  let curLen = 1
+  let curStart = uniqueDays[0].key
+
+  for (let index = 1; index < uniqueDays.length; index += 1) {
+    if (uniqueDays[index].num - uniqueDays[index - 1].num === 1) {
+      curLen += 1
+      if (curLen > bestLen) {
+        bestLen = curLen
+        bestStart = curStart
+        bestEnd = uniqueDays[index].key
+      }
     } else {
-      current = 1
+      curLen = 1
+      curStart = uniqueDays[index].key
     }
   }
-  return longest
+  return { length: bestLen, start: bestStart, end: bestEnd }
 }
 
 function fillMonthlySeries(
@@ -320,6 +367,7 @@ function analyzeSpotifyStreamList(
   const lastPlayedAt = streams[streams.length - 1].timestamp
 
   const monthlyMap = new Map<string, { ms: number; plays: number }>()
+  const monthlyArtistMap = new Map<string, Map<string, { name: string; ms: number }>>()
   const dailyMap = new Map<string, { ms: number; plays: number }>()
   const hourlyMap = Array.from({ length: 24 }, (_, hour) => ({ hour, ms: 0, plays: 0 }))
   const weekdayMap = Array.from({ length: 7 }, () => ({ ms: 0, plays: 0 }))
@@ -365,6 +413,16 @@ function analyzeSpotifyStreamList(
     monthEntry.ms += stream.msPlayed
     monthEntry.plays += Number(isPlay)
     monthlyMap.set(month, monthEntry)
+
+    const artistKeyLower = stream.artist.toLocaleLowerCase()
+    let monthArtists = monthlyArtistMap.get(month)
+    if (!monthArtists) {
+      monthArtists = new Map<string, { name: string; ms: number }>()
+      monthlyArtistMap.set(month, monthArtists)
+    }
+    const monthArtistEntry = monthArtists.get(artistKeyLower) || { name: stream.artist, ms: 0 }
+    monthArtistEntry.ms += stream.msPlayed
+    monthArtists.set(artistKeyLower, monthArtistEntry)
 
     const dayEntry = dailyMap.get(day) || { ms: 0, plays: 0 }
     dayEntry.ms += stream.msPlayed
@@ -578,6 +636,86 @@ function analyzeSpotifyStreamList(
     (peak, entry) => (entry[1].ms > peak[1].ms ? entry : peak),
     ["", { ms: 0, plays: 0 }] as [string, { ms: number; plays: number }],
   )
+  let peakDayTopArtist: string | undefined
+  if (peakDayEntry[0]) {
+    const peakArtistMs = new Map<string, { name: string; ms: number }>()
+    for (const stream of streams) {
+      if (dateKey(stream.timestamp) !== peakDayEntry[0]) continue
+      const key = stream.artist.toLocaleLowerCase()
+      const existing = peakArtistMs.get(key) || { name: stream.artist, ms: 0 }
+      existing.ms += stream.msPlayed
+      peakArtistMs.set(key, existing)
+    }
+    let bestPeakArtist: { name: string; ms: number } | undefined
+    for (const entry of peakArtistMs.values()) {
+      if (!bestPeakArtist || entry.ms > bestPeakArtist.ms) bestPeakArtist = entry
+    }
+    peakDayTopArtist = bestPeakArtist?.name
+  }
+
+  const streakStats = calculateLongestStreakStats(activeDayKeys)
+  const daily: SpotifyDailyEntry[] = [...dailyMap.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([date, value]) => ({
+      date,
+      hours: round(value.ms / HOUR_MS, 2),
+      minutes: round(value.ms / 60_000, 1),
+      plays: value.plays,
+    }))
+
+  const monthDailyStats = new Map<string, { activeDays: number; peakDate?: string; peakMs: number }>()
+  for (const [date, value] of dailyMap.entries()) {
+    if (value.ms <= 0) continue
+    const month = date.slice(0, 7)
+    const entry = monthDailyStats.get(month) ?? { activeDays: 0, peakMs: 0 }
+    entry.activeDays += 1
+    if (value.ms > entry.peakMs) {
+      entry.peakMs = value.ms
+      entry.peakDate = date
+    }
+    monthDailyStats.set(month, entry)
+  }
+
+  const monthly = fillMonthlySeries(firstPlayedAt, lastPlayedAt, monthlyMap)
+  const monthlyChapters: SpotifyMonthlyChapter[] = monthly.map((item) => {
+    const dailyStat = monthDailyStats.get(item.month)
+    const artistsInMonth = monthlyArtistMap.get(item.month)
+    let topArtist: { name: string; ms: number } | undefined
+    if (artistsInMonth) {
+      for (const entry of artistsInMonth.values()) {
+        if (!topArtist || entry.ms > topArtist.ms) topArtist = entry
+      }
+    }
+    return {
+      month: item.month,
+      hours: item.hours,
+      plays: item.plays,
+      activeDays: dailyStat?.activeDays ?? 0,
+      topArtist: topArtist?.name,
+      topArtistHours: topArtist ? round(topArtist.ms / HOUR_MS, 1) : undefined,
+      peakDate: dailyStat?.peakDate,
+      peakHours: dailyStat && dailyStat.peakMs > 0 ? round(dailyStat.peakMs / HOUR_MS, 1) : undefined,
+    }
+  })
+
+  const firstStream = streams[0]
+  const latestStream = streams[streams.length - 1]
+  const bookends: SpotifyAnalysis["bookends"] = {
+    first: {
+      track: firstStream.track,
+      artist: firstStream.artist,
+      album: firstStream.album,
+      timestamp: firstStream.timestamp,
+      trackUri: firstStream.trackUri,
+    },
+    latest: {
+      track: latestStream.track,
+      artist: latestStream.artist,
+      album: latestStream.album,
+      timestamp: latestStream.timestamp,
+      trackUri: latestStream.trackUri,
+    },
+  }
 
   const extendedStreams = streams.filter((stream) => stream.source === "extended")
   const skippedKnown = extendedStreams.filter((stream) => stream.skipped !== undefined)
@@ -685,7 +823,7 @@ function analyzeSpotifyStreamList(
         }
       : {
           eyebrow: "Listening cadence",
-          title: `${calculateLongestStreak(activeDayKeys)} days in a row`,
+          title: `${streakStats.length} days in a row`,
           body: "That is your longest streak of days with recorded listening time.",
           tone: "sky",
         },
@@ -710,11 +848,15 @@ function analyzeSpotifyStreamList(
       activeDays,
       spanDays,
       averageMinutesPerActiveDay: activeDays > 0 ? round(totalMs / 60_000 / activeDays, 1) : 0,
-      longestStreak: calculateLongestStreak(activeDayKeys),
+      longestStreak: streakStats.length,
+      longestStreakStart: streakStats.start,
+      longestStreakEnd: streakStats.end,
       firstPlayedAt,
       lastPlayedAt,
     },
-    monthly: fillMonthlySeries(firstPlayedAt, lastPlayedAt, monthlyMap),
+    monthly,
+    monthlyChapters,
+    daily,
     hourly: hourlyMap.map((entry) => ({
       hour: entry.hour,
       minutes: round(entry.ms / 60_000, 1),
@@ -735,7 +877,9 @@ function analyzeSpotifyStreamList(
       date: peakDayEntry[0],
       hours: round(peakDayEntry[1].ms / HOUR_MS, 1),
       plays: peakDayEntry[1].plays,
+      topArtist: peakDayTopArtist,
     },
+    bookends,
     insights,
   }
 }
@@ -811,6 +955,7 @@ export function analyzeSpotifyStreams(
   analysis.comparison = {
     label: range.previous.label,
     totalHoursChange: percentageChange(analysis.summary.totalHours, previousAnalysis.summary.totalHours),
+    totalPlaysChange: percentageChange(analysis.summary.totalPlays, previousAnalysis.summary.totalPlays),
     activeDaysChange: percentageChange(analysis.summary.activeDays, previousAnalysis.summary.activeDays),
     uniqueArtistsChange: percentageChange(
       analysis.summary.uniqueArtists,
