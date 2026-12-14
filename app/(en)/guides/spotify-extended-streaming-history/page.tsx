@@ -264,7 +264,7 @@ export default function SpotifyExtendedStreamingHistoryGuide() {
 
               <div
                 id="guide-upload"
-                className="scroll-mt-24 rounded-[1.75rem] border border-white/10 bg-zinc-950/80 p-3 shadow-2xl shadow-black/30 sm:p-4"
+                className="rounded-[1.75rem] border border-white/10 bg-zinc-950/80 p-3 shadow-2xl shadow-black/30 sm:p-4"
               >
                 <SpotifyGuideInlineUpload guide="spotify-extended-streaming-history" />
               </div>
@@ -303,7 +303,7 @@ export default function SpotifyExtendedStreamingHistoryGuide() {
           <SpotifyGuidePreview
             guide="spotify-extended-streaming-history"
             defaultPeriod="2026"
-            className="mt-20 scroll-mt-24 sm:mt-24"
+            className="mt-20 sm:mt-24"
           />
 
           <section aria-labelledby="compare-title" className="mt-20 sm:mt-24">

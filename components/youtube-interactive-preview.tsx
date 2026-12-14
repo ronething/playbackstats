@@ -450,16 +450,13 @@ export default function YoutubeInteractivePreview({
     router.push(`/dashboard?${params.toString()}`)
   }
 
-  const desktopUrl =
-    locale === "en"
-      ? "https://playbackstats.com/?period=2026#upload"
-      : `https://playbackstats.com${localizeHome(locale)}#upload`
+  const desktopUrl = `https://playbackstats.com${localizeHome(locale)}?period=2026#upload`
 
   return (
     <section
       id="live-preview"
       aria-labelledby={`${baseId}-heading`}
-      className="scroll-mt-20 border-b border-white/[0.07] py-14 sm:py-20"
+      className="border-b border-white/[0.07] py-14 sm:py-20"
     >
       <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
         <div

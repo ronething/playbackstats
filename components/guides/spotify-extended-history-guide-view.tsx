@@ -168,7 +168,7 @@ export default function SpotifyExtendedHistoryGuideView({
 
               <div
                 id="guide-upload"
-                className="scroll-mt-24 rounded-[1.75rem] border border-white/10 bg-zinc-950/80 p-3 shadow-2xl shadow-black/30 sm:p-4"
+                className="rounded-[1.75rem] border border-white/10 bg-zinc-950/80 p-3 shadow-2xl shadow-black/30 sm:p-4"
               >
                 <SpotifyGuideInlineUpload
                   guide="spotify-extended-streaming-history"
@@ -216,7 +216,7 @@ export default function SpotifyExtendedHistoryGuideView({
             guide="spotify-extended-streaming-history"
             locale={locale}
             defaultPeriod="2026"
-            className="mt-20 scroll-mt-24 sm:mt-24"
+            className="mt-20 sm:mt-24"
           />
 
           <section aria-labelledby="compare-title" className="mt-20 sm:mt-24">
@@ -358,8 +358,8 @@ export default function SpotifyExtendedHistoryGuideView({
                   variant="outline"
                   className="h-11 border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.08] hover:text-white"
                 >
-                  <Link href="/guides/how-to-see-spotify-hours-listened">
-                    {content.nextSection.hoursGuideCta}
+                  <Link href="/guides/how-to-see-spotify-hours-listened" hrefLang="en">
+                    {content.nextSection.hoursGuideCta} (EN)
                   </Link>
                 </Button>
                 <Button

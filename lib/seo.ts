@@ -6,9 +6,12 @@ const baseUrl = "https://playbackstats.com"
 
 export function buildLandingMetadata(locale: Locale): Metadata {
   const content = getLandingContent(locale)
-  const canonical = `${baseUrl}${localizeHome(locale)}`
+  const canonical = locale === "en" ? baseUrl : `${baseUrl}${localizeHome(locale)}`
   const languageAlternates = Object.fromEntries(
-    locales.map((alternateLocale) => [alternateLocale, `${baseUrl}${localizeHome(alternateLocale)}`]),
+    locales.map((alternateLocale) => [
+      alternateLocale,
+      alternateLocale === "en" ? baseUrl : `${baseUrl}${localizeHome(alternateLocale)}`,
+    ]),
   )
 
   return {

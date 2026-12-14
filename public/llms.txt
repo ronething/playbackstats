@@ -49,8 +49,8 @@
 - [YouTube watch-history.json Format & Fields Guide](https://playbackstats.com/guides/youtube-watch-history-json)
 
 ### Spotify Guides
-- [How to Request & Analyze Spotify Extended Streaming History](https://playbackstats.com/guides/spotify-extended-streaming-history)
-- [How to See Old Spotify Wrapped (2025, 2024, 2023 & All-Time)](https://playbackstats.com/guides/how-to-see-old-spotify-wrapped)
+- [How to Request & Analyze Spotify Extended Streaming History](https://playbackstats.com/guides/spotify-extended-streaming-history) ([DE](https://playbackstats.com/de/guides/spotify-extended-streaming-history), [FR](https://playbackstats.com/fr/guides/spotify-extended-streaming-history), [ES](https://playbackstats.com/es/guides/spotify-extended-streaming-history), [JA](https://playbackstats.com/ja/guides/spotify-extended-streaming-history))
+- [How to See Old Spotify Wrapped (2025, 2024, 2023 & All-Time)](https://playbackstats.com/guides/how-to-see-old-spotify-wrapped) ([DE](https://playbackstats.com/de/guides/how-to-see-old-spotify-wrapped), [FR](https://playbackstats.com/fr/guides/how-to-see-old-spotify-wrapped), [ES](https://playbackstats.com/es/guides/how-to-see-old-spotify-wrapped), [JA](https://playbackstats.com/ja/guides/how-to-see-old-spotify-wrapped))
 - [How to See Total Hours Listened on Spotify (Free)](https://playbackstats.com/guides/how-to-see-spotify-hours-listened)
 
 ### Policies & Source Code

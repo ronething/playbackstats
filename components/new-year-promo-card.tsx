@@ -18,7 +18,7 @@ export default function NewYearPromoCard({
     <section
       id="matrix-video-promo"
       aria-labelledby={headingId}
-      className={`group relative w-full scroll-mt-24 overflow-hidden rounded-2xl border p-5 sm:p-6 ${
+      className={`group relative w-full overflow-hidden rounded-2xl border p-5 sm:p-6 ${
         isAmber
           ? "border-amber-400/20 bg-gradient-to-br from-amber-500/[0.12] via-zinc-950/95 to-rose-500/[0.09]"
           : "border-violet-400/20 bg-gradient-to-br from-violet-500/[0.12] via-zinc-950/95 to-emerald-500/[0.09]"

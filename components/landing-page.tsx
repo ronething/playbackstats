@@ -105,7 +105,7 @@ export default function LandingPage({ locale }: LandingPageProps) {
       />
 
       <main id="main-content">
-        <section id="upload" className="relative scroll-mt-20 overflow-hidden border-b border-white/[0.07]">
+        <section id="upload" className="relative overflow-hidden border-b border-white/[0.07]">
           <div className="pointer-events-none absolute inset-0">
             <div className="absolute left-[-14rem] top-[-12rem] h-[32rem] w-[32rem] rounded-full bg-red-500/10 blur-[100px]" />
             <div className="absolute right-[-12rem] top-[8rem] h-[28rem] w-[28rem] rounded-full bg-rose-400/[0.06] blur-[110px]" />
@@ -220,9 +220,10 @@ export default function LandingPage({ locale }: LandingPageProps) {
                   <div className="mt-5 flex flex-col items-start gap-2 sm:flex-row sm:flex-wrap sm:gap-5">
                     <Link
                       href="/guides/youtube-watch-history-json"
+                      hrefLang="en"
                       className="inline-flex items-center text-sm font-medium text-red-200 underline-offset-4 transition-colors hover:text-red-100 hover:underline"
                     >
-                      {content.method.jsonGuide}
+                      {content.method.jsonGuide}{locale === "en" ? "" : " (EN)"}
                       <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
                     </Link>
                     <Link
@@ -234,9 +235,10 @@ export default function LandingPage({ locale }: LandingPageProps) {
                     </Link>
                     <Link
                       href="/guides/how-to-see-most-watched-youtube-videos"
+                      hrefLang="en"
                       className="inline-flex items-center text-sm font-medium text-red-200 underline-offset-4 transition-colors hover:text-red-100 hover:underline"
                     >
-                      {content.footer.topVideos}
+                      {content.footer.topVideos}{locale === "en" ? "" : " (EN)"}
                       <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
                     </Link>
                     <Link
@@ -267,7 +269,7 @@ export default function LandingPage({ locale }: LandingPageProps) {
           </div>
         </section>
 
-        <section id="how-to-export" className="scroll-mt-20 border-b border-white/[0.07] py-20 sm:py-24">
+        <section id="how-to-export" className="border-b border-white/[0.07] py-20 sm:py-24">
           <div className="mx-auto grid w-full max-w-7xl gap-12 px-4 sm:px-6 lg:grid-cols-[0.8fr_1.2fr] lg:px-8">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-red-300">{content.export.eyebrow}</p>
@@ -276,9 +278,10 @@ export default function LandingPage({ locale }: LandingPageProps) {
               <LandingTakeoutAction locale={locale} openTakeoutLabel={content.export.action} />
               <Link
                 href="/guides/youtube-watch-history-json"
+                hrefLang="en"
                 className="mt-5 block text-sm text-zinc-400 underline-offset-4 transition-colors hover:text-white hover:underline"
               >
-                {content.export.guideAction}
+                {content.export.guideAction}{locale === "en" ? "" : " (EN)"}
               </Link>
             </div>
 

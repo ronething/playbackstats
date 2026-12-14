@@ -95,7 +95,7 @@ export default function SocialShare({
   )
 
   return (
-    <section id="dna-studio" aria-labelledby="export-share-title" className="scroll-mt-24 space-y-6 pt-12 sm:pt-14">
+    <section id="dna-studio" aria-labelledby="export-share-title" className="space-y-6 pt-12 sm:pt-14">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <span className="font-mono text-xs text-zinc-500">05 / EXPORT &amp; SHARE</span>

@@ -195,10 +195,7 @@ export default function DashboardEmptyState({
   const [showWaitPanel, setShowWaitPanel] = useState(false)
   const copy = EMPTY_STATE_COPY[locale] ?? EMPTY_STATE_COPY.en
   const roastPreview = getSampleRoastPreview("youtube", locale)
-  const desktopUrl =
-    locale === "en"
-      ? "https://playbackstats.com/?period=2026#upload"
-      : `https://playbackstats.com${localizeHome(locale)}#upload`
+  const desktopUrl = `https://playbackstats.com${localizeHome(locale)}?period=2026#upload`
 
   return (
     <div className="relative mx-auto w-full max-w-5xl">

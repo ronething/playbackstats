@@ -270,7 +270,7 @@ export default function HowToSeeOldSpotifyWrappedGuide() {
 
               <div
                 id="guide-upload"
-                className="scroll-mt-24 rounded-[1.75rem] border border-white/10 bg-zinc-950/80 p-3 shadow-2xl shadow-black/30 sm:p-4"
+                className="rounded-[1.75rem] border border-white/10 bg-zinc-950/80 p-3 shadow-2xl shadow-black/30 sm:p-4"
               >
                 <SpotifyGuideInlineUpload guide="how-to-see-old-spotify-wrapped" defaultRange="all" />
               </div>
@@ -387,7 +387,7 @@ export default function HowToSeeOldSpotifyWrappedGuide() {
             defaultPeriod="all"
             heading="Preview multi-year and 2026 Spotify stats before your ZIP arrives"
             subheading="Toggle between All-time and 2026 in this sample Extended Streaming History dataset—your own export lets you jump to every year in your account history."
-            className="mt-20 scroll-mt-24 sm:mt-24"
+            className="mt-20 sm:mt-24"
           />
 
           <section

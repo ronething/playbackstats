@@ -249,7 +249,7 @@ export default function HowToSeeSpotifyHoursListenedGuide() {
 
               <div
                 id="guide-upload"
-                className="scroll-mt-24 rounded-[1.75rem] border border-white/10 bg-zinc-950/80 p-3 shadow-2xl shadow-black/30 sm:p-4"
+                className="rounded-[1.75rem] border border-white/10 bg-zinc-950/80 p-3 shadow-2xl shadow-black/30 sm:p-4"
               >
                 <SpotifyGuideInlineUpload guide="how-to-see-spotify-hours-listened" defaultRange="all" />
               </div>
@@ -375,7 +375,7 @@ export default function HowToSeeSpotifyHoursListenedGuide() {
             defaultPeriod="all"
             heading="See how your all-time Spotify hours, streaks, and habits look"
             subheading="Inspect sample all-time listening hours, top artists by time, and skip/shuffle habits below while you wait for your Spotify export."
-            className="mt-20 scroll-mt-24 sm:mt-24"
+            className="mt-20 sm:mt-24"
           />
 
           <section

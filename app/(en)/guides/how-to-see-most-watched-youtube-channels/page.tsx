@@ -241,7 +241,7 @@ export default function MostWatchedYouTubeChannelsGuide() {
 
               <div
                 id="guide-upload"
-                className="scroll-mt-24 rounded-[1.75rem] border border-white/10 bg-zinc-950/80 p-3 shadow-2xl shadow-black/30 sm:p-4"
+                className="rounded-[1.75rem] border border-white/10 bg-zinc-950/80 p-3 shadow-2xl shadow-black/30 sm:p-4"
               >
                 <FileUploadForm locale="en" surface="guide" exportGuideHref="#steps-title" />
               </div>
@@ -337,7 +337,7 @@ export default function MostWatchedYouTubeChannelsGuide() {
           <GuideInteractivePreview
             guide="most-watched-channels"
             locale="en"
-            className="mt-20 scroll-mt-24 sm:mt-24"
+            className="mt-20 sm:mt-24"
           />
 
           <section aria-labelledby="ranking-title" className="mt-20 sm:mt-24">
@@ -453,6 +453,9 @@ export default function MostWatchedYouTubeChannelsGuide() {
                 </Button>
                 <Button asChild variant="outline" className="border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.08] hover:text-white">
                   <Link href="/guides/youtube-watch-history-json">Read the JSON field guide</Link>
+                </Button>
+                <Button asChild variant="outline" className="border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.08] hover:text-white">
+                  <Link href="/spotify">Spotify Listening History Analyzer</Link>
                 </Button>
               </div>
             </div>

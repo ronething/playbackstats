@@ -14,6 +14,14 @@ const OLD_WRAPPED_FOOTER_LABEL: Record<Locale, string> = {
   ja: "過去の Spotify まとめ",
 }
 
+const SPOTIFY_HOURS_FOOTER_LABEL: Record<Locale, string> = {
+  en: "Spotify hours guide",
+  de: "Spotify-Hörstunden",
+  fr: "Heures d’écoute Spotify",
+  es: "Horas escuchadas en Spotify",
+  ja: "Spotify 合計再生時間",
+}
+
 interface PlaybackFooterProps {
   locale?: Locale
 }
@@ -31,9 +39,21 @@ export default function PlaybackFooter({ locale = "en" }: PlaybackFooterProps) {
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
           <Link href={localizeHome(locale)} className="transition-colors hover:text-white">YouTube</Link>
           <Link href={localizeSpotifyPath(locale)} className="transition-colors hover:text-white">Spotify</Link>
-          <Link href="/guides/youtube-watch-history-json" className="transition-colors hover:text-white">{content.footer.jsonGuide}</Link>
+          <Link
+            href="/guides/youtube-watch-history-json"
+            hrefLang="en"
+            className="transition-colors hover:text-white"
+          >
+            {content.footer.jsonGuide}{locale === "en" ? "" : " (EN)"}
+          </Link>
           <Link href={localizeGuidePath(locale, "how-to-see-most-watched-youtube-channels")} className="transition-colors hover:text-white">{content.footer.topChannels}</Link>
-          <Link href="/guides/how-to-see-most-watched-youtube-videos" className="transition-colors hover:text-white">{content.footer.topVideos}</Link>
+          <Link
+            href="/guides/how-to-see-most-watched-youtube-videos"
+            hrefLang="en"
+            className="transition-colors hover:text-white"
+          >
+            {content.footer.topVideos}{locale === "en" ? "" : " (EN)"}
+          </Link>
           <Link
             href={localizeGuidePath(locale, "youtube-recap-not-showing")}
             className="transition-colors hover:text-white"
@@ -52,13 +72,15 @@ export default function PlaybackFooter({ locale = "en" }: PlaybackFooterProps) {
           >
             {OLD_WRAPPED_FOOTER_LABEL[locale]}
           </Link>
-          {locale === "en" && (
-            <Link href="/guides/how-to-see-spotify-hours-listened" className="transition-colors hover:text-white">
-              Spotify hours guide
-            </Link>
-          )}
-          <Link href="/privacy" className="transition-colors hover:text-white">{content.footer.privacy}</Link>
-          <Link href="/terms" className="transition-colors hover:text-white">{content.footer.terms}</Link>
+          <Link
+            href="/guides/how-to-see-spotify-hours-listened"
+            hrefLang="en"
+            className="transition-colors hover:text-white"
+          >
+            {SPOTIFY_HOURS_FOOTER_LABEL[locale]}{locale === "en" ? "" : " (EN)"}
+          </Link>
+          <Link href="/privacy" hrefLang="en" className="transition-colors hover:text-white">{content.footer.privacy}</Link>
+          <Link href="/terms" hrefLang="en" className="transition-colors hover:text-white">{content.footer.terms}</Link>
           <Link
             href="https://github.com/ronething/playbackstats"
             target="_blank"

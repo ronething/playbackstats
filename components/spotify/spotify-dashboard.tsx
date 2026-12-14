@@ -995,7 +995,7 @@ export default function SpotifyDashboard({
         <section
           id="spotify-plus-exports"
           aria-label="Spotify Story Video and CSV Exports"
-          className="dashboard-section-deferred scroll-mt-24 space-y-6 border-b border-white/[0.08] py-12 sm:py-14"
+          className="dashboard-section-deferred space-y-6 border-b border-white/[0.08] py-12 sm:py-14"
         >
           <StoryVideoExportControls
             platform="spotify"
@@ -1026,7 +1026,7 @@ export default function SpotifyDashboard({
         <section
           id="spotify-dna-studio"
           aria-labelledby="spotify-export-share-title"
-          className="dashboard-section-deferred scroll-mt-24 space-y-6 pt-12 sm:pt-14"
+          className="dashboard-section-deferred space-y-6 pt-12 sm:pt-14"
         >
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>

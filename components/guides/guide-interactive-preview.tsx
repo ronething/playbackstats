@@ -382,7 +382,7 @@ const TAB_ORDER: readonly PreviewTab[] = ["channels", "replays", "roast"]
 export default function GuideInteractivePreview({
   guide,
   locale = "en",
-  className = "mb-16 scroll-mt-24 sm:mb-20",
+  className = "mb-16 sm:mb-20",
 }: GuideInteractivePreviewProps) {
   const router = useRouter()
   const baseId = useId()
@@ -456,10 +456,7 @@ export default function GuideInteractivePreview({
     router.push(`/dashboard?${params.toString()}`)
   }
 
-  const desktopUrl =
-    locale === "en"
-      ? "https://playbackstats.com/?period=2026#upload"
-      : `https://playbackstats.com${localizeHome(locale)}#upload`
+  const desktopUrl = `https://playbackstats.com${localizeHome(locale)}?period=2026#upload`
 
   return (
     <section

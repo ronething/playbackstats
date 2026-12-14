@@ -380,13 +380,13 @@ export default function SpotifyAnalyzer({ locale = "en", landingSections }: Spot
             key="spotify-dashboard-shell"
             id="spotify-dashboard"
             aria-label={hero.loadingDashboard}
-            className="mx-auto min-h-[100dvh] w-full max-w-7xl scroll-mt-24 px-4 pt-10 sm:px-6 lg:px-8"
+            className="mx-auto min-h-[100dvh] w-full max-w-7xl px-4 pt-10 sm:px-6 lg:px-8"
           >
             <SpotifyDashboard dataset={dataset} initialRange={initialRange} locale={locale} onReset={handleReset} />
           </section>
         ) : (
           <>
-            <section id="spotify-upload" className="relative scroll-mt-20 overflow-hidden border-b border-white/[0.07]">
+            <section id="spotify-upload" className="relative overflow-hidden border-b border-white/[0.07]">
         <div className="pointer-events-none absolute inset-0">
           <div className="absolute left-[-14rem] top-[-12rem] h-[32rem] w-[32rem] rounded-full bg-[#1DB954]/10 blur-[100px]" />
           <div className="absolute right-[-12rem] top-[6rem] h-[30rem] w-[30rem] rounded-full bg-emerald-300/[0.06] blur-[110px]" />

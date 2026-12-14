@@ -16,7 +16,7 @@ export default function FreeVsPlusSection({ locale = "en", platform }: FreeVsPlu
     <section
       id="pricing"
       aria-labelledby="free-vs-plus-title"
-      className="scroll-mt-20 border-b border-white/[0.07] py-20 sm:py-24"
+      className="border-b border-white/[0.07] py-20 sm:py-24"
     >
       <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="max-w-2xl">
