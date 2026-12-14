@@ -511,6 +511,11 @@ test("Spotify landing includes accessible interactive sample preview, tracked Pr
   assert.match(spotifyAnalyzer, /url\.searchParams\.set\("view", "dashboard"\)/)
   assert.match(spotifyAnalyzer, /window\.history\.pushState/)
   assert.match(spotifyAnalyzer, /addEventListener\("popstate"/)
+  assert.match(spotifyAnalyzer, /useSearchParams/)
+  assert.match(spotifyAnalyzer, /guideHref=\{isDashboard \? undefined : "#how-to-export"\}/)
+  assert.match(spotifyAnalyzer, /showLanguageSwitcher=\{!isDashboard\}/)
+  assert.match(spotifyAnalyzer, /url\.hash = ""/)
+  assert.doesNotMatch(spotifyLandingView, /<PlaybackHeader/)
   assert.match(spotifyLandingView, /<SpotifyPrivacyLink/)
 
   assert.match(spotifyI18n, /Interactive sample preview/)

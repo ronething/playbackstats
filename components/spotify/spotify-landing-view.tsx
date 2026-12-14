@@ -11,7 +11,6 @@ import {
 import FreeVsPlusSection from "@/components/free-vs-plus-section"
 import JsonLd from "@/components/json-ld"
 import PlaybackFooter from "@/components/playback-footer"
-import PlaybackHeader from "@/components/playback-header"
 import SpotifyAnalyzer from "@/components/spotify/spotify-analyzer"
 import SpotifyPrivacyLink from "@/components/spotify/spotify-privacy-link"
 import { Button } from "@/components/ui/button"
@@ -75,18 +74,10 @@ export default function SpotifyLandingView({ locale = "en" }: SpotifyLandingView
   return (
     <div className="dark min-h-screen bg-zinc-950 text-white">
       <JsonLd data={structuredData} />
-      <PlaybackHeader
-        activePlatform="spotify"
-        guideHref="#how-to-export"
+      <SpotifyAnalyzer
         locale={locale}
-        showLanguageSwitcher
-      />
-
-      <main id="main-content">
-        <SpotifyAnalyzer
-          locale={locale}
-          landingSections={(
-            <>
+        landingSections={(
+          <>
         <section className="border-b border-white/[0.07] py-20 sm:py-24" aria-labelledby="discover-title">
           <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl">
@@ -285,7 +276,6 @@ export default function SpotifyLandingView({ locale = "en" }: SpotifyLandingView
             </>
           )}
         />
-      </main>
 
       <PlaybackFooter locale={locale} />
     </div>
