@@ -519,3 +519,25 @@ test("JsonLd emits separate script tags per schema object rather than a top-leve
   assert.match(jsonLdComponent, /serializeJsonLdEntry\(entry\)/)
   assert.doesNotMatch(jsonLdComponent, /JSON\.stringify\(data\)/)
 })
+
+test("GEO metadata includes llms.txt, pricing redirect, open-source Privacy links, and Spotify album/year coverage", () => {
+  const llmsTxt = readFileSync(new URL("../public/llms.txt", import.meta.url), "utf8")
+  const nextConfig = readFileSync(new URL("../next.config.mjs", import.meta.url), "utf8")
+
+  assert.match(llmsTxt, /https:\/\/playbackstats\.com\//)
+  assert.match(llmsTxt, /https:\/\/playbackstats\.com\/spotify/)
+  assert.match(llmsTxt, /https:\/\/playbackstats\.com\/#pricing/)
+  assert.match(llmsTxt, /https:\/\/github\.com\/ronething\/playbackstats/)
+  assert.match(llmsTxt, /Top Albums/)
+  assert.match(llmsTxt, /Skip rate/)
+  assert.doesNotMatch(llmsTxt, /anyway|toapis|feishu/i)
+
+  assert.match(nextConfig, /source:\s*"\/pricing"/)
+  assert.match(nextConfig, /destination:\s*"\/#pricing"/)
+  assert.match(nextConfig, /permanent:\s*true/)
+
+  assert.match(youtubeLanding, /github\.com\/ronething\/playbackstats \(MIT\)/)
+  assert.match(spotifyLandingView, /github\.com\/ronething\/playbackstats \(MIT\)/)
+  assert.match(spotifySource, /Can I see my top Spotify albums, skip rate, and devices used\?/)
+  assert.match(spotifySource, /Can I make a Spotify Wrapped for any past year or compare years\?/)
+})

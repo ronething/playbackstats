@@ -1,0 +1,59 @@
+# Playback Stats
+
+> Playback Stats (https://playbackstats.com/) is a free, open-source (MIT), privacy-first web app for analyzing YouTube watch history (from Google Takeout) and Spotify listening history (Standard and Extended Streaming History) completely inside your browser. History files are never uploaded, and no YouTube, Google, or Spotify account connection or API key is required on Playback Stats.
+
+## Key Facts & Privacy Architecture
+
+- **100% browser-local parsing**: Archive extraction, JSON/HTML parsing, and chart calculations run entirely inside the user's browser tab (with Web Workers for large archives). There is no file-upload endpoint for history data.
+- **No third-party login or OAuth**: You do not sign in to YouTube, Google, or Spotify on Playback Stats. You only sign in directly on Google Takeout or Spotify Account Privacy to download your own data export.
+- **Open source (MIT License)**: Full source code is publicly auditable on GitHub at https://github.com/ronething/playbackstats
+- **No fabricated watch time for YouTube**: Google Takeout records viewing events and timestamps without reliable watch duration, so Playback Stats reports verified views, channel rankings, streaks, and timing habits instead of inventing a YouTube watch-hours number.
+- **Honest Spotify listening time**: Spotify exports include exact `ms_played` durations, so Playback Stats reports both true lifetime/yearly listening hours and 30-second qualified play counts separately.
+- **Interactive sample previews**: Both YouTube and Spotify analyzers include realistic interactive sample dashboards so visitors can explore every chart before exporting their own data.
+- **Languages**: Available in English (`/`), German (`/de`), French (`/fr`), Spanish (`/es`), and Japanese (`/ja`).
+
+## Core Tools
+
+- [YouTube Watch History Analyzer](https://playbackstats.com/): Analyze Google Takeout `.zip`, `watch-history.json`, or `watch-history.html` (including localized Takeout filenames).
+  - Localized YouTube analyzers: [Deutsch](https://playbackstats.com/de), [Français](https://playbackstats.com/fr), [Español](https://playbackstats.com/es), [日本語](https://playbackstats.com/ja)
+- [Spotify Listening History Analyzer](https://playbackstats.com/spotify): Analyze Spotify Extended Streaming History (`my_spotify_data.zip`, `Streaming_History_Audio_*.json`, or unzipped folder) and Standard Streaming History (`StreamingHistory_music_*.json`) with automatic overlap deduplication.
+  - Localized Spotify analyzers: [Deutsch](https://playbackstats.com/de/spotify), [Français](https://playbackstats.com/fr/spotify), [Español](https://playbackstats.com/es/spotify), [日本語](https://playbackstats.com/ja/spotify)
+
+## YouTube Analyzer Capabilities
+
+- **Inputs**: Google Takeout `.zip` archive (direct drop, no unzipping required), `watch-history.json`, or `watch-history.html` (localized filenames and timestamps supported).
+- **Rankings & Filters**: All-time, latest 12 months, or per-year filters (e.g. 2026); toggles to exclude YouTube Music, Shorts URLs, and ads/non-video entries.
+- **Metrics & Charts**: Top Channels by repeat views, Most-Rewatched Videos, daily and monthly viewing timelines, editorial monthly chapters, 7x24 weekday-by-hour viewing clock, peak viewing hour, favorite weekday, active days, longest watching streak, channel diversity, and earliest recorded video.
+- **Recap & Sharing**: Interactive 6-slide Story Recap, free base DNA Poster card PNG export, and free 2-line AI Roast teaser preview (AI Roast sends only a short aggregate summary, never raw history files).
+
+## Spotify Analyzer Capabilities
+
+- **Inputs**: Direct `my_spotify_data.zip` import (no unzipping required), multiple `Streaming_History_Audio_*.json` / `StreamingHistory_music_*.json` files, or an unzipped export folder. Automatically skips Technical Log Information and deduplicates overlapping standard/extended records.
+- **Lifetime & Any-Year Wrapped**: Calculate exact lifetime listening hours (from `ms_played`), qualified 30s+ plays, active days, longest streak, and earliest recorded stream date. Filter to All-time, Latest 12 months, or build your own Spotify Wrapped for any past year (e.g. 2016–2026).
+- **Rankings & Trends**: Top Artists ranked by listening hours, Top Tracks ranked by 30s+ qualified plays, Top Albums, year-over-year listening timelines, and Rising vs. Cooling artist movements between periods.
+- **Extended Playback Behavior**: Skip rate, natural track completion rate, shuffle listening share, offline playback share, device/platform breakdown, and 7x24 listening heatmap.
+- **Scope note**: Podcast episodes and audiobook chapters are intentionally excluded so music rankings remain comparable. Optional track playback connects directly to Spotify's official embedded player only after the user clicks Play.
+
+## Pricing (Free Core + Optional One-Time Recap Plus)
+
+- **Pricing section**: https://playbackstats.com/#pricing (and https://playbackstats.com/spotify#pricing)
+- **Core Analyzer ($0 / Free)**: Unlimited local analysis, all core charts and heatmaps, year filters, Top 10 rankings, Story Recap playback, free base DNA Poster card PNG, and free AI Roast teaser preview. No account required.
+- **Recap Plus ($3.99 one-time unlock, no subscription or auto-renewal)**: Optional 30-day pass valid across both YouTube and Spotify. Unlocks Top 100 rankings with instant history search and first/last activity dates, full 3-tone AI diagnosis, watermark-free Poster, Ticket, Cover, and Thermal Receipt cards (plus Top-Videos Collage and custom photo backdrops), 3 animated 9:16 Story Recap videos, cleaned CSV exports, and email OTP pass restore across devices.
+
+## Guides & Documentation
+
+### YouTube Guides
+- [How to See Your Most-Watched YouTube Channels](https://playbackstats.com/guides/how-to-see-most-watched-youtube-channels) ([DE](https://playbackstats.com/de/guides/how-to-see-most-watched-youtube-channels), [FR](https://playbackstats.com/fr/guides/how-to-see-most-watched-youtube-channels), [ES](https://playbackstats.com/es/guides/how-to-see-most-watched-youtube-channels), [JA](https://playbackstats.com/ja/guides/how-to-see-most-watched-youtube-channels))
+- [How to See Your Most-Watched YouTube Videos](https://playbackstats.com/guides/how-to-see-most-watched-youtube-videos)
+- [YouTube Recap Not Showing? Troubleshooting & Instant Alternative](https://playbackstats.com/guides/youtube-recap-not-showing) ([DE](https://playbackstats.com/de/guides/youtube-recap-not-showing), [FR](https://playbackstats.com/fr/guides/youtube-recap-not-showing), [ES](https://playbackstats.com/es/guides/youtube-recap-not-showing), [JA](https://playbackstats.com/ja/guides/youtube-recap-not-showing))
+- [YouTube watch-history.json Format & Fields Guide](https://playbackstats.com/guides/youtube-watch-history-json)
+
+### Spotify Guides
+- [How to Request & Analyze Spotify Extended Streaming History](https://playbackstats.com/guides/spotify-extended-streaming-history)
+- [How to See Old Spotify Wrapped (2025, 2024, 2023 & All-Time)](https://playbackstats.com/guides/how-to-see-old-spotify-wrapped)
+- [How to See Total Hours Listened on Spotify (Free)](https://playbackstats.com/guides/how-to-see-spotify-hours-listened)
+
+### Policies & Source Code
+- [Privacy Policy](https://playbackstats.com/privacy)
+- [Terms of Service](https://playbackstats.com/terms)
+- [GitHub Repository (MIT License)](https://github.com/ronething/playbackstats)

@@ -17,6 +17,14 @@ import SpotifyPrivacyLink from "@/components/spotify/spotify-privacy-link"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { localizeHome, type Locale } from "@/lib/i18n"
+import {
+  PLAYBACK_STATS_GITHUB_URL,
+  PLAYBACK_STATS_SITE_URL,
+  buildBreadcrumbSchema,
+  buildOrganizationSchema,
+  buildWebApplicationSchema,
+  buildWebSiteSchema,
+} from "@/lib/json-ld"
 import { localizeGuidePath } from "@/lib/localized-guides"
 import { getSpotifyContent, localizeSpotifyPath } from "@/lib/spotify-i18n"
 
@@ -28,22 +36,31 @@ interface SpotifyLandingViewProps {
 
 export default function SpotifyLandingView({ locale = "en" }: SpotifyLandingViewProps) {
   const content = getSpotifyContent(locale)
-  const pageUrl = `https://playbackstats.com${localizeSpotifyPath(locale)}`
+  const pageUrl = `${PLAYBACK_STATS_SITE_URL}${localizeSpotifyPath(locale)}`
   const homePath = localizeHome(locale)
+  const homeUrl = `${PLAYBACK_STATS_SITE_URL}${homePath}`
   const topChannelsGuidePath = localizeGuidePath(locale, "how-to-see-most-watched-youtube-channels")
 
   const structuredData = [
-    {
-      "@context": "https://schema.org",
-      "@type": "WebApplication",
+    buildWebApplicationSchema({
       name: content.meta.appName,
       url: pageUrl,
       inLanguage: locale,
-      applicationCategory: "UtilitiesApplication",
-      operatingSystem: "Any",
       description: content.meta.description,
-      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-    },
+      featureList: [
+        "100% browser-local Spotify Extended Streaming History ZIP, JSON, and folder parsing with no Spotify login or file upload",
+        "Exact lifetime and yearly listening hours from ms_played plus 30-second qualified play counts",
+        "Top Artists by listening hours, Top Tracks by 30s+ plays, and Top Albums",
+        "Custom Spotify Wrapped for any past year (2016-2026) and all-time with rising and cooling artist trends",
+        "Earliest recorded stream date, 7x24 listening heatmap, skip rate, natural completion, shuffle, offline, and device breakdown",
+      ],
+    }),
+    buildOrganizationSchema(),
+    buildWebSiteSchema(locale),
+    buildBreadcrumbSchema([
+      { name: "Playback Stats", url: homeUrl },
+      { name: content.meta.appName, url: pageUrl },
+    ]),
     {
       "@context": "https://schema.org",
       "@type": "FAQPage",
@@ -196,10 +213,21 @@ export default function SpotifyLandingView({ locale = "en" }: SpotifyLandingView
                 </p>
               </div>
               <div className="grid gap-px border-t border-white/10 bg-white/10 sm:grid-cols-3 lg:grid-cols-1 lg:border-l lg:border-t-0">
-                {content.privacy.facts.map(([title, detail]) => (
+                {content.privacy.facts.map(([title, detail], index) => (
                   <div key={title} className="bg-zinc-950/85 p-5 sm:p-6">
                     <p className="text-sm font-semibold text-white">{title}</p>
                     <p className="mt-1 text-xs text-zinc-500">{detail}</p>
+                    {index === content.privacy.facts.length - 1 && (
+                      <a
+                        href={PLAYBACK_STATS_GITHUB_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-2 inline-flex max-w-full items-center gap-1 text-xs font-medium text-[#4ade80] underline-offset-4 transition-colors hover:text-emerald-300 hover:underline"
+                      >
+                        <span className="min-w-0 [overflow-wrap:anywhere]">github.com/ronething/playbackstats (MIT)</span>
+                        <ArrowUpRight className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      </a>
+                    )}
                   </div>
                 ))}
               </div>
