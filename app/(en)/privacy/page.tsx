@@ -89,6 +89,14 @@ export default function PrivacyPolicy() {
                 receive those video IDs or your history file.
               </p>
               <p>
+                On the Spotify dashboard, public album cover artwork for the small set of displayed top artists, tracks,
+                albums, and milestone bookends is requested directly by your browser from Spotify&apos;s public oEmbed
+                and CDN hosts (<code className="font-mono text-zinc-200">open.spotify.com/oembed</code> and{" "}
+                <code className="font-mono text-zinc-200">spotifycdn.com</code>) with{" "}
+                <code className="font-mono text-zinc-200">no-referrer</code> and without credentials. Playback Stats
+                does not proxy, log, or receive those track IDs or your history file.
+              </p>
+              <p>
                 Spotify track players are optional and are not loaded until you click Play. At that point, your
                 browser connects directly to Spotify and supplies the selected Spotify Track ID. Spotify may receive
                 standard request information such as your IP address, browser details, referrer, and cookies according

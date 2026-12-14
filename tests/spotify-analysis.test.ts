@@ -10,6 +10,10 @@ import {
   type SpotifyStream,
 } from "../lib/spotify-analysis.ts"
 import {
+  collectDistinctSpotifyArtworkUris,
+  extractSpotifyTrackId,
+} from "../lib/spotify-artwork.ts"
+import {
   SpotifyImportError,
   classifySpotifyEmptyUpload,
   extractSpotifyStreamsFromZip,
@@ -339,4 +343,50 @@ test("analyzeSpotifyStreams exposes daily cadence, monthly chapters, bookends, s
   assert.equal(analysis.bookends.latest.track, "Latest Track")
   assert.equal(analysis.peakDay.date, "2026-01-03")
   assert.equal(analysis.peakDay.topArtist, "Artist B")
+})
+
+test("analyzeSpotifyStreams attaches representative album track URIs and deduplicates distinct artwork URIs", () => {
+  const dataset = mergeSpotifyStreams(
+    [
+      stream("2026-03-01T10:00:00Z", {
+        artist: "sodagreen",
+        track: "Song A1",
+        album: "Album One",
+        trackUri: "spotify:track:1111111111111111111111",
+        msPlayed: 240_000,
+      }),
+      stream("2026-03-01T10:10:00Z", {
+        artist: "sodagreen",
+        track: "Song A2",
+        album: "Album One",
+        trackUri: "spotify:track:2222222222222222222222",
+        msPlayed: 240_000,
+      }),
+      stream("2026-03-02T10:00:00Z", {
+        artist: "sodagreen",
+        track: "Song B1",
+        album: "Album Two",
+        trackUri: "spotify:track:3333333333333333333333",
+        msPlayed: 180_000,
+      }),
+    ],
+    [],
+    { recognizedFiles: 1, ignoredFiles: 0 },
+  )
+
+  const analysis = analyzeSpotifyStreams(dataset, "all")
+  assert.equal(analysis.topArtists[0].representativeTrackUri, "spotify:track:1111111111111111111111")
+  assert.deepEqual(analysis.topArtists[0].albumTrackUris, [
+    "spotify:track:1111111111111111111111",
+    "spotify:track:3333333333333333333333",
+  ])
+  assert.equal(analysis.topAlbums[0].trackUri, "spotify:track:1111111111111111111111")
+  assert.equal(analysis.topAlbums[1].trackUri, "spotify:track:3333333333333333333333")
+  assert.equal(extractSpotifyTrackId("https://open.spotify.com/track/1111111111111111111111"), "1111111111111111111111")
+
+  const distinct = collectDistinctSpotifyArtworkUris(analysis.topTracks, analysis.topAlbums, 12)
+  assert.deepEqual(distinct, [
+    "spotify:track:1111111111111111111111",
+    "spotify:track:3333333333333333333333",
+  ])
 })

@@ -223,7 +223,7 @@ const SAMPLE_SPOTIFY_TRACKS: ReadonlyArray<{
     artist: "Fred again..",
     track: "Delilah (pull me out of this)",
     album: "Actual Life 3",
-    uri: "spotify:track:0f1G5SHFoFC9lO03gHCGVS",
+    uri: "spotify:track:0Ftrkz2waaHcjKb4qYvLmz",
     avgMs: 251_000,
     weight: 22,
   },

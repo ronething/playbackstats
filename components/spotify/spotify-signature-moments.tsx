@@ -2,6 +2,7 @@
 
 import { ArrowUpRight, CheckCircle2, Info, Radio, Shuffle, SkipForward, WifiOff } from "lucide-react"
 
+import SpotifyArtwork from "@/components/spotify/spotify-artwork"
 import type { SpotifyAnalysis } from "@/lib/spotify-analysis"
 import { buildSpotifySearchUrl, buildSpotifyTrackLinks } from "@/lib/spotify-links"
 
@@ -95,52 +96,72 @@ export default function SpotifySignatureMoments({ analysis }: SpotifySignatureMo
           </p>
 
           <div className="mt-5 grid gap-5 divide-y divide-white/[0.08] sm:grid-cols-2 sm:gap-6 sm:divide-x sm:divide-y-0">
-            <div className="flex flex-col">
+            <div className="group flex flex-col">
               <span className="font-mono text-xs text-[#4ade80]">
                 {`OPENED · ${formatTimestamp(bookends.first.timestamp)}`}
               </span>
-              {firstHref ? (
-                <a
-                  href={firstHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-3 inline-flex items-start gap-1 text-base font-semibold leading-snug text-white transition-colors hover:text-[#4ade80]"
-                >
-                  <span className="line-clamp-2">{bookends.first.track}</span>
-                  <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-zinc-500" aria-hidden="true" />
-                </a>
-              ) : (
-                <h3 className="mt-3 line-clamp-2 text-base font-semibold leading-snug text-white">
-                  {bookends.first.track}
-                </h3>
-              )}
-              <p className="mt-1 truncate text-xs text-zinc-400">
-                {`${bookends.first.artist}${bookends.first.album ? ` · ${bookends.first.album}` : ""}`}
-              </p>
+              <div className="mt-3 flex items-start gap-3">
+                <SpotifyArtwork
+                  trackUri={bookends.first.trackUri}
+                  alt={`${bookends.first.album || bookends.first.track} cover`}
+                  className="h-14 w-14 rounded-xl border border-white/[0.1]"
+                  iconClassName="h-5 w-5"
+                />
+                <div className="min-w-0 flex-1">
+                  {firstHref ? (
+                    <a
+                      href={firstHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-start gap-1 text-base font-semibold leading-snug text-white transition-colors hover:text-[#4ade80]"
+                    >
+                      <span className="line-clamp-2">{bookends.first.track}</span>
+                      <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-zinc-500" aria-hidden="true" />
+                    </a>
+                  ) : (
+                    <h3 className="line-clamp-2 text-base font-semibold leading-snug text-white">
+                      {bookends.first.track}
+                    </h3>
+                  )}
+                  <p className="mt-1 truncate text-xs text-zinc-400">
+                    {`${bookends.first.artist}${bookends.first.album ? ` · ${bookends.first.album}` : ""}`}
+                  </p>
+                </div>
+              </div>
             </div>
 
-            <div className="flex flex-col pt-5 sm:pl-6 sm:pt-0">
+            <div className="group flex flex-col pt-5 sm:pl-6 sm:pt-0">
               <span className="font-mono text-xs text-zinc-400">
                 {`LATEST · ${formatTimestamp(bookends.latest.timestamp)}`}
               </span>
-              {latestHref ? (
-                <a
-                  href={latestHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-3 inline-flex items-start gap-1 text-base font-semibold leading-snug text-white transition-colors hover:text-[#4ade80]"
-                >
-                  <span className="line-clamp-2">{bookends.latest.track}</span>
-                  <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-zinc-500" aria-hidden="true" />
-                </a>
-              ) : (
-                <h3 className="mt-3 line-clamp-2 text-base font-semibold leading-snug text-white">
-                  {bookends.latest.track}
-                </h3>
-              )}
-              <p className="mt-1 truncate text-xs text-zinc-400">
-                {`${bookends.latest.artist}${bookends.latest.album ? ` · ${bookends.latest.album}` : ""}`}
-              </p>
+              <div className="mt-3 flex items-start gap-3">
+                <SpotifyArtwork
+                  trackUri={bookends.latest.trackUri}
+                  alt={`${bookends.latest.album || bookends.latest.track} cover`}
+                  className="h-14 w-14 rounded-xl border border-white/[0.1]"
+                  iconClassName="h-5 w-5"
+                />
+                <div className="min-w-0 flex-1">
+                  {latestHref ? (
+                    <a
+                      href={latestHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-start gap-1 text-base font-semibold leading-snug text-white transition-colors hover:text-[#4ade80]"
+                    >
+                      <span className="line-clamp-2">{bookends.latest.track}</span>
+                      <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-zinc-500" aria-hidden="true" />
+                    </a>
+                  ) : (
+                    <h3 className="line-clamp-2 text-base font-semibold leading-snug text-white">
+                      {bookends.latest.track}
+                    </h3>
+                  )}
+                  <p className="mt-1 truncate text-xs text-zinc-400">
+                    {`${bookends.latest.artist}${bookends.latest.album ? ` · ${bookends.latest.album}` : ""}`}
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
         </article>

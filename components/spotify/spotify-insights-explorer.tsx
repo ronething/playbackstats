@@ -8,6 +8,7 @@ import {
   Repeat2,
 } from "lucide-react"
 
+import SpotifyArtwork from "@/components/spotify/spotify-artwork"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import type { SpotifyAnalysis } from "@/lib/spotify-analysis"
@@ -313,10 +314,16 @@ export default function SpotifyInsightsExplorer({ analysis }: SpotifyInsightsExp
             {analysis.topAlbums.length > 0 ? (
               <div className="divide-y divide-white/[0.06] border-y border-white/[0.08]">
                 {analysis.topAlbums.map((album, index) => (
-                  <div key={`${album.artist}-${album.name}`} className="flex items-center gap-3 px-1.5 py-2.5">
+                  <div key={`${album.artist}-${album.name}`} className="group flex items-center gap-3 px-1.5 py-2.5">
                     <span className="w-6 shrink-0 font-mono text-xs text-[#4ade80]">
                       {String(index + 1).padStart(2, "0")}
                     </span>
+                    <SpotifyArtwork
+                      trackUri={album.trackUri}
+                      alt={`${album.name} album cover`}
+                      className="h-10 w-10 rounded-lg border border-white/[0.1]"
+                      iconClassName="h-4 w-4"
+                    />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium text-white" title={album.name}>
                         {album.name}
