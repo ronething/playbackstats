@@ -31,6 +31,7 @@ import {
   buildWebSiteSchema,
 } from "@/lib/json-ld"
 import { localizeGuidePath } from "@/lib/localized-guides"
+import { localizeSpotifyGuidePath } from "@/lib/localized-spotify-guides"
 import { PROMO_VIDEO_EMBED_BASE_URL, PROMO_VIDEO_POSTER } from "@/lib/promo-video"
 import { localizeSpotifyPath } from "@/lib/spotify-i18n"
 
@@ -356,7 +357,7 @@ export default function LandingPage({ locale }: LandingPageProps) {
                   </Link>
                 </Button>
                 <Button asChild variant="outline" className="border-white/15 bg-white/[0.04] text-white hover:bg-white/10 hover:text-white">
-                  <Link href="/guides/spotify-extended-streaming-history">
+                  <Link href={localizeSpotifyGuidePath(locale, "spotify-extended-streaming-history")}>
                     {content.footer.spotifyGuide}
                   </Link>
                 </Button>

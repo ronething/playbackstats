@@ -14,7 +14,7 @@ import {
 import NewYearPromoCard from "@/components/new-year-promo-card"
 import ShareCardStudio from "@/components/share-card-studio"
 import { trackEvent } from "@/lib/analytics"
-import type { Locale } from "@/lib/i18n"
+import { localizeHome, type Locale } from "@/lib/i18n"
 import type { PlusUpgradeRequest } from "@/lib/recap-plus-i18n"
 import type { ShareCardTemplate } from "@/lib/share-card-canvas"
 import type {
@@ -29,7 +29,6 @@ import {
   buildYoutubeShareCardModel,
 } from "@/lib/youtube-share-card"
 
-const SHARE_URL = "https://playbackstats.com"
 const SHARE_TITLE = "I found my YouTube viewing personality with Playback Stats. What does your history say about you?"
 
 // Custom Reddit share button since react-share uses wrong URL (web/submit instead of reddit.com/submit)
@@ -81,6 +80,7 @@ export default function SocialShare({
   requestedTemplate,
   onRequestPlusUpgrade,
 }: SocialShareProps) {
+  const shareUrl = `https://playbackstats.com${localizeHome(locale)}`
   const shareCardModel = useMemo(
     () =>
       buildYoutubeShareCardModel({
@@ -138,32 +138,32 @@ export default function SocialShare({
         </div>
         <div className="flex shrink-0 items-center gap-2.5">
           <FacebookShareButton
-            url={SHARE_URL}
-            onClick={() => trackEvent("social_link_share", { platform: "youtube", network: "facebook" })}
+            url={shareUrl}
+            onClick={() => trackEvent("social_link_share", { platform: "youtube", network: "facebook", locale })}
             className="transition-transform hover:scale-110"
           >
             <FacebookIcon size={36} round />
           </FacebookShareButton>
 
           <TwitterShareButton
-            url={SHARE_URL}
+            url={shareUrl}
             title={SHARE_TITLE}
-            onClick={() => trackEvent("social_link_share", { platform: "youtube", network: "twitter" })}
+            onClick={() => trackEvent("social_link_share", { platform: "youtube", network: "twitter", locale })}
             className="transition-transform hover:scale-110"
           >
             <XIcon size={36} round />
           </TwitterShareButton>
 
           <WhatsappShareButton
-            url={SHARE_URL}
+            url={shareUrl}
             title={SHARE_TITLE}
-            onClick={() => trackEvent("social_link_share", { platform: "youtube", network: "whatsapp" })}
+            onClick={() => trackEvent("social_link_share", { platform: "youtube", network: "whatsapp", locale })}
             className="transition-transform hover:scale-110"
           >
             <WhatsappIcon size={36} round />
           </WhatsappShareButton>
 
-          <CustomRedditShareButton url={SHARE_URL} title={SHARE_TITLE}>
+          <CustomRedditShareButton url={shareUrl} title={SHARE_TITLE}>
             <RedditIcon size={36} round />
           </CustomRedditShareButton>
         </div>

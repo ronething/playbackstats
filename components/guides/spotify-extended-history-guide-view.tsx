@@ -69,7 +69,12 @@ export default function SpotifyExtendedHistoryGuideView({
   return (
     <div className="dark flex min-h-screen flex-col bg-zinc-950 text-white">
       <JsonLd data={structuredData} />
-      <PlaybackHeader activePlatform="spotify" guideHref={`${spotifyPath}#how-to-export`} locale={locale} />
+      <PlaybackHeader
+        activePlatform="spotify"
+        guideHref="#steps-title"
+        currentPath={`/${locale}/guides/spotify-extended-streaming-history`}
+        locale={locale}
+      />
 
       <main id="main-content" className="flex-1">
         <section className="relative overflow-hidden border-b border-white/[0.07]">
