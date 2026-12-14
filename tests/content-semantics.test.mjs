@@ -94,7 +94,8 @@ test("Spotify weekday heatmap exposes exact values on hover and keyboard focus",
 
 test("Sitemap uses stable page-specific modification dates", () => {
   assert.doesNotMatch(sitemap, /new Date|currentDate/)
-  assert.equal((sitemap.match(/lastModified:/g) ?? []).length, 27)
+  assert.equal((sitemap.match(/lastModified:/g) ?? []).length, 35)
+  assert.match(sitemap, /lastModified: "2026-12-14"/)
   assert.match(sitemap, /lastModified: "2026-12-05"/)
   assert.match(sitemap, /lastModified: "2026-12-04"/)
   assert.match(sitemap, /lastModified: "2026-12-03"/)
@@ -115,7 +116,15 @@ test("Sitemap uses stable page-specific modification dates", () => {
   assert.match(sitemap, /ja\/guides\/how-to-see-most-watched-youtube-channels/)
   assert.match(sitemap, /guides\/how-to-see-most-watched-youtube-videos/)
   assert.match(sitemap, /guides\/spotify-extended-streaming-history/)
+  assert.match(sitemap, /de\/guides\/spotify-extended-streaming-history/)
+  assert.match(sitemap, /fr\/guides\/spotify-extended-streaming-history/)
+  assert.match(sitemap, /es\/guides\/spotify-extended-streaming-history/)
+  assert.match(sitemap, /ja\/guides\/spotify-extended-streaming-history/)
   assert.match(sitemap, /guides\/how-to-see-old-spotify-wrapped/)
+  assert.match(sitemap, /de\/guides\/how-to-see-old-spotify-wrapped/)
+  assert.match(sitemap, /fr\/guides\/how-to-see-old-spotify-wrapped/)
+  assert.match(sitemap, /es\/guides\/how-to-see-old-spotify-wrapped/)
+  assert.match(sitemap, /ja\/guides\/how-to-see-old-spotify-wrapped/)
   assert.match(sitemap, /guides\/how-to-see-spotify-hours-listened/)
 })
 
@@ -199,6 +208,80 @@ test("Localized Spotify pages provide bidirectional hreflang and native targetin
   assert.match(localizedSpotifyRoute, /buildSpotifyMetadata/)
   assert.match(spotifyPage, /buildSpotifyMetadata\("en"\)/)
   assert.match(header, /activePlatform === "spotify" \? localizeSpotifyPath\(candidate\) : localizeHome\(candidate\)/)
+})
+
+test("Localized Spotify guide pages provide bidirectional hreflang, native targeting, and intent-first hero layout", () => {
+  const localizedSpotifyGuides = readFileSync(
+    new URL("../lib/localized-spotify-guides.ts", import.meta.url),
+    "utf8",
+  )
+  const extendedRoute = readFileSync(
+    new URL("../app/(localized)/[locale]/guides/spotify-extended-streaming-history/page.tsx", import.meta.url),
+    "utf8",
+  )
+  const oldWrappedRoute = readFileSync(
+    new URL("../app/(localized)/[locale]/guides/how-to-see-old-spotify-wrapped/page.tsx", import.meta.url),
+    "utf8",
+  )
+  const extendedView = readFileSync(
+    new URL("../components/guides/spotify-extended-history-guide-view.tsx", import.meta.url),
+    "utf8",
+  )
+  const oldWrappedView = readFileSync(
+    new URL("../components/guides/spotify-old-wrapped-guide-view.tsx", import.meta.url),
+    "utf8",
+  )
+  const enExtendedGuide = readFileSync(
+    new URL("../app/(en)/guides/spotify-extended-streaming-history/page.tsx", import.meta.url),
+    "utf8",
+  )
+  const enOldWrappedGuide = readFileSync(
+    new URL("../app/(en)/guides/how-to-see-old-spotify-wrapped/page.tsx", import.meta.url),
+    "utf8",
+  )
+  const header = readFileSync(new URL("../components/playback-header.tsx", import.meta.url), "utf8")
+  const footer = readFileSync(new URL("../components/playback-footer.tsx", import.meta.url), "utf8")
+
+  assert.match(localizedSpotifyGuides, /Spotify Erweiterter Streaming-Verlauf/)
+  assert.match(localizedSpotifyGuides, /Historique de streaming étendu Spotify/)
+  assert.match(localizedSpotifyGuides, /Historial de reproducción ampliado de Spotify/)
+  assert.match(localizedSpotifyGuides, /Spotify 拡張ストリーミング履歴/)
+  assert.match(localizedSpotifyGuides, /Altes Spotify Wrapped ansehen/)
+  assert.match(localizedSpotifyGuides, /Comment voir ses anciens Spotify Wrapped/)
+  assert.match(localizedSpotifyGuides, /Cómo ver Spotify Wrapped anteriores/)
+  assert.match(localizedSpotifyGuides, /過去の Spotify まとめ（Wrapped）を見る方法/)
+  assert.match(localizedSpotifyGuides, /"x-default"/)
+  assert.doesNotMatch(localizedSpotifyGuides, /\bkeywords\s*:/)
+  assert.doesNotMatch(localizedSpotifyGuides, /右の枠/)
+
+  for (const routeSource of [extendedRoute, oldWrappedRoute]) {
+    assert.match(routeSource, /dynamicParams = false/)
+    assert.match(routeSource, /generateStaticParams/)
+  }
+
+  for (const viewSource of [extendedView, oldWrappedView]) {
+    assert.match(viewSource, /<SpotifyGuideActions/)
+    assert.match(viewSource, /<SpotifyGuideInlineUpload/)
+    assert.match(viewSource, /<SpotifyGuidePreview/)
+    assert.match(viewSource, /id="guide-upload"/)
+    assert.match(viewSource, /lg:grid-cols-\[1\.05fr_0\.95fr\]/)
+    assert.ok(
+      viewSource.indexOf('id="guide-upload"') < viewSource.indexOf("<article"),
+      "localized Spotify guide should place inline upload in the hero above the fold",
+    )
+    assert.ok(
+      viewSource.indexOf('aria-labelledby="steps-title"') < viewSource.indexOf("<SpotifyGuidePreview"),
+      "localized Spotify guide should render export steps before SpotifyGuidePreview",
+    )
+  }
+
+  assert.match(enExtendedGuide, /getSpotifyGuideLanguageAlternates\("spotify-extended-streaming-history"\)/)
+  assert.match(enOldWrappedGuide, /getSpotifyGuideLanguageAlternates\("how-to-see-old-spotify-wrapped"\)/)
+  assert.match(header, /localizeSpotifyGuidePath\(locale, "spotify-extended-streaming-history"\)/)
+  assert.match(footer, /localizeSpotifyGuidePath\(locale, "spotify-extended-streaming-history"\)/)
+  assert.match(footer, /localizeSpotifyGuidePath\(locale, "how-to-see-old-spotify-wrapped"\)/)
+  assert.match(spotifyLandingView, /localizeSpotifyGuidePath\(locale, "spotify-extended-streaming-history"\)/)
+  assert.match(spotifyLandingView, /localizeSpotifyGuidePath\(locale, "how-to-see-old-spotify-wrapped"\)/)
 })
 
 test("YouTube JSON guide documents the supported Takeout fields and limitations", () => {

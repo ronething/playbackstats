@@ -1,6 +1,7 @@
 import { MetadataRoute } from "next"
 
 import { getGuideLanguageAlternates } from "@/lib/localized-guides"
+import { getSpotifyGuideLanguageAlternates } from "@/lib/localized-spotify-guides"
 import { getSpotifyLanguageAlternates } from "@/lib/spotify-i18n"
 
 const baseUrl = "https://playbackstats.com"
@@ -16,6 +17,8 @@ const homeLanguages = {
 const channelsGuideLanguages = getGuideLanguageAlternates("how-to-see-most-watched-youtube-channels")
 const recapGuideLanguages = getGuideLanguageAlternates("youtube-recap-not-showing")
 const spotifyLanguages = getSpotifyLanguageAlternates()
+const spotifyExtendedGuideLanguages = getSpotifyGuideLanguageAlternates("spotify-extended-streaming-history")
+const spotifyOldWrappedGuideLanguages = getSpotifyGuideLanguageAlternates("how-to-see-old-spotify-wrapped")
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
@@ -173,19 +176,77 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
     {
       url: `${baseUrl}/guides/spotify-extended-streaming-history`,
-      lastModified: "2026-12-05",
+      lastModified: "2026-12-14",
       changeFrequency: "monthly",
       priority: 0.8,
+      alternates: { languages: spotifyExtendedGuideLanguages },
+    },
+    {
+      url: `${baseUrl}/de/guides/spotify-extended-streaming-history`,
+      lastModified: "2026-12-14",
+      changeFrequency: "monthly",
+      priority: 0.8,
+      alternates: { languages: spotifyExtendedGuideLanguages },
+    },
+    {
+      url: `${baseUrl}/fr/guides/spotify-extended-streaming-history`,
+      lastModified: "2026-12-14",
+      changeFrequency: "monthly",
+      priority: 0.8,
+      alternates: { languages: spotifyExtendedGuideLanguages },
+    },
+    {
+      url: `${baseUrl}/es/guides/spotify-extended-streaming-history`,
+      lastModified: "2026-12-14",
+      changeFrequency: "monthly",
+      priority: 0.8,
+      alternates: { languages: spotifyExtendedGuideLanguages },
+    },
+    {
+      url: `${baseUrl}/ja/guides/spotify-extended-streaming-history`,
+      lastModified: "2026-12-14",
+      changeFrequency: "monthly",
+      priority: 0.8,
+      alternates: { languages: spotifyExtendedGuideLanguages },
     },
     {
       url: `${baseUrl}/guides/how-to-see-old-spotify-wrapped`,
-      lastModified: "2026-12-05",
+      lastModified: "2026-12-14",
       changeFrequency: "monthly",
       priority: 0.8,
+      alternates: { languages: spotifyOldWrappedGuideLanguages },
+    },
+    {
+      url: `${baseUrl}/de/guides/how-to-see-old-spotify-wrapped`,
+      lastModified: "2026-12-14",
+      changeFrequency: "monthly",
+      priority: 0.8,
+      alternates: { languages: spotifyOldWrappedGuideLanguages },
+    },
+    {
+      url: `${baseUrl}/fr/guides/how-to-see-old-spotify-wrapped`,
+      lastModified: "2026-12-14",
+      changeFrequency: "monthly",
+      priority: 0.8,
+      alternates: { languages: spotifyOldWrappedGuideLanguages },
+    },
+    {
+      url: `${baseUrl}/es/guides/how-to-see-old-spotify-wrapped`,
+      lastModified: "2026-12-14",
+      changeFrequency: "monthly",
+      priority: 0.8,
+      alternates: { languages: spotifyOldWrappedGuideLanguages },
+    },
+    {
+      url: `${baseUrl}/ja/guides/how-to-see-old-spotify-wrapped`,
+      lastModified: "2026-12-14",
+      changeFrequency: "monthly",
+      priority: 0.8,
+      alternates: { languages: spotifyOldWrappedGuideLanguages },
     },
     {
       url: `${baseUrl}/guides/how-to-see-spotify-hours-listened`,
-      lastModified: "2026-12-05",
+      lastModified: "2026-12-14",
       changeFrequency: "monthly",
       priority: 0.8,
     },

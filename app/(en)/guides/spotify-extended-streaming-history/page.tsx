@@ -23,6 +23,10 @@ import JsonLd, { buildGuideStructuredData } from "@/components/json-ld"
 import PlaybackFooter from "@/components/playback-footer"
 import PlaybackHeader from "@/components/playback-header"
 import { Button } from "@/components/ui/button"
+import {
+  getSpotifyGuideAlternateLinks,
+  getSpotifyGuideLanguageAlternates,
+} from "@/lib/localized-spotify-guides"
 
 export const metadata: Metadata = {
   title: "How to Request, Download & Analyze Spotify Extended Streaming History (2026) | Playback Stats",
@@ -30,11 +34,14 @@ export const metadata: Metadata = {
     "Step-by-step guide to requesting Spotify Extended Streaming History (my_spotify_data.zip), what it unlocks beyond Spotify Wrapped 2026, and analyzing the ZIP or JSON locally.",
   alternates: {
     canonical: "https://playbackstats.com/guides/spotify-extended-streaming-history",
+    languages: getSpotifyGuideLanguageAlternates("spotify-extended-streaming-history"),
   },
   openGraph: {
     type: "article",
     url: "https://playbackstats.com/guides/spotify-extended-streaming-history",
     siteName: "Playback Stats",
+    locale: "en_US",
+    alternateLocale: ["de_DE", "fr_FR", "es_ES", "ja_JP"],
     title: "How to Request, Download & Analyze Spotify Extended Streaming History (2026) | Playback Stats",
     description:
       "Request Spotify Extended Streaming History, drop my_spotify_data.zip directly without unzipping, and explore lifetime listening hours, past years, and habits locally.",
@@ -158,6 +165,7 @@ const faqs = [
 ]
 
 export default function SpotifyExtendedStreamingHistoryGuide() {
+  const alternateLinks = getSpotifyGuideAlternateLinks("spotify-extended-streaming-history", "en")
   const structuredData = buildGuideStructuredData({
     url: "https://playbackstats.com/guides/spotify-extended-streaming-history",
     headline: "How to Export & Analyze Spotify Extended Streaming History",
@@ -188,7 +196,7 @@ export default function SpotifyExtendedStreamingHistoryGuide() {
           </div>
 
           <div className="relative mx-auto w-full max-w-5xl px-4 py-7 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
-            <nav aria-label="Breadcrumb">
+            <nav aria-label="Breadcrumb" className="flex flex-wrap items-center justify-between gap-4">
               <Link
                 href="/spotify"
                 className="inline-flex items-center gap-2 text-sm text-zinc-500 transition-colors hover:text-white"
@@ -196,6 +204,19 @@ export default function SpotifyExtendedStreamingHistoryGuide() {
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                 Spotify Analyzer
               </Link>
+              <div className="flex flex-wrap items-center gap-3">
+                {alternateLinks.map((alt) => (
+                  <Link
+                    key={alt.locale}
+                    href={alt.href}
+                    hrefLang={alt.locale}
+                    lang={alt.locale}
+                    className="text-xs font-medium text-zinc-500 transition-colors hover:text-white"
+                  >
+                    {alt.label}
+                  </Link>
+                ))}
+              </div>
             </nav>
 
             <div className="mt-6 max-w-4xl sm:mt-10">
