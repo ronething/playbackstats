@@ -413,7 +413,7 @@ export default function SpotifyDashboard({
   ]
 
   return (
-    <div id="spotify-dashboard" className="relative scroll-mt-28 pb-20">
+    <div className="relative pb-20">
       {/* Subtle emerald ambient glow + film grain matching YouTube dashboard */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
         <div className="absolute left-1/2 top-[-22rem] h-[40rem] w-[62rem] -translate-x-1/2 rounded-full bg-[#1DB954]/[0.06] blur-[150px]" />

@@ -1,10 +1,12 @@
 "use client"
 
 import type React from "react"
-import { startTransition, useCallback, useEffect, useState } from "react"
+import { Suspense, startTransition, useCallback, useEffect, useRef, useState } from "react"
 import dynamic from "next/dynamic"
+import { useSearchParams } from "next/navigation"
 import { ArrowDown, BarChart3, Clock3, Music2, Play, ShieldCheck, Sparkles } from "lucide-react"
 
+import PlaybackHeader from "@/components/playback-header"
 import SpotifyInteractivePreview from "@/components/spotify/spotify-interactive-preview"
 import SpotifyUpload from "@/components/spotify/spotify-upload"
 import { bucketRecordCount, trackEvent, type AnalyticsProperties } from "@/lib/analytics"
@@ -69,7 +71,12 @@ const promiseIcons = [BarChart3, Music2, Clock3] as const
 
 function syncSpotifyUrlView(
   mode: "dashboard" | "upload",
-  options: { isSample?: boolean; replace?: boolean } = {},
+  options: {
+    isSample?: boolean
+    range?: SpotifyAnalysisRange
+    replace?: boolean
+    preserveHash?: boolean
+  } = {},
 ): void {
   if (typeof window === "undefined") return
   const url = new URL(window.location.href)
@@ -80,10 +87,22 @@ function syncSpotifyUrlView(
     } else {
       url.searchParams.delete("sample")
     }
+    if (options.range !== undefined) {
+      if (options.range === "all") {
+        url.searchParams.delete("period")
+      } else if (options.range === "last12Months") {
+        url.searchParams.set("period", "last12Months")
+      } else {
+        url.searchParams.set("period", options.range.replace("year:", ""))
+      }
+    }
   } else {
     url.searchParams.delete("view")
     url.searchParams.delete("sample")
     url.searchParams.delete("period")
+  }
+  if (!options.preserveHash) {
+    url.hash = ""
   }
   const current = `${window.location.pathname}${window.location.search}${window.location.hash}`
   const next = `${url.pathname}${url.search}${url.hash}`
@@ -93,6 +112,28 @@ function syncSpotifyUrlView(
   } else {
     window.history.pushState({ spotifyView: mode }, "", next)
   }
+}
+
+function SpotifyUrlViewObserver({
+  onUrlSync,
+}: {
+  onUrlSync: (serializedSearch: string) => void
+}) {
+  const searchParams = useSearchParams()
+  const serialized = searchParams.toString()
+  const prevSerializedRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (prevSerializedRef.current === null) {
+      prevSerializedRef.current = serialized
+      return
+    }
+    if (prevSerializedRef.current === serialized) return
+    prevSerializedRef.current = serialized
+    onUrlSync(serialized)
+  }, [serialized, onUrlSync])
+
+  return null
 }
 
 interface SchedulerWithYield {
@@ -135,34 +176,127 @@ export default function SpotifyAnalyzer({ locale = "en", landingSections }: Spot
   const [dataset, setDataset] = useState<SpotifyDataset | null>(null)
   const [initialRange, setInitialRange] = useState<SpotifyAnalysisRange>("all")
   const [isOpeningSample, setIsOpeningSample] = useState(false)
+  const lastDatasetRef = useRef<SpotifyDataset | null>(null)
+  const prevHasDatasetRef = useRef(false)
+
+  useEffect(() => {
+    const hadDataset = prevHasDatasetRef.current
+    const hasDataset = Boolean(dataset)
+    prevHasDatasetRef.current = hasDataset
+    if (hasDataset && !hadDataset) {
+      window.scrollTo({ top: 0, behavior: "smooth" })
+    }
+  }, [dataset])
+
+  const syncStateFromSearchParams = useCallback((params: URLSearchParams) => {
+    const view = params.get("view")
+    const wantsSample = params.get("sample") === "1"
+
+    if (view !== "dashboard") {
+      if (wantsSample) {
+        const sampleDataset = createSampleSpotifyDataset()
+        const sampleRange = parseSpotifyPeriodParam(
+          params.get("period"),
+          getSpotifyAvailableYears(sampleDataset),
+        )
+        lastDatasetRef.current = sampleDataset
+        setInitialRange(sampleRange)
+        setDataset((prev) => (prev?.isSample ? prev : sampleDataset))
+        syncSpotifyUrlView("dashboard", { isSample: true, range: sampleRange, replace: true })
+        return
+      }
+      setDataset(null)
+      setInitialRange("all")
+      return
+    }
+
+    if (wantsSample) {
+      const sampleDataset = lastDatasetRef.current?.isSample
+        ? lastDatasetRef.current
+        : createSampleSpotifyDataset()
+      const sampleRange = parseSpotifyPeriodParam(
+        params.get("period"),
+        getSpotifyAvailableYears(sampleDataset),
+      )
+      lastDatasetRef.current = sampleDataset
+      setInitialRange(sampleRange)
+      setDataset((prev) => (prev?.isSample ? prev : sampleDataset))
+      return
+    }
+
+    const cached = lastDatasetRef.current
+    if (cached && !cached.isSample) {
+      const cachedRange = parseSpotifyPeriodParam(
+        params.get("period"),
+        getSpotifyAvailableYears(cached),
+      )
+      setInitialRange(cachedRange)
+      setDataset((prev) => prev ?? cached)
+      return
+    }
+
+    setDataset(null)
+    setInitialRange("all")
+    syncSpotifyUrlView("upload", { replace: true })
+  }, [])
+
+  const handleUrlSync = useCallback(
+    (serializedSearch: string) => {
+      syncStateFromSearchParams(new URLSearchParams(serializedSearch))
+    },
+    [syncStateFromSearchParams],
+  )
 
   useEffect(() => {
     let cancelled = false
     cleanCheckoutCallbackUrl()
     const inMemory = consumeSpotifyDatasetSession()
     if (inMemory?.dataset?.streams?.length) {
-      setInitialRange(inMemory.range ?? "all")
+      const nextRange = inMemory.range ?? "all"
+      lastDatasetRef.current = inMemory.dataset
+      setInitialRange(nextRange)
       setDataset(inMemory.dataset)
-      syncSpotifyUrlView("dashboard", { isSample: Boolean(inMemory.dataset.isSample), replace: true })
+      syncSpotifyUrlView("dashboard", {
+        isSample: Boolean(inMemory.dataset.isSample),
+        range: nextRange,
+        replace: true,
+      })
+      return
+    }
+    if (lastDatasetRef.current?.streams?.length) {
       return
     }
     void (async () => {
+      const params = new URLSearchParams(window.location.search)
       const persisted = await loadPendingDataset<SpotifyDataset>("spotify")
       if (!cancelled && persisted?.streams?.length) {
         await clearPendingDataset("spotify")
-        setInitialRange("all")
+        const persistedRange = parseSpotifyPeriodParam(
+          params.get("period"),
+          getSpotifyAvailableYears(persisted),
+        )
+        lastDatasetRef.current = persisted
+        setInitialRange(persistedRange)
         setDataset(persisted)
-        syncSpotifyUrlView("dashboard", { isSample: Boolean(persisted.isSample), replace: true })
+        syncSpotifyUrlView("dashboard", {
+          isSample: Boolean(persisted.isSample),
+          range: persistedRange,
+          replace: true,
+        })
         return
       }
-      const params = new URLSearchParams(window.location.search)
       if (!cancelled && params.get("sample") === "1") {
         const sampleDataset = createSampleSpotifyDataset()
-        setInitialRange(parseSpotifyPeriodParam(params.get("period"), getSpotifyAvailableYears(sampleDataset)))
+        const sampleRange = parseSpotifyPeriodParam(
+          params.get("period"),
+          getSpotifyAvailableYears(sampleDataset),
+        )
+        lastDatasetRef.current = sampleDataset
+        setInitialRange(sampleRange)
         setDataset(sampleDataset)
-        syncSpotifyUrlView("dashboard", { isSample: true, replace: true })
+        syncSpotifyUrlView("dashboard", { isSample: true, range: sampleRange, replace: true })
       } else if (!cancelled && params.get("view") === "dashboard") {
-        syncSpotifyUrlView("upload", { replace: true })
+        syncSpotifyUrlView("upload", { replace: true, preserveHash: true })
       }
     })()
     return () => {
@@ -172,22 +306,18 @@ export default function SpotifyAnalyzer({ locale = "en", landingSections }: Spot
 
   useEffect(() => {
     const onPopState = () => {
-      const params = new URLSearchParams(window.location.search)
-      if (params.get("view") !== "dashboard") {
-        setDataset(null)
-        setInitialRange("all")
-      } else if (params.get("sample") === "1") {
-        const sampleDataset = createSampleSpotifyDataset()
-        setInitialRange(parseSpotifyPeriodParam(params.get("period"), getSpotifyAvailableYears(sampleDataset)))
-        setDataset((prev) => prev ?? sampleDataset)
-      }
+      syncStateFromSearchParams(new URLSearchParams(window.location.search))
     }
     window.addEventListener("popstate", onPopState)
     return () => window.removeEventListener("popstate", onPopState)
-  }, [])
+  }, [syncStateFromSearchParams])
 
   const handleComplete = useCallback((nextDataset: SpotifyDataset, nextRange: SpotifyAnalysisRange = "all") => {
-    syncSpotifyUrlView("dashboard", { isSample: Boolean(nextDataset.isSample) })
+    lastDatasetRef.current = nextDataset
+    syncSpotifyUrlView("dashboard", {
+      isSample: Boolean(nextDataset.isSample),
+      range: nextRange,
+    })
     trackEvent("spotify_dashboard_view", {
       source_format: nextDataset.source.format,
       record_count_bucket: bucketRecordCount(nextDataset.streams.length),
@@ -198,9 +328,6 @@ export default function SpotifyAnalyzer({ locale = "en", landingSections }: Spot
     startTransition(() => {
       setDataset(nextDataset)
     })
-    window.setTimeout(() => {
-      document.getElementById("spotify-dashboard")?.scrollIntoView({ behavior: "smooth", block: "start" })
-    }, 50)
   }, [locale])
 
   const handleOpenSample = useCallback(
@@ -230,26 +357,36 @@ export default function SpotifyAnalyzer({ locale = "en", landingSections }: Spot
     syncSpotifyUrlView("upload")
     setDataset(null)
     setInitialRange("all")
-    window.setTimeout(() => {
-      document.getElementById("spotify-upload")?.scrollIntoView({ behavior: "smooth", block: "start" })
-    }, 50)
+    window.scrollTo({ top: 0, behavior: "smooth" })
   }
 
-  if (dataset) {
-    return (
-      <section
-        key="spotify-dashboard-shell"
-        aria-label={hero.loadingDashboard}
-        className="mx-auto min-h-[100dvh] w-full max-w-7xl px-4 pt-10 sm:px-6 lg:px-8"
-      >
-        <SpotifyDashboard dataset={dataset} initialRange={initialRange} locale={locale} onReset={handleReset} />
-      </section>
-    )
-  }
+  const isDashboard = Boolean(dataset)
 
   return (
     <>
-      <section id="spotify-upload" className="relative overflow-hidden border-b border-white/[0.07]">
+      <Suspense fallback={null}>
+        <SpotifyUrlViewObserver onUrlSync={handleUrlSync} />
+      </Suspense>
+      <PlaybackHeader
+        activePlatform="spotify"
+        guideHref={isDashboard ? undefined : "#how-to-export"}
+        locale={locale}
+        showLanguageSwitcher={!isDashboard}
+      />
+
+      <main id="main-content">
+        {dataset ? (
+          <section
+            key="spotify-dashboard-shell"
+            id="spotify-dashboard"
+            aria-label={hero.loadingDashboard}
+            className="mx-auto min-h-[100dvh] w-full max-w-7xl scroll-mt-24 px-4 pt-10 sm:px-6 lg:px-8"
+          >
+            <SpotifyDashboard dataset={dataset} initialRange={initialRange} locale={locale} onReset={handleReset} />
+          </section>
+        ) : (
+          <>
+            <section id="spotify-upload" className="relative scroll-mt-20 overflow-hidden border-b border-white/[0.07]">
         <div className="pointer-events-none absolute inset-0">
           <div className="absolute left-[-14rem] top-[-12rem] h-[32rem] w-[32rem] rounded-full bg-[#1DB954]/10 blur-[100px]" />
           <div className="absolute right-[-12rem] top-[6rem] h-[30rem] w-[30rem] rounded-full bg-emerald-300/[0.06] blur-[110px]" />
@@ -336,13 +473,16 @@ export default function SpotifyAnalyzer({ locale = "en", landingSections }: Spot
         </div>
       </section>
 
-      <SpotifyInteractivePreview
-        locale={locale}
-        onOpenSample={(nextRange, surface, meta) => void handleOpenSample(nextRange, surface, meta)}
-        isOpeningSample={isOpeningSample}
-      />
+            <SpotifyInteractivePreview
+              locale={locale}
+              onOpenSample={(nextRange, surface, meta) => void handleOpenSample(nextRange, surface, meta)}
+              isOpeningSample={isOpeningSample}
+            />
 
-      {landingSections}
+            {landingSections}
+          </>
+        )}
+      </main>
     </>
   )
 }
