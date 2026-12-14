@@ -1,3 +1,4 @@
+import { extractSpotifyTrackId, loadSpotifyArtworkBitmap } from "./spotify-artwork.ts"
 import { getYoutubeThumbnailUrl } from "./youtube-thumbnails.ts"
 
 export type ShareCardPlatform = "youtube" | "spotify"
@@ -164,6 +165,9 @@ const remoteThumbCache = new Map<string, Promise<HTMLImageElement | null>>()
 
 function loadRemoteThumbnail(rawUrl: string): Promise<HTMLImageElement | null> {
   if (typeof window === "undefined") return Promise.resolve(null)
+  if (extractSpotifyTrackId(rawUrl)) {
+    return loadSpotifyArtworkBitmap(rawUrl, 4500)
+  }
   const thumbUrl = getYoutubeThumbnailUrl(rawUrl, "mqdefault")
   if (!thumbUrl) return Promise.resolve(null)
   const cached = remoteThumbCache.get(thumbUrl)
@@ -202,7 +206,7 @@ async function buildCollageBackdropCanvas(model: ShareCardModel): Promise<HTMLCa
   ctx.fillStyle = model.palette.bgBase
   ctx.fillRect(0, 0, W, H)
 
-  const urls = (model.collageVideoUrls ?? []).slice(0, 12)
+  const urls = (model.collageVideoUrls ?? []).slice(0, model.platform === "spotify" ? 8 : 12)
   const loaded = (await Promise.all(urls.map((u) => loadRemoteThumbnail(u)))).filter(
     (item): item is HTMLImageElement => Boolean(item),
   )
@@ -211,11 +215,12 @@ async function buildCollageBackdropCanvas(model: ShareCardModel): Promise<HTMLCa
   ctx.translate(W / 2, H / 2)
   ctx.rotate(-0.11)
 
-  const cols = 3
+  const isSquareArt = model.platform === "spotify"
+  const cols = isSquareArt ? 4 : 3
   const rows = 5
-  const tileW = 410
-  const tileH = 232
-  const gap = 18
+  const tileW = isSquareArt ? 310 : 410
+  const tileH = isSquareArt ? 310 : 232
+  const gap = isSquareArt ? 20 : 18
   const gridW = cols * tileW + (cols - 1) * gap
   const gridH = rows * tileH + (rows - 1) * gap
   const startX = -gridW / 2

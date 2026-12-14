@@ -73,9 +73,41 @@ const analysis: SpotifyAnalysis = {
     { name: "Sixth Artist", hours: 40, plays: 310, uniqueTracks: 20, share: 2.1 },
   ],
   topTracks: [
-    { name: "Midnight Loop", artist: "Archive Alpha", hours: 12.5, plays: 94 },
+    {
+      name: "Midnight Loop",
+      artist: "Archive Alpha",
+      album: "Nocturne",
+      trackUri: "spotify:track:1111111111111111111111",
+      hours: 12.5,
+      plays: 94,
+    },
+    {
+      name: "Midnight Loop II",
+      artist: "Archive Alpha",
+      album: "Nocturne",
+      trackUri: "spotify:track:2222222222222222222222",
+      hours: 8.1,
+      plays: 61,
+    },
   ],
-  topAlbums: [],
+  topAlbums: [
+    {
+      name: "Nocturne",
+      artist: "Archive Alpha",
+      hours: 20.6,
+      plays: 155,
+      uniqueTracks: 2,
+      trackUri: "spotify:track:1111111111111111111111",
+    },
+    {
+      name: "Signal Wave",
+      artist: "Night Signal",
+      hours: 14.2,
+      plays: 90,
+      uniqueTracks: 5,
+      trackUri: "spotify:track:3333333333333333333333",
+    },
+  ],
   artistMovements: { rising: [], cooling: [] },
   platforms: [],
   platformBehavior: [],
@@ -134,6 +166,10 @@ test("share card turns Spotify analysis into a personal listening profile", () =
   assert.equal(model.defaultArtworkId, "sp-midnight-audio")
   assert.equal(model.repeatItem?.title, "Midnight Loop")
   assert.equal(model.hourly[23], 920)
+  assert.deepEqual(model.collageVideoUrls, [
+    "spotify:track:1111111111111111111111",
+    "spotify:track:3333333333333333333333",
+  ])
 })
 
 test("share card uses a social-post image size and a stable local filename", () => {
