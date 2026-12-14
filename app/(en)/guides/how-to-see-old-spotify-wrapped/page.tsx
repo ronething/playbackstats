@@ -25,6 +25,10 @@ import JsonLd, { buildGuideStructuredData } from "@/components/json-ld"
 import PlaybackFooter from "@/components/playback-footer"
 import PlaybackHeader from "@/components/playback-header"
 import { Button } from "@/components/ui/button"
+import {
+  getSpotifyGuideAlternateLinks,
+  getSpotifyGuideLanguageAlternates,
+} from "@/lib/localized-spotify-guides"
 
 export const metadata: Metadata = {
   title: "How to See Old Spotify Wrapped (2025, 2024, 2023 & All-Time) | Playback Stats",
@@ -32,11 +36,14 @@ export const metadata: Metadata = {
     "Find past Spotify Wrapped playlists (Your Top Songs 2025, 2024, 2023) in Spotify—and rebuild missing past-year Wrapped stats, total hours, and top artists locally from Extended Streaming History.",
   alternates: {
     canonical: "https://playbackstats.com/guides/how-to-see-old-spotify-wrapped",
+    languages: getSpotifyGuideLanguageAlternates("how-to-see-old-spotify-wrapped"),
   },
   openGraph: {
     type: "article",
     url: "https://playbackstats.com/guides/how-to-see-old-spotify-wrapped",
     siteName: "Playback Stats",
+    locale: "en_US",
+    alternateLocale: ["de_DE", "fr_FR", "es_ES", "ja_JP"],
     title: "How to See Old Spotify Wrapped (2025, 2024, 2023 & All-Time) | Playback Stats",
     description:
       "Locate your old Spotify Wrapped playlists in-app, and rebuild past-year listening hours, top artists, and shareable cards for 2025, 2024, 2023, or all-time privately in your browser.",
@@ -159,6 +166,7 @@ const faqs = [
 ]
 
 export default function HowToSeeOldSpotifyWrappedGuide() {
+  const alternateLinks = getSpotifyGuideAlternateLinks("how-to-see-old-spotify-wrapped", "en")
   const structuredData = buildGuideStructuredData({
     url: "https://playbackstats.com/guides/how-to-see-old-spotify-wrapped",
     headline: "How to See Old Spotify Wrapped (2025, 2024, 2023 & All-Time)",
@@ -189,7 +197,7 @@ export default function HowToSeeOldSpotifyWrappedGuide() {
           </div>
 
           <div className="relative mx-auto w-full max-w-5xl px-4 py-7 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
-            <nav aria-label="Breadcrumb">
+            <nav aria-label="Breadcrumb" className="flex flex-wrap items-center justify-between gap-4">
               <Link
                 href="/spotify"
                 className="inline-flex items-center gap-2 text-sm text-zinc-500 transition-colors hover:text-white"
@@ -197,6 +205,19 @@ export default function HowToSeeOldSpotifyWrappedGuide() {
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                 Spotify Analyzer
               </Link>
+              <div className="flex flex-wrap items-center gap-3">
+                {alternateLinks.map((alt) => (
+                  <Link
+                    key={alt.locale}
+                    href={alt.href}
+                    hrefLang={alt.locale}
+                    lang={alt.locale}
+                    className="text-xs font-medium text-zinc-500 transition-colors hover:text-white"
+                  >
+                    {alt.label}
+                  </Link>
+                ))}
+              </div>
             </nav>
 
             <div className="mt-6 max-w-4xl sm:mt-10">

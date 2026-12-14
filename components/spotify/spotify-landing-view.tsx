@@ -25,6 +25,7 @@ import {
   buildWebSiteSchema,
 } from "@/lib/json-ld"
 import { localizeGuidePath } from "@/lib/localized-guides"
+import { localizeSpotifyGuidePath } from "@/lib/localized-spotify-guides"
 import { getSpotifyContent, localizeSpotifyPath } from "@/lib/spotify-i18n"
 
 const discoveryIcons = [Clock3, BarChart3, Sparkles, HeartPulse] as const
@@ -165,14 +166,14 @@ export default function SpotifyLandingView({ locale = "en" }: SpotifyLandingView
               <div className="mt-7 flex flex-col gap-3 sm:flex-row lg:flex-col lg:items-start">
                 <SpotifyPrivacyLink surface="export_steps" locale={locale} label={content.exportSection.openPrivacyLabel} />
                 <Link
-                  href="/guides/spotify-extended-streaming-history"
+                  href={localizeSpotifyGuidePath(locale, "spotify-extended-streaming-history")}
                   className="inline-flex items-center text-sm font-medium text-[#4ade80] underline-offset-4 hover:text-emerald-300 hover:underline"
                 >
                   {content.exportSection.extendedGuideLabel}
                   <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
                 <Link
-                  href="/guides/how-to-see-old-spotify-wrapped"
+                  href={localizeSpotifyGuidePath(locale, "how-to-see-old-spotify-wrapped")}
                   className="inline-flex items-center text-sm font-medium text-zinc-300 underline-offset-4 hover:text-white hover:underline"
                 >
                   {content.exportSection.oldWrappedGuideLabel}
