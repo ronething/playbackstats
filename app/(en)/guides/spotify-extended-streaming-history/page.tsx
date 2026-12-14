@@ -185,7 +185,11 @@ export default function SpotifyExtendedStreamingHistoryGuide() {
   return (
     <div className="dark flex min-h-screen flex-col bg-zinc-950 text-white">
       <JsonLd data={structuredData} />
-      <PlaybackHeader activePlatform="spotify" guideHref="/spotify#how-to-export" />
+      <PlaybackHeader
+        activePlatform="spotify"
+        guideHref="#steps-title"
+        currentPath="/guides/spotify-extended-streaming-history"
+      />
 
       <main id="main-content" className="flex-1">
         <section className="relative overflow-hidden border-b border-white/[0.07]">

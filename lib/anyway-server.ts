@@ -168,9 +168,10 @@ export async function createRecapPlusCheckoutSession(input: {
 
   // Anyway requires successUrl/cancelUrl to be empty or absolute HTTPS URLs.
   if (isHttps) {
-    const separator = safePath.includes("?") ? "&" : "?"
-    payload.successUrl = `${input.origin}${safePath}${separator}checkout=success&order_no=${encodeURIComponent(reference)}`
-    payload.cancelUrl = `${input.origin}${safePath}${separator}checkout=cancelled`
+    const cleanPath = safePath.split("#")[0] || "/dashboard"
+    const separator = cleanPath.includes("?") ? "&" : "?"
+    payload.successUrl = `${input.origin}${cleanPath}${separator}checkout=success&order_no=${encodeURIComponent(reference)}`
+    payload.cancelUrl = `${input.origin}${cleanPath}${separator}checkout=cancelled`
   }
 
   const result = await anywayFetch<{ data?: AnywayCheckoutSession }>("/v1/checkout-sessions", {

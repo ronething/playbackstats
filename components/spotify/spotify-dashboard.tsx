@@ -264,6 +264,17 @@ export default function SpotifyDashboard({
     () => getSpotifyHistoryPreview(activeRangeStreams, 5),
     [activeRangeStreams],
   )
+  const spotifyReturnPath = useMemo(() => {
+    const params = new URLSearchParams()
+    if (dataset.isSample) params.set("sample", "1")
+    if (range === "last12Months") {
+      params.set("period", "last12Months")
+    } else if (range !== "all") {
+      params.set("period", range.replace("year:", ""))
+    }
+    const query = params.toString()
+    return query ? `${spotifyPath}?${query}` : spotifyPath
+  }, [dataset.isSample, range, spotifyPath])
 
   const roastSummary = useMemo<RoastSummaryInput>(() => {
     const peakHourEntry = analysis.hourly.reduce(
@@ -1131,7 +1142,7 @@ export default function SpotifyDashboard({
             }))
           }
           platform="spotify"
-          returnPath={dataset.isSample ? `${spotifyPath}?sample=1` : spotifyPath}
+          returnPath={spotifyReturnPath}
           locale={locale}
           isPlus={isPlus}
           isSample={Boolean(dataset.isSample)}

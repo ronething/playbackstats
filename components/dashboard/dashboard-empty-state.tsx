@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button"
 import { trackEvent } from "@/lib/analytics"
 import { localizeHome, type Locale } from "@/lib/i18n"
 import { getSampleRoastPreview } from "@/lib/sample-datasets"
+import { localizeSpotifyPath } from "@/lib/spotify-i18n"
 import type { InMemoryYoutubeSession } from "@/lib/youtube-dataset-store"
 
 export type DashboardEmptySampleSurface =
@@ -408,7 +409,7 @@ export default function DashboardEmptyState({
         </Button>
 
         <Link
-          href="/spotify"
+          href={localizeSpotifyPath(locale)}
           className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-emerald-300 transition-colors hover:bg-emerald-500/10 hover:text-emerald-200"
         >
           <Music2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

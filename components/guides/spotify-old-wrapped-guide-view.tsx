@@ -70,7 +70,12 @@ export default function SpotifyOldWrappedGuideView({ locale }: SpotifyOldWrapped
   return (
     <div className="dark flex min-h-screen flex-col bg-zinc-950 text-white">
       <JsonLd data={structuredData} />
-      <PlaybackHeader activePlatform="spotify" guideHref={extendedGuidePath} locale={locale} />
+      <PlaybackHeader
+        activePlatform="spotify"
+        guideHref="#steps-title"
+        currentPath={`/${locale}/guides/how-to-see-old-spotify-wrapped`}
+        locale={locale}
+      />
 
       <main id="main-content" className="flex-1">
         <section className="relative overflow-hidden border-b border-white/[0.07]">

@@ -111,6 +111,31 @@ function resolveDashboardLocale(
   return "en"
 }
 
+const SAMPLE_DESKTOP_COPY: Record<Locale, { label: string; copied: string }> = {
+  en: { label: "Copy link for desktop", copied: "Link copied" },
+  de: { label: "Link für Desktop kopieren", copied: "Link kopiert" },
+  fr: { label: "Copier le lien pour ordinateur", copied: "Lien copié" },
+  es: { label: "Copiar enlace para PC", copied: "Enlace copiado" },
+  ja: { label: "PC用にリンクをコピー", copied: "コピーしました" },
+}
+
+function syncYoutubePeriodUrlParam(range: YoutubeFilterOptions["range"]): void {
+  if (typeof window === "undefined") return
+  const url = new URL(window.location.href)
+  if (!range || range === "all") {
+    url.searchParams.delete("period")
+  } else if (range === "last12Months") {
+    url.searchParams.set("period", "last12Months")
+  } else {
+    url.searchParams.set("period", range.replace("year:", ""))
+  }
+  const next = `${url.pathname}${url.search}${url.hash}`
+  const current = `${window.location.pathname}${window.location.search}${window.location.hash}`
+  if (next !== current) {
+    window.history.replaceState(window.history.state, "", next)
+  }
+}
+
 export default function DashboardPage() {
   const router = useRouter()
   const [, startTransition] = useTransition()
@@ -173,7 +198,7 @@ export default function DashboardPage() {
 
       try {
         const memorySession = getYoutubeDatasetSession()
-        if (memorySession) {
+        if (memorySession && Boolean(memorySession.isSample) === wantsSample) {
           const resolvedLocale = resolveDashboardLocale(queryLang, memorySession.locale)
           if (cancelled) return
           activateMemorySession(memorySession, requestedPeriod, resolvedLocale)
@@ -331,12 +356,14 @@ export default function DashboardPage() {
   }
 
   const handleFilterChange = (nextFilters: Required<YoutubeFilterOptions>) => {
+    syncYoutubePeriodUrlParam(nextFilters.range)
     startTransition(() => {
       setFilters(nextFilters)
     })
   }
 
   const handleResetFilters = () => {
+    syncYoutubePeriodUrlParam("all")
     startTransition(() => {
       setFilters({
         ...DEFAULT_YOUTUBE_FILTERS,
@@ -457,6 +484,24 @@ export default function DashboardPage() {
     () => (retainedRecords.length > 0 ? getYoutubeHistoryPreview(retainedRecords, 5) : null),
     [retainedRecords],
   )
+  const youtubeReturnPath = useMemo(() => {
+    const params = new URLSearchParams()
+    if (session?.isSample) params.set("sample", "1")
+    if (locale !== "en") params.set("lang", locale)
+    if (session && filters.range !== "all") {
+      params.set(
+        "period",
+        filters.range.startsWith("year:") ? filters.range.slice(5) : filters.range,
+      )
+    }
+    const query = params.toString()
+    return query ? `/dashboard?${query}` : "/dashboard"
+  }, [filters.range, locale, session])
+  const sampleDesktopCopy = SAMPLE_DESKTOP_COPY[locale] ?? SAMPLE_DESKTOP_COPY.en
+  const sampleDesktopUrl =
+    locale === "en"
+      ? "https://playbackstats.com/?period=2026#upload"
+      : `https://playbackstats.com${homeHref}?period=2026#upload`
 
   if (isLoading) {
     return (
@@ -580,7 +625,13 @@ export default function DashboardPage() {
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <CopyDesktopLinkButton surface="youtube_sample_banner" label="Copy link for desktop" showNativeShare />
+                <CopyDesktopLinkButton
+                  url={sampleDesktopUrl}
+                  surface="youtube_sample_banner"
+                  label={sampleDesktopCopy.label}
+                  copiedLabel={sampleDesktopCopy.copied}
+                  showNativeShare
+                />
                 <Button
                   type="button"
                   size="sm"
@@ -926,7 +977,7 @@ export default function DashboardPage() {
                   }))
                 }
                 platform="youtube"
-                returnPath={session?.isSample ? "/dashboard?sample=1" : "/dashboard"}
+                returnPath={youtubeReturnPath}
                 locale={locale}
                 isPlus={isPlus}
                 isSample={Boolean(session?.isSample)}

@@ -42,6 +42,7 @@ import {
 } from "@/lib/youtube-upload-recovery"
 import { processYoutubeFileLocally } from "@/lib/youtube-worker-client"
 import { getLandingContent, localizeHome, type Locale } from "@/lib/i18n"
+import { localizeSpotifyPath } from "@/lib/spotify-i18n"
 
 const QUICK_ACTION_COPY: Record<
   Locale,
@@ -505,7 +506,7 @@ export default function FileUploadForm({
               <div className="mt-3.5 flex flex-wrap items-center gap-2">
                 {errorState.recovery.showSpotifyLink && (
                   <Link
-                    href="/spotify"
+                    href={localizeSpotifyPath(locale)}
                     onClick={() => trackRecoveryAction("open_spotify")}
                     className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-emerald-400 px-3.5 py-1.5 text-xs font-semibold text-zinc-950 transition-colors hover:bg-emerald-300"
                   >

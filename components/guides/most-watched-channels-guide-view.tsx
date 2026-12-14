@@ -60,7 +60,12 @@ export default function MostWatchedChannelsGuideView({ locale }: MostWatchedChan
   return (
     <div className="dark flex min-h-screen flex-col bg-zinc-950 text-white">
       <JsonLd data={structuredData} />
-      <PlaybackHeader activePlatform="youtube" guideHref={`${homePath}#how-to-export`} locale={locale} />
+      <PlaybackHeader
+        activePlatform="youtube"
+        guideHref="#steps-title"
+        currentPath={`/${locale}/guides/how-to-see-most-watched-youtube-channels`}
+        locale={locale}
+      />
 
       <main id="main-content" className="flex-1">
         <section className="relative overflow-hidden border-b border-white/[0.07]">

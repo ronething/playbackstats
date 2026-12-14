@@ -12,6 +12,7 @@ type Platform = "youtube" | "spotify"
 interface PlaybackHeaderProps {
   activePlatform?: Platform
   guideHref?: string
+  currentPath?: string
   locale?: Locale
   showLanguageSwitcher?: boolean
 }
@@ -19,6 +20,7 @@ interface PlaybackHeaderProps {
 export default function PlaybackHeader({
   activePlatform,
   guideHref,
+  currentPath,
   locale = "en",
   showLanguageSwitcher = false,
 }: PlaybackHeaderProps) {
@@ -35,6 +37,8 @@ export default function PlaybackHeader({
       : locale === "ja"
         ? content.footer.recapFix
         : content.footer.topChannels
+  const isFeaturedGuideCurrent = Boolean(currentPath && currentPath === featuredGuideHref)
+  const showGuideLink = Boolean(guideHref && guideHref !== featuredGuideHref)
   const platformLinks = [
     {
       id: "youtube" as const,
@@ -76,7 +80,7 @@ export default function PlaybackHeader({
                 <Link
                   key={platform.id}
                   href={platform.href}
-                  aria-current={isActive ? "page" : undefined}
+                  aria-current={isActive && !currentPath ? "page" : undefined}
                   className={cn(
                     "flex h-8 items-center gap-1.5 rounded-lg border border-transparent px-2 text-xs font-medium text-zinc-400 transition-all duration-200 hover:bg-white/[0.06] hover:text-white active:scale-[0.98] sm:px-3",
                     isActive && platform.activeClass,
@@ -90,7 +94,7 @@ export default function PlaybackHeader({
             })}
           </div>
 
-          {guideHref && (
+          {showGuideLink && guideHref && (
             <Link
               href={guideHref}
               className="hidden text-sm font-medium text-zinc-400 transition-colors hover:text-white lg:block"
@@ -101,9 +105,16 @@ export default function PlaybackHeader({
 
           <Link
             href={featuredGuideHref}
-            className="hidden items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:bg-white/[0.08] hover:text-white md:inline-flex"
+            aria-current={isFeaturedGuideCurrent ? "page" : undefined}
+            className={cn(
+              "hidden items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:bg-white/[0.08] hover:text-white md:inline-flex",
+              isFeaturedGuideCurrent && "border-white/25 bg-white/[0.12] font-semibold text-white",
+            )}
           >
-            <BookOpen className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
+            <BookOpen
+              className={cn("h-3.5 w-3.5 text-zinc-400", isFeaturedGuideCurrent && "text-white")}
+              aria-hidden="true"
+            />
             <span>{featuredGuideLabel}</span>
           </Link>
 

@@ -158,7 +158,11 @@ export default function MostWatchedYouTubeChannelsGuide() {
   return (
     <div className="dark flex min-h-screen flex-col bg-zinc-950 text-white">
       <JsonLd data={structuredData} />
-      <PlaybackHeader activePlatform="youtube" guideHref="/#how-to-export" />
+      <PlaybackHeader
+        activePlatform="youtube"
+        guideHref="#steps-title"
+        currentPath="/guides/how-to-see-most-watched-youtube-channels"
+      />
 
       <main id="main-content" className="flex-1">
         <section className="relative overflow-hidden border-b border-white/[0.07]">
