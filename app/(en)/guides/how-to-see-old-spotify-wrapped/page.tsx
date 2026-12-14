@@ -119,9 +119,9 @@ const rebuildSteps = [
   },
   {
     icon: History,
-    title: "Drop it below and switch to any year",
+    title: "Import locally and switch to any year",
     description:
-      "Import your ZIP locally right below, then pick 2025, 2024, 2023, 2026, or All time from the Analysis period selector to view that year’s complete stats and share cards.",
+      "Drop your ZIP in the analyzer at the top of this page, then pick 2025, 2024, 2023, 2026, or All time from the edition selector to view that year’s complete stats and share cards.",
   },
 ]
 
@@ -188,7 +188,7 @@ export default function HowToSeeOldSpotifyWrappedGuide() {
             <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.025)_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:linear-gradient(to_bottom,black,transparent_88%)]" />
           </div>
 
-          <div className="relative mx-auto w-full max-w-5xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
+          <div className="relative mx-auto w-full max-w-5xl px-4 py-7 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
             <nav aria-label="Breadcrumb">
               <Link
                 href="/spotify"
@@ -199,7 +199,7 @@ export default function HowToSeeOldSpotifyWrappedGuide() {
               </Link>
             </nav>
 
-            <div className="mt-8 max-w-4xl sm:mt-10">
+            <div className="mt-6 max-w-4xl sm:mt-10">
               <div className="inline-flex items-center gap-2 rounded-full border border-[#1DB954]/30 bg-[#1DB954]/10 px-3 py-1.5 text-xs font-medium text-[#4ade80]">
                 <Disc3 className="h-3.5 w-3.5" aria-hidden="true" />
                 Past Spotify Wrapped &amp; all-time archive
@@ -215,28 +215,45 @@ export default function HowToSeeOldSpotifyWrappedGuide() {
               </p>
             </div>
 
-            <div className="mt-10 rounded-3xl border border-[#1DB954]/25 bg-[#1DB954]/[0.07] p-6 sm:p-8">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#4ade80]">Quick answer</p>
-              <p className="mt-4 max-w-4xl text-base leading-8 text-zinc-200 sm:text-lg">
-                For past playlists only, search <code className="font-mono text-[#4ade80]">Your Top Songs 2025</code>{" "}
-                (or any year) inside Spotify. To recover <strong className="font-medium text-white">missing total hours,
-                top artists, streaks, and shareable DNA/Receipt cards</strong> for any past year or all-time, request{" "}
-                <strong className="font-medium text-white">Extended streaming history</strong> and drop{" "}
-                <code className="font-mono text-[#4ade80]">my_spotify_data.zip</code> below.
-              </p>
-              <SpotifyGuideActions
-                guide="how-to-see-old-spotify-wrapped"
-                primaryHref="#guide-upload"
-                primaryLabel="Rebuild past years from ZIP"
-                openPrivacyLabel="Open Spotify Account Privacy"
-                samplePeriod="all"
-                sampleLabel="Explore multi-year sample"
-              />
+            <div className="mt-6 grid gap-5 rounded-3xl border border-[#1DB954]/25 bg-[#1DB954]/[0.07] p-5 sm:mt-10 sm:gap-6 sm:p-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-8">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#4ade80]">Quick answer</p>
+                <p className="mt-4 text-base leading-8 text-zinc-200 sm:text-lg">
+                  For past playlists only, search <code className="font-mono text-[#4ade80]">Your Top Songs 2025</code>{" "}
+                  (or any year) inside Spotify. To recover{" "}
+                  <strong className="font-medium text-white">
+                    missing total hours, top artists, streaks, and shareable DNA cards
+                  </strong>{" "}
+                  for any past year or all-time, request{" "}
+                  <strong className="font-medium text-white">Extended streaming history</strong> and import{" "}
+                  <code className="font-mono text-[#4ade80]">my_spotify_data.zip</code> locally.
+                </p>
+                <div className="mt-5 rounded-2xl border border-white/10 bg-zinc-950/60 px-4 py-3 text-xs leading-6 text-zinc-300">
+                  <span className="font-semibold text-[#4ade80]">Multi-year support:</span> Drop{" "}
+                  <code className="font-mono text-zinc-100">my_spotify_data.zip</code> directly (no unzipping) to switch
+                  between 2025, 2024, 2023, 2026, or All time.
+                </div>
+                <SpotifyGuideActions
+                  guide="how-to-see-old-spotify-wrapped"
+                  openPrivacyLabel="Open Spotify Account Privacy"
+                  secondaryHref="#steps-title"
+                  secondaryLabel="See 3-step rebuild guide"
+                  samplePeriod="all"
+                  sampleLabel="Try multi-year sample"
+                />
+              </div>
+
+              <div
+                id="guide-upload"
+                className="scroll-mt-24 rounded-[1.75rem] border border-white/10 bg-zinc-950/80 p-3 shadow-2xl shadow-black/30 sm:p-4"
+              >
+                <SpotifyGuideInlineUpload guide="how-to-see-old-spotify-wrapped" defaultRange="all" />
+              </div>
             </div>
           </div>
         </section>
 
-        <article className="mx-auto w-full max-w-5xl px-4 py-14 sm:px-6 sm:py-18 lg:px-8">
+        <article className="mx-auto w-full max-w-5xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
           <section aria-labelledby="official-playlists-title">
             <div className="max-w-3xl">
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#4ade80]">Method 1 · Inside Spotify</p>
@@ -338,13 +355,6 @@ export default function HowToSeeOldSpotifyWrappedGuide() {
                 )
               })}
             </ol>
-
-            <div
-              id="guide-upload"
-              className="mt-8 scroll-mt-24 rounded-[1.75rem] border border-white/10 bg-zinc-950/80 p-3 shadow-2xl shadow-black/30 sm:p-4"
-            >
-              <SpotifyGuideInlineUpload guide="how-to-see-old-spotify-wrapped" defaultRange="all" />
-            </div>
           </section>
 
           <SpotifyGuidePreview

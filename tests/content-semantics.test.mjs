@@ -467,11 +467,28 @@ test("Spotify landing includes accessible interactive sample preview, tracked Pr
     new URL("../app/(en)/guides/how-to-see-spotify-hours-listened/page.tsx", import.meta.url),
     "utf8",
   )
-  for (const guideSource of [oldWrappedGuide, hoursGuide]) {
+  const spotifyGuideActions = readFileSync(
+    new URL("../components/guides/spotify-guide-actions.tsx", import.meta.url),
+    "utf8",
+  )
+  assert.match(spotifyGuideActions, /localizeSpotifyPath\(locale\)/)
+  assert.match(spotifyGuideActions, /trackEvent\("guide_steps_jump_click"/)
+  assert.match(spotifyGuideActions, /<CopyDesktopLinkButton/)
+  for (const guideSource of [spotifyExtendedGuide, oldWrappedGuide, hoursGuide]) {
     assert.match(guideSource, /<SpotifyGuideActions/)
     assert.match(guideSource, /<SpotifyGuideInlineUpload/)
     assert.match(guideSource, /<SpotifyGuidePreview/)
     assert.match(guideSource, /id="guide-upload"/)
+    assert.match(guideSource, /lg:grid-cols-\[1\.05fr_0\.95fr\]/)
+    assert.match(guideSource, /secondaryHref="#steps-title"/)
+    assert.ok(
+      guideSource.indexOf('id="guide-upload"') < guideSource.indexOf("<article"),
+      "Spotify guide should place inline upload in the hero above the fold",
+    )
+    assert.ok(
+      guideSource.indexOf('aria-labelledby="steps-title"') < guideSource.indexOf("<SpotifyGuidePreview"),
+      "Spotify guide should render export steps before SpotifyGuidePreview",
+    )
     assert.match(guideSource, /<caption className="sr-only">/)
     assert.doesNotMatch(guideSource, /\bkeywords\s*:/)
   }

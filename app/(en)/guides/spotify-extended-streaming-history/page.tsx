@@ -74,9 +74,9 @@ const exportSteps = [
   },
   {
     icon: Headphones,
-    title: "Drop the ZIP right below or on Playback Stats",
+    title: "Drop the ZIP in the local analyzer",
     description:
-      "Select my_spotify_data.zip, individual Streaming_History_Audio_*.json files, or the unzipped folder in the inline analyzer below. Everything runs locally in your browser tab.",
+      "Select my_spotify_data.zip, individual Streaming_History_Audio_*.json files, or the unzipped folder in the analyzer at the top of this page. Everything runs locally in your browser tab.",
   },
 ]
 
@@ -187,7 +187,7 @@ export default function SpotifyExtendedStreamingHistoryGuide() {
             <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.025)_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:linear-gradient(to_bottom,black,transparent_88%)]" />
           </div>
 
-          <div className="relative mx-auto w-full max-w-5xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8 lg:py-24">
+          <div className="relative mx-auto w-full max-w-5xl px-4 py-7 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
             <nav aria-label="Breadcrumb">
               <Link
                 href="/spotify"
@@ -198,43 +198,56 @@ export default function SpotifyExtendedStreamingHistoryGuide() {
               </Link>
             </nav>
 
-            <div className="mt-12 max-w-4xl">
+            <div className="mt-6 max-w-4xl sm:mt-10">
               <div className="inline-flex items-center gap-2 rounded-full border border-[#1DB954]/30 bg-[#1DB954]/10 px-3 py-1.5 text-xs font-medium text-[#4ade80]">
                 <FileJson2 className="h-3.5 w-3.5" aria-hidden="true" />
                 Spotify data export guide
               </div>
-              <h1 className="mt-7 text-balance text-4xl font-bold tracking-[-0.04em] text-white sm:text-5xl lg:text-6xl">
+              <h1 className="mt-5 text-balance text-4xl font-bold tracking-[-0.04em] text-white sm:mt-7 sm:text-5xl lg:text-6xl">
                 How to export &amp; analyze <span className="text-[#4ade80]">Spotify Extended Streaming History</span>
               </h1>
-              <p className="mt-6 max-w-3xl text-base leading-8 text-zinc-400 sm:text-lg">
+              <p className="mt-5 max-w-3xl text-base leading-8 text-zinc-400 sm:mt-6 sm:text-lg">
                 Want lifetime Spotify listening stats beyond Spotify Wrapped? Spotify’s Extended Streaming History export
                 gives you every audio stream since your account began—and Playback Stats analyzes those JSON files
                 privately inside your browser without connecting to your Spotify account.
               </p>
             </div>
 
-            <div className="mt-10 rounded-3xl border border-[#1DB954]/25 bg-[#1DB954]/[0.07] p-6 sm:p-8">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#4ade80]">Quick answer</p>
-              <p className="mt-4 max-w-4xl text-base leading-8 text-zinc-200 sm:text-lg">
-                Request <strong className="font-medium text-white">Extended streaming history</strong> on Spotify’s
-                Account Privacy page, confirm the email, and drop{" "}
-                <code className="font-mono text-[#4ade80]">my_spotify_data.zip</code> directly into the analyzer below
-                (no unzipping needed) to see lifetime hours listened, past years, and playback habits locally.
-              </p>
-              <SpotifyGuideActions
-                guide="spotify-extended-streaming-history"
-                privacyFirst
-                openPrivacyLabel="Open Spotify Account Privacy"
-                primaryHref="#guide-upload"
-                primaryLabel="Drop my_spotify_data.zip below"
-                samplePeriod="2026"
-                sampleLabel="Explore 2026 sample dashboard"
-              />
+            <div className="mt-6 grid gap-5 rounded-3xl border border-[#1DB954]/25 bg-[#1DB954]/[0.07] p-5 sm:mt-10 sm:gap-6 sm:p-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-8">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#4ade80]">Quick answer</p>
+                <p className="mt-4 text-base leading-8 text-zinc-200 sm:text-lg">
+                  Request <strong className="font-medium text-white">Extended streaming history</strong> on Spotify’s
+                  Account Privacy page, confirm the email, and drop{" "}
+                  <code className="font-mono text-[#4ade80]">my_spotify_data.zip</code> into the local analyzer to see
+                  lifetime hours listened, past years, and playback habits without logging in.
+                </p>
+                <div className="mt-5 rounded-2xl border border-white/10 bg-zinc-950/60 px-4 py-3 text-xs leading-6 text-zinc-300">
+                  <span className="font-semibold text-[#4ade80]">No unzipping needed:</span> Drop{" "}
+                  <code className="font-mono text-zinc-100">my_spotify_data.zip</code> directly, or select unzipped{" "}
+                  <code className="font-mono text-zinc-100">Streaming_History_Audio_*.json</code> files or folders.
+                </div>
+                <SpotifyGuideActions
+                  guide="spotify-extended-streaming-history"
+                  openPrivacyLabel="Open Spotify Account Privacy"
+                  secondaryHref="#steps-title"
+                  secondaryLabel="See 4-step export guide"
+                  samplePeriod="2026"
+                  sampleLabel="Try 2026 sample"
+                />
+              </div>
+
+              <div
+                id="guide-upload"
+                className="scroll-mt-24 rounded-[1.75rem] border border-white/10 bg-zinc-950/80 p-3 shadow-2xl shadow-black/30 sm:p-4"
+              >
+                <SpotifyGuideInlineUpload guide="spotify-extended-streaming-history" />
+              </div>
             </div>
           </div>
         </section>
 
-        <article className="mx-auto w-full max-w-5xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
+        <article className="mx-auto w-full max-w-5xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
           <section aria-labelledby="steps-title">
             <div className="max-w-3xl">
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#4ade80]">Step by step</p>
@@ -260,13 +273,6 @@ export default function SpotifyExtendedStreamingHistoryGuide() {
                 )
               })}
             </ol>
-
-            <div
-              id="guide-upload"
-              className="mt-8 scroll-mt-24 rounded-[1.75rem] border border-white/10 bg-zinc-950/80 p-3 shadow-2xl shadow-black/30 sm:p-4"
-            >
-              <SpotifyGuideInlineUpload guide="spotify-extended-streaming-history" />
-            </div>
           </section>
 
           <SpotifyGuidePreview
