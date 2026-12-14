@@ -28,7 +28,7 @@ interface StoryVideoExportControlsProps {
   onRequestPlusUpgrade?: (request?: PlusUpgradeRequest) => void
   onBeforeExport?: () => void
   youtubeInput?: Omit<StoryVideoInput, "template" | "includeThumbnails" | "hideWatermark">
-  spotifyInput?: Omit<SpotifyStoryVideoInput, "template" | "hideWatermark">
+  spotifyInput?: Omit<SpotifyStoryVideoInput, "template" | "includeThumbnails" | "hideWatermark">
   compact?: boolean
 }
 
@@ -82,6 +82,7 @@ export default function StoryVideoExportControls({
           ? {
               ...spotifyInput,
               template,
+              includeThumbnails,
               hideWatermark: isPlus && hideWatermark,
             }
           : undefined,
@@ -243,12 +244,12 @@ export default function StoryVideoExportControls({
     setVideoState("recording")
     setVideoProgress(0)
     setSavedFilename(null)
-    setStageText(platform === "youtube" && includeThumbnails ? "Loading thumbnails…" : "Preparing canvas…")
+    setStageText(includeThumbnails ? "Loading thumbnails…" : "Preparing canvas…")
     trackEvent("story_recap_video_export", {
       platform,
       template,
       surface,
-      include_thumbnails: platform === "youtube" ? includeThumbnails : false,
+      include_thumbnails: includeThumbnails,
       hide_watermark: hideWatermark,
     })
 
@@ -272,6 +273,7 @@ export default function StoryVideoExportControls({
                 {
                   ...spotifyInput,
                   template,
+                  includeThumbnails,
                   hideWatermark,
                 },
                 (pct, stage) => {
@@ -526,22 +528,20 @@ export default function StoryVideoExportControls({
 
           {/* Optional toggles */}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-zinc-300">
-            {platform === "youtube" && (
-              <label className="inline-flex cursor-pointer items-center gap-2 select-none">
-                <input
-                  type="checkbox"
-                  checked={includeThumbnails}
-                  disabled={videoState === "recording"}
-                  onChange={(e) => {
-                    setIncludeThumbnails(e.target.checked)
-                    setVideoState("idle")
-                  }}
-                  className="h-3.5 w-3.5 rounded accent-red-500"
-                />
-                <ImageIcon className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
-                <span>{copy.includeThumbnails}</span>
-              </label>
-            )}
+            <label className="inline-flex cursor-pointer items-center gap-2 select-none">
+              <input
+                type="checkbox"
+                checked={includeThumbnails}
+                disabled={videoState === "recording"}
+                onChange={(e) => {
+                  setIncludeThumbnails(e.target.checked)
+                  setVideoState("idle")
+                }}
+                className={`h-3.5 w-3.5 rounded ${platform === "spotify" ? "accent-[#1DB954]" : "accent-red-500"}`}
+              />
+              <ImageIcon className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
+              <span>{platform === "spotify" ? copy.includeAlbumCovers : copy.includeThumbnails}</span>
+            </label>
             <label className="inline-flex cursor-pointer items-center gap-2 select-none">
               <input
                 type="checkbox"

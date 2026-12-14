@@ -1,4 +1,5 @@
 import type { SpotifyAnalysis } from "@/lib/spotify-analysis"
+import { collectDistinctSpotifyArtworkUris, loadSpotifyArtworkBitmap } from "@/lib/spotify-artwork"
 import type {
   YoutubeAdvancedStats,
   YoutubeChannelCount,
@@ -60,6 +61,7 @@ export interface SpotifyStoryVideoInput {
   analysis: SpotifyAnalysis
   roastVerdict?: string
   template?: StoryVideoTemplate
+  includeThumbnails?: boolean
   hideWatermark?: boolean
 }
 
@@ -227,7 +229,13 @@ async function preloadDeckThumbnails(deck: StoryVideoDeck): Promise<Map<string, 
   if (uniqueUrls.length === 0) return map
 
   const results = await Promise.all(
-    uniqueUrls.map(async (url) => ({ url, img: await loadYoutubeThumbnailBitmap(url) })),
+    uniqueUrls.map(async (url) => ({
+      url,
+      img:
+        deck.platform === "spotify"
+          ? await loadSpotifyArtworkBitmap(url, 4500)
+          : await loadYoutubeThumbnailBitmap(url),
+    })),
   )
   for (const item of results) {
     if (item.img) map.set(item.url, item.img)
@@ -334,6 +342,7 @@ function buildSpotifyDeck(input: SpotifyStoryVideoInput): StoryVideoDeck {
   const topArtist = analysis.topArtists[0]
   const topTrack = analysis.topTracks[0]
   const maxArtistHours = Math.max(1, topArtist?.hours ?? 1)
+  const includeThumbs = input.includeThumbnails !== false
   const peakHourEntry = analysis.hourly.reduce(
     (best, item) => (item.minutes > best.minutes ? item : best),
     analysis.hourly[0] ?? { hour: 21, minutes: 0, plays: 0 },
@@ -368,7 +377,10 @@ function buildSpotifyDeck(input: SpotifyStoryVideoInput): StoryVideoDeck {
     topItemCountLabel: `${(topTrack?.plays ?? 1).toLocaleString("en-US")}×`,
     topItemName: topTrack?.name || "Your #1 repeat track",
     topItemCreator: topTrack?.artist || "Spotify",
-    collageVideoUrls: [],
+    topItemThumbnailUrl: includeThumbs ? topTrack?.trackUri : undefined,
+    collageVideoUrls: includeThumbs
+      ? collectDistinctSpotifyArtworkUris(analysis.topTracks, analysis.topAlbums, 6)
+      : [],
     peakHour: peakHourEntry.hour,
     peakHourLabel: formatHour(peakHourEntry.hour),
     clockSubline: `Peak listening hour · Top day: ${peakWeekday.day}`,
@@ -490,14 +502,14 @@ function drawEditorialFrame(
 
   if (slideIndex === 0 && loadedCollage.length > 0) {
     ctx.save()
-    ctx.globalAlpha = 0.22 * enter
+    ctx.globalAlpha = isSpotify ? 0.28 * enter : 0.22 * enter
     const cols = 2
     const rows = 3
-    const cellW = 480
-    const cellH = 270
+    const cellW = isSpotify ? 410 : 480
+    const cellH = isSpotify ? 410 : 270
     const gap = 24
     const startX = (WIDTH - (cols * cellW + gap)) / 2
-    const startY = 230 - slideProgress * 22
+    const startY = (isSpotify ? 190 : 230) - slideProgress * 22
     for (let r = 0; r < rows; r += 1) {
       for (let c = 0; c < cols; c += 1) {
         const img = loadedCollage[(r * cols + c) % loadedCollage.length]
@@ -632,18 +644,38 @@ function drawEditorialFrame(
     const featuredThumb = deck.topItemThumbnailUrl ? thumbs.get(deck.topItemThumbnailUrl) : undefined
 
     if (featuredThumb) {
-      // Card container with featured 16:9 YouTube thumbnail
+      // Card container with featured thumbnail / album sleeve
       roundRect(ctx, 72, 390, WIDTH - 144, 1020, 38)
       ctx.fillStyle = "rgba(255,255,255,0.05)"
       ctx.fill()
-      ctx.strokeStyle = "rgba(251,113,133,0.38)"
+      ctx.strokeStyle = isSpotify ? "rgba(74,222,128,0.42)" : "rgba(251,113,133,0.38)"
       ctx.lineWidth = 3
       ctx.stroke()
 
       const thumbW = WIDTH - 192
       const thumbH = Math.round((thumbW * 9) / 16)
       const zoom = 1.06 - 0.06 * easeOutCubic(slideProgress)
-      drawImageCover(ctx, featuredThumb, 96, 416, thumbW, thumbH, 28, zoom)
+      if (isSpotify) {
+        // Blurred ambient album sleeve backdrop + crisp uncropped 1:1 album cover centerpiece
+        ctx.save()
+        roundRect(ctx, 96, 416, thumbW, thumbH, 28)
+        ctx.clip()
+        ctx.filter = "blur(24px) brightness(0.45)"
+        drawImageCover(ctx, featuredThumb, 96, 416, thumbW, thumbH, 0, 1.25)
+        ctx.filter = "none"
+        ctx.restore()
+
+        const sleeveSize = Math.min(thumbH - 48, 436)
+        const sleeveX = 96 + (thumbW - sleeveSize) / 2
+        const sleeveY = 416 + (thumbH - sleeveSize) / 2
+        drawImageCover(ctx, featuredThumb, sleeveX, sleeveY, sleeveSize, sleeveSize, 22, zoom)
+        roundRect(ctx, sleeveX, sleeveY, sleeveSize, sleeveSize, 22)
+        ctx.strokeStyle = "rgba(255,255,255,0.22)"
+        ctx.lineWidth = 3
+        ctx.stroke()
+      } else {
+        drawImageCover(ctx, featuredThumb, 96, 416, thumbW, thumbH, 28, zoom)
+      }
 
       // Overlay replay count pill on thumbnail top-left (width adapts cleanly to digit count)
       const badgeLabel = `${deck.topItemCountLabel} PLAYS`
@@ -652,10 +684,10 @@ function drawEditorialFrame(
       roundRect(ctx, 124, 444, pillW, 74, 37)
       ctx.fillStyle = "rgba(9,9,11,0.84)"
       ctx.fill()
-      ctx.strokeStyle = "rgba(251,113,133,0.68)"
+      ctx.strokeStyle = isSpotify ? "rgba(74,222,128,0.72)" : "rgba(251,113,133,0.68)"
       ctx.lineWidth = 2.5
       ctx.stroke()
-      ctx.fillStyle = "#fda4af"
+      ctx.fillStyle = isSpotify ? "#86efac" : "#fda4af"
       ctx.fillText(badgeLabel, 156, 493)
 
       const textTop = 416 + thumbH + 74

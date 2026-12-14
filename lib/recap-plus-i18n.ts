@@ -149,6 +149,7 @@ export interface RecapPlusCopy {
     pausePreviewLabel: string
     playPreviewLabel: string
     includeThumbnails: string
+    includeAlbumCovers: string
     hideWatermark: string
     exportCtaPrefix: string
     unlockCtaPrefix: string
@@ -390,6 +391,7 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       pausePreviewLabel: "Pause video preview",
       playPreviewLabel: "Play video preview",
       includeThumbnails: "Include video thumbnails",
+      includeAlbumCovers: "Include album covers",
       hideWatermark: "Hide watermark",
       exportCtaPrefix: "Export 9:16 Video",
       unlockCtaPrefix: "Unlock 9:16 Video →",
@@ -626,6 +628,7 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       pausePreviewLabel: "Videovorschau pausieren",
       playPreviewLabel: "Videovorschau abspielen",
       includeThumbnails: "Video-Vorschaubilder einbeziehen",
+      includeAlbumCovers: "Albumcover einbeziehen",
       hideWatermark: "Wasserzeichen ausblenden",
       exportCtaPrefix: "9:16 Video exportieren",
       unlockCtaPrefix: "9:16 Video freischalten →",
@@ -862,6 +865,7 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       pausePreviewLabel: "Mettre l’aperçu en pause",
       playPreviewLabel: "Lire l’aperçu vidéo",
       includeThumbnails: "Inclure les miniatures vidéo",
+      includeAlbumCovers: "Inclure les pochettes d’album",
       hideWatermark: "Masquer le filigrane",
       exportCtaPrefix: "Exporter vidéo 9:16",
       unlockCtaPrefix: "Débloquer la vidéo 9:16 →",
@@ -1098,6 +1102,7 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       pausePreviewLabel: "Pausar vista previa",
       playPreviewLabel: "Reproducir vista previa",
       includeThumbnails: "Incluir miniaturas de video",
+      includeAlbumCovers: "Incluir portadas de álbum",
       hideWatermark: "Ocultar marca de agua",
       exportCtaPrefix: "Exportar video 9:16",
       unlockCtaPrefix: "Desbloquear video 9:16 →",
@@ -1334,6 +1339,7 @@ const COPY: Record<Locale, RecapPlusCopy> = {
       pausePreviewLabel: "プレビューを一時停止",
       playPreviewLabel: "プレビューを再生",
       includeThumbnails: "動画サムネイルを含める",
+      includeAlbumCovers: "アルバムカバーを含める",
       hideWatermark: "透かしを非表示",
       exportCtaPrefix: "9:16 動画を書き出す",
       unlockCtaPrefix: "9:16 動画を解放 →",

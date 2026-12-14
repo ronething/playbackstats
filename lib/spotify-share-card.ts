@@ -1,4 +1,5 @@
 import type { SpotifyAnalysis } from "@/lib/spotify-analysis"
+import { collectDistinctSpotifyArtworkUris } from "./spotify-artwork.ts"
 import type {
   BuiltInArtworkId,
   ShareCardModel,
@@ -226,6 +227,7 @@ export function buildSpotifyShareCardModel({
       value: artist.hours,
       metricLabel: `${artist.hours.toLocaleString("en-US", { maximumFractionDigits: 1 })}h · ${artist.percentage}%`,
     })),
+    collageVideoUrls: collectDistinctSpotifyArtworkUris(analysis.topTracks, analysis.topAlbums, 12),
     repeatItem: topTrack
       ? {
           eyebrow: "TOP TRACK ON REPEAT",
