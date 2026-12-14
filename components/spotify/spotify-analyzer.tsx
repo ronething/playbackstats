@@ -261,22 +261,24 @@ export default function SpotifyAnalyzer({ locale = "en", landingSections }: Spot
               {hero.description}
             </p>
 
-            <div className="mt-6 flex flex-wrap items-center gap-3">
+            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
               <button
                 type="button"
                 disabled={isOpeningSample}
                 onClick={() => void handleOpenSample("all", "hero_primary")}
-                className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#1DB954]/40 bg-[#1DB954]/15 px-4 py-2.5 text-sm font-semibold text-emerald-100 transition-colors hover:border-[#1DB954]/60 hover:bg-[#1DB954]/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4ade80] disabled:opacity-70"
+                className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#1DB954]/35 bg-[#1DB954]/12 px-4 py-2 text-sm font-semibold text-emerald-100 transition-colors hover:border-[#1DB954]/60 hover:bg-[#1DB954]/22 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4ade80] disabled:opacity-70"
               >
                 <Play className="h-3.5 w-3.5 fill-current text-[#4ade80]" aria-hidden="true" />
                 <span>{isOpeningSample ? hero.openingSample : hero.exploreSample}</span>
               </button>
               <a
                 href="#live-preview"
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm font-medium text-zinc-300 transition-colors hover:border-white/20 hover:bg-white/[0.07] hover:text-white"
+                data-rybbit-event="spotify_hero_preview_jump"
+                data-rybbit-prop-locale={locale}
+                className="inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-emerald-200 underline-offset-4 transition-colors hover:text-emerald-100 hover:underline"
               >
                 <span>{hero.previewFirst}</span>
-                <ArrowDown className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
+                <ArrowDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               </a>
             </div>
           </div>

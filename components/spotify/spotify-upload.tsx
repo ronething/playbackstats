@@ -3,7 +3,7 @@
 import type React from "react"
 
 import Link from "next/link"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import {
   AlertCircle,
   ArrowDown,
@@ -16,16 +16,15 @@ import {
   Loader2,
   Play,
   ShieldCheck,
+  Smartphone,
   UploadCloud,
   X,
+  Youtube,
 } from "lucide-react"
 
 import CopyDesktopLinkButton from "@/components/copy-desktop-link-button"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { localizeHome, type Locale } from "@/lib/i18n"
-import { createSampleSpotifyDataset } from "@/lib/sample-datasets"
-import { getSpotifyContent, localizeSpotifyPath } from "@/lib/spotify-i18n"
 import {
   bucketDurationMs,
   bucketFileSize,
@@ -33,25 +32,19 @@ import {
   getSafeFileExt,
   trackEvent,
 } from "@/lib/analytics"
-import {
-  analyzeSpotifyStreams,
-  mergeSpotifyStreams,
-  parseSpotifyExport,
-  type SpotifyDataset,
-  type SpotifyStream,
-} from "@/lib/spotify-analysis"
+import { localizeHome, type Locale } from "@/lib/i18n"
+import { createSampleSpotifyDataset } from "@/lib/sample-datasets"
+import type { SpotifyDataset } from "@/lib/spotify-analysis"
+import { getSpotifyContent, localizeSpotifyPath } from "@/lib/spotify-i18n"
 import {
   SPOTIFY_EXCLUDED_FILE_PATTERN,
   SPOTIFY_STREAMING_FILE_PATTERN,
   SPOTIFY_ZIP_LIMITS,
-  classifySpotifyEmptyUpload,
-  extractSpotifyStreamsFromZip,
-  isYoutubeTakeoutJson,
+  SpotifyImportError,
   isYoutubeTakeoutPath,
   type SpotifyEmptyUploadReason,
-  type SpotifyEmptyUploadSignals,
 } from "@/lib/spotify-import"
-import { ZipReaderError } from "@/lib/zip-reader"
+import { processSpotifyFilesLocally } from "@/lib/spotify-worker-client"
 
 interface SpotifyUploadProps {
   onComplete: (dataset: SpotifyDataset) => void
@@ -61,8 +54,13 @@ interface SpotifyUploadProps {
   surface?: "landing" | "guide"
 }
 
+interface SelectedFileEntry {
+  file: File
+  path: string
+}
+
 interface SelectedFiles {
-  files: File[]
+  entries: SelectedFileEntry[]
   ignoredCount: number
   hasTechnicalLogs: boolean
 }
@@ -78,6 +76,17 @@ type DirectoryInputProps = React.InputHTMLAttributes<HTMLInputElement> & {
   webkitdirectory?: string
 }
 
+interface DroppedEntryLike {
+  isFile: boolean
+  isDirectory: boolean
+  name: string
+  fullPath?: string
+  file?: (success: (file: File) => void, error?: () => void) => void
+  createReader?: () => {
+    readEntries: (success: (entries: DroppedEntryLike[]) => void, error?: () => void) => void
+  }
+}
+
 const directoryInputProps: DirectoryInputProps = {
   directory: "",
   webkitdirectory: "",
@@ -85,6 +94,77 @@ const directoryInputProps: DirectoryInputProps = {
 
 const MAX_SINGLE_JSON_BYTES = 250 * 1024 * 1024
 const MAX_TOTAL_JSON_BYTES = 1024 * 1024 * 1024
+const IN_APP_BROWSER_PATTERN = /GSA\/|FBAN|FBAV|Instagram|Line\/|MicroMessenger|TikTok/i
+
+const UPLOAD_HELPER_COPY: Record<
+  Locale,
+  {
+    chooseAnother: string
+    mobileFileHint: string
+    inAppBrowserTip: string
+    pickerCancelTitle: string
+    pickerCancelBody: string
+    dismissLabel: string
+  }
+> = {
+  en: {
+    chooseAnother: "Choose another file",
+    mobileFileHint: "On mobile, select my_spotify_data.zip from Files / Downloads — no unzipping needed.",
+    inAppBrowserTip:
+      "Opened inside an in-app browser? Open this page in Safari or Chrome if the file picker does not let you pick ZIP files.",
+    pickerCancelTitle: "Don’t have your Spotify ZIP on this device yet?",
+    pickerCancelBody:
+      "Explore the live sample dashboard right now, or copy this link to upload from your computer.",
+    dismissLabel: "Dismiss upload helper",
+  },
+  de: {
+    chooseAnother: "Andere Datei wählen",
+    mobileFileHint: "Auf dem Handy my_spotify_data.zip direkt aus Dateien / Downloads wählen — kein Entpacken nötig.",
+    inAppBrowserTip:
+      "In einem In-App-Browser geöffnet? Öffne diese Seite in Safari oder Chrome, falls sich ZIP-Dateien nicht auswählen lassen.",
+    pickerCancelTitle: "Spotify-ZIP noch nicht auf diesem Gerät?",
+    pickerCancelBody:
+      "Teste sofort das Beispiel-Dashboard oder kopiere den Link für deinen Computer.",
+    dismissLabel: "Upload-Hinweis schließen",
+  },
+  fr: {
+    chooseAnother: "Choisir un autre fichier",
+    mobileFileHint:
+      "Sur mobile, sélectionnez my_spotify_data.zip depuis Fichiers / Téléchargements — sans décompresser.",
+    inAppBrowserTip:
+      "Ouvert dans un navigateur intégré ? Ouvrez cette page dans Safari ou Chrome si le sélecteur bloque les fichiers ZIP.",
+    pickerCancelTitle: "Pas encore de ZIP Spotify sur cet appareil ?",
+    pickerCancelBody:
+      "Explorez le tableau de bord exemple maintenant ou copiez le lien pour l’ouvrir sur ordinateur.",
+    dismissLabel: "Fermer l’aide à l’import",
+  },
+  es: {
+    chooseAnother: "Elegir otro archivo",
+    mobileFileHint:
+      "En móvil, selecciona my_spotify_data.zip desde Archivos / Descargas — sin descomprimir.",
+    inAppBrowserTip:
+      "¿Abierto en un navegador integrado? Abre esta página en Safari o Chrome si el selector no permite elegir archivos ZIP.",
+    pickerCancelTitle: "¿Aún no tienes tu ZIP de Spotify en este dispositivo?",
+    pickerCancelBody:
+      "Explora el panel de ejemplo ahora o copia este enlace para subirlo desde tu ordenador.",
+    dismissLabel: "Cerrar ayuda de carga",
+  },
+  ja: {
+    chooseAnother: "別のファイルを選択",
+    mobileFileHint: "スマホでは「ファイル / ダウンロード」から my_spotify_data.zip をそのまま選べます（解凍不要）。",
+    inAppBrowserTip:
+      "アプリ内ブラウザで開いていますか？ZIP ファイルを選べない場合は Safari または Chrome で開き直してください。",
+    pickerCancelTitle: "この端末に Spotify の ZIP がまだありませんか？",
+    pickerCancelBody:
+      "今すぐサンプル画面を体験するか、リンクをコピーして PC から読み込めます。",
+    dismissLabel: "案内を閉じる",
+  },
+}
+
+function detectInAppBrowser(): boolean {
+  if (typeof navigator === "undefined") return false
+  return IN_APP_BROWSER_PATTERN.test(navigator.userAgent)
+}
 
 function isZipFile(file: File): boolean {
   return (
@@ -98,35 +178,91 @@ function isJsonFile(file: File): boolean {
   return file.name.toLowerCase().endsWith(".json") || file.type === "application/json"
 }
 
-function selectStreamingFiles(fileList: FileList | File[]): SelectedFiles {
-  const allFiles = Array.from(fileList)
-  const hasTechnicalLogs = allFiles.some(
-    (file) => !isZipFile(file) && SPOTIFY_EXCLUDED_FILE_PATTERN.test(file.webkitRelativePath || file.name),
+async function readDirectoryEntries(entry: DroppedEntryLike): Promise<DroppedEntryLike[]> {
+  const reader = entry.createReader?.()
+  if (!reader) return []
+  const all: DroppedEntryLike[] = []
+  while (all.length < 2000) {
+    const batch = await new Promise<DroppedEntryLike[]>((resolve) => {
+      reader.readEntries(resolve, () => resolve([]))
+    })
+    if (batch.length === 0) break
+    all.push(...batch)
+  }
+  return all
+}
+
+async function collectFilesFromDroppedItems(
+  items: DataTransferItemList,
+): Promise<SelectedFileEntry[]> {
+  const results: SelectedFileEntry[] = []
+  const queue: Array<{ entry: DroppedEntryLike; depth: number; path: string }> = []
+
+  for (let index = 0; index < items.length; index += 1) {
+    const item = items[index] as DataTransferItem & {
+      webkitGetAsEntry?: () => DroppedEntryLike | null
+    }
+    const entry = item.webkitGetAsEntry?.()
+    if (entry) {
+      queue.push({ entry, depth: 0, path: entry.name })
+    }
+  }
+
+  let visited = 0
+  while (queue.length > 0 && visited < 2000) {
+    const current = queue.shift()!
+    visited += 1
+    if (current.entry.isDirectory) {
+      if (current.depth >= 5 || current.entry.name === "__MACOSX") continue
+      const children = await readDirectoryEntries(current.entry)
+      for (const child of children) {
+        queue.push({
+          entry: child,
+          depth: current.depth + 1,
+          path: `${current.path}/${child.name}`,
+        })
+      }
+    } else if (current.entry.isFile && current.entry.file) {
+      if (current.path.includes("__MACOSX/")) continue
+      const file = await new Promise<File | null>((resolve) => {
+        current.entry.file?.(resolve, () => resolve(null))
+      })
+      if (file) results.push({ file, path: current.path })
+    }
+  }
+
+  return results
+}
+
+function selectStreamingEntries(rawEntries: SelectedFileEntry[]): SelectedFiles {
+  const hasTechnicalLogs = rawEntries.some(
+    (entry) => !isZipFile(entry.file) && SPOTIFY_EXCLUDED_FILE_PATTERN.test(entry.path),
   )
-  const zipFiles = allFiles.filter(isZipFile)
-  const jsonFiles = allFiles.filter(
-    (file) =>
-      !isZipFile(file) &&
-      isJsonFile(file) &&
-      !SPOTIFY_EXCLUDED_FILE_PATTERN.test(file.webkitRelativePath || file.name),
+  const zipEntries = rawEntries.filter((entry) => isZipFile(entry.file))
+  const jsonEntries = rawEntries.filter(
+    (entry) =>
+      !isZipFile(entry.file) &&
+      isJsonFile(entry.file) &&
+      !SPOTIFY_EXCLUDED_FILE_PATTERN.test(entry.path) &&
+      !isYoutubeTakeoutPath(entry.path),
   )
-  const likelyStreamingFiles = jsonFiles.filter((file) =>
-    SPOTIFY_STREAMING_FILE_PATTERN.test(file.webkitRelativePath || file.name),
+  const likelyStreamingEntries = jsonEntries.filter((entry) =>
+    SPOTIFY_STREAMING_FILE_PATTERN.test(entry.path),
   )
-  const jsonCandidates = likelyStreamingFiles.length > 0 ? likelyStreamingFiles : jsonFiles
-  const candidates = [...zipFiles, ...jsonCandidates]
+  const jsonCandidates = likelyStreamingEntries.length > 0 ? likelyStreamingEntries : jsonEntries
+  const candidates = [...zipEntries, ...jsonCandidates]
 
   const seenFiles = new Set<string>()
-  const files = candidates.filter((file) => {
-    const identity = [file.webkitRelativePath || file.name, file.size, file.lastModified].join("|")
+  const entries = candidates.filter((entry) => {
+    const identity = [entry.path, entry.file.size, entry.file.lastModified].join("|")
     if (seenFiles.has(identity)) return false
     seenFiles.add(identity)
     return true
   })
 
   return {
-    files,
-    ignoredCount: allFiles.length - files.length,
+    entries,
+    ignoredCount: rawEntries.length - entries.length,
     hasTechnicalLogs,
   }
 }
@@ -143,12 +279,6 @@ function formatBytes(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }
 
-function appendStreams(target: SpotifyStream[], source: SpotifyStream[]): void {
-  for (let index = 0; index < source.length; index += 1) {
-    target.push(source[index])
-  }
-}
-
 function nextFrame(): Promise<void> {
   return new Promise((resolve) => window.requestAnimationFrame(() => resolve()))
 }
@@ -161,16 +291,71 @@ export default function SpotifyUpload({
   surface = "landing",
 }: SpotifyUploadProps) {
   const copy = getSpotifyContent(locale).upload
+  const helperCopy = UPLOAD_HELPER_COPY[locale] ?? UPLOAD_HELPER_COPY.en
   const desktopUrl = `https://playbackstats.com${localizeSpotifyPath(locale)}`
   const fileInputRef = useRef<HTMLInputElement>(null)
   const directoryInputRef = useRef<HTMLInputElement>(null)
-  const [selection, setSelection] = useState<SelectedFiles>({ files: [], ignoredCount: 0, hasTechnicalLogs: false })
+  const errorAlertRef = useRef<HTMLDivElement>(null)
+  const [selection, setSelection] = useState<SelectedFiles>({
+    entries: [],
+    ignoredCount: 0,
+    hasTechnicalLogs: false,
+  })
   const [isDragging, setIsDragging] = useState(false)
   const [isProcessing, setIsProcessing] = useState(false)
   const [progress, setProgress] = useState(0)
   const [stage, setStage] = useState("")
   const [error, setError] = useState<SpotifyErrorState | null>(null)
+  const [pickerDismissed, setPickerDismissed] = useState(false)
+  const isInAppBrowser = useSyncExternalStore(
+    () => () => {},
+    detectInAppBrowser,
+    () => false,
+  )
   const youtubeHomePath = localizeHome(locale)
+
+  useEffect(() => {
+    if (error) {
+      errorAlertRef.current?.focus()
+    }
+  }, [error])
+
+  useEffect(() => {
+    const fileInput = fileInputRef.current
+    const dirInput = directoryInputRef.current
+    const handleCancel = (source: "files" | "folder") => () => {
+      setPickerDismissed(true)
+      trackEvent("upload_picker_cancel", { platform: "spotify", locale, surface, source })
+    }
+    const onFileCancel = handleCancel("files")
+    const onDirCancel = handleCancel("folder")
+    fileInput?.addEventListener("cancel", onFileCancel)
+    dirInput?.addEventListener("cancel", onDirCancel)
+    return () => {
+      fileInput?.removeEventListener("cancel", onFileCancel)
+      dirInput?.removeEventListener("cancel", onDirCancel)
+    }
+  }, [locale, surface])
+
+  const openFilePicker = (source: "files" | "folder" = "files") => {
+    trackEvent("upload_picker_open", { platform: "spotify", locale, surface, source })
+    if (source === "folder") {
+      if (directoryInputRef.current) directoryInputRef.current.value = ""
+      directoryInputRef.current?.click()
+      return
+    }
+    if (fileInputRef.current) fileInputRef.current.value = ""
+    fileInputRef.current?.click()
+  }
+
+  const triggerSampleOpen = (sampleSurface: string) => {
+    if (onOpenSample) {
+      onOpenSample()
+      return
+    }
+    trackEvent("sample_recap_open", { platform: "spotify", surface: sampleSurface, locale })
+    onComplete(createSampleSpotifyDataset())
+  }
 
   const reportError = (message: string, errorCode: string, errorReason: string, sampleFiles?: File[]) => {
     setError({ message, code: errorCode, reason: errorReason })
@@ -202,14 +387,15 @@ export default function SpotifyUpload({
     }
   }
 
-  const setFiles = (files: FileList | File[]) => {
-    const rawFiles = Array.from(files)
-    const nextSelection = selectStreamingFiles(rawFiles)
+  const applySelectedEntries = (rawEntries: SelectedFileEntry[]) => {
+    const rawFiles = rawEntries.map((entry) => entry.file)
+    const nextSelection = selectStreamingEntries(rawEntries)
     setError(null)
+    setPickerDismissed(false)
 
-    if (nextSelection.files.length === 0) {
-      setSelection({ files: [], ignoredCount: 0, hasTechnicalLogs: false })
-      if (rawFiles.some((file) => isYoutubeTakeoutPath(file.webkitRelativePath || file.name))) {
+    if (nextSelection.entries.length === 0) {
+      setSelection({ entries: [], ignoredCount: 0, hasTechnicalLogs: false })
+      if (rawEntries.some((entry) => isYoutubeTakeoutPath(entry.path))) {
         reportError(
           copy.errors.youtubeExport,
           "incorrect_takeout_path",
@@ -236,14 +422,15 @@ export default function SpotifyUpload({
       return
     }
 
-    const jsonSelectedFiles = nextSelection.files.filter((file) => !isZipFile(file))
+    const selectedFiles = nextSelection.entries.map((entry) => entry.file)
+    const jsonSelectedFiles = selectedFiles.filter((file) => !isZipFile(file))
     const totalJsonBytes = jsonSelectedFiles.reduce((sum, file) => sum + file.size, 0)
     const oversizedJsonFile = jsonSelectedFiles.find((file) => file.size > MAX_SINGLE_JSON_BYTES)
-    const oversizedZip = nextSelection.files.find(
+    const oversizedZip = selectedFiles.find(
       (file) => isZipFile(file) && file.size > SPOTIFY_ZIP_LIMITS.archiveBytes,
     )
     if (oversizedZip || oversizedJsonFile || totalJsonBytes > MAX_TOTAL_JSON_BYTES) {
-      setSelection({ files: [], ignoredCount: 0, hasTechnicalLogs: false })
+      setSelection({ entries: [], ignoredCount: 0, hasTechnicalLogs: false })
       reportError(
         oversizedZip
           ? copy.errors.zipTooLarge
@@ -252,25 +439,33 @@ export default function SpotifyUpload({
             : copy.errors.totalJsonTooLarge,
         "memory_exhaustion",
         oversizedZip ? "archive_too_large" : "json_too_large",
-        nextSelection.files,
+        selectedFiles,
       )
       return
     }
 
-    const totalBytes = nextSelection.files.reduce((sum, file) => sum + file.size, 0)
+    const totalBytes = selectedFiles.reduce((sum, file) => sum + file.size, 0)
     setSelection(nextSelection)
     trackEvent("upload_file_selected", {
       platform: "spotify",
       locale,
       surface,
-      format: describeSpotifyFormat(nextSelection.files),
-      file_count: nextSelection.files.length,
+      format: describeSpotifyFormat(selectedFiles),
+      file_count: selectedFiles.length,
       size_bucket: bucketFileSize(totalBytes),
     })
   }
 
+  const setFiles = (files: FileList | File[]) => {
+    const rawEntries: SelectedFileEntry[] = Array.from(files).map((file) => ({
+      file,
+      path: file.webkitRelativePath || file.name,
+    }))
+    applySelectedEntries(rawEntries)
+  }
+
   const clearSelection = () => {
-    setSelection({ files: [], ignoredCount: 0, hasTechnicalLogs: false })
+    setSelection({ entries: [], ignoredCount: 0, hasTechnicalLogs: false })
     setError(null)
     setProgress(0)
     setStage("")
@@ -278,112 +473,65 @@ export default function SpotifyUpload({
     if (directoryInputRef.current) directoryInputRef.current.value = ""
   }
 
-  const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
+  const handleDrop = async (event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault()
     setIsDragging(false)
-    if (event.dataTransfer.files.length > 0) setFiles(event.dataTransfer.files)
+    if (event.dataTransfer.items && event.dataTransfer.items.length > 0) {
+      const hasDirectory = Array.from(event.dataTransfer.items).some((item) => {
+        const entry = (item as DataTransferItem & { webkitGetAsEntry?: () => DroppedEntryLike | null })
+          .webkitGetAsEntry?.()
+        return Boolean(entry?.isDirectory)
+      })
+      if (hasDirectory) {
+        const collected = await collectFilesFromDroppedItems(event.dataTransfer.items)
+        applySelectedEntries(collected)
+        return
+      }
+    }
+    if (event.dataTransfer.files.length > 0) {
+      setFiles(event.dataTransfer.files)
+    }
   }
 
   const processFiles = async () => {
-    if (selection.files.length === 0) return
+    if (selection.entries.length === 0) return
 
+    const selectedFiles = selection.entries.map((entry) => entry.file)
+    const selectedPaths = selection.entries.map((entry) => entry.path)
     const startedAt = performance.now()
-    const inputFormat = describeSpotifyFormat(selection.files)
+    const inputFormat = describeSpotifyFormat(selectedFiles)
     setIsProcessing(true)
     setError(null)
     setProgress(3)
-    const extended: SpotifyStream[] = []
-    const standard: SpotifyStream[] = []
-    let recognizedFiles = 0
-    let ignoredFiles = selection.ignoredCount
-    const emptySignals: SpotifyEmptyUploadSignals = {
-      hasYoutubeExport: false,
-      hasTechnicalLogs: selection.hasTechnicalLogs,
-      hasInvalidJson: false,
-      hasStreamingCandidate: false,
-      validJsonFiles: 0,
-      hasZip: false,
-    }
+    setStage(
+      isZipFile(selectedFiles[0])
+        ? `${copy.stageExtracting} ${selectedFiles[0].name}`
+        : `${copy.stageReading} ${selectedFiles[0].name}`,
+    )
 
     try {
-      for (let index = 0; index < selection.files.length; index += 1) {
-        const file = selection.files[index]
-        setStage(isZipFile(file) ? `${copy.stageExtracting} ${file.name}` : `${copy.stageReading} ${file.name}`)
-        setProgress(Math.round(5 + (index / selection.files.length) * 72))
-        await nextFrame()
-
-        if (isZipFile(file)) {
-          const extracted = await extractSpotifyStreamsFromZip(file)
-          recognizedFiles += extracted.recognizedFiles
-          ignoredFiles += extracted.ignoredFiles
-          emptySignals.hasZip = true
-          emptySignals.hasYoutubeExport ||= extracted.diagnostics.hasYoutubeExport
-          emptySignals.hasTechnicalLogs ||= extracted.diagnostics.hasTechnicalLogs
-          emptySignals.hasInvalidJson ||= extracted.diagnostics.hasInvalidJson
-          emptySignals.hasStreamingCandidate ||= extracted.diagnostics.hasStreamingCandidate
-          emptySignals.validJsonFiles += extracted.diagnostics.validJsonFiles
-          appendStreams(extended, extracted.extended)
-          appendStreams(standard, extracted.standard)
-          continue
-        }
-
-        const filePath = file.webkitRelativePath || file.name
-        if (isYoutubeTakeoutPath(filePath)) {
-          emptySignals.hasYoutubeExport = true
-          ignoredFiles += 1
-          continue
-        }
-        if (SPOTIFY_STREAMING_FILE_PATTERN.test(filePath)) {
-          emptySignals.hasStreamingCandidate = true
-        }
-
-        const text = await file.text()
-        let data: unknown
-        try {
-          data = JSON.parse(text)
-        } catch {
-          emptySignals.hasInvalidJson = true
-          ignoredFiles += 1
-          continue
-        }
-
-        emptySignals.validJsonFiles += 1
-        if (isYoutubeTakeoutJson(data)) {
-          emptySignals.hasYoutubeExport = true
-          ignoredFiles += 1
-          continue
-        }
-
-        const parsed = parseSpotifyExport(data)
-        if (parsed.extended.length + parsed.standard.length === 0) {
-          ignoredFiles += 1
-        } else {
-          recognizedFiles += 1
-          appendStreams(extended, parsed.extended)
-          appendStreams(standard, parsed.standard)
-        }
-      }
-
-      if (extended.length + standard.length === 0) {
-        const classification = classifySpotifyEmptyUpload(emptySignals)
-        reportError(
-          emptyReasonMessage(classification.reason),
-          classification.code,
-          classification.reason,
-          selection.files,
-        )
-        return
-      }
-
-      setProgress(82)
-      setStage(copy.stageDedup)
-      await nextFrame()
-      const dataset = mergeSpotifyStreams(extended, standard, { recognizedFiles, ignoredFiles })
-
-      setProgress(91)
-      setStage(copy.stageBuilding)
-      await nextFrame()
-      analyzeSpotifyStreams(dataset)
+      const dataset = await processSpotifyFilesLocally(
+        {
+          files: selectedFiles,
+          paths: selectedPaths,
+          ignoredCount: selection.ignoredCount,
+          hasTechnicalLogs: selection.hasTechnicalLogs,
+        },
+        {
+          onProgress: (progressEvent) => {
+            setProgress(progressEvent.progress)
+            if (progressEvent.stage === "extracting") {
+              setStage(`${copy.stageExtracting} ${progressEvent.fileName ?? ""}`.trim())
+            } else if (progressEvent.stage === "reading") {
+              setStage(`${copy.stageReading} ${progressEvent.fileName ?? ""}`.trim())
+            } else if (progressEvent.stage === "dedup") {
+              setStage(copy.stageDedup)
+            } else if (progressEvent.stage === "building") {
+              setStage(copy.stageBuilding)
+            }
+          },
+        },
+      )
 
       trackEvent("upload_analysis_complete", {
         platform: "spotify",
@@ -400,87 +548,150 @@ export default function SpotifyUpload({
       await nextFrame()
       onComplete(dataset)
     } catch (processingError) {
-      if (processingError instanceof ZipReaderError) {
-        reportError(
-          processingError.code === "memory_exhaustion"
-            ? copy.errors.zipMemoryLimit
-            : copy.errors.zipReadFailed,
-          processingError.code,
-          processingError.reason,
-          selection.files,
-        )
+      if (processingError instanceof SpotifyImportError) {
+        const reason = processingError.reason
+        const message =
+          reason === "youtube_export_in_spotify" ||
+          reason === "technical_logs_only" ||
+          reason === "invalid_json" ||
+          reason === "no_match_in_zip" ||
+          reason === "empty_records"
+            ? emptyReasonMessage(reason)
+            : processingError.code === "memory_exhaustion"
+              ? copy.errors.zipMemoryLimit
+              : processingError.code === "invalid_archive"
+                ? copy.errors.zipReadFailed
+                : copy.errors.genericFailed
+        reportError(message, processingError.code, processingError.reason, selectedFiles)
       } else {
-        const message = processingError instanceof Error
-          ? processingError.message
-          : copy.errors.genericFailed
-        reportError(message, "browser_failure", "read_failed", selection.files)
+        const message = processingError instanceof Error ? processingError.message : copy.errors.genericFailed
+        reportError(message, "browser_failure", "read_failed", selectedFiles)
       }
     } finally {
       setIsProcessing(false)
     }
   }
 
-  const totalBytes = selection.files.reduce((sum, file) => sum + file.size, 0)
-  const hasZip = selection.files.some(isZipFile)
+  const selectedFiles = selection.entries.map((entry) => entry.file)
+  const totalBytes = selectedFiles.reduce((sum, file) => sum + file.size, 0)
+  const hasZip = selectedFiles.some(isZipFile)
+  const isYoutubeCrossHint = error?.reason === "youtube_export_in_spotify"
+  const showSpotifyPrivacyRecovery =
+    error?.reason === "technical_logs_only" ||
+    error?.reason === "no_match_in_zip" ||
+    error?.reason === "empty_records" ||
+    error?.reason === "bad_extension"
+
+  const trackRecoveryAction = (
+    action: "open_youtube" | "open_spotify_privacy" | "choose_another" | "try_sample",
+  ) => {
+    if (!error) return
+    trackEvent("upload_error_recovery_click", {
+      platform: "spotify",
+      locale,
+      surface,
+      error_code: error.code,
+      error_reason: error.reason,
+      action,
+    })
+  }
 
   return (
     <div className="space-y-3.5">
+      {/* Keep file inputs mounted across states so recovery actions can always reopen the picker. */}
+      <input
+        ref={fileInputRef}
+        className="hidden"
+        type="file"
+        accept=".zip,.json,application/zip,application/x-zip-compressed,application/json"
+        multiple
+        onChange={(event) => event.target.files && setFiles(event.target.files)}
+      />
+      <input
+        ref={directoryInputRef}
+        className="hidden"
+        type="file"
+        multiple
+        {...directoryInputProps}
+        onChange={(event) => event.target.files && setFiles(event.target.files)}
+      />
+
       {error && (
         <div
+          ref={errorAlertRef}
           role="alert"
+          tabIndex={-1}
           data-error-reason={error.reason}
-          className="flex items-start gap-3 rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-red-100"
+          className="flex items-start gap-3 rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-left text-sm text-red-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400/60"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-300" aria-hidden="true" />
-          <div className="space-y-3">
+          {isYoutubeCrossHint ? (
+            <Youtube className="mt-0.5 h-5 w-5 shrink-0 text-red-300" aria-hidden="true" />
+          ) : (
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-300" aria-hidden="true" />
+          )}
+          <div className="min-w-0 flex-1 space-y-3">
             <p className="leading-6">{error.message}</p>
-            {error.reason === "youtube_export_in_spotify" && (
-              <Link
-                href={youtubeHomePath}
-                onClick={() =>
-                  trackEvent("upload_error_recovery_click", {
-                    platform: "spotify",
-                    locale,
-                    surface,
-                    error_code: error.code,
-                    error_reason: error.reason,
-                    action: "open_youtube",
-                  })
-                }
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-red-500 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-red-400"
+            <div className="flex flex-wrap items-center gap-2">
+              {isYoutubeCrossHint && (
+                <Link
+                  href={youtubeHomePath}
+                  onClick={() => trackRecoveryAction("open_youtube")}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-red-500 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-red-400"
+                >
+                  <span>{copy.errors.openYoutubeAnalyzer}</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  trackRecoveryAction("choose_another")
+                  openFilePicker("files")
+                }}
+                className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                  isYoutubeCrossHint
+                    ? "border border-white/15 bg-white/[0.06] text-white hover:bg-white/[0.12]"
+                    : "bg-white text-zinc-950 hover:bg-zinc-200"
+                }`}
               >
-                <span>{copy.errors.openYoutubeAnalyzer}</span>
-                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </Link>
-            )}
-            {(error.reason === "technical_logs_only" ||
-              error.reason === "no_match_in_zip" ||
-              error.reason === "empty_records") && (
-              <a
-                href="https://www.spotify.com/account/privacy/"
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() =>
-                  trackEvent("upload_error_recovery_click", {
-                    platform: "spotify",
-                    locale,
-                    surface,
-                    error_code: error.code,
-                    error_reason: error.reason,
-                    action: "open_spotify_privacy",
-                  })
-                }
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-white/[0.12]"
-              >
-                <span>{copy.errors.openSpotifyPrivacy}</span>
-                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </a>
-            )}
+                <FolderOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{helperCopy.chooseAnother}</span>
+              </button>
+
+              {showSpotifyPrivacyRecovery && (
+                <a
+                  href="https://www.spotify.com/account/privacy/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => trackRecoveryAction("open_spotify_privacy")}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-white/[0.12]"
+                >
+                  <span>{copy.errors.openSpotifyPrivacy}</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+              )}
+
+              {!isYoutubeCrossHint && (
+                <button
+                  type="button"
+                  disabled={isOpeningSample}
+                  onClick={() => {
+                    trackRecoveryAction("try_sample")
+                    triggerSampleOpen(`${surface}_error`)
+                  }}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[#1DB954]/35 bg-[#1DB954]/15 px-3.5 py-1.5 text-xs font-medium text-emerald-100 transition-colors hover:bg-[#1DB954]/25 disabled:opacity-70"
+                >
+                  <Play className="h-3 w-3 fill-current" aria-hidden="true" />
+                  <span>{isOpeningSample ? copy.openingSample : copy.trySample}</span>
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}
 
-      {selection.files.length === 0 ? (
+      {selection.entries.length === 0 ? (
         <>
           <div
             className={`rounded-3xl border border-dashed p-6 transition-all sm:p-8 ${
@@ -496,7 +707,7 @@ export default function SpotifyUpload({
             onDragLeave={(event) => {
               if (!event.currentTarget.contains(event.relatedTarget as Node)) setIsDragging(false)
             }}
-            onDrop={handleDrop}
+            onDrop={(event) => void handleDrop(event)}
           >
             <div className="mx-auto flex max-w-md flex-col items-center text-center">
               <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#1DB954]/15 text-[#4ade80] ring-1 ring-inset ring-[#1DB954]/25 sm:mb-5 sm:h-16 sm:w-16">
@@ -512,10 +723,7 @@ export default function SpotifyUpload({
                 <Button
                   type="button"
                   className="h-11 flex-1 bg-[#1DB954] font-semibold text-zinc-950 hover:bg-[#1ed760]"
-                  onClick={() => {
-                    trackEvent("upload_picker_open", { platform: "spotify", locale, surface, source: "files" })
-                    fileInputRef.current?.click()
-                  }}
+                  onClick={() => openFilePicker("files")}
                 >
                   <Files className="mr-2 h-4 w-4" aria-hidden="true" />
                   {copy.chooseZipOrJson}
@@ -524,32 +732,12 @@ export default function SpotifyUpload({
                   type="button"
                   variant="outline"
                   className="h-11 flex-1 border-white/15 bg-white/[0.04] text-white hover:bg-white/10 hover:text-white"
-                  onClick={() => {
-                    trackEvent("upload_picker_open", { platform: "spotify", locale, surface, source: "folder" })
-                    directoryInputRef.current?.click()
-                  }}
+                  onClick={() => openFilePicker("folder")}
                 >
                   <FolderOpen className="mr-2 h-4 w-4" aria-hidden="true" />
                   {copy.chooseFolder}
                 </Button>
               </div>
-
-              <input
-                ref={fileInputRef}
-                className="hidden"
-                type="file"
-                accept=".zip,.json,application/zip,application/x-zip-compressed,application/json"
-                multiple
-                onChange={(event) => event.target.files && setFiles(event.target.files)}
-              />
-              <input
-                ref={directoryInputRef}
-                className="hidden"
-                type="file"
-                multiple
-                {...directoryInputProps}
-                onChange={(event) => event.target.files && setFiles(event.target.files)}
-              />
 
               <div className="mt-5 flex items-center gap-2 text-xs text-zinc-500">
                 <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#4ade80]" aria-hidden="true" />
@@ -558,11 +746,76 @@ export default function SpotifyUpload({
             </div>
           </div>
 
+          {pickerDismissed && (
+            <div
+              role="status"
+              className="rounded-2xl border border-amber-400/25 bg-amber-400/[0.08] p-3.5 text-left animate-fade-in"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="space-y-1">
+                  <p className="text-xs font-semibold text-white">{helperCopy.pickerCancelTitle}</p>
+                  <p className="text-xs leading-5 text-zinc-300">{helperCopy.pickerCancelBody}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPickerDismissed(false)}
+                  aria-label={helperCopy.dismissLabel}
+                  className="rounded-lg p-1 text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={isOpeningSample}
+                  onClick={() => triggerSampleOpen(`${surface}_picker_cancel`)}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#1DB954] px-3 py-1.5 text-xs font-semibold text-zinc-950 transition-colors hover:bg-[#1ed760] disabled:opacity-70"
+                >
+                  <Play className="h-3 w-3 fill-current" aria-hidden="true" />
+                  <span>{isOpeningSample ? copy.openingSample : copy.trySample}</span>
+                </button>
+                <CopyDesktopLinkButton
+                  url={desktopUrl}
+                  label={copy.copyDesktopLabel}
+                  copiedLabel={copy.copiedDesktopLabel}
+                  surface={`spotify_${surface}_picker_cancel`}
+                  showNativeShare
+                />
+                <a
+                  href="https://www.spotify.com/account/privacy/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() =>
+                    trackEvent("spotify_privacy_outbound_click", {
+                      platform: "spotify",
+                      surface: `${surface}_picker_cancel`,
+                      locale,
+                    })
+                  }
+                  className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-white/15 bg-white/[0.06] px-3 py-1.5 text-xs font-medium text-zinc-100 transition-colors hover:bg-white/[0.12]"
+                >
+                  <span>{copy.openPrivacy}</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+              </div>
+            </div>
+          )}
+
+          <p className="flex items-center justify-center gap-1.5 px-2 text-center text-[11px] leading-4 text-zinc-500 sm:hidden">
+            <Smartphone className="h-3.5 w-3.5 shrink-0 text-zinc-400" aria-hidden="true" />
+            <span>{helperCopy.mobileFileHint}</span>
+          </p>
+
+          {isInAppBrowser && (
+            <p className="rounded-xl border border-amber-400/20 bg-amber-400/[0.08] px-3 py-2 text-center text-xs leading-5 text-amber-100">
+              {helperCopy.inAppBrowserTip}
+            </p>
+          )}
+
           <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-3.5 text-left">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-semibold text-zinc-200">
-                {copy.waitPrompt}
-              </p>
+              <p className="text-xs font-semibold text-zinc-200">{copy.waitPrompt}</p>
               <a
                 href="#how-to-export"
                 className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-400 underline-offset-4 transition-colors hover:text-white hover:underline"
@@ -596,14 +849,7 @@ export default function SpotifyUpload({
               <button
                 type="button"
                 disabled={isOpeningSample}
-                onClick={() => {
-                  if (onOpenSample) {
-                    onOpenSample()
-                    return
-                  }
-                  trackEvent("sample_recap_open", { platform: "spotify", surface, locale })
-                  onComplete(createSampleSpotifyDataset())
-                }}
+                onClick={() => triggerSampleOpen(surface)}
                 className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] px-3 py-1 text-xs font-medium text-zinc-200 transition-colors hover:border-white/25 hover:bg-white/[0.09] hover:text-white disabled:opacity-70"
               >
                 <Play className="h-3 w-3 fill-current text-[#4ade80]" aria-hidden="true" />
@@ -629,7 +875,7 @@ export default function SpotifyUpload({
                 </div>
                 <div className="min-w-0">
                   <p className="font-semibold">
-                    {selection.files.length} Spotify {selection.files.length === 1 ? copy.fileSingular : copy.filePlural}
+                    {selection.entries.length} Spotify {selection.entries.length === 1 ? copy.fileSingular : copy.filePlural}
                   </p>
                   <p className="mt-1 text-sm text-zinc-400">
                     {formatBytes(totalBytes)} {copy.selectedSuffix}
@@ -651,15 +897,15 @@ export default function SpotifyUpload({
             </div>
 
             <div className="mt-4 max-h-32 space-y-1 overflow-auto rounded-xl border border-white/10 bg-black/20 p-3 text-xs text-zinc-400">
-              {selection.files.slice(0, 8).map((file) => (
-                <div key={`${file.webkitRelativePath}-${file.name}-${file.size}`} className="flex items-center justify-between gap-4">
-                  <span className="truncate">{file.webkitRelativePath || file.name}</span>
-                  <span className="shrink-0 font-mono text-zinc-500">{formatBytes(file.size)}</span>
+              {selection.entries.slice(0, 8).map((entry) => (
+                <div key={`${entry.path}-${entry.file.size}`} className="flex items-center justify-between gap-4">
+                  <span className="truncate">{entry.path}</span>
+                  <span className="shrink-0 font-mono text-zinc-500">{formatBytes(entry.file.size)}</span>
                 </div>
               ))}
-              {selection.files.length > 8 && (
+              {selection.entries.length > 8 && (
                 <p>
-                  {copy.moreFilesPrefix} {selection.files.length - 8} {copy.moreFilesSuffix}
+                  {copy.moreFilesPrefix} {selection.entries.length - 8} {copy.moreFilesSuffix}
                 </p>
               )}
             </div>
@@ -688,7 +934,7 @@ export default function SpotifyUpload({
               <Button
                 type="button"
                 className="mt-5 h-12 w-full bg-[#1DB954] text-base font-semibold text-zinc-950 hover:bg-[#1ed760]"
-                onClick={processFiles}
+                onClick={() => void processFiles()}
               >
                 {copy.analyzeCta}
               </Button>

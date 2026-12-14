@@ -375,3 +375,169 @@ export function mergeSpotifyStreams(
     },
   }
 }
+
+export type SpotifyImportErrorCode =
+  | SpotifyEmptyUploadCode
+  | "memory_exhaustion"
+  | "invalid_archive"
+  | "browser_failure"
+
+export type SpotifyImportErrorReason =
+  | SpotifyEmptyUploadReason
+  | "archive_too_large"
+  | "entry_too_large"
+  | "zip_read_failed"
+  | "out_of_memory"
+  | "read_failed"
+
+export class SpotifyImportError extends Error {
+  code: SpotifyImportErrorCode
+  reason: SpotifyImportErrorReason
+
+  constructor(code: SpotifyImportErrorCode, reason: SpotifyImportErrorReason, message: string) {
+    super(message)
+    this.name = "SpotifyImportError"
+    this.code = code
+    this.reason = reason
+  }
+}
+
+export type SpotifyImportProgressStage = "extracting" | "reading" | "dedup" | "building"
+
+export interface SpotifyImportProgressEvent {
+  progress: number
+  stage: SpotifyImportProgressStage
+  fileName?: string
+}
+
+export interface SpotifyFileBatchInput {
+  files: File[]
+  paths?: string[]
+  ignoredCount: number
+  hasTechnicalLogs: boolean
+}
+
+function isZipFileLike(file: File): boolean {
+  return (
+    file.name.toLowerCase().endsWith(".zip") ||
+    file.type === "application/zip" ||
+    file.type === "application/x-zip-compressed"
+  )
+}
+
+export async function processSpotifyFileBatch(
+  input: SpotifyFileBatchInput,
+  options: {
+    onProgress?: (event: SpotifyImportProgressEvent) => void | Promise<void>
+    yieldStep?: () => Promise<void>
+  } = {},
+): Promise<SpotifyDataset> {
+  const { files, paths, ignoredCount: initialIgnoredCount, hasTechnicalLogs } = input
+  const extended: SpotifyStream[] = []
+  const standard: SpotifyStream[] = []
+  let recognizedFiles = 0
+  let ignoredFiles = initialIgnoredCount
+  const emptySignals: SpotifyEmptyUploadSignals = {
+    hasYoutubeExport: false,
+    hasTechnicalLogs,
+    hasInvalidJson: false,
+    hasStreamingCandidate: false,
+    validJsonFiles: 0,
+    hasZip: false,
+  }
+
+  try {
+    for (let index = 0; index < files.length; index += 1) {
+      const file = files[index]
+      const filePath = paths?.[index] || file.webkitRelativePath || file.name
+      const zip = isZipFileLike(file)
+      await options.onProgress?.({
+        progress: Math.round(5 + (index / Math.max(1, files.length)) * 72),
+        stage: zip ? "extracting" : "reading",
+        fileName: file.name,
+      })
+      if (options.yieldStep) await options.yieldStep()
+
+      if (zip) {
+        const extracted = await extractSpotifyStreamsFromZip(file)
+        recognizedFiles += extracted.recognizedFiles
+        ignoredFiles += extracted.ignoredFiles
+        emptySignals.hasZip = true
+        emptySignals.hasYoutubeExport ||= extracted.diagnostics.hasYoutubeExport
+        emptySignals.hasTechnicalLogs ||= extracted.diagnostics.hasTechnicalLogs
+        emptySignals.hasInvalidJson ||= extracted.diagnostics.hasInvalidJson
+        emptySignals.hasStreamingCandidate ||= extracted.diagnostics.hasStreamingCandidate
+        emptySignals.validJsonFiles += extracted.diagnostics.validJsonFiles
+        appendStreams(extended, extracted.extended)
+        appendStreams(standard, extracted.standard)
+        continue
+      }
+
+      if (isYoutubeTakeoutPath(filePath)) {
+        emptySignals.hasYoutubeExport = true
+        ignoredFiles += 1
+        continue
+      }
+      if (SPOTIFY_STREAMING_FILE_PATTERN.test(filePath)) {
+        emptySignals.hasStreamingCandidate = true
+      }
+
+      const text = await file.text()
+      let data: unknown
+      try {
+        data = JSON.parse(text)
+      } catch {
+        emptySignals.hasInvalidJson = true
+        ignoredFiles += 1
+        continue
+      }
+
+      emptySignals.validJsonFiles += 1
+      if (isYoutubeTakeoutJson(data)) {
+        emptySignals.hasYoutubeExport = true
+        ignoredFiles += 1
+        continue
+      }
+
+      const parsed = parseSpotifyExport(data)
+      if (parsed.extended.length + parsed.standard.length === 0) {
+        ignoredFiles += 1
+      } else {
+        recognizedFiles += 1
+        appendStreams(extended, parsed.extended)
+        appendStreams(standard, parsed.standard)
+      }
+    }
+
+    if (extended.length + standard.length === 0) {
+      const classification = classifySpotifyEmptyUpload(emptySignals)
+      throw new SpotifyImportError(classification.code, classification.reason, classification.reason)
+    }
+
+    await options.onProgress?.({ progress: 82, stage: "dedup" })
+    if (options.yieldStep) await options.yieldStep()
+    const dataset = mergeSpotifyStreams(extended, standard, { recognizedFiles, ignoredFiles })
+
+    await options.onProgress?.({ progress: 91, stage: "building" })
+    if (options.yieldStep) await options.yieldStep()
+
+    return dataset
+  } catch (error) {
+    if (error instanceof SpotifyImportError) throw error
+    if (error instanceof ZipReaderError) {
+      throw new SpotifyImportError(
+        error.code === "memory_exhaustion" ? "memory_exhaustion" : "invalid_archive",
+        error.code === "memory_exhaustion" ? "entry_too_large" : "zip_read_failed",
+        error.message,
+      )
+    }
+    if (error instanceof RangeError) {
+      throw new SpotifyImportError("memory_exhaustion", "out_of_memory", error.message)
+    }
+    throw new SpotifyImportError(
+      "browser_failure",
+      "read_failed",
+      error instanceof Error ? error.message : "Failed to read Spotify export files.",
+    )
+  }
+}
