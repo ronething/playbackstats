@@ -423,6 +423,11 @@ test("Spotify landing includes accessible interactive sample preview, tracked Pr
   assert.match(spotifyPreview, /trackEvent\("spotify_privacy_outbound_click"/)
 
   assert.match(spotifyUpload, /trackEvent\("spotify_privacy_outbound_click"/)
+  assert.match(spotifyUpload, /processSpotifyFilesLocally/)
+  assert.match(spotifyUpload, /webkitGetAsEntry/)
+  assert.match(spotifyUpload, /upload_picker_cancel/)
+  assert.match(spotifyUpload, /addEventListener\("cancel"/)
+  assert.match(spotifyUpload, /IN_APP_BROWSER_PATTERN/)
   assert.match(spotifyPrivacyLink, /trackEvent\("spotify_privacy_outbound_click"/)
 
   const freeVsPlus = readFileSync(

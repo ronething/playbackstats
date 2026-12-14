@@ -15,7 +15,6 @@ import PlaybackHeader from "@/components/playback-header"
 import SpotifyAnalyzer from "@/components/spotify/spotify-analyzer"
 import SpotifyPrivacyLink from "@/components/spotify/spotify-privacy-link"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { localizeHome, type Locale } from "@/lib/i18n"
 import {
   PLAYBACK_STATS_GITHUB_URL,
@@ -105,50 +104,49 @@ export default function SpotifyLandingView({ locale = "en" }: SpotifyLandingView
               {content.discoveries.items.map((item, index) => {
                 const Icon = discoveryIcons[index]
                 return (
-                  <Card key={item.title} className="border-white/10 bg-white/[0.035] text-white">
-                    <CardHeader className="pb-3">
-                      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#1DB954]/[0.12] text-[#4ade80]">
-                        <Icon className="h-5 w-5" aria-hidden="true" />
-                      </span>
-                      <CardTitle className="pt-4 text-lg">{item.title}</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <p className="text-sm leading-6 text-zinc-400">{item.description}</p>
-                    </CardContent>
-                  </Card>
+                  <article key={item.title} className="rounded-3xl border border-white/[0.08] bg-white/[0.03] p-6 transition-colors hover:bg-white/[0.05] sm:p-7">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#1DB954]/[0.12] text-[#4ade80]">
+                      <Icon className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <h3 className="mt-6 text-lg font-semibold text-white">{item.title}</h3>
+                    <p className="mt-2 max-w-lg text-sm leading-6 text-zinc-400">{item.description}</p>
+                  </article>
                 )
               })}
             </div>
 
-            <article
-              aria-labelledby="spotify-analysis-method-title"
-              className="mt-4 rounded-3xl border border-white/10 bg-zinc-950/70 p-6 sm:p-8"
-            >
-              <div className="max-w-3xl">
-                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#4ade80]">
-                  {content.method.eyebrow}
-                </p>
-                <h3 id="spotify-analysis-method-title" className="mt-4 text-2xl font-bold tracking-tight sm:text-3xl">
-                  {content.method.title}
-                </h3>
-                <p className="mt-4 text-sm leading-7 text-zinc-400 sm:text-base">
-                  {content.method.description}
-                </p>
-              </div>
+            <div className="relative mt-4">
+              <div className="pointer-events-none absolute -inset-6 rounded-[2rem] bg-[#1DB954]/[0.06] blur-2xl" />
+              <article
+                aria-labelledby="spotify-analysis-method-title"
+                className="relative overflow-hidden rounded-[2rem] border border-white/10 bg-zinc-950/80 p-6 shadow-2xl shadow-black/40 backdrop-blur-xl sm:p-8"
+              >
+                <div className="max-w-3xl">
+                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#4ade80]">
+                    {content.method.eyebrow}
+                  </p>
+                  <h3 id="spotify-analysis-method-title" className="mt-4 text-2xl font-bold tracking-tight sm:text-3xl">
+                    {content.method.title}
+                  </h3>
+                  <p className="mt-4 text-sm leading-7 text-zinc-400 sm:text-base">
+                    {content.method.description}
+                  </p>
+                </div>
 
-              <dl className="mt-8 grid gap-3 md:grid-cols-3">
-                {content.method.details.map((item) => (
-                  <div key={item.title} className="rounded-2xl bg-white/[0.04] p-5 ring-1 ring-inset ring-white/[0.06]">
-                    <dt className="font-semibold text-white">{item.title}</dt>
-                    <dd className="mt-2 text-sm leading-6 text-zinc-400">{item.description}</dd>
-                  </div>
-                ))}
-              </dl>
+                <dl className="mt-8 grid gap-3 md:grid-cols-3">
+                  {content.method.details.map((item) => (
+                    <div key={item.title} className="rounded-2xl bg-white/[0.04] p-5 ring-1 ring-inset ring-white/[0.06]">
+                      <dt className="font-semibold text-white">{item.title}</dt>
+                      <dd className="mt-2 text-sm leading-6 text-zinc-400">{item.description}</dd>
+                    </div>
+                  ))}
+                </dl>
 
-              <p className="mt-4 rounded-2xl border border-[#1DB954]/15 bg-[#1DB954]/[0.06] p-5 text-sm leading-6 text-zinc-400">
-                {content.method.podcastNote}
-              </p>
-            </article>
+                <p className="mt-4 rounded-2xl border border-[#1DB954]/15 bg-[#1DB954]/[0.06] p-5 text-sm leading-6 text-zinc-400">
+                  {content.method.podcastNote}
+                </p>
+              </article>
+            </div>
           </div>
         </section>
 
@@ -240,8 +238,8 @@ export default function SpotifyLandingView({ locale = "en" }: SpotifyLandingView
         <FreeVsPlusSection locale={locale} platform="spotify" />
 
         <section className="py-20 sm:py-24" aria-labelledby="spotify-faq-title">
-          <div className="mx-auto w-full max-w-4xl px-4 sm:px-6 lg:px-8">
-            <div className="text-center">
+          <div className="mx-auto w-full max-w-5xl px-4 sm:px-6 lg:px-8">
+            <div className="max-w-2xl">
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#4ade80]">
                 {content.faq.eyebrow}
               </p>
@@ -249,14 +247,12 @@ export default function SpotifyLandingView({ locale = "en" }: SpotifyLandingView
                 {content.faq.title}
               </h2>
             </div>
-            <div className="mt-10 space-y-3">
+            <div className="mt-10 grid gap-x-10 gap-y-8 md:grid-cols-2">
               {content.faq.items.map((faq) => (
-                <Card key={faq.question} className="border-white/10 bg-white/[0.03] text-white">
-                  <CardContent className="p-5 sm:p-6">
-                    <h3 className="font-semibold">{faq.question}</h3>
-                    <p className="mt-2 text-sm leading-6 text-zinc-400">{faq.answer}</p>
-                  </CardContent>
-                </Card>
+                <article key={faq.question} className="border-t border-white/10 pt-5">
+                  <h3 className="font-semibold text-white">{faq.question}</h3>
+                  <p className="mt-2 text-sm leading-6 text-zinc-400">{faq.answer}</p>
+                </article>
               ))}
             </div>
 

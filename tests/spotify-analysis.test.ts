@@ -10,9 +10,11 @@ import {
   type SpotifyStream,
 } from "../lib/spotify-analysis.ts"
 import {
+  SpotifyImportError,
   classifySpotifyEmptyUpload,
   extractSpotifyStreamsFromZip,
   isYoutubeTakeoutJson,
+  processSpotifyFileBatch,
 } from "../lib/spotify-import.ts"
 
 function stream(
@@ -261,5 +263,52 @@ test("extractSpotifyStreamsFromZip classifies YouTube export, invalid JSON, and 
   assert.equal(
     isYoutubeTakeoutJson([{ header: "YouTube", titleUrl: "https://www.youtube.com/watch?v=abc" }]),
     true,
+  )
+})
+
+test("processSpotifyFileBatch extracts ZIP & JSON batches, reports stages, and classifies YouTube cross-uploads", async () => {
+  const archiveBytes = zipSync({
+    "Spotify Extended Streaming History/Streaming_History_Audio_2025-2026_0.json": new TextEncoder().encode(
+      JSON.stringify([
+        {
+          ts: "2026-02-01T12:00:00Z",
+          ms_played: 210_000,
+          master_metadata_album_artist_name: "Daft Punk",
+          master_metadata_track_name: "Instant Crush",
+          master_metadata_album_album_name: "Random Access Memories",
+          spotify_track_uri: "spotify:track:2cGxRwrMyEAp8dEbuZaVv6",
+          platform: "OS X",
+        },
+      ]),
+    ),
+  })
+  const zipFile = new File([archiveBytes], "my_spotify_data.zip", { type: "application/zip" })
+  const stages: string[] = []
+  const dataset = await processSpotifyFileBatch(
+    { files: [zipFile], paths: ["my_spotify_data.zip"], ignoredCount: 0, hasTechnicalLogs: false },
+    { onProgress: (event) => { stages.push(event.stage) } },
+  )
+
+  assert.equal(dataset.streams.length, 1)
+  assert.equal(dataset.streams[0].artist, "Daft Punk")
+  assert.deepEqual(stages, ["extracting", "dedup", "building"])
+
+  const ytJson = new File(
+    [JSON.stringify([{ header: "YouTube", titleUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" }])],
+    "watch-history.json",
+    { type: "application/json" },
+  )
+  await assert.rejects(
+    () =>
+      processSpotifyFileBatch({
+        files: [ytJson],
+        paths: ["Takeout/YouTube/watch-history.json"],
+        ignoredCount: 0,
+        hasTechnicalLogs: false,
+      }),
+    (err: unknown) =>
+      err instanceof SpotifyImportError &&
+      err.code === "incorrect_takeout_path" &&
+      err.reason === "youtube_export_in_spotify",
   )
 })
