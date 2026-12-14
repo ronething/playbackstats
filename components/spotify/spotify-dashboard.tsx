@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState, useSyncExternalStore } from "react"
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
 import {
   FacebookIcon,
   FacebookShareButton,
@@ -34,6 +34,7 @@ import SpotifyFilterBar from "@/components/spotify/spotify-filter-bar"
 import SpotifyInsightsExplorer from "@/components/spotify/spotify-insights-explorer"
 import SpotifyMonthlyChronicle from "@/components/spotify/spotify-monthly-chronicle"
 import SpotifySignatureMoments from "@/components/spotify/spotify-signature-moments"
+import SpotifyStoryRecapDialog from "@/components/spotify/spotify-story-recap-dialog"
 import SpotifyTrackRankingRow from "@/components/spotify/spotify-track-ranking-row"
 import { Button } from "@/components/ui/button"
 import { trackEvent } from "@/lib/analytics"
@@ -43,7 +44,7 @@ import {
   getSpotifyHistoryPreview,
   getSpotifySummaryPreview,
 } from "@/lib/csv-export"
-import type { Locale } from "@/lib/i18n"
+import { getLandingContent, type Locale } from "@/lib/i18n"
 import {
   getPlusStatusSnapshot,
   savePendingDataset,
@@ -205,6 +206,7 @@ export default function SpotifyDashboard({
   const sampleBannerCopy = SAMPLE_BANNER_COPY[locale] ?? SAMPLE_BANNER_COPY.en
   const [range, setRange] = useState<SpotifyAnalysisRange>(initialRange)
   const [activeTrackId, setActiveTrackId] = useState<string | null>(null)
+  const [storyOpen, setStoryOpen] = useState(false)
   const isPlus = useSyncExternalStore(subscribePlusStatus, getPlusStatusSnapshot, () => false)
   const [roastVerdict, setRoastVerdict] = useState<string | undefined>(undefined)
   const [requestedTemplate, setRequestedTemplate] = useState<ShareCardTemplate | null>(null)
@@ -338,6 +340,35 @@ export default function SpotifyDashboard({
     featuredTrack && !featuredTrackLinks ? buildSpotifySearchUrl(featuredTrack.name, featuredTrack.artist) : null
   const isFeaturedTrackPlaying = Boolean(featuredTrackLinks && activeTrackId === featuredTrackLinks.trackId)
 
+  // Keyboard shortcut: press R to launch Story Recap
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (storyOpen || plusModal.open) return
+      const target = event.target as HTMLElement | null
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return
+      }
+      if (!event.metaKey && !event.ctrlKey && !event.altKey && (event.key === "r" || event.key === "R")) {
+        event.preventDefault()
+        setStoryOpen(true)
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [plusModal.open, storyOpen])
+
+  const dashboardCopy = getLandingContent(locale).dashboard
+  const playStoryLabel =
+    analysis.range.label === "All time"
+      ? dashboardCopy.playStoryAllTime
+      : dashboardCopy.playStoryPeriod.replace("{period}", analysis.range.label)
+
   const handleRangeChange = (nextRange: SpotifyAnalysisRange) => {
     setActiveTrackId(null)
     setRange(nextRange)
@@ -445,19 +476,31 @@ export default function SpotifyDashboard({
               </p>
             </div>
 
-            <div translate="no" className="notranslate flex shrink-0 flex-wrap items-center gap-3">
+            <div translate="no" className="notranslate flex shrink-0 flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setStoryOpen(true)}
+                className="inline-flex h-11 items-center gap-2.5 rounded-xl bg-[#1DB954] px-5 text-sm font-semibold text-zinc-950 transition-all hover:bg-[#1ed760] active:scale-[0.98]"
+              >
+                <Play className="h-4 w-4 fill-current" aria-hidden="true" />
+                <span>{playStoryLabel}</span>
+                <kbd className="hidden rounded border border-zinc-950/25 bg-black/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-zinc-950/90 sm:inline">
+                  R
+                </kbd>
+              </button>
+
               <a
                 href="#spotify-dna-studio"
-                className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#1DB954] px-5 text-sm font-semibold text-zinc-950 transition-all hover:bg-[#1ed760] active:scale-[0.98]"
+                className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-4 text-sm font-medium text-zinc-100 transition-all hover:border-white/25 hover:bg-white/[0.08] active:scale-[0.98]"
               >
-                <ImageIcon className="h-4 w-4" aria-hidden="true" />
-                <span>DNA Share Card</span>
+                <ImageIcon className="h-4 w-4 text-zinc-300" aria-hidden="true" />
+                <span>{dashboardCopy.dnaShareCard}</span>
               </a>
 
               <Button
                 type="button"
                 variant="outline"
-                className="h-11 rounded-xl border-white/15 bg-white/[0.04] px-4 text-sm font-medium text-zinc-100 hover:border-white/25 hover:bg-white/[0.08] hover:text-white"
+                className="h-11 rounded-xl border-white/15 bg-white/[0.04] px-3.5 text-sm font-medium text-zinc-200 hover:border-white/25 hover:bg-white/[0.08] hover:text-white"
                 onClick={onReset}
               >
                 <RotateCcw className="mr-2 h-4 w-4" aria-hidden="true" />
@@ -976,6 +1019,21 @@ export default function SpotifyDashboard({
             </p>
           </div>
         </section>
+
+        <SpotifyStoryRecapDialog
+          open={storyOpen}
+          onClose={() => setStoryOpen(false)}
+          onJumpToDnaCard={() =>
+            document.getElementById("spotify-dna-studio")?.scrollIntoView({ behavior: "smooth" })
+          }
+          analysis={analysis}
+          dateRangeLabel={dateRangeLabel}
+          locale={locale}
+          isPlus={isPlus}
+          isSample={Boolean(dataset.isSample)}
+          roastVerdict={roastVerdict}
+          onRequestPlusUpgrade={(src, req) => openPlusModal(src ?? "story_video", "upgrade", req)}
+        />
 
         <RecapPlusModal
           open={plusModal.open}
