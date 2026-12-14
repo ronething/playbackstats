@@ -383,6 +383,7 @@ test("Dashboard guards against async CLS and browser auto-translate DOM mutation
   )
   assert.match(spotifyStoryDialog, /<dialog/)
   assert.match(spotifyStoryDialog, /translate="no"/)
+  assert.match(spotifyStoryDialog, /<SpotifyArtwork/)
   assert.match(spotifyStoryDialog, /<StoryVideoExportControls/)
   assert.match(spotifyDnaCard, /<ShareCardStudio[\s\S]*locale=\{locale\}/)
   assert.match(spotifyLandingView, /landingSections=/)
