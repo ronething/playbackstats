@@ -74,10 +74,17 @@ test("Spotify page describes the input and calculations in visible content", () 
 })
 
 test("Spotify playback stays user-initiated and discloses the third-party boundary", () => {
+  const spotifyArtwork = readFileSync(
+    new URL("../components/spotify/spotify-artwork.tsx", import.meta.url),
+    "utf8",
+  )
   assert.match(spotifyTrackRanking, /isActive && links/)
   assert.match(spotifyTrackRanking, /encrypted-media/)
   assert.match(spotifyTrackRanking, /Open in Spotify/)
+  assert.match(spotifyTrackRanking, /<SpotifyArtwork/)
   assert.doesNotMatch(spotifyTrackRanking, /preview_url/)
+  assert.match(spotifyArtwork, /referrerPolicy="no-referrer"/)
+  assert.match(privacyPage, /open\.spotify\.com\/oembed/)
   assert.match(privacyPage, /not loaded until you click Play/)
   assert.match(privacyPage, /does not proxy, cache, download, or receive the/)
 })

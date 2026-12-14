@@ -11,6 +11,7 @@ import {
   XIcon,
 } from "react-share"
 import {
+  ArrowUpRight,
   Database,
   ExternalLink,
   Image as ImageIcon,
@@ -29,6 +30,7 @@ import DeepRankingsVault from "@/components/dashboard/deep-rankings-vault"
 import StoryVideoExportControls from "@/components/dashboard/story-video-export-controls"
 import NewYearPromoCard from "@/components/new-year-promo-card"
 import RecapPlusModal, { type RecapPlusModalView } from "@/components/recap-plus-modal"
+import SpotifyArtwork from "@/components/spotify/spotify-artwork"
 import SpotifyDnaCard from "@/components/spotify/spotify-dna-card"
 import SpotifyFilterBar from "@/components/spotify/spotify-filter-bar"
 import SpotifyInsightsExplorer from "@/components/spotify/spotify-insights-explorer"
@@ -206,6 +208,7 @@ export default function SpotifyDashboard({
   const sampleBannerCopy = SAMPLE_BANNER_COPY[locale] ?? SAMPLE_BANNER_COPY.en
   const [range, setRange] = useState<SpotifyAnalysisRange>(initialRange)
   const [activeTrackId, setActiveTrackId] = useState<string | null>(null)
+  const [featuredCover, setFeaturedCover] = useState<{ uri: string; url: string | null } | null>(null)
   const [storyOpen, setStoryOpen] = useState(false)
   const isPlus = useSyncExternalStore(subscribePlusStatus, getPlusStatusSnapshot, () => false)
   const [roastVerdict, setRoastVerdict] = useState<string | undefined>(undefined)
@@ -336,9 +339,12 @@ export default function SpotifyDashboard({
   const runnerUpTracks = analysis.topTracks.slice(1, 10)
   const maxTrackPlays = Math.max(1, ...analysis.topTracks.map((track) => track.plays))
   const featuredTrackLinks = featuredTrack ? buildSpotifyTrackLinks(featuredTrack.trackUri) : null
-  const featuredTrackSearchUrl =
-    featuredTrack && !featuredTrackLinks ? buildSpotifySearchUrl(featuredTrack.name, featuredTrack.artist) : null
+  const featuredTrackExternalUrl =
+    featuredTrackLinks?.spotifyUrl ??
+    (featuredTrack ? buildSpotifySearchUrl(featuredTrack.name, featuredTrack.artist) : null)
   const isFeaturedTrackPlaying = Boolean(featuredTrackLinks && activeTrackId === featuredTrackLinks.trackId)
+  const featuredCoverUrl =
+    featuredTrack?.trackUri && featuredCover?.uri === featuredTrack.trackUri ? featuredCover.url : null
 
   // Keyboard shortcut: press R to launch Story Recap
   useEffect(() => {
@@ -627,24 +633,33 @@ export default function SpotifyDashboard({
             <div className="min-w-0">
               {topArtist ? (
                 <>
-                  <div className="relative overflow-hidden rounded-2xl border border-white/[0.1] bg-[#111114] p-6">
+                  <div className="group relative overflow-hidden rounded-2xl border border-white/[0.1] bg-[#111114] p-6">
                     <div className="pointer-events-none absolute inset-y-0 left-0 w-1 bg-[#1DB954]" />
                     <div className="flex items-start justify-between gap-4">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-[#4ade80]">
-                          <span>NO. 01 ARTIST</span>
-                          <span className="text-zinc-600">·</span>
-                          <span className="tabular-nums">{`${topArtist.share}% OF LISTENING TIME`}</span>
+                      <div className="flex min-w-0 items-start gap-4">
+                        <SpotifyArtwork
+                          trackUri={topArtist.representativeTrackUri}
+                          alt={`${topArtist.name} representative album cover`}
+                          priority
+                          className="h-16 w-16 rounded-xl border border-white/[0.12] shadow-lg shadow-black/40"
+                          iconClassName="h-6 w-6"
+                        />
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-[#4ade80]">
+                            <span>NO. 01 ARTIST</span>
+                            <span className="text-zinc-600">·</span>
+                            <span className="tabular-nums">{`${topArtist.share}% OF LISTENING TIME`}</span>
+                          </div>
+                          <h3
+                            className="mt-1.5 truncate text-2xl font-semibold tracking-[-0.03em] text-white sm:text-3xl"
+                            title={topArtist.name}
+                          >
+                            {topArtist.name}
+                          </h3>
+                          <p className="mt-1 text-sm text-zinc-400">
+                            {`${topArtist.plays.toLocaleString("en-US")} qualified plays · ${topArtist.uniqueTracks.toLocaleString("en-US")} unique tracks`}
+                          </p>
                         </div>
-                        <h3
-                          className="mt-2 truncate text-2xl font-semibold tracking-[-0.03em] text-white sm:text-3xl"
-                          title={topArtist.name}
-                        >
-                          {topArtist.name}
-                        </h3>
-                        <p className="mt-1.5 text-sm text-zinc-400">
-                          {`${topArtist.plays.toLocaleString("en-US")} qualified plays · ${topArtist.uniqueTracks.toLocaleString("en-US")} unique tracks`}
-                        </p>
                       </div>
                       <div className="shrink-0 text-right">
                         <div className="font-mono text-3xl font-semibold tracking-tight tabular-nums text-white sm:text-4xl">
@@ -655,7 +670,7 @@ export default function SpotifyDashboard({
                     </div>
 
                     <div className="mt-5">
-                      <div className="flex items-center justify-between font-mono text-[11px] text-zinc-500">
+                      <div className="flex items-center justify-between gap-3 font-mono text-[11px] text-zinc-500">
                         <span>Share of listening hours</span>
                         <span className="tabular-nums">{`Top 3 combined: ${top3ArtistShare}%`}</span>
                       </div>
@@ -665,6 +680,24 @@ export default function SpotifyDashboard({
                           style={{ width: `${Math.min(100, Math.max(4, topArtist.share))}%` }}
                         />
                       </div>
+                      {topArtist.albumTrackUris && topArtist.albumTrackUris.length > 1 && (
+                        <div className="mt-4 flex items-center justify-between gap-3 border-t border-white/[0.06] pt-3.5">
+                          <span className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-zinc-500">
+                            Top albums in rotation
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            {topArtist.albumTrackUris.slice(0, 4).map((uri) => (
+                              <SpotifyArtwork
+                                key={uri}
+                                trackUri={uri}
+                                alt={`${topArtist.name} album artwork`}
+                                className="h-7 w-7 rounded-md border border-white/[0.12]"
+                                iconClassName="h-3.5 w-3.5"
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -681,15 +714,21 @@ export default function SpotifyDashboard({
                           return (
                             <div
                               key={artist.name}
-                              className="group relative flex items-center gap-3.5 overflow-hidden px-3 py-3 transition-colors hover:bg-white/[0.03]"
+                              className="group relative flex items-center gap-3 overflow-hidden px-2.5 py-2.5 transition-colors hover:bg-white/[0.03]"
                             >
                               <div
                                 className="pointer-events-none absolute inset-y-0 left-0 bg-[#1DB954]/[0.07] transition-all group-hover:bg-[#1DB954]/[0.12]"
                                 style={{ width: `${relativeWidth}%` }}
                               />
-                              <span className="relative w-6 shrink-0 font-mono text-xs tabular-nums text-zinc-500">
+                              <span className="relative w-5 shrink-0 font-mono text-xs tabular-nums text-zinc-500">
                                 {rank}
                               </span>
+                              <SpotifyArtwork
+                                trackUri={artist.representativeTrackUri}
+                                alt={`${artist.name} album cover`}
+                                className="relative h-9 w-9 rounded-lg border border-white/[0.1]"
+                                iconClassName="h-3.5 w-3.5"
+                              />
                               <div className="relative min-w-0 flex-1">
                                 <p className="truncate text-sm font-medium text-zinc-100" title={artist.name}>
                                   {artist.name}
@@ -724,99 +763,146 @@ export default function SpotifyDashboard({
             <div className="min-w-0">
               {featuredTrack ? (
                 <>
-                  <article className="relative overflow-hidden rounded-2xl border border-white/[0.1] bg-[#111114] p-6">
-                    <div className="pointer-events-none absolute inset-y-0 left-0 w-1 bg-emerald-400/70" />
-                    <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
-                      <span className="rounded-md border border-[#1DB954]/35 bg-[#1DB954]/10 px-2 py-0.5 font-semibold text-[#4ade80]">
-                        TRACK ON REPEAT · #01
-                      </span>
-                      <span className="rounded-md border border-white/15 bg-white/[0.04] px-2 py-0.5 font-semibold tabular-nums text-zinc-100">
-                        {`${featuredTrack.plays.toLocaleString("en-US")}× PLAYED`}
-                      </span>
-                    </div>
-
-                    <div className="mt-4 flex items-start justify-between gap-4">
-                      <div className="min-w-0 flex-1">
-                        <h3
-                          className="line-clamp-2 text-xl font-semibold leading-snug tracking-[-0.02em] text-white sm:text-2xl"
-                          title={featuredTrack.name}
-                        >
-                          {featuredTrack.name}
-                        </h3>
-                        <p className="mt-1.5 truncate text-sm text-zinc-400">
-                          {`${featuredTrack.artist}${featuredTrack.album ? ` · ${featuredTrack.album}` : ""} · ${formatHours(featuredTrack.hours)}`}
-                        </p>
-                      </div>
-                      {featuredTrackLinks ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          className="h-9 shrink-0 border-[#1DB954]/35 bg-[#1DB954]/15 px-3 text-xs font-semibold text-emerald-100 hover:bg-[#1DB954]/25 hover:text-white"
-                          aria-expanded={isFeaturedTrackPlaying}
-                          onClick={() =>
-                            setActiveTrackId(isFeaturedTrackPlaying ? null : featuredTrackLinks.trackId)
-                          }
-                        >
-                          {isFeaturedTrackPlaying ? (
-                            <span key="featured-close-icon" className="mr-1.5 inline-flex items-center" aria-hidden="true">
-                              <X className="h-3.5 w-3.5" />
-                            </span>
-                          ) : (
-                            <span key="featured-play-icon" className="mr-1.5 inline-flex items-center" aria-hidden="true">
-                              <Play className="h-3.5 w-3.5 fill-current" />
-                            </span>
-                          )}
-                          <span key="featured-btn-label">{isFeaturedTrackPlaying ? "Close" : "Play"}</span>
-                        </Button>
-                      ) : featuredTrackSearchUrl ? (
-                        <a
-                          href={featuredTrackSearchUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex h-9 shrink-0 items-center rounded-md border border-white/10 bg-white/[0.04] px-3 text-xs text-zinc-300 transition-colors hover:bg-white/10 hover:text-white"
-                        >
-                          <span>Search</span>
-                          <ExternalLink className="ml-1.5 h-3 w-3" aria-hidden="true" />
-                        </a>
-                      ) : null}
-                    </div>
-
-                    {isFeaturedTrackPlaying && featuredTrackLinks && (
-                      <div key="featured-spotify-embed" className="mt-4 border-t border-white/[0.08] pt-4">
-                        <iframe
-                          src={featuredTrackLinks.embedUrl}
-                          title={`Spotify player for ${featuredTrack.name} by ${featuredTrack.artist}`}
-                          width="100%"
-                          height="152"
-                          loading="lazy"
-                          allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                          referrerPolicy="strict-origin-when-cross-origin"
-                          className="rounded-xl border-0"
+                  <article className="group relative overflow-hidden rounded-2xl border border-white/[0.1] bg-[#111114]">
+                    {featuredCoverUrl && (
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 overflow-hidden"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={featuredCoverUrl}
+                          alt=""
+                          referrerPolicy="no-referrer"
+                          className="h-full w-full scale-125 object-cover opacity-25 blur-2xl"
                         />
-                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500">
-                          <span>Player supplied by Spotify. Loads only after you click Play.</span>
-                          <a
-                            href={featuredTrackLinks.spotifyUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center text-zinc-400 underline-offset-4 hover:text-white hover:underline"
-                          >
-                            Open in Spotify
-                            <ExternalLink className="ml-1 h-3 w-3" aria-hidden="true" />
-                          </a>
-                        </div>
+                        <div className="absolute inset-0 bg-gradient-to-br from-[#111114]/70 via-[#111114]/82 to-[#111114]/95" />
                       </div>
                     )}
+                    <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-1 bg-emerald-400/80" />
+
+                    <div className="relative z-10 p-5 sm:p-6">
+                      <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
+                        <span className="rounded-md border border-[#1DB954]/35 bg-zinc-950/75 px-2 py-0.5 font-semibold text-[#4ade80] backdrop-blur-sm">
+                          TRACK ON REPEAT · #01
+                        </span>
+                        <span className="rounded-md border border-white/15 bg-zinc-950/75 px-2 py-0.5 font-semibold tabular-nums text-zinc-100 backdrop-blur-sm">
+                          {`${featuredTrack.plays.toLocaleString("en-US")}× PLAYED`}
+                        </span>
+                      </div>
+
+                      <div className="mt-4 flex items-center gap-4 sm:gap-5">
+                        <div className="relative h-24 w-24 shrink-0 sm:h-28 sm:w-28">
+                          <SpotifyArtwork
+                            trackUri={featuredTrack.trackUri}
+                            alt={`${featuredTrack.album || featuredTrack.name} album cover`}
+                            priority
+                            onCoverUrlResolved={(url) => {
+                              const uri = featuredTrack.trackUri
+                              if (uri) {
+                                setFeaturedCover((prev) =>
+                                  prev?.uri === uri && prev?.url === url ? prev : { uri, url },
+                                )
+                              }
+                            }}
+                            className="h-full w-full rounded-xl border border-white/15 shadow-2xl shadow-black/60"
+                            iconClassName="h-8 w-8"
+                          />
+                          {featuredTrackLinks && (
+                            <button
+                              type="button"
+                              aria-expanded={isFeaturedTrackPlaying}
+                              aria-label={
+                                isFeaturedTrackPlaying
+                                  ? `Close Spotify preview for ${featuredTrack.name}`
+                                  : `Preview ${featuredTrack.name} in Spotify player`
+                              }
+                              onClick={() =>
+                                setActiveTrackId(isFeaturedTrackPlaying ? null : featuredTrackLinks.trackId)
+                              }
+                              className={`absolute bottom-1.5 right-1.5 inline-flex h-8 w-8 items-center justify-center rounded-full shadow-lg shadow-black/60 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
+                                isFeaturedTrackPlaying
+                                  ? "bg-zinc-950/90 text-white ring-1 ring-white/20"
+                                  : "bg-[#1DB954] text-zinc-950 hover:bg-[#1ed760]"
+                              }`}
+                            >
+                              {isFeaturedTrackPlaying ? (
+                                <span key="featured-close-icon" className="inline-flex items-center" aria-hidden="true">
+                                  <X className="h-3.5 w-3.5" />
+                                </span>
+                              ) : (
+                                <span key="featured-play-icon" className="inline-flex items-center" aria-hidden="true">
+                                  <Play className="ml-0.5 h-3.5 w-3.5 fill-current" />
+                                </span>
+                              )}
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="min-w-0 flex-1">
+                          {featuredTrackExternalUrl ? (
+                            <a
+                              href={featuredTrackExternalUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-start gap-1.5 text-xl font-semibold leading-snug tracking-[-0.02em] text-white transition-colors hover:text-[#4ade80] sm:text-2xl"
+                            >
+                              <span className="line-clamp-2">{featuredTrack.name}</span>
+                              <ArrowUpRight className="mt-1 h-4 w-4 shrink-0 text-zinc-400" aria-hidden="true" />
+                            </a>
+                          ) : (
+                            <h3
+                              className="line-clamp-2 text-xl font-semibold leading-snug tracking-[-0.02em] text-white sm:text-2xl"
+                              title={featuredTrack.name}
+                            >
+                              {featuredTrack.name}
+                            </h3>
+                          )}
+                          <p className="mt-1.5 truncate text-sm font-medium text-zinc-200">
+                            {featuredTrack.artist}
+                          </p>
+                          <p className="mt-0.5 truncate text-xs text-zinc-400">
+                            {`${featuredTrack.album ? `${featuredTrack.album} · ` : ""}${formatHours(featuredTrack.hours)} listened`}
+                          </p>
+                        </div>
+                      </div>
+
+                      {isFeaturedTrackPlaying && featuredTrackLinks && (
+                        <div key="featured-spotify-embed" className="mt-4 border-t border-white/[0.08] pt-3.5">
+                          <iframe
+                            src={`${featuredTrackLinks.embedUrl}&theme=0`}
+                            title={`Spotify player for ${featuredTrack.name} by ${featuredTrack.artist}`}
+                            width="100%"
+                            height="80"
+                            loading="lazy"
+                            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                            referrerPolicy="strict-origin-when-cross-origin"
+                            className="rounded-xl border-0"
+                          />
+                          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500">
+                            <span>Player supplied by Spotify. Loads only after you click preview.</span>
+                            <a
+                              href={featuredTrackLinks.spotifyUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center text-zinc-400 underline-offset-4 hover:text-white hover:underline"
+                            >
+                              Open in Spotify
+                              <ExternalLink className="ml-1 h-3 w-3" aria-hidden="true" />
+                            </a>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </article>
 
                   {runnerUpTracks.length > 0 && (
                     <div className="mt-4">
                       <div className="mb-2 flex items-center justify-between px-3 font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-500">
                         <span>Also on repeat</span>
-                        <span>Plays · Preview</span>
+                        <span>Plays</span>
                       </div>
-                      <div className="space-y-2">
+                      <div className="divide-y divide-white/[0.06] border-y border-white/[0.08]">
                         {runnerUpTracks.map((track, index) => (
                           <SpotifyTrackRankingRow
                             key={`${track.artist}-${track.name}`}
