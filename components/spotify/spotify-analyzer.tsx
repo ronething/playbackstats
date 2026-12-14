@@ -15,7 +15,11 @@ import {
   loadPendingDataset,
 } from "@/lib/recap-plus-client"
 import { createSampleSpotifyDataset } from "@/lib/sample-datasets"
-import type { SpotifyAnalysisRange, SpotifyDataset } from "@/lib/spotify-analysis"
+import {
+  getSpotifyAvailableYears,
+  type SpotifyAnalysisRange,
+  type SpotifyDataset,
+} from "@/lib/spotify-analysis"
 import { consumeSpotifyDatasetSession } from "@/lib/spotify-dataset-store"
 import { getSpotifyContent } from "@/lib/spotify-i18n"
 
@@ -108,6 +112,19 @@ async function yieldToMain(): Promise<void> {
   })
 }
 
+function parseSpotifyPeriodParam(
+  param: string | null,
+  availableYears: number[],
+): SpotifyAnalysisRange {
+  if (!param || param === "all") return "all"
+  if (param === "last12Months") return "last12Months"
+  if (/^\d{4}$/.test(param)) {
+    const year = Number(param)
+    if (availableYears.includes(year)) return `year:${year}`
+  }
+  return "all"
+}
+
 interface SpotifyAnalyzerProps {
   locale?: Locale
   landingSections?: React.ReactNode
@@ -140,8 +157,9 @@ export default function SpotifyAnalyzer({ locale = "en", landingSections }: Spot
       }
       const params = new URLSearchParams(window.location.search)
       if (!cancelled && params.get("sample") === "1") {
-        setInitialRange(params.get("period") === "2026" ? "year:2026" : "all")
-        setDataset(createSampleSpotifyDataset())
+        const sampleDataset = createSampleSpotifyDataset()
+        setInitialRange(parseSpotifyPeriodParam(params.get("period"), getSpotifyAvailableYears(sampleDataset)))
+        setDataset(sampleDataset)
         syncSpotifyUrlView("dashboard", { isSample: true, replace: true })
       } else if (!cancelled && params.get("view") === "dashboard") {
         syncSpotifyUrlView("upload", { replace: true })
@@ -159,8 +177,9 @@ export default function SpotifyAnalyzer({ locale = "en", landingSections }: Spot
         setDataset(null)
         setInitialRange("all")
       } else if (params.get("sample") === "1") {
-        setInitialRange(params.get("period") === "2026" ? "year:2026" : "all")
-        setDataset((prev) => prev ?? createSampleSpotifyDataset())
+        const sampleDataset = createSampleSpotifyDataset()
+        setInitialRange(parseSpotifyPeriodParam(params.get("period"), getSpotifyAvailableYears(sampleDataset)))
+        setDataset((prev) => prev ?? sampleDataset)
       }
     }
     window.addEventListener("popstate", onPopState)

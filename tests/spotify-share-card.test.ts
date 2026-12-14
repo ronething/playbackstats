@@ -50,6 +50,8 @@ const analysis: SpotifyAnalysis = {
     lastPlayedAt: Date.UTC(2026, 7, 11, 9, 30),
   },
   monthly: [],
+  monthlyChapters: [],
+  daily: [],
   hourly,
   weekdays: [
     { day: "Monday", shortDay: "Mon", minutes: 1_900, plays: 1_100 },
@@ -95,6 +97,10 @@ const analysis: SpotifyAnalysis = {
     repeatRate: 61,
   },
   peakDay: { date: "2025-03-08", hours: 13.2, plays: 180 },
+  bookends: {
+    first: { track: "Opening Loop", artist: "Archive Alpha", timestamp: Date.UTC(2019, 0, 15, 7) },
+    latest: { track: "Midnight Loop", artist: "Archive Alpha", timestamp: Date.UTC(2026, 7, 11, 9, 30) },
+  },
   insights: [],
 }
 
