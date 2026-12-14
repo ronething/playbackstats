@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { Check, Disc3, Download, Flame, Loader2, Lock, Pause, Play, Share2, X } from "lucide-react"
 
 import StoryVideoExportControls from "@/components/dashboard/story-video-export-controls"
+import SpotifyArtwork from "@/components/spotify/spotify-artwork"
 import { trackEvent } from "@/lib/analytics"
 import type { Locale } from "@/lib/i18n"
 import { getRecapPlusCopy, type PlusFeatureSource, type PlusUpgradeRequest } from "@/lib/recap-plus-i18n"
@@ -15,6 +16,7 @@ import {
   shareShareCardBlob,
 } from "@/lib/share-card-canvas"
 import type { SpotifyAnalysis, SpotifyMonthlyChapter } from "@/lib/spotify-analysis"
+import { collectDistinctSpotifyArtworkUris } from "@/lib/spotify-artwork"
 import { SPOTIFY_SHARE_CARD_FILENAME, buildSpotifyShareCardModel } from "@/lib/spotify-share-card"
 
 interface SpotifyStoryRecapDialogProps {
@@ -87,6 +89,7 @@ export default function SpotifyStoryRecapDialog({
   const [paused, setPaused] = useState(false)
   const [exportState, setExportState] = useState<"idle" | "rendering" | "downloaded" | "shared" | "error">("idle")
   const [lastPosterPreviewUrl, setLastPosterPreviewUrl] = useState<string | null>(null)
+  const [topTrackCover, setTopTrackCover] = useState<{ uri: string; url: string | null } | null>(null)
   const canNativeShare = useSyncExternalStore(
     () => () => {},
     canNativeShareCardImage,
@@ -299,6 +302,12 @@ export default function SpotifyStoryRecapDialog({
   const topArtist = analysis.topArtists[0]
   const topTrack = analysis.topTracks[0]
   const topAlbum = analysis.topAlbums[0]
+  const coverMosaicUris = useMemo(
+    () => collectDistinctSpotifyArtworkUris(analysis.topTracks, analysis.topAlbums, 5),
+    [analysis.topAlbums, analysis.topTracks],
+  )
+  const topTrackCoverUrl =
+    topTrack?.trackUri && topTrackCover?.uri === topTrack.trackUri ? topTrackCover.url : null
   const peakHourEntry = analysis.hourly.reduce(
     (best, cur) => (cur.minutes > best.minutes ? cur : best),
     analysis.hourly[0] ?? { hour: 21, minutes: 0, plays: 0 },
@@ -456,6 +465,22 @@ export default function SpotifyStoryRecapDialog({
                 <span className="text-white">{analysis.summary.uniqueArtists.toLocaleString("en-US")}</span> artists and{" "}
                 <span className="text-white">{analysis.summary.totalPlays.toLocaleString("en-US")}</span> qualified plays.
               </p>
+
+              {coverMosaicUris.length > 0 && (
+                <div className="flex items-center gap-2 pt-1">
+                  {coverMosaicUris.map((uri) => (
+                    <SpotifyArtwork
+                      key={uri}
+                      trackUri={uri}
+                      alt="Top soundtrack album cover"
+                      priority={open}
+                      className="h-11 w-11 rounded-lg border border-white/15 shadow-lg shadow-black/50"
+                      iconClassName="h-4 w-4"
+                    />
+                  ))}
+                </div>
+              )}
+
               <div className="grid grid-cols-2 gap-4 border-t border-white/10 pt-5 font-mono text-xs">
                 <div>
                   <span className="text-zinc-500">ACTIVE DAYS</span>
@@ -474,37 +499,72 @@ export default function SpotifyStoryRecapDialog({
           )}
 
           {slideIndex === 1 && (
-            <div key="slide-1" className="story-slide-enter space-y-6">
+            <div key="slide-1" className="story-slide-enter space-y-5">
               <span className="font-mono text-xs uppercase tracking-[0.18em] text-zinc-400">
                 The artist you returned to most
               </span>
               {topArtist ? (
                 <>
-                  <div>
-                    <h2 className="break-words text-4xl font-semibold leading-[1.06] tracking-[-0.04em] text-white sm:text-5xl">
-                      {topArtist.name}
-                    </h2>
-                    <div className="mt-3 flex flex-wrap items-baseline gap-3 font-mono tabular-nums">
-                      <span className="text-2xl font-semibold text-[#4ade80]">
-                        {formatHours(topArtist.hours)}
-                      </span>
-                      <span className="text-sm text-zinc-400">
-                        {`${topArtist.share}% of your listening time`}
-                      </span>
+                  <div className="flex items-center gap-4">
+                    <div className="flex items-end gap-1.5">
+                      <SpotifyArtwork
+                        trackUri={topArtist.representativeTrackUri}
+                        alt={`${topArtist.name} album cover`}
+                        priority={open}
+                        className="h-20 w-20 rounded-2xl border border-white/15 shadow-2xl shadow-black/60"
+                        iconClassName="h-7 w-7"
+                      />
+                      {topArtist.albumTrackUris && topArtist.albumTrackUris.length > 1 && (
+                        <div className="flex flex-col gap-1.5">
+                          {topArtist.albumTrackUris.slice(1, 3).map((uri) => (
+                            <SpotifyArtwork
+                              key={uri}
+                              trackUri={uri}
+                              alt={`${topArtist.name} album artwork`}
+                              priority={open}
+                              className="h-9 w-9 rounded-lg border border-white/15 shadow-md shadow-black/50"
+                              iconClassName="h-3.5 w-3.5"
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h2 className="break-words text-3xl font-semibold leading-[1.06] tracking-[-0.04em] text-white sm:text-4xl">
+                        {topArtist.name}
+                      </h2>
+                      <div className="mt-2.5 flex flex-wrap items-baseline gap-2.5 font-mono tabular-nums">
+                        <span className="text-xl font-semibold text-[#4ade80]">
+                          {formatHours(topArtist.hours)}
+                        </span>
+                        <span className="text-xs text-zinc-400">
+                          {`${topArtist.share}% of your time`}
+                        </span>
+                      </div>
                     </div>
                   </div>
 
                   {analysis.topArtists.length > 1 && (
-                    <div className="space-y-2 border-t border-white/10 pt-5 text-sm">
+                    <div className="space-y-2.5 border-t border-white/10 pt-4 text-sm">
                       <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-500">
                         Also in your rotation
                       </div>
                       {analysis.topArtists.slice(1, 4).map((artist, idx) => (
                         <div key={artist.name} className="flex items-center justify-between gap-3 text-zinc-300">
-                          <span className="truncate">
-                            {`0${idx + 2} · ${artist.name}`}
-                          </span>
-                          <span className="shrink-0 font-mono tabular-nums text-zinc-400">
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <span className="w-5 shrink-0 font-mono text-xs text-zinc-500">
+                              {`0${idx + 2}`}
+                            </span>
+                            <SpotifyArtwork
+                              trackUri={artist.representativeTrackUri}
+                              alt={`${artist.name} album cover`}
+                              priority={open}
+                              className="h-7 w-7 rounded-md border border-white/10"
+                              iconClassName="h-3.5 w-3.5"
+                            />
+                            <span className="truncate font-medium text-zinc-200">{artist.name}</span>
+                          </div>
+                          <span className="shrink-0 font-mono text-xs tabular-nums text-zinc-400">
                             {formatHours(artist.hours)}
                           </span>
                         </div>
@@ -519,30 +579,63 @@ export default function SpotifyStoryRecapDialog({
           )}
 
           {slideIndex === 2 && (
-            <div key="slide-2" className="story-slide-enter space-y-5">
+            <div key="slide-2" className="story-slide-enter space-y-4">
               <span className="font-mono text-xs uppercase tracking-[0.18em] text-[#4ade80]">
                 Most replayed track
               </span>
               {topTrack ? (
-                <div className="overflow-hidden rounded-2xl border border-white/15 bg-gradient-to-br from-[#1DB954]/15 via-white/[0.03] to-transparent p-5">
-                  <div className="flex items-center gap-2 font-mono text-xs text-[#4ade80]">
-                    <Disc3 className="h-4 w-4" aria-hidden="true" />
-                    <span>{topTrack.artist}</span>
-                  </div>
-                  <h2 className="mt-3 line-clamp-3 text-2xl font-semibold leading-snug tracking-[-0.02em] text-white sm:text-3xl">
-                    {topTrack.name}
-                  </h2>
-                  {topTrack.album && (
-                    <p className="mt-1.5 truncate text-xs text-zinc-400">{topTrack.album}</p>
+                <div className="relative overflow-hidden rounded-2xl border border-white/15 bg-[#101412]">
+                  {topTrackCoverUrl && (
+                    <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={topTrackCoverUrl}
+                        alt=""
+                        referrerPolicy="no-referrer"
+                        className="h-full w-full scale-125 object-cover opacity-30 blur-2xl"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-[#101412]/80 to-[#101412]/95" />
+                    </div>
                   )}
-                  <div className="my-5 border-t border-dashed border-white/15" />
-                  <div className="flex items-baseline justify-between gap-2 font-mono">
-                    <span className="text-3xl font-semibold tabular-nums text-white">
-                      {`${topTrack.plays.toLocaleString("en-US")}×`}
-                    </span>
-                    <span className="text-xs text-zinc-400">
-                      {`${formatHours(topTrack.hours)} · 30s+ plays`}
-                    </span>
+                  <div className="relative z-10 p-5">
+                    <div className="flex items-center gap-4">
+                      <SpotifyArtwork
+                        trackUri={topTrack.trackUri}
+                        alt={`${topTrack.album || topTrack.name} album cover`}
+                        priority={open}
+                        onCoverUrlResolved={(url) => {
+                          const uri = topTrack.trackUri
+                          if (uri) {
+                            setTopTrackCover((prev) =>
+                              prev?.uri === uri && prev?.url === url ? prev : { uri, url },
+                            )
+                          }
+                        }}
+                        className="h-24 w-24 rounded-xl border border-white/20 shadow-2xl shadow-black/70 sm:h-28 sm:w-28"
+                        iconClassName="h-8 w-8"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 font-mono text-xs text-[#4ade80]">
+                          <Disc3 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <span className="truncate">{topTrack.artist}</span>
+                        </div>
+                        <h2 className="mt-2 line-clamp-2 text-xl font-semibold leading-snug tracking-[-0.02em] text-white sm:text-2xl">
+                          {topTrack.name}
+                        </h2>
+                        {topTrack.album && (
+                          <p className="mt-1 truncate text-xs text-zinc-300/80">{topTrack.album}</p>
+                        )}
+                      </div>
+                    </div>
+                    <div className="my-4 border-t border-dashed border-white/15" />
+                    <div className="flex items-baseline justify-between gap-2 font-mono">
+                      <span className="text-3xl font-semibold tabular-nums text-white">
+                        {`${topTrack.plays.toLocaleString("en-US")}×`}
+                      </span>
+                      <span className="text-xs text-zinc-300">
+                        {`${formatHours(topTrack.hours)} · 30s+ plays`}
+                      </span>
+                    </div>
                   </div>
                 </div>
               ) : (
@@ -550,13 +643,22 @@ export default function SpotifyStoryRecapDialog({
               )}
 
               {topAlbum && (
-                <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-xs">
-                  <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-zinc-500">
-                    Top album
-                  </span>
-                  <p className="mt-1 truncate font-medium text-white">
-                    {`${topAlbum.name} — ${topAlbum.artist} (${formatHours(topAlbum.hours)})`}
-                  </p>
+                <div className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3.5 py-2.5 text-xs">
+                  <SpotifyArtwork
+                    trackUri={topAlbum.trackUri}
+                    alt={`${topAlbum.name} album cover`}
+                    priority={open}
+                    className="h-10 w-10 rounded-lg border border-white/10"
+                    iconClassName="h-4 w-4"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-zinc-500">
+                      Top album
+                    </span>
+                    <p className="mt-0.5 truncate font-medium text-white">
+                      {`${topAlbum.name} — ${topAlbum.artist} (${formatHours(topAlbum.hours)})`}
+                    </p>
+                  </div>
                 </div>
               )}
             </div>
