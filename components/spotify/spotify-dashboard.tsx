@@ -2,15 +2,6 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
 import {
-  FacebookIcon,
-  FacebookShareButton,
-  RedditIcon,
-  TwitterShareButton,
-  WhatsappIcon,
-  WhatsappShareButton,
-  XIcon,
-} from "react-share"
-import {
   ArrowUpRight,
   Database,
   ExternalLink,
@@ -27,6 +18,7 @@ import CopyDesktopLinkButton from "@/components/copy-desktop-link-button"
 import AiRoastCard from "@/components/dashboard/ai-roast-card"
 import DataExportCard from "@/components/dashboard/data-export-card"
 import DeepRankingsVault from "@/components/dashboard/deep-rankings-vault"
+import SocialShareBar from "@/components/dashboard/social-share-bar"
 import StoryVideoExportControls from "@/components/dashboard/story-video-export-controls"
 import NewYearPromoCard from "@/components/new-year-promo-card"
 import RecapPlusModal, { type RecapPlusModalView } from "@/components/recap-plus-modal"
@@ -1055,54 +1047,13 @@ export default function SpotifyDashboard({
 
           <NewYearPromoCard surface="spotify" />
 
-          <div className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-white/[0.08] bg-white/[0.02] px-5 py-4 sm:flex-row">
-            <div className="text-center sm:text-left">
-              <h3 className="text-sm font-semibold text-white">Share Playback Stats</h3>
-              <p className="mt-0.5 text-xs leading-5 text-zinc-400">
-                Shares the public website link only. Attach your Spotify DNA card if you want.
-              </p>
-            </div>
-            <div className="flex shrink-0 items-center gap-2.5">
-              <FacebookShareButton
-                url={shareUrl}
-                onClick={() => trackEvent("social_link_share", { platform: "spotify", network: "facebook", locale })}
-                className="transition-transform hover:scale-110"
-              >
-                <FacebookIcon size={36} round />
-              </FacebookShareButton>
-              <TwitterShareButton
-                url={shareUrl}
-                title="I analyzed my Spotify listening history privately with Playback Stats!"
-                onClick={() => trackEvent("social_link_share", { platform: "spotify", network: "twitter", locale })}
-                className="transition-transform hover:scale-110"
-              >
-                <XIcon size={36} round />
-              </TwitterShareButton>
-              <WhatsappShareButton
-                url={shareUrl}
-                title="I analyzed my Spotify listening history privately with Playback Stats!"
-                onClick={() => trackEvent("social_link_share", { platform: "spotify", network: "whatsapp", locale })}
-                className="transition-transform hover:scale-110"
-              >
-                <WhatsappIcon size={36} round />
-              </WhatsappShareButton>
-              <button
-                type="button"
-                onClick={() => {
-                  trackEvent("social_link_share", { platform: "spotify", network: "reddit", locale })
-                  window.open(
-                    `https://www.reddit.com/submit?url=${encodeURIComponent(shareUrl)}&title=${encodeURIComponent("I analyzed my Spotify listening history privately with Playback Stats!")}`,
-                    "_blank",
-                    "noopener,noreferrer,width=600,height=600",
-                  )
-                }}
-                className="cursor-pointer transition-transform hover:scale-110"
-                aria-label="Share on Reddit"
-              >
-                <RedditIcon size={36} round />
-              </button>
-            </div>
-          </div>
+          <SocialShareBar
+            platform="spotify"
+            baseUrl={shareUrl}
+            locale={locale}
+            archetypeTitle={spotifyShareCardModel.archetypeTitle}
+            isSample={Boolean(dataset.isSample)}
+          />
 
           <div
             translate="no"
