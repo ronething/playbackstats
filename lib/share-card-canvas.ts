@@ -1832,13 +1832,19 @@ export async function shareShareCardBlob(
   blob: Blob,
   filename: string,
   title: string,
+  text?: string,
 ): Promise<"shared" | "cancelled"> {
   if (!canNativeShareCardImage()) {
     throw new Error("Native image sharing is not supported in this browser.")
   }
   const file = new File([blob], filename, { type: "image/png" })
+  const payloadWithText: ShareData = text ? { files: [file], title, text } : { files: [file], title }
+  const payload =
+    text && typeof navigator.canShare === "function" && navigator.canShare(payloadWithText)
+      ? payloadWithText
+      : { files: [file], title }
   try {
-    await navigator.share({ files: [file], title })
+    await navigator.share(payload)
     return "shared"
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") {

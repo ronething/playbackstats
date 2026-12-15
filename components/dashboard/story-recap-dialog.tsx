@@ -8,6 +8,7 @@ import YoutubeThumbnail from "@/components/dashboard/youtube-thumbnail"
 import { trackEvent } from "@/lib/analytics"
 import type { Locale } from "@/lib/i18n"
 import { getRecapPlusCopy, type PlusFeatureSource, type PlusUpgradeRequest } from "@/lib/recap-plus-i18n"
+import { buildAttributedShareUrl, buildShareMessage } from "@/lib/social-share"
 import {
   canNativeShareCardImage,
   downloadShareCardBlob,
@@ -311,10 +312,28 @@ export default function StoryRecapDialog({
     setExportState("rendering")
     try {
       const rendered = await renderDefaultStoryPosterBlob()
+      const shareCardModel = buildYoutubeShareCardModel({
+        advancedStats,
+        channelCounts,
+        hourlyViews,
+        topVideos,
+        stats,
+        periodLabel: periodLabel === "All time" ? undefined : periodLabel,
+      })
+      const shareUrl = buildAttributedShareUrl(
+        `https://playbackstats.com${locale === "en" ? "/" : `/${locale}`}`,
+        "card",
+      )
+      const shareText = `${buildShareMessage({
+        platform: "youtube",
+        archetypeTitle: shareCardModel.archetypeTitle,
+        isSample,
+      })} ${shareUrl}`
       const outcome = await shareShareCardBlob(
         rendered.blob,
         YOUTUBE_SHARE_CARD_FILENAME,
         `My YouTube ${periodLabel} Recap`,
+        shareText,
       )
       if (outcome === "shared") {
         setExportState("shared")
@@ -786,7 +805,7 @@ export default function StoryRecapDialog({
                   </button>
                 )}
 
-                {isPlus && canNativeShare && (
+                {canNativeShare && (
                   <button
                     type="button"
                     disabled={exportState === "rendering"}

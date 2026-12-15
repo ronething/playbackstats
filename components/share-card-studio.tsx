@@ -18,8 +18,13 @@ import {
 
 import { Button } from "@/components/ui/button"
 import { trackEvent } from "@/lib/analytics"
-import type { Locale } from "@/lib/i18n"
+import { localizeHome, type Locale } from "@/lib/i18n"
 import { getRecapPlusCopy, type PlusUpgradeRequest } from "@/lib/recap-plus-i18n"
+import {
+  buildAttributedShareUrl,
+  buildShareMessage,
+  isInAppBrowser,
+} from "@/lib/social-share"
 import {
   SHARE_CARD_ARTWORKS,
   canCopyShareCardImage,
@@ -121,6 +126,11 @@ export default function ShareCardStudio({
   const canNativeShare = useSyncExternalStore(
     () => () => {},
     canNativeShareCardImage,
+    () => false,
+  )
+  const inAppBrowser = useSyncExternalStore(
+    () => () => {},
+    () => isInAppBrowser(),
     () => false,
   )
 
@@ -388,7 +398,17 @@ export default function ShareCardStudio({
   const handleShare = async () => {
     if (!preview) return
     try {
-      const outcome = await shareShareCardBlob(preview.blob, buildDownloadFilename(), heading)
+      const publicBaseUrl =
+        model.platform === "spotify"
+          ? `https://playbackstats.com${locale === "en" ? "/spotify" : `/${locale}/spotify`}`
+          : `https://playbackstats.com${localizeHome(locale)}`
+      const shareUrl = buildAttributedShareUrl(publicBaseUrl, "card")
+      const shareText = `${buildShareMessage({
+        platform: model.platform,
+        archetypeTitle: model.archetypeTitle,
+        isSample,
+      })} ${shareUrl}`
+      const outcome = await shareShareCardBlob(preview.blob, buildDownloadFilename(), heading, shareText)
       if (outcome === "shared") {
         setActionState("shared")
         trackEvent("share_card_share", buildExportTelemetry())
@@ -548,7 +568,7 @@ export default function ShareCardStudio({
               </Button>
             )}
 
-            {!requiresPlusExport && isPlus && (canNativeShare || canCopy) && (
+            {!requiresPlusExport && (canNativeShare || canCopy) && (
               <div className={`grid gap-2 ${canNativeShare && canCopy ? "grid-cols-2" : "grid-cols-1"}`}>
                 {canNativeShare && (
                   <Button
@@ -596,7 +616,7 @@ export default function ShareCardStudio({
               </div>
             )}
 
-            {!requiresPlusExport && !isPlus && actionState === "downloaded" ? (
+            {!requiresPlusExport && !isPlus && (actionState === "downloaded" || actionState === "shared") ? (
               <div className="space-y-2 rounded-xl border border-amber-300/30 bg-amber-400/[0.08] p-2.5 text-left">
                 <p className="text-[11px] font-semibold leading-4 text-amber-100">
                   {plusCardCopy.postDownloadSaved}
@@ -654,15 +674,17 @@ export default function ShareCardStudio({
             <span>
               {previewError || actionState === "error"
                 ? "Could not export the image in this browser. Please try again."
-                : requiresPlusExport
-                  ? plusCardCopy.previewEnabledHint
-                  : actionState === "shared"
-                    ? "PNG shared from your device."
-                    : actionState === "copied"
-                      ? "PNG copied to clipboard. Paste it anywhere you share."
-                      : actionState === "downloaded"
-                        ? "PNG downloaded locally. Attach it anywhere you choose."
-                        : "100% local in this browser tab — never uploaded."}
+                : inAppBrowser
+                  ? "In Instagram or TikTok? Tap ••• → Open in browser if saving is blocked."
+                  : requiresPlusExport
+                    ? plusCardCopy.previewEnabledHint
+                    : actionState === "shared"
+                      ? "PNG shared from your device."
+                      : actionState === "copied"
+                        ? "PNG copied to clipboard. Paste it anywhere you share."
+                        : actionState === "downloaded"
+                          ? "PNG downloaded locally. Attach it anywhere you choose."
+                          : "100% local in this browser tab — never uploaded."}
             </span>
           </p>
         </div>
@@ -1018,7 +1040,7 @@ export default function ShareCardStudio({
               </Button>
             )}
 
-            {!requiresPlusExport && !isPlus && actionState === "downloaded" ? (
+            {!requiresPlusExport && !isPlus && (actionState === "downloaded" || actionState === "shared") ? (
               <div className="space-y-2 rounded-xl border border-amber-300/30 bg-amber-400/[0.08] p-3 text-left">
                 <p className="text-xs font-semibold leading-4 text-amber-100">
                   {plusCardCopy.postDownloadSaved}
@@ -1066,7 +1088,7 @@ export default function ShareCardStudio({
               </button>
             ) : null}
 
-            {!requiresPlusExport && isPlus && (canNativeShare || canCopy) && (
+            {!requiresPlusExport && (canNativeShare || canCopy) && (
               <div className={`grid gap-2 ${canNativeShare && canCopy ? "grid-cols-2" : "grid-cols-1"}`}>
                 {canNativeShare && (
                   <Button
