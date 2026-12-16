@@ -113,6 +113,9 @@ importers:
       '@radix-ui/react-tooltip':
         specifier: 1.1.6
         version: 1.1.6(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+      '@waffo/pancake-ts':
+        specifier: ^0.30.0
+        version: 0.30.0
       autoprefixer:
         specifier: ^10.4.20
         version: 10.4.20(postcss@8.5.25)
@@ -2196,6 +2199,10 @@ packages:
     resolution: {integrity: sha512-lrW200hZdbfRtztbygyaq/6jP6AKE8qQN2KvPcJ+x7wiD038YtnYtZ82IMNJ69GJibV7bwL3y9FgK+5w/pYt6g==}
     cpu: [x64]
     os: [win32]
+
+  '@waffo/pancake-ts@0.30.0':
+    resolution: {integrity: sha512-pIGAHMIke3GEKdzSObhOHP/l1ukN0c0OjdUdJAfxU6XTHwW0xpK6EhgAz4K7k/hs+yYV2HYOfd8Bgwmr8ASV6Q==}
+    engines: {node: '>=20.0.0'}
 
   abort-controller@3.0.0:
     resolution: {integrity: sha512-h8lQ8tacZYnR3vNQTgibj+tODHI5/+l06Au2Pcriv/Gmet0eaj4TwWH41sO9wnHDiQsEj19q0drzdWdeAHtweg==}
@@ -6561,6 +6568,8 @@ snapshots:
 
   '@unrs/resolver-binding-win32-x64-msvc@1.11.1':
     optional: true
+
+  '@waffo/pancake-ts@0.30.0': {}
 
   abort-controller@3.0.0:
     dependencies:

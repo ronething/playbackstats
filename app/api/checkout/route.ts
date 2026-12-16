@@ -6,7 +6,8 @@ import { getRuntimeCloudflareContext } from "@/lib/cloudflare-env"
 import { notifyFeishuOrderEvent } from "@/lib/feishu-notify"
 import { consumeRateLimit, createPendingPass, getClientIp, normalizeEmail } from "@/lib/plus-db"
 import { sha256Hex } from "@/lib/plus-token"
-import { CHECKOUT_CREATE_HOURLY_LIMIT } from "@/lib/recap-plus-config"
+import { CHECKOUT_CREATE_HOURLY_LIMIT, RECAP_PLUS_CURRENCY } from "@/lib/recap-plus-config"
+import { createWaffoRecapPlusCheckoutSession } from "@/lib/waffo-server"
 
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" } as const
 
@@ -33,6 +34,18 @@ export async function POST(request: NextRequest) {
     }
 
     const cf = await getRuntimeCloudflareContext()
+    const isWaffo = cf.paymentProvider === "waffo"
+    const isConfigured = isWaffo
+      ? Boolean(cf.waffoMerchantId && cf.waffoPrivateKey)
+      : Boolean(cf.anywayApiKey)
+
+    if (!isConfigured) {
+      return Response.json(
+        { error: "Checkout is being finalized. Please try again in a few minutes." },
+        { status: 503, headers: NO_STORE_HEADERS },
+      )
+    }
+
     const ipHash = (await sha256Hex(`checkout-create:${getClientIp(request.headers)}`)).slice(0, 24)
     const ipLimit = await consumeRateLimit(cf.db, {
       bucketKey: `checkout_create_1h:${ipHash}`,
@@ -48,19 +61,62 @@ export async function POST(request: NextRequest) {
 
     const email = parsed.data.email ? normalizeEmail(parsed.data.email) : ""
     const origin = request.nextUrl.origin
-    const { session, orderNo, usesHttpsRedirect } = await createRecapPlusCheckoutSession({
-      origin,
-      returnPath: parsed.data.returnPath,
-      platform: parsed.data.platform,
-      email: email || undefined,
-    })
 
-    const amount = session.amount ?? RECAP_PLUS_AMOUNT_CENTS
-    const currency = session.currency ?? "USD"
+    let sessionId: string
+    let checkoutUrl: string
+    let orderNo: string
+    let amount: number
+    let currency: string
+    let usesHttpsRedirect: boolean
+
+    if (isWaffo) {
+      const created = await createWaffoRecapPlusCheckoutSession(
+        {
+          origin,
+          returnPath: parsed.data.returnPath,
+          platform: parsed.data.platform,
+          locale: parsed.data.locale,
+          email: email || undefined,
+        },
+        {
+          merchantId: cf.waffoMerchantId,
+          privateKey: cf.waffoPrivateKey,
+          storeId: cf.waffoStoreId,
+          environment: cf.waffoEnvironment,
+          plusProductId: cf.waffoPlusProductId,
+          apiBaseUrl: cf.waffoApiBaseUrl,
+        },
+      )
+      sessionId = created.sessionId
+      checkoutUrl = created.checkoutUrl
+      orderNo = created.orderNo
+      amount = created.amountCents
+      currency = created.currency
+      usesHttpsRedirect = created.usesHttpsRedirect
+    } else {
+      const created = await createRecapPlusCheckoutSession(
+        {
+          origin,
+          returnPath: parsed.data.returnPath,
+          platform: parsed.data.platform,
+          email: email || undefined,
+        },
+        {
+          apiKey: cf.anywayApiKey,
+          apiBaseUrl: cf.anywayApiBaseUrl,
+        },
+      )
+      sessionId = created.session.id
+      checkoutUrl = created.session.url!
+      orderNo = created.orderNo
+      amount = created.session.amount ?? RECAP_PLUS_AMOUNT_CENTS
+      currency = created.session.currency ?? RECAP_PLUS_CURRENCY
+      usesHttpsRedirect = created.usesHttpsRedirect
+    }
 
     await createPendingPass(cf.db, {
       orderNo,
-      sessionId: session.id,
+      sessionId,
       email,
       platform: parsed.data.platform,
       locale: parsed.data.locale,
@@ -73,7 +129,7 @@ export async function POST(request: NextRequest) {
         notifyFeishuOrderEvent(cf.feishuWebhookUrl, {
           type: "order_created",
           orderNo,
-          sessionId: session.id,
+          sessionId,
           email: email || "收银台填写",
           platform: parsed.data.platform,
           amountCents: amount,
@@ -84,9 +140,9 @@ export async function POST(request: NextRequest) {
 
     return Response.json(
       {
-        sessionId: session.id,
+        sessionId,
         orderNo,
-        checkoutUrl: session.url,
+        checkoutUrl,
         amount,
         currency,
         mode: usesHttpsRedirect ? "redirect" : "popup",

@@ -40,6 +40,14 @@
       "name": "EMAIL"
     }
   ],
+  "vars": {
+    "PAYMENT_PROVIDER": "anyway",
+    "WAFFO_MERCHANT_ID": "MER_2zlUgTeeN4UmDmuLzkkaD0",
+    "WAFFO_STORE_ID": "STO_0pAyQHGDBwIFxTDIZJtRVP",
+    "WAFFO_PLUS_PRODUCT_ID": "PROD_5BnTSXlQYnrwPfPwAKh5FG",
+    "WAFFO_ENVIRONMENT": "prod",
+    "ANYWAY_API_BASE_URL": "https://merchant-api-prod.anyway.sh"
+  },
   "observability": {
     "enabled": true,
     "head_sampling_rate": 0.1

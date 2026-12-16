@@ -81,6 +81,12 @@ export default function PlaybackFooter({ locale = "en" }: PlaybackFooterProps) {
           </Link>
           <Link href="/privacy" hrefLang="en" className="transition-colors hover:text-white">{content.footer.privacy}</Link>
           <Link href="/terms" hrefLang="en" className="transition-colors hover:text-white">{content.footer.terms}</Link>
+          <a
+            href="mailto:support@playbackstats.com"
+            className="transition-colors hover:text-white"
+          >
+            support@playbackstats.com
+          </a>
           <Link
             href="https://github.com/ronething/playbackstats"
             target="_blank"

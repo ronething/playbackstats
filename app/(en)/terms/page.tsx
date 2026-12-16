@@ -61,15 +61,21 @@ export default function TermsOfService() {
               </p>
               <p>
                 Your pass is associated with the email address provided at checkout so you can restore access on another
-                browser or device via a one-time email verification code. If you experience a billing issue or accidental
-                duplicate purchase, contact{" "}
+                browser or device via a one-time email verification code. Because Recap Plus is a one-time payment with
+                no recurring subscription or automatic renewal, there is no subscription to cancel.
+              </p>
+              <p>
+                <strong>Refund Policy:</strong> If you experience a billing error, accidental duplicate purchase, or a
+                technical issue that prevents you from using Recap Plus features, contact{" "}
                 <a
                   href="mailto:support@playbackstats.com"
                   className="font-medium text-white underline decoration-white/30 underline-offset-4 hover:decoration-white"
                 >
                   support@playbackstats.com
                 </a>{" "}
-                with your order reference and we will gladly assist or issue a refund where appropriate.
+                within 14 days of purchase with your order reference and checkout email. Approved refunds are processed
+                back to the original payment method, and the associated Recap Plus Pass will be deactivated once
+                refunded.
               </p>
             </section>
 
@@ -89,7 +95,95 @@ export default function TermsOfService() {
             </section>
 
             <section className="space-y-4">
-              <h2 className="text-2xl font-bold">4. Intellectual Property</h2>
+              <h2 className="text-2xl font-bold">4. Acceptable Use Policy &amp; AI Commentary Standards</h2>
+              <p>
+                Playback Stats processes your YouTube and Spotify export files locally in your browser and renders share
+                cards and 9:16 recap videos client-side from your own statistics—it does not generate AI images or AI
+                videos. Promotional links to external partner tools lead to separate third-party websites governed by
+                their own terms and policies.
+              </p>
+              <p>
+                <strong>AI Models Used:</strong> Our optional text-only AI Roast preview and Recap Plus AI diagnosis
+                commentary are powered by <strong>OpenAI GPT-5.4 mini</strong> (with <strong>OpenAI GPT-5.4 nano</strong>{" "}
+                and <strong>Google Gemini</strong> as fallback models) using only anonymized aggregate summary metrics.
+              </p>
+              <p>
+                <strong>Prohibited Content &amp; Uses:</strong> You may not use Playback Stats or its AI commentary
+                features to create, submit, promote, or distribute any of the following six prohibited categories:
+              </p>
+              <ul className="list-disc pl-6 space-y-2">
+                <li>
+                  <strong>Sexually Explicit / NSFW Content:</strong> Pornography, sexually explicit material, or adult
+                  exploitation content.
+                </li>
+                <li>
+                  <strong>Violence &amp; Gore:</strong> Graphic violence, gore, self-harm encouragement, or threats of
+                  physical harm.
+                </li>
+                <li>
+                  <strong>Hate Speech &amp; Harassment:</strong> Content promoting hatred, discrimination, slurs, or
+                  targeted harassment against protected groups or individuals.
+                </li>
+                <li>
+                  <strong>Child Safety Violations (CSAM):</strong> Any child sexual abuse material, child exploitation,
+                  or content endangering minors (zero tolerance).
+                </li>
+                <li>
+                  <strong>Deepfakes &amp; Impersonation:</strong> Non-consensual synthetic likenesses, deceptive
+                  impersonation of real individuals, or fraudulent identity claims.
+                </li>
+                <li>
+                  <strong>Intellectual Property Infringement:</strong> Content or automated use that infringes third-party
+                  copyrights, trademarks, or proprietary rights.
+                </li>
+              </ul>
+              <p>
+                <strong>Content Moderation &amp; Enforcement:</strong> AI text requests are constrained by structured
+                input schemas, strict rate limits, and automated safety filters. Confirmed violations result in
+                immediate request blocking, service restriction or termination, and revocation of any associated Recap
+                Plus Pass without refund where abuse or fraud is involved.
+              </p>
+              <p>
+                <strong>Reporting Violations:</strong> To report suspected abuse, unsafe outputs, or policy violations,
+                email{" "}
+                <a
+                  href="mailto:support@playbackstats.com"
+                  className="font-medium text-white underline decoration-white/30 underline-offset-4 hover:decoration-white"
+                >
+                  support@playbackstats.com
+                </a>{" "}
+                with details and relevant timestamps. Our team reviews every report within 24–48 hours and takes
+                appropriate moderation or enforcement action.
+              </p>
+            </section>
+
+            <section className="space-y-4">
+              <h2 className="text-2xl font-bold">5. Term, Violations &amp; Termination</h2>
+              <p>
+                These Terms remain in effect while you access or use Playback Stats. If we determine that you have
+                violated these Terms—including abusive automated scraping, attempting to bypass rate limits or security
+                controls, fraudulent transactions, payment disputes/chargebacks, or unlawful use—we may immediately
+                restrict, suspend, or terminate your access to the service and revoke any associated Recap Plus Pass
+                without prior notice.
+              </p>
+              <p>
+                When a Recap Plus Pass is revoked due to a confirmed violation, fraud, or chargeback, access to paid
+                features ends immediately and any unauthorized usage or automated tokens may be invalidated. If you
+                believe a suspension or pass revocation occurred in error, you may appeal or request a review by
+                emailing{" "}
+                <a
+                  href="mailto:support@playbackstats.com"
+                  className="font-medium text-white underline decoration-white/30 underline-offset-4 hover:decoration-white"
+                >
+                  support@playbackstats.com
+                </a>{" "}
+                with your order reference, and we will respond within 5 business days to restore access where
+                appropriate.
+              </p>
+            </section>
+
+            <section className="space-y-4">
+              <h2 className="text-2xl font-bold">6. Intellectual Property</h2>
               <p>
                 All content, features, and functionality of Playback Stats are subject to applicable copyright,
                 trademark, open-source licenses, and other intellectual property laws.
@@ -101,7 +195,7 @@ export default function TermsOfService() {
             </section>
 
             <section className="space-y-4">
-              <h2 className="text-2xl font-bold">5. Disclaimer of Warranties</h2>
+              <h2 className="text-2xl font-bold">7. Disclaimer of Warranties</h2>
               <p>
                 Playback Stats is provided &quot;as is&quot; and &quot;as available&quot; without any
                 warranties of any kind, either express or implied. We do not guarantee that:
@@ -115,7 +209,7 @@ export default function TermsOfService() {
             </section>
 
             <section className="space-y-4">
-              <h2 className="text-2xl font-bold">6. Limitation of Liability</h2>
+              <h2 className="text-2xl font-bold">8. Limitation of Liability</h2>
               <p>
                 In no event shall Playback Stats, its directors, employees, partners, agents, suppliers, or
                 affiliates be liable for any indirect, incidental, special, consequential, or punitive damages,
@@ -131,7 +225,7 @@ export default function TermsOfService() {
             </section>
 
             <section className="space-y-4">
-              <h2 className="text-2xl font-bold">7. Data Usage and Privacy</h2>
+              <h2 className="text-2xl font-bold">9. Data Usage and Privacy</h2>
               <p>
                 We process supported history files entirely in your browser and do not collect, store, or transmit
                 their contents or generated insights. Limited aggregate site analytics are described in our{" "}
@@ -148,7 +242,7 @@ export default function TermsOfService() {
             </section>
 
             <section className="space-y-4">
-              <h2 className="text-2xl font-bold">8. Changes to Terms</h2>
+              <h2 className="text-2xl font-bold">10. Changes to Terms</h2>
               <p>
                 We reserve the right to modify or replace these Terms of Service at any time at our sole discretion. If
                 a revision is material, we will provide at least 30 days&apos; notice prior to any new terms taking
@@ -162,10 +256,10 @@ export default function TermsOfService() {
             </section>
 
             <section className="space-y-4">
-              <h2 className="text-2xl font-bold">9. Governing Law</h2>
+              <h2 className="text-2xl font-bold">11. Governing Law</h2>
               <p>
-                These Terms shall be governed and construed in accordance with the laws, without regard to its conflict
-                of law provisions.
+                These Terms shall be governed by and construed in accordance with applicable laws, without regard to
+                conflict of law principles.
               </p>
               <p>
                 Our failure to enforce any right or provision of these Terms will not be considered a waiver of those
@@ -174,10 +268,15 @@ export default function TermsOfService() {
             </section>
 
             <section className="space-y-4">
-              <h2 className="text-2xl font-bold">10. Contact Us</h2>
+              <h2 className="text-2xl font-bold">12. Contact Us</h2>
               <p>
-                If you have any questions about these Terms, please contact us at:
-                support@playbackstats.com
+                If you have any questions about these Terms, please contact us at:{" "}
+                <a
+                  href="mailto:support@playbackstats.com"
+                  className="font-medium text-white underline decoration-white/30 underline-offset-4 hover:decoration-white"
+                >
+                  support@playbackstats.com
+                </a>
               </p>
             </section>
           </article>

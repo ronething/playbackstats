@@ -107,6 +107,7 @@ export default function RecapPlusModal({
   const [checkoutBusy, setCheckoutBusy] = useState(false)
   const [verifyingPayment, setVerifyingPayment] = useState(false)
   const [pendingSessionId, setPendingSessionId] = useState<string | null>(null)
+  const [pendingOrderNo, setPendingOrderNo] = useState<string | null>(null)
   const [pendingCheckoutUrl, setPendingCheckoutUrl] = useState<string | null>(null)
 
   const [restoreEmail, setRestoreEmail] = useState("")
@@ -215,6 +216,7 @@ export default function RecapPlusModal({
         const result = await verifyRecapPlusCheckout(target)
         if (result.unlocked && result.token) {
           setPendingSessionId(null)
+          setPendingOrderNo(null)
           setPendingCheckoutUrl(null)
           setStatusMessage(copy.unlockedSuccess)
           cleanCheckoutCallbackUrl()
@@ -257,14 +259,21 @@ export default function RecapPlusModal({
 
     if (pending) {
       setPendingSessionId(pending.sessionId)
-      void checkPendingSession(pending.sessionId, true)
+      setPendingOrderNo(pending.orderNo ?? returnedOrderNo ?? null)
+      void checkPendingSession(
+        { sessionId: pending.sessionId, orderNo: pending.orderNo ?? returnedOrderNo ?? undefined },
+        true,
+      )
     } else if (returnedOrderNo) {
+      setPendingOrderNo(returnedOrderNo)
       void checkPendingSession({ orderNo: returnedOrderNo }, true)
     }
 
     const onFocus = () => {
       const latest = getPendingCheckout()
-      if (latest) void checkPendingSession(latest.sessionId, true)
+      if (latest) {
+        void checkPendingSession({ sessionId: latest.sessionId, orderNo: latest.orderNo }, true)
+      }
     }
     window.addEventListener("focus", onFocus)
     return () => window.removeEventListener("focus", onFocus)
@@ -298,6 +307,7 @@ export default function RecapPlusModal({
         createdAt: Date.now(),
       })
       setPendingSessionId(checkout.sessionId)
+      setPendingOrderNo(checkout.orderNo ?? null)
       setPendingCheckoutUrl(checkout.checkoutUrl)
 
       if (checkout.mode === "redirect") {
@@ -682,7 +692,12 @@ export default function RecapPlusModal({
                     variant="outline"
                     size="sm"
                     disabled={verifyingPayment}
-                    onClick={() => void checkPendingSession(pendingSessionId, false)}
+                    onClick={() =>
+                      void checkPendingSession(
+                        { sessionId: pendingSessionId, orderNo: pendingOrderNo ?? undefined },
+                        false,
+                      )
+                    }
                     className="h-9 w-full border-emerald-400/35 bg-emerald-500/15 text-xs font-semibold text-emerald-100 hover:bg-emerald-500/25"
                   >
                     {verifyingPayment ? (

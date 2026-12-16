@@ -134,6 +134,48 @@ export default function PrivacyPolicy() {
             </section>
 
             <section className="space-y-4">
+              <h2 className="text-2xl font-bold">Your Data Rights</h2>
+              <p>
+                Because Playback Stats does not require user accounts and processes your YouTube and Spotify files
+                entirely in your browser, you can clear local session data at any time by closing the tab or clearing
+                your browser storage.
+              </p>
+              <p>
+                If you purchased a Recap Plus Pass, you have the right to:
+              </p>
+              <ul className="list-disc pl-6 space-y-2">
+                <li>
+                  <strong>Access:</strong> Request a copy of the email address and order metadata we hold for your pass.
+                </li>
+                <li>
+                  <strong>Correction:</strong> Ask us to update an incorrect email address associated with an active
+                  order so you can restore your pass.
+                </li>
+                <li>
+                  <strong>Deletion &amp; Withdrawal of Consent:</strong> Request deletion of your email address and
+                  associated pass restoration records (note that deleting pass records disables email-based pass
+                  restoration, and certain payment records may still be retained by our payment provider as required by
+                  tax or accounting law).
+                </li>
+                <li>
+                  <strong>Opt Out of Optional AI Requests:</strong> Avoid using the optional AI Roast feature if you
+                  prefer not to send aggregate top-creator summaries for commentary generation.
+                </li>
+              </ul>
+              <p>
+                To exercise any of these rights, email{" "}
+                <a
+                  href="mailto:support@playbackstats.com"
+                  className="font-medium text-white underline decoration-white/30 underline-offset-4 hover:decoration-white"
+                >
+                  support@playbackstats.com
+                </a>{" "}
+                from the email address used at checkout (or include your order reference). We will verify ownership and
+                respond within 30 days.
+              </p>
+            </section>
+
+            <section className="space-y-4">
               <h2 className="text-2xl font-bold">Changes to This Privacy Policy</h2>
               <p>
                 We may update our Privacy Policy from time to time. We will notify you of any changes by posting the
@@ -145,8 +187,13 @@ export default function PrivacyPolicy() {
             <section className="space-y-4">
               <h2 className="text-2xl font-bold">Contact Us</h2>
               <p>
-                If you have any questions about this Privacy Policy, please contact us at:
-                support@playbackstats.com
+                If you have any questions about this Privacy Policy, please contact us at:{" "}
+                <a
+                  href="mailto:support@playbackstats.com"
+                  className="font-medium text-white underline decoration-white/30 underline-offset-4 hover:decoration-white"
+                >
+                  support@playbackstats.com
+                </a>
               </p>
             </section>
           </article>

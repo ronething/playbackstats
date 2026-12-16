@@ -81,22 +81,35 @@ export function extractAnywayCustomerEmail(
   return undefined
 }
 
-export function getAnywayEnvironment(): AnywayEnvironment {
-  const apiBase = (process.env.ANYWAY_API_BASE_URL?.trim() || DEFAULT_ANYWAY_BASE_URL).toLowerCase()
+export interface AnywayRuntimeConfig {
+  apiKey?: string | null
+  apiBaseUrl?: string | null
+}
+
+export function getAnywayEnvironment(override?: AnywayRuntimeConfig): AnywayEnvironment {
+  const apiBase = (
+    override?.apiBaseUrl?.trim() ||
+    process.env.ANYWAY_API_BASE_URL?.trim() ||
+    DEFAULT_ANYWAY_BASE_URL
+  ).toLowerCase()
   return apiBase.includes("stg") ? "staging" : "production"
 }
 
-function getAnywayConfig(): { apiBase: string; apiKey: string } {
-  const apiKey = process.env.ANYWAY_API_KEY?.trim()
+function getAnywayConfig(override?: AnywayRuntimeConfig): { apiBase: string; apiKey: string } {
+  const apiKey = override?.apiKey?.trim() || process.env.ANYWAY_API_KEY?.trim()
   if (!apiKey) {
     throw new Error("ANYWAY_API_KEY is not configured")
   }
-  const apiBase = (process.env.ANYWAY_API_BASE_URL?.trim() || DEFAULT_ANYWAY_BASE_URL).replace(/\/+$/, "")
+  const apiBase = (
+    override?.apiBaseUrl?.trim() ||
+    process.env.ANYWAY_API_BASE_URL?.trim() ||
+    DEFAULT_ANYWAY_BASE_URL
+  ).replace(/\/+$/, "")
   return { apiBase, apiKey }
 }
 
-async function anywayFetch<T>(path: string, init: RequestInit): Promise<T> {
-  const { apiBase, apiKey } = getAnywayConfig()
+async function anywayFetch<T>(path: string, init: RequestInit, override?: AnywayRuntimeConfig): Promise<T> {
+  const { apiBase, apiKey } = getAnywayConfig(override)
   const headers = new Headers(init.headers)
   headers.set("X-API-Key", apiKey)
   if (init.body && !headers.has("Content-Type")) {
@@ -131,12 +144,15 @@ async function anywayFetch<T>(path: string, init: RequestInit): Promise<T> {
   return parsed as T
 }
 
-export async function createRecapPlusCheckoutSession(input: {
-  origin: string
-  returnPath: string
-  platform: "youtube" | "spotify"
-  email?: string
-}): Promise<{ session: AnywayCheckoutSession; orderNo: string; usesHttpsRedirect: boolean }> {
+export async function createRecapPlusCheckoutSession(
+  input: {
+    origin: string
+    returnPath: string
+    platform: "youtube" | "spotify"
+    email?: string
+  },
+  override?: AnywayRuntimeConfig,
+): Promise<{ session: AnywayCheckoutSession; orderNo: string; usesHttpsRedirect: boolean }> {
   const reference = `pbplus-${input.platform}-${crypto.randomUUID().replace(/-/g, "")}`
   const safePath =
     input.returnPath.startsWith("/") && !input.returnPath.startsWith("//")
@@ -174,13 +190,17 @@ export async function createRecapPlusCheckoutSession(input: {
     payload.cancelUrl = `${input.origin}${cleanPath}${separator}checkout=cancelled`
   }
 
-  const result = await anywayFetch<{ data?: AnywayCheckoutSession }>("/v1/checkout-sessions", {
-    method: "POST",
-    headers: {
-      "Idempotency-Key": reference,
+  const result = await anywayFetch<{ data?: AnywayCheckoutSession }>(
+    "/v1/checkout-sessions",
+    {
+      method: "POST",
+      headers: {
+        "Idempotency-Key": reference,
+      },
+      body: JSON.stringify(payload),
     },
-    body: JSON.stringify(payload),
-  })
+    override,
+  )
 
   if (!result?.data?.id || !result.data.url) {
     throw new Error("Anyway did not return a valid checkout session")
@@ -189,10 +209,14 @@ export async function createRecapPlusCheckoutSession(input: {
   return { session: result.data, orderNo: reference, usesHttpsRedirect: isHttps }
 }
 
-export async function fetchAnywayCheckoutSession(sessionId: string): Promise<AnywayCheckoutSession> {
+export async function fetchAnywayCheckoutSession(
+  sessionId: string,
+  override?: AnywayRuntimeConfig,
+): Promise<AnywayCheckoutSession> {
   const result = await anywayFetch<{ data?: AnywayCheckoutSession }>(
     `/v1/checkout-sessions/${encodeURIComponent(sessionId)}`,
     { method: "GET" },
+    override,
   )
   if (!result?.data?.id) {
     throw new Error("Checkout session not found")
@@ -200,7 +224,10 @@ export async function fetchAnywayCheckoutSession(sessionId: string): Promise<Any
   return result.data
 }
 
-export async function findAnywayOrderByReference(reference: string): Promise<AnywayOrderRecord | null> {
+export async function findAnywayOrderByReference(
+  reference: string,
+  override?: AnywayRuntimeConfig,
+): Promise<AnywayOrderRecord | null> {
   const query = new URLSearchParams({
     merchant_reference: reference,
     size: "5",
@@ -208,6 +235,7 @@ export async function findAnywayOrderByReference(reference: string): Promise<Any
   const result = await anywayFetch<{ data?: { records?: AnywayOrderRecord[] } }>(
     `/v1/orders?${query.toString()}`,
     { method: "GET" },
+    override,
   )
   const records = result?.data?.records ?? []
   return records.find((order) => (order.merchantReference ?? order.merchant_reference) === reference) ?? null

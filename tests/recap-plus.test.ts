@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { createSign, generateKeyPairSync } from "node:crypto"
 import { readFileSync } from "node:fs"
 import test from "node:test"
 
@@ -29,6 +30,17 @@ import { createSampleSpotifyDataset, createSampleYoutubeSession } from "../lib/s
 import { analyzeSpotifyStreams } from "../lib/spotify-analysis.ts"
 import { analyzeYoutubeDataset, DEFAULT_YOUTUBE_FILTERS } from "../lib/youtube-analysis.ts"
 import { resolvePendingYoutubeSource } from "../lib/youtube-dataset-store.ts"
+import {
+  DEFAULT_WAFFO_STORE_ID,
+  extractWaffoCustomerEmail,
+  isWaffoOrderPaid,
+  isWaffoPaymentRefunded,
+  normalizeWaffoPrivateKey,
+  parseDisplayAmountToCents,
+  parseWaffoMetadata,
+  verifyWaffoWebhookEvent,
+  WaffoWebhookScopeError,
+} from "../lib/waffo-server.ts"
 
 test("Plus token signs, verifies, includes email/expiry, and rejects expired tokens", async () => {
   const futureExp = Math.floor(Date.now() / 1000) + 3600
@@ -371,4 +383,88 @@ test("resolvePendingYoutubeSource distinguishes localized fresh uploads from che
 
   const uploadSource = readFileSync(new URL("../components/file-upload-form.tsx", import.meta.url), "utf8")
   assert.match(uploadSource, /if \(locale !== "en"\)[\s\S]*savePendingDataset\("youtube", handoff\)/)
+})
+
+test("Waffo helpers normalize keys, parse display amounts and metadata, and check payment status", () => {
+  const samplePem = "-----BEGIN PRIVATE KEY-----\nABC123\n-----END PRIVATE KEY-----"
+  assert.equal(normalizeWaffoPrivateKey(samplePem.replace(/\n/g, "\\n")), samplePem)
+  assert.equal(normalizeWaffoPrivateKey(Buffer.from(samplePem, "utf8").toString("base64")), samplePem)
+
+  assert.equal(parseDisplayAmountToCents("3.99"), 399)
+  assert.equal(parseDisplayAmountToCents(3.99), 399)
+  assert.equal(parseDisplayAmountToCents(""), undefined)
+
+  assert.deepEqual(parseWaffoMetadata('{"platform":"spotify","email":"User@Test.com"}'), {
+    platform: "spotify",
+    email: "User@Test.com",
+  })
+  assert.equal(
+    extractWaffoCustomerEmail({ metadata: '{"email":"Buyer@Example.com"}' }),
+    "buyer@example.com",
+  )
+  assert.equal(extractWaffoCustomerEmail({ buyerEmail: " Direct@Example.com " }), "direct@example.com")
+
+  assert.equal(isWaffoOrderPaid({ id: "ORD_1", status: "completed" }), true)
+  assert.equal(isWaffoOrderPaid({ id: "ORD_2", status: "pending" }), false)
+  assert.equal(isWaffoPaymentRefunded({ id: "PAY_1", refundStatus: "refunded" }), true)
+  assert.equal(isWaffoPaymentRefunded({ id: "PAY_2", refundStatus: "none" }), false)
+})
+
+test("verifyWaffoWebhookEvent validates RSA-SHA256 signature and enforces storeId and mode scope", () => {
+  const { publicKey, privateKey } = generateKeyPairSync("rsa", {
+    modulusLength: 2048,
+    publicKeyEncoding: { type: "spki", format: "pem" },
+    privateKeyEncoding: { type: "pkcs8", format: "pem" },
+  })
+
+  const makeSigned = (payload: Record<string, unknown>) => {
+    const rawBody = JSON.stringify(payload)
+    const timestamp = String(Date.now())
+    const signer = createSign("RSA-SHA256")
+    signer.update(`${timestamp}.${rawBody}`)
+    signer.end()
+    const v1 = signer.sign(privateKey, "base64")
+    return { rawBody, signature: `t=${timestamp},v1=${v1}` }
+  }
+
+  const validPayload = {
+    eventId: "EVT_test_1",
+    eventType: "order.completed",
+    storeId: DEFAULT_WAFFO_STORE_ID,
+    mode: "prod",
+    data: {
+      orderId: "ORD_test_1",
+      orderMerchantExternalId: "pbplus-youtube-test001",
+      buyerEmail: "buyer@example.com",
+    },
+  }
+  const { rawBody, signature } = makeSigned(validPayload)
+  const verified = verifyWaffoWebhookEvent(rawBody, signature, {
+    environment: "prod",
+    storeId: DEFAULT_WAFFO_STORE_ID,
+    publicKey,
+  })
+  assert.equal(verified.eventId, "EVT_test_1")
+
+  const wrongStore = makeSigned({ ...validPayload, storeId: "STO_other" })
+  assert.throws(
+    () =>
+      verifyWaffoWebhookEvent(wrongStore.rawBody, wrongStore.signature, {
+        environment: "prod",
+        storeId: DEFAULT_WAFFO_STORE_ID,
+        publicKey,
+      }),
+    WaffoWebhookScopeError,
+  )
+
+  const wrongMode = makeSigned({ ...validPayload, mode: "test" })
+  assert.throws(
+    () =>
+      verifyWaffoWebhookEvent(wrongMode.rawBody, wrongMode.signature, {
+        environment: "prod",
+        storeId: DEFAULT_WAFFO_STORE_ID,
+        publicKey,
+      }),
+    WaffoWebhookScopeError,
+  )
 })

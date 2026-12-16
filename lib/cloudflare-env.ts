@@ -1,5 +1,14 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare"
 
+import {
+  DEFAULT_WAFFO_MERCHANT_ID,
+  DEFAULT_WAFFO_PLUS_PRODUCT_ID,
+  DEFAULT_WAFFO_STORE_ID,
+  type WaffoEnvironment,
+} from "./waffo-server.ts"
+
+export type PaymentProvider = "waffo" | "anyway"
+
 export interface D1PreparedStatementLike {
   bind(...values: unknown[]): D1PreparedStatementLike
   first<T = Record<string, unknown>>(column?: string): Promise<T | null>
@@ -29,6 +38,15 @@ export interface RuntimeCloudflareContext {
   email: SendEmailBindingLike | null
   feishuWebhookUrl: string | null
   feishuAlertWebhookUrl: string | null
+  paymentProvider: PaymentProvider
+  waffoMerchantId: string
+  waffoPrivateKey: string | null
+  waffoStoreId: string
+  waffoEnvironment: WaffoEnvironment
+  waffoPlusProductId: string
+  waffoApiBaseUrl: string | null
+  anywayApiKey: string | null
+  anywayApiBaseUrl: string | null
   waitUntil: (promise: Promise<unknown>) => void
 }
 
@@ -37,6 +55,64 @@ interface RawCloudflareEnv {
   EMAIL?: SendEmailBindingLike
   FEISHU_WEBHOOK_URL?: string
   FEISHU_ALERT_WEBHOOK_URL?: string
+  PAYMENT_PROVIDER?: string
+  WAFFO_MERCHANT_ID?: string
+  WAFFO_PRIVATE_KEY?: string
+  WAFFO_STORE_ID?: string
+  WAFFO_ENVIRONMENT?: string
+  WAFFO_PLUS_PRODUCT_ID?: string
+  WAFFO_API_BASE_URL?: string
+  ANYWAY_API_KEY?: string
+  ANYWAY_API_BASE_URL?: string
+}
+
+function readEnvValue(env: RawCloudflareEnv, key: keyof RawCloudflareEnv): string | null {
+  const fromCf = env[key]
+  if (typeof fromCf === "string" && fromCf.trim()) {
+    return fromCf.trim()
+  }
+  const fromProcess = process.env[key]
+  if (typeof fromProcess === "string" && fromProcess.trim()) {
+    return fromProcess.trim()
+  }
+  return null
+}
+
+function resolvePaymentProvider(explicit: string | null, hasWaffo: boolean): PaymentProvider {
+  const normalized = explicit?.toLowerCase()
+  if (normalized === "waffo") return "waffo"
+  if (normalized === "anyway") return "anyway"
+  return hasWaffo ? "waffo" : "anyway"
+}
+
+function buildContext(
+  env: RawCloudflareEnv,
+  waitUntil: (promise: Promise<unknown>) => void,
+): RuntimeCloudflareContext {
+  const waffoMerchantId = readEnvValue(env, "WAFFO_MERCHANT_ID") || DEFAULT_WAFFO_MERCHANT_ID
+  const waffoPrivateKey = readEnvValue(env, "WAFFO_PRIVATE_KEY")
+  const rawWaffoEnv = readEnvValue(env, "WAFFO_ENVIRONMENT")?.toLowerCase()
+  const waffoEnvironment: WaffoEnvironment = rawWaffoEnv === "test" ? "test" : "prod"
+
+  return {
+    db: env.DB ?? null,
+    email: env.EMAIL ?? null,
+    feishuWebhookUrl: readEnvValue(env, "FEISHU_WEBHOOK_URL"),
+    feishuAlertWebhookUrl: readEnvValue(env, "FEISHU_ALERT_WEBHOOK_URL"),
+    paymentProvider: resolvePaymentProvider(
+      readEnvValue(env, "PAYMENT_PROVIDER"),
+      Boolean(waffoMerchantId && waffoPrivateKey),
+    ),
+    waffoMerchantId,
+    waffoPrivateKey,
+    waffoStoreId: readEnvValue(env, "WAFFO_STORE_ID") || DEFAULT_WAFFO_STORE_ID,
+    waffoEnvironment,
+    waffoPlusProductId: readEnvValue(env, "WAFFO_PLUS_PRODUCT_ID") || DEFAULT_WAFFO_PLUS_PRODUCT_ID,
+    waffoApiBaseUrl: readEnvValue(env, "WAFFO_API_BASE_URL"),
+    anywayApiKey: readEnvValue(env, "ANYWAY_API_KEY"),
+    anywayApiBaseUrl: readEnvValue(env, "ANYWAY_API_BASE_URL"),
+    waitUntil,
+  }
 }
 
 export async function getRuntimeCloudflareContext(): Promise<RuntimeCloudflareContext> {
@@ -45,33 +121,21 @@ export async function getRuntimeCloudflareContext(): Promise<RuntimeCloudflareCo
     const env = (context?.env ?? {}) as RawCloudflareEnv
     const ctx = context?.ctx
 
-    return {
-      db: env.DB ?? null,
-      email: env.EMAIL ?? null,
-      feishuWebhookUrl: env.FEISHU_WEBHOOK_URL?.trim() || process.env.FEISHU_WEBHOOK_URL?.trim() || null,
-      feishuAlertWebhookUrl: env.FEISHU_ALERT_WEBHOOK_URL?.trim() || process.env.FEISHU_ALERT_WEBHOOK_URL?.trim() || null,
-      waitUntil: (promise: Promise<unknown>) => {
-        const safe = promise.catch((err) => {
-          console.error("[background task error]", err)
-        })
-        if (ctx && typeof ctx.waitUntil === "function") {
-          ctx.waitUntil(safe)
-        } else {
-          void safe
-        }
-      },
-    }
+    return buildContext(env, (promise: Promise<unknown>) => {
+      const safe = promise.catch((err) => {
+        console.error("[background task error]", err)
+      })
+      if (ctx && typeof ctx.waitUntil === "function") {
+        ctx.waitUntil(safe)
+      } else {
+        void safe
+      }
+    })
   } catch {
-    return {
-      db: null,
-      email: null,
-      feishuWebhookUrl: process.env.FEISHU_WEBHOOK_URL?.trim() || null,
-      feishuAlertWebhookUrl: process.env.FEISHU_ALERT_WEBHOOK_URL?.trim() || null,
-      waitUntil: (promise: Promise<unknown>) => {
-        void promise.catch((err) => {
-          console.error("[background task error]", err)
-        })
-      },
-    }
+    return buildContext({}, (promise: Promise<unknown>) => {
+      void promise.catch((err) => {
+        console.error("[background task error]", err)
+      })
+    })
   }
 }

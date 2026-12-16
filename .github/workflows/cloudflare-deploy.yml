@@ -167,12 +167,16 @@ jobs:
         env:
           FEISHU_WEBHOOK_URL: ${{ secrets.FEISHU_WEBHOOK_URL }}
           FEISHU_ALERT_WEBHOOK_URL: ${{ secrets.FEISHU_ALERT_WEBHOOK_URL }}
+          WAFFO_PRIVATE_KEY: ${{ secrets.WAFFO_PRIVATE_KEY }}
         run: |
           if [ -n "$FEISHU_WEBHOOK_URL" ]; then
             printf '%s' "$FEISHU_WEBHOOK_URL" | pnpm exec wrangler secret put FEISHU_WEBHOOK_URL
           fi
           if [ -n "$FEISHU_ALERT_WEBHOOK_URL" ]; then
             printf '%s' "$FEISHU_ALERT_WEBHOOK_URL" | pnpm exec wrangler secret put FEISHU_ALERT_WEBHOOK_URL
+          fi
+          if [ -n "$WAFFO_PRIVATE_KEY" ]; then
+            printf '%s' "$WAFFO_PRIVATE_KEY" | pnpm exec wrangler secret put WAFFO_PRIVATE_KEY
           fi
 
       - name: Verify production site

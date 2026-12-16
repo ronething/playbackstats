@@ -115,10 +115,14 @@ export async function notifyFeishuOrderEvent(
     lines.push(`**Session**：\`${event.sessionId}\``)
   } else if (event.type === "order_paid") {
     lines.push(`**金额**：${formatMoney(event.amountCents, event.currency)}`)
-    if (event.anywayOrderId) lines.push(`**Anyway 订单**：\`${event.anywayOrderId}\``)
+    if (event.anywayOrderId) {
+      const label = event.anywayOrderId.startsWith("ORD_") ? "Waffo 订单" : "渠道订单"
+      lines.push(`**${label}**：\`${event.anywayOrderId}\``)
+    }
     lines.push(`**确认来源**：${event.source}`)
   } else if (event.anywayOrderId) {
-    lines.push(`**Anyway 订单**：\`${event.anywayOrderId}\``)
+    const label = event.anywayOrderId.startsWith("ORD_") ? "Waffo 订单" : "渠道订单"
+    lines.push(`**${label}**：\`${event.anywayOrderId}\``)
   }
 
   lines.push(`**时间**：${timestamp}`)
