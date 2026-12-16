@@ -41,7 +41,7 @@
     }
   ],
   "vars": {
-    "PAYMENT_PROVIDER": "anyway",
+    "PAYMENT_PROVIDER": "waffo",
     "WAFFO_MERCHANT_ID": "MER_2zlUgTeeN4UmDmuLzkkaD0",
     "WAFFO_STORE_ID": "STO_0pAyQHGDBwIFxTDIZJtRVP",
     "WAFFO_PLUS_PRODUCT_ID": "PROD_5BnTSXlQYnrwPfPwAKh5FG",
