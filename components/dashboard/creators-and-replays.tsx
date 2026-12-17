@@ -22,6 +22,7 @@ interface CreatorsAndReplaysProps {
   isSample?: boolean
   retainedRecords?: YoutubeNormalizedRecord[]
   onRequestPlusUpgrade?: (request?: PlusUpgradeRequest) => void
+  variant?: "youtube" | "youtube-music"
 }
 
 export default function CreatorsAndReplays({
@@ -33,7 +34,9 @@ export default function CreatorsAndReplays({
   isSample = false,
   retainedRecords,
   onRequestPlusUpgrade,
+  variant = "youtube",
 }: CreatorsAndReplaysProps) {
+  const isMusic = variant === "youtube-music"
   const safeTotal = Math.max(1, totalVideos)
   const topCreator = channelCounts[0]
   const runnerUpCreators = channelCounts.slice(1, 10)
@@ -53,7 +56,9 @@ export default function CreatorsAndReplays({
     <section aria-labelledby="creators-replays-title" className="border-b border-white/[0.08] py-12 sm:py-14">
       <div className="mb-8 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <span className="font-mono text-xs text-zinc-500">01 / CREATORS &amp; REPLAYS</span>
+          <span className="font-mono text-xs text-zinc-500">
+            {isMusic ? "01 / ARTISTS & REPLAYS" : "01 / CREATORS & REPLAYS"}
+          </span>
           <h2
             id="creators-replays-title"
             className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-white sm:text-3xl"
@@ -64,12 +69,16 @@ export default function CreatorsAndReplays({
                 <span className="text-red-400">{topCreator.name}</span>
               </span>
             ) : (
-              <span key="no-top-creator">Your top creators and repeats</span>
+              <span key="no-top-creator">
+                {isMusic ? "Your top artists and repeats" : "Your top creators and repeats"}
+              </span>
             )}
           </h2>
         </div>
         <p className="text-sm text-zinc-400">
-          Ranked by viewing frequency — no estimated watch time.
+          {isMusic
+            ? "Ranked by verified play frequency — no estimated listening time."
+            : "Ranked by viewing frequency — no estimated watch time."}
         </p>
       </div>
 
@@ -83,7 +92,7 @@ export default function CreatorsAndReplays({
                 <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-red-400">
-                      <span>NO. 01 CREATOR</span>
+                      <span>{isMusic ? "NO. 01 ARTIST" : "NO. 01 CREATOR"}</span>
                       <span className="text-zinc-600">·</span>
                       <span className="tabular-nums">
                         {`${((topCreator.count / safeTotal) * 100).toFixed(1)}% OF ALL PLAYS`}
@@ -99,7 +108,7 @@ export default function CreatorsAndReplays({
                       <p className="mt-1.5 text-sm text-zinc-400">
                         {topCreator.uniqueVideos ? (
                           <span key="unique-videos">
-                            {`${topCreator.uniqueVideos.toLocaleString("en-US")} unique videos`}
+                            {`${topCreator.uniqueVideos.toLocaleString("en-US")} ${isMusic ? "unique tracks" : "unique videos"}`}
                           </span>
                         ) : null}
                         {topCreator.uniqueVideos && topCreator.activeMonths ? (
@@ -123,7 +132,7 @@ export default function CreatorsAndReplays({
 
                 <div className="mt-5">
                   <div className="flex items-center justify-between font-mono text-[11px] text-zinc-500">
-                    <span>Share of your watch history</span>
+                    <span>{isMusic ? "Share of your YouTube Music history" : "Share of your watch history"}</span>
                     <span className="tabular-nums">{`Top 3 combined: ${top3Share}%`}</span>
                   </div>
                   <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
@@ -138,7 +147,7 @@ export default function CreatorsAndReplays({
               {runnerUpCreators.length > 0 && (
                 <div className="mt-4">
                   <div className="mb-2 flex items-center justify-between px-3 font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-500">
-                    <span>Runner-up channels</span>
+                    <span>{isMusic ? "Runner-up artists" : "Runner-up channels"}</span>
                     <span>Plays / Share</span>
                   </div>
                   <div className="divide-y divide-white/[0.06] border-y border-white/[0.08]">

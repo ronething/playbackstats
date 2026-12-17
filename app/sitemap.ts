@@ -3,6 +3,7 @@ import { MetadataRoute } from "next"
 import { getGuideLanguageAlternates } from "@/lib/localized-guides"
 import { getSpotifyGuideLanguageAlternates } from "@/lib/localized-spotify-guides"
 import { getSpotifyLanguageAlternates } from "@/lib/spotify-i18n"
+import { getYoutubeMusicLanguageAlternates } from "@/lib/youtube-music-i18n"
 
 const baseUrl = "https://playbackstats.com"
 const homeLanguages = {
@@ -17,6 +18,7 @@ const homeLanguages = {
 const channelsGuideLanguages = getGuideLanguageAlternates("how-to-see-most-watched-youtube-channels")
 const recapGuideLanguages = getGuideLanguageAlternates("youtube-recap-not-showing")
 const spotifyLanguages = getSpotifyLanguageAlternates()
+const youtubeMusicLanguages = getYoutubeMusicLanguageAlternates()
 const spotifyExtendedGuideLanguages = getSpotifyGuideLanguageAlternates("spotify-extended-streaming-history")
 const spotifyOldWrappedGuideLanguages = getSpotifyGuideLanguageAlternates("how-to-see-old-spotify-wrapped")
 
@@ -91,6 +93,41 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "monthly",
       priority: 0.9,
       alternates: { languages: spotifyLanguages },
+    },
+    {
+      url: `${baseUrl}/youtube-music`,
+      lastModified: "2026-12-17",
+      changeFrequency: "monthly",
+      priority: 0.9,
+      alternates: { languages: youtubeMusicLanguages },
+    },
+    {
+      url: `${baseUrl}/de/youtube-music`,
+      lastModified: "2026-12-17",
+      changeFrequency: "monthly",
+      priority: 0.9,
+      alternates: { languages: youtubeMusicLanguages },
+    },
+    {
+      url: `${baseUrl}/fr/youtube-music`,
+      lastModified: "2026-12-17",
+      changeFrequency: "monthly",
+      priority: 0.9,
+      alternates: { languages: youtubeMusicLanguages },
+    },
+    {
+      url: `${baseUrl}/es/youtube-music`,
+      lastModified: "2026-12-17",
+      changeFrequency: "monthly",
+      priority: 0.9,
+      alternates: { languages: youtubeMusicLanguages },
+    },
+    {
+      url: `${baseUrl}/ja/youtube-music`,
+      lastModified: "2026-12-17",
+      changeFrequency: "monthly",
+      priority: 0.9,
+      alternates: { languages: youtubeMusicLanguages },
     },
     {
       url: `${baseUrl}/guides/youtube-watch-history-json`,

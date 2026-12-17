@@ -5,6 +5,7 @@ import { getLandingContent, localizeHome, type Locale } from "@/lib/i18n"
 import { localizeGuidePath } from "@/lib/localized-guides"
 import { localizeSpotifyGuidePath } from "@/lib/localized-spotify-guides"
 import { localizeSpotifyPath } from "@/lib/spotify-i18n"
+import { localizeYoutubeMusicPath } from "@/lib/youtube-music-i18n"
 
 const OLD_WRAPPED_FOOTER_LABEL: Record<Locale, string> = {
   en: "Old Spotify Wrapped",
@@ -38,6 +39,7 @@ export default function PlaybackFooter({ locale = "en" }: PlaybackFooterProps) {
         </div>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
           <Link href={localizeHome(locale)} className="transition-colors hover:text-white">YouTube</Link>
+          <Link href={localizeYoutubeMusicPath(locale)} className="transition-colors hover:text-white">YouTube Music</Link>
           <Link href={localizeSpotifyPath(locale)} className="transition-colors hover:text-white">Spotify</Link>
           <Link
             href="/guides/youtube-watch-history-json"

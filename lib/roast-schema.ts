@@ -4,7 +4,7 @@ export const roastToneSchema = z.enum(["savage", "therapist", "hype"])
 export type RoastTone = z.infer<typeof roastToneSchema>
 
 export const roastSummarySchema = z.object({
-  platform: z.enum(["youtube", "spotify"]),
+  platform: z.enum(["youtube", "spotify", "youtube-music"]),
   locale: z.string().max(12).default("en"),
   periodLabel: z.string().max(48),
   totalEvents: z.number().int().nonnegative(),

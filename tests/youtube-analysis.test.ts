@@ -4,6 +4,8 @@ import test from "node:test"
 import {
   DEFAULT_YOUTUBE_FILTERS,
   analyzeYoutubeDataset,
+  cleanYoutubeMusicArtistName,
+  getYoutubeMusicAvailableYears,
   normalizeYoutubeHistory,
   parseYoutubePeriodParam,
 } from "../lib/youtube-analysis.ts"
@@ -271,5 +273,62 @@ test("youtube thumbnail helper extracts valid 11-character video IDs and rejects
   assert.deepEqual(
     multilingual.records.map((record) => record.title),
     ["System Design", "French Documentary", "Arabic Session"],
+  )
+})
+
+test("YouTube Music filtering isolates music records and cleans '- Topic' artist names", () => {
+  assert.equal(cleanYoutubeMusicArtistName("YOASOBI - Topic"), "YOASOBI")
+  assert.equal(cleanYoutubeMusicArtistName("Deserts Xuan   - Topic"), "Deserts Xuan")
+  assert.equal(cleanYoutubeMusicArtistName("Fred again.."), "Fred again..")
+
+  const dataset = normalizeYoutubeHistory([
+    {
+      header: "YouTube",
+      title: "Watched Regular Vlog",
+      titleUrl: "https://www.youtube.com/watch?v=vlog1234567",
+      subtitles: [{ name: "Daily Vlogs" }],
+      time: "2024-05-01T12:00:00.000Z",
+    },
+    {
+      header: "YouTube Music",
+      title: "Watched Idol",
+      titleUrl: "https://music.youtube.com/watch?v=ZRtdQ81jPUQ",
+      subtitles: [{ name: "YOASOBI - Topic" }],
+      time: "2026-11-10T23:00:00.000Z",
+    },
+    {
+      header: "YouTube Music",
+      title: "Watched Racing into the Night",
+      titleUrl: "https://music.youtube.com/watch?v=x8VYWazR5mE",
+      subtitles: [{ name: "YOASOBI" }],
+      time: "2026-11-11T23:15:00.000Z",
+    },
+    {
+      header: "YouTube Music",
+      title: "Watched Shinunoga E-Wa",
+      titleUrl: "https://music.youtube.com/watch?v=3zh9Wb1KuW8",
+      subtitles: [{ name: "Fujii Kaze   - Topic" }],
+      time: "2025-08-03T21:00:00.000Z",
+    },
+  ])
+
+  assert.deepEqual(getYoutubeMusicAvailableYears(dataset), [2026, 2025])
+
+  const musicOnly = analyzeYoutubeDataset(dataset, {
+    range: "all",
+    onlyYoutubeMusic: true,
+    normalizeMusicArtists: true,
+    excludeAdsAndNonVideo: true,
+  })
+
+  assert.ok(musicOnly.data)
+  assert.equal(musicOnly.data.stats.totalVideos, 3)
+  assert.equal(musicOnly.data.stats.uniqueChannels, 2)
+  assert.deepEqual(
+    musicOnly.data.channelCounts.map((artist) => ({ name: artist.name, count: artist.count })),
+    [
+      { name: "YOASOBI", count: 2 },
+      { name: "Fujii Kaze", count: 1 },
+    ],
   )
 })

@@ -6,6 +6,7 @@ interface StatsOverviewProps {
   stats: YoutubeStats
   activeDays?: number
   comparison?: YoutubePeriodComparison
+  variant?: "youtube" | "youtube-music"
 }
 
 function formatPercentDelta(value: number | undefined): string | null {
@@ -20,14 +21,15 @@ function formatSignedDelta(value: number | undefined, suffix: string): string | 
   return `${prefix}${value.toLocaleString("en-US", { maximumFractionDigits: 1 })}${suffix}`
 }
 
-export default function StatsOverview({ stats, activeDays, comparison }: StatsOverviewProps) {
+export default function StatsOverview({ stats, activeDays, comparison, variant = "youtube" }: StatsOverviewProps) {
+  const isMusic = variant === "youtube-music"
   const effectiveActiveDays = activeDays ?? stats.daysDifference
   const activeShare = Math.min(100, Math.round((effectiveActiveDays / Math.max(1, stats.daysDifference)) * 100))
   const dailyPace = (stats.totalVideos / Math.max(1, stats.daysDifference)).toFixed(1)
 
   const metrics = [
     {
-      label: "Total videos",
+      label: isMusic ? "Music plays" : "Total videos",
       value: stats.totalVideos.toLocaleString("en-US"),
       subtext: `over ${stats.daysDifference.toLocaleString("en-US")} days`,
       delta: formatPercentDelta(comparison?.totalVideosChange),
@@ -41,16 +43,16 @@ export default function StatsOverview({ stats, activeDays, comparison }: StatsOv
       positive: (comparison?.activeDaysChange ?? 0) >= 0,
     },
     {
-      label: "Unique channels",
+      label: isMusic ? "Unique artists" : "Unique channels",
       value: stats.uniqueChannels.toLocaleString("en-US"),
-      subtext: "distinct creators",
+      subtext: isMusic ? "distinct artists" : "distinct creators",
       delta: formatPercentDelta(comparison?.uniqueChannelsChange),
       positive: (comparison?.uniqueChannelsChange ?? 0) >= 0,
     },
     {
       label: "Daily pace",
       value: dailyPace,
-      subtext: "videos per day",
+      subtext: isMusic ? "plays per day" : "videos per day",
       delta: formatSignedDelta(comparison?.dailyPaceChange, "/d"),
       positive: (comparison?.dailyPaceChange ?? 0) >= 0,
     },
@@ -58,7 +60,7 @@ export default function StatsOverview({ stats, activeDays, comparison }: StatsOv
 
   return (
     <section
-      aria-label="Key viewing metrics"
+      aria-label={isMusic ? "Key listening metrics" : "Key viewing metrics"}
       className="border-b border-white/[0.08] pb-10"
     >
       <div className="grid grid-cols-2 gap-x-6 gap-y-8 divide-white/[0.08] lg:grid-cols-4 lg:gap-x-0 lg:divide-x">

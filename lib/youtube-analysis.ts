@@ -111,6 +111,8 @@ export interface YoutubeFilterOptions {
   excludeYoutubeMusic?: boolean
   excludeAdsAndNonVideo?: boolean
   excludeShortsUrl?: boolean
+  onlyYoutubeMusic?: boolean
+  normalizeMusicArtists?: boolean
 }
 
 export interface YoutubeNormalizedRecord {
@@ -160,6 +162,27 @@ export const DEFAULT_YOUTUBE_FILTERS: Required<YoutubeFilterOptions> = {
   excludeYoutubeMusic: false,
   excludeAdsAndNonVideo: true,
   excludeShortsUrl: false,
+  onlyYoutubeMusic: false,
+  normalizeMusicArtists: false,
+}
+
+const YOUTUBE_TOPIC_SUFFIX_PATTERN = /\s*-\s*Topic$/i
+
+export function cleanYoutubeMusicArtistName(rawName: string | undefined): string | undefined {
+  if (!rawName) return undefined
+  const trimmed = rawName.trim()
+  if (!trimmed) return undefined
+  const cleaned = trimmed.replace(YOUTUBE_TOPIC_SUFFIX_PATTERN, "").trim()
+  return cleaned || trimmed
+}
+
+export function getYoutubeMusicAvailableYears(dataset: YoutubeDataset): number[] {
+  const years = new Set<number>()
+  for (const record of dataset.records) {
+    if (!record.isYoutubeMusic || record.isAd || record.isNonVideo) continue
+    years.add(record.year)
+  }
+  return [...years].sort((left, right) => right - left)
 }
 
 const GOOGLE_ADS_DETAIL_PATTERN =
@@ -665,7 +688,9 @@ export function analyzeYoutubeDataset(
   filters: YoutubeFilterOptions = {},
 ): YoutubeFilteredAnalysis {
   const range = filters.range ?? "all"
-  const excludeYoutubeMusic = Boolean(filters.excludeYoutubeMusic)
+  const onlyYoutubeMusic = Boolean(filters.onlyYoutubeMusic)
+  const normalizeMusicArtists = Boolean(filters.normalizeMusicArtists)
+  const excludeYoutubeMusic = !onlyYoutubeMusic && Boolean(filters.excludeYoutubeMusic)
   const excludeAdsAndNonVideo = Boolean(filters.excludeAdsAndNonVideo)
   const excludeShortsUrl = Boolean(filters.excludeShortsUrl)
 
@@ -674,8 +699,15 @@ export function analyzeYoutubeDataset(
   let selectedYear: number | null = null
   let priorYear: number | null = null
 
-  if (range === "last12Months") {
-    const start = new Date(dataset.summary.newestTimestamp)
+  const newestScopedTimestamp = onlyYoutubeMusic
+    ? dataset.records.reduce(
+        (latest, record) => (record.isYoutubeMusic ? Math.max(latest, record.timestamp) : latest),
+        Number.NEGATIVE_INFINITY,
+      )
+    : dataset.summary.newestTimestamp
+
+  if (range === "last12Months" && Number.isFinite(newestScopedTimestamp)) {
+    const start = new Date(newestScopedTimestamp)
     start.setFullYear(start.getFullYear() - 1)
     last12MonthsStart = start.getTime()
     const priorStart = new Date(start.getTime())
@@ -693,21 +725,30 @@ export function analyzeYoutubeDataset(
   let adAndNonVideoCount = 0
   let shortsUrlCount = 0
 
+  const maybeNormalizeRecord = (record: YoutubeNormalizedRecord): YoutubeNormalizedRecord => {
+    if (!normalizeMusicArtists || !record.channel) return record
+    const cleaned = cleanYoutubeMusicArtistName(record.channel)
+    if (cleaned === record.channel) return record
+    return { ...record, channel: cleaned }
+  }
+
   for (const record of dataset.records) {
+    if (onlyYoutubeMusic && !record.isYoutubeMusic) continue
+
     const excludedByToggle =
       (excludeYoutubeMusic && record.isYoutubeMusic) ||
       (excludeAdsAndNonVideo && (record.isAd || record.isNonVideo)) ||
       (excludeShortsUrl && record.isShortsUrl)
 
     if (priorYear !== null && record.year === priorYear && !excludedByToggle) {
-      previousRetained.push(record)
+      previousRetained.push(maybeNormalizeRecord(record))
     } else if (
       range === "last12Months" &&
       record.timestamp >= prior12MonthsStart &&
       record.timestamp < last12MonthsStart &&
       !excludedByToggle
     ) {
-      previousRetained.push(record)
+      previousRetained.push(maybeNormalizeRecord(record))
     }
 
     if (selectedYear !== null && record.year !== selectedYear) continue
@@ -720,7 +761,7 @@ export function analyzeYoutubeDataset(
 
     if (excludedByToggle) continue
 
-    retained.push(record)
+    retained.push(maybeNormalizeRecord(record))
   }
 
   let data = retained.length > 0 ? aggregateVideos(retained) : null

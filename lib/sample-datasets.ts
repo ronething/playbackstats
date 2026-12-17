@@ -501,7 +501,245 @@ const SPOTIFY_SAMPLE_ROASTS: Record<Locale, RoastPreviewResult> = {
   },
 }
 
-export function getSampleRoastPreview(platform: "youtube" | "spotify", locale: Locale = "en"): RoastPreviewResult {
+const SAMPLE_YOUTUBE_MUSIC_ARTISTS: ReadonlyArray<{
+  rawChannel: string
+  weight: number
+  tracks: ReadonlyArray<{ id: string; title: string }>
+}> = [
+  {
+    rawChannel: "YOASOBI - Topic",
+    weight: 22,
+    tracks: [
+      { id: "ZRtdQ81jPUQ", title: "Idol (アイドル)" },
+      { id: "x8VYWazR5mE", title: "Racing into the Night (夜に駆ける)" },
+      { id: "dy90tA3TT1c", title: "Kaibutsu (怪物)" },
+    ],
+  },
+  {
+    rawChannel: "Fred again.. - Topic",
+    weight: 18,
+    tracks: [
+      { id: "k2C5TjS2sh4", title: "Delilah (pull me out of this)" },
+      { id: "vJJ-5fH598k", title: "Marea (we’ve lost dancing)" },
+      { id: "1zRzl1d5vNU", title: "ten" },
+    ],
+  },
+  {
+    rawChannel: "Khruangbin - Topic",
+    weight: 15,
+    tracks: [
+      { id: "q4xKvHANqjk", title: "Time (You and I)" },
+      { id: "7jgnv0xCv-k", title: "People Everywhere (Still Alive)" },
+      { id: "vWLJeqLPfSU", title: "White Gloves" },
+    ],
+  },
+  {
+    rawChannel: "Fujii Kaze - Topic",
+    weight: 14,
+    tracks: [
+      { id: "3zh9Wb1KuW8", title: "Shinunoga E-Wa" },
+      { id: "TcLLpZBWsck", title: "Kirari" },
+      { id: "nwUuF8wS1G8", title: "Matsuri" },
+    ],
+  },
+  {
+    rawChannel: "Tame Impala - Topic",
+    weight: 12,
+    tracks: [
+      { id: "sBzrzS1Ag_g", title: "The Less I Know The Better" },
+      { id: "pFptt7Cargc", title: "Let It Happen" },
+      { id: "2g5Hz17C4is", title: "Borderline" },
+    ],
+  },
+  {
+    rawChannel: "Frank Ocean - Topic",
+    weight: 10,
+    tracks: [
+      { id: "uzS3WG6__G4", title: "Nights" },
+      { id: "diIFhc_Kzng", title: "Pink + White" },
+      { id: "6JHu3b-pbh8", title: "Self Control" },
+    ],
+  },
+  {
+    rawChannel: "SZA - Topic",
+    weight: 9,
+    tracks: [
+      { id: "MSRcC626prw", title: "Kill Bill" },
+      { id: "0Exxu8lsGYE", title: "Good Days" },
+    ],
+  },
+  {
+    rawChannel: "Nujabes - Topic",
+    weight: 7,
+    tracks: [
+      { id: "g9hwjQBQFIo", title: "Aruarian Dance" },
+      { id: "P5-2-jD-42Q", title: "Feather" },
+    ],
+  },
+  {
+    rawChannel: "Radiohead - Topic",
+    weight: 6,
+    tracks: [
+      { id: "GoLJJRIWCLU", title: "Weird Fishes / Arpeggi" },
+      { id: "n5h0qHwNrHk", title: "Reckoner" },
+    ],
+  },
+  {
+    rawChannel: "Daft Punk - Topic",
+    weight: 5,
+    tracks: [
+      { id: "a5uQMwRMHcs", title: "Instant Crush" },
+      { id: "FGBhQbmPwH8", title: "One More Time" },
+    ],
+  },
+  {
+    rawChannel: "Lofi Girl",
+    weight: 5,
+    tracks: [{ id: "jfKfPfyJRdk", title: "lofi hip hop radio - beats to relax/study to" }],
+  },
+  {
+    rawChannel: "Kendrick Lamar - Topic",
+    weight: 4.5,
+    tracks: [{ id: "tvTRZJ-4EyI", title: "HUMBLE." }],
+  },
+  {
+    rawChannel: "Billie Eilish - Topic",
+    weight: 4,
+    tracks: [{ id: "V9PVRfjEBTI", title: "BIRDS OF A FEATHER" }],
+  },
+  {
+    rawChannel: "宇多田ヒカル - Topic",
+    weight: 3.5,
+    tracks: [{ id: "o1sUaVJUeB0", title: "First Love" }],
+  },
+]
+
+export function createSampleYoutubeMusicSession(): InMemoryYoutubeSession {
+  const rand = mulberry32(20261217)
+  const rawRecords: Record<string, unknown>[] = []
+  const totalWeight = SAMPLE_YOUTUBE_MUSIC_ARTISTS.reduce((sum, item) => sum + item.weight, 0)
+
+  const pickArtist = () => {
+    let target = rand() * totalWeight
+    for (const item of SAMPLE_YOUTUBE_MUSIC_ARTISTS) {
+      target -= item.weight
+      if (target <= 0) return item
+    }
+    return SAMPLE_YOUTUBE_MUSIC_ARTISTS[0]
+  }
+
+  // Generate ~2,100 realistic YouTube Music plays across 2024–2026
+  const startMs = Date.UTC(2024, 3, 1, 10, 0, 0)
+  const endMs = Date.UTC(2026, 11, 14, 23, 45, 0)
+  const dayMs = 86_400_000
+  const totalDays = Math.floor((endMs - startMs) / dayMs)
+
+  for (let dayOffset = 0; dayOffset <= totalDays; dayOffset += 1) {
+    const dateBase = new Date(startMs + dayOffset * dayMs)
+    const year = dateBase.getUTCFullYear()
+    const inStreakWindow = dayOffset >= totalDays - 54 && dayOffset <= totalDays - 4
+    const activeProb = inStreakWindow ? 1 : year === 2026 ? 0.72 : year === 2025 ? 0.56 : 0.36
+    if (rand() > activeProb) continue
+
+    const isPeakDay = dayOffset === totalDays - 28
+    const countToday = isPeakDay ? 34 : Math.max(1, Math.floor(1 + rand() * (year === 2026 ? 5 : 4)))
+
+    for (let i = 0; i < countToday; i += 1) {
+      const artist = isPeakDay && i < 14 ? SAMPLE_YOUTUBE_MUSIC_ARTISTS[0] : pickArtist()
+      const track = rand() < 0.54 ? artist.tracks[0] : artist.tracks[Math.floor(rand() * artist.tracks.length)]
+
+      let hour: number
+      const rHour = rand()
+      if (rHour < 0.24) hour = 23
+      else if (rHour < 0.36) hour = 0
+      else if (rHour < 0.44) hour = 22
+      else if (rHour < 0.58) hour = 8 + Math.floor(rand() * 2)
+      else if (rHour < 0.82) hour = 17 + Math.floor(rand() * 5)
+      else hour = 10 + Math.floor(rand() * 7)
+
+      const ts = new Date(
+        Date.UTC(
+          dateBase.getUTCFullYear(),
+          dateBase.getUTCMonth(),
+          dateBase.getUTCDate(),
+          hour,
+          Math.floor(rand() * 60),
+          Math.floor(rand() * 60),
+        ),
+      )
+
+      rawRecords.push({
+        header: "YouTube Music",
+        title: `Watched ${track.title}`,
+        titleUrl: `https://music.youtube.com/watch?v=${track.id}`,
+        subtitles: [{ name: artist.rawChannel }],
+        time: ts.toISOString(),
+        products: ["YouTube"],
+      })
+    }
+  }
+
+  rawRecords.sort((a, b) => String(b.time).localeCompare(String(a.time)))
+  const dataset = normalizeYoutubeHistory(rawRecords)
+
+  return {
+    dataset,
+    inputFormat: "youtube_json",
+    locale: "en",
+    isSample: true,
+  }
+}
+
+const YOUTUBE_MUSIC_SAMPLE_ROASTS: Record<Locale, RoastPreviewResult> = {
+  en: {
+    badge: "Midnight Replay Loyalist",
+    teaserLines: [
+      "Looping YOASOBI into Fred again.. at 11 PM proves you don't build playlists — you move into four tracks and refuse to check out.",
+      "Your YouTube Music streak outlasted half your hobbies, and your peak hour says sleep is purely optional when the bass drops.",
+    ],
+    verdict: "Zero skips, maximum midnight obsession, certified repeat loyalist.",
+  },
+  de: {
+    badge: "Mitternachts-Repeat-Loyalist",
+    teaserLines: [
+      "YOASOBI direkt in Fred again.. um 23 Uhr zu loopen zeigt: Du baust keine Playlists, du ziehst dauerhaft in vier Songs ein.",
+      "Deine YouTube-Music-Serie hat länger gehalten als die meisten Vorsätze – und deine Spitzenstunde macht Schlaf zur Nebensache.",
+    ],
+    verdict: "Null Skips, maximale Mitternachts-Obsession, zertifizierter Loop-Fan.",
+  },
+  fr: {
+    badge: "Fidèle des Boucles de Minuit",
+    teaserLines: [
+      "Enchaîner YOASOBI et Fred again.. à 23 h prouve que vous ne créez pas de playlists : vous emménagez dans quatre morceaux.",
+      "Votre série YouTube Music a survécu à toutes vos résolutions et votre heure de pointe prouve que le sommeil passe après le refrain.",
+    ],
+    verdict: "Obsession nocturne assumée, fidélité absolue, zéro répit pour le bouton replay.",
+  },
+  es: {
+    badge: "Fiel del Bucle de Medianoche",
+    teaserLines: [
+      "Encadenar a YOASOBI con Fred again.. a las 11 PM demuestra que no armas playlists: te mudas a cuatro canciones y no sales.",
+      "Tu racha en YouTube Music duró más que la mayoría de tus propósitos y tu hora pico confirma que dormir es opcional.",
+    ],
+    verdict: "Obsesión nocturna pura, fidelidad de repetición y cero descanso al replay.",
+  },
+  ja: {
+    badge: "深夜リピート固定ループ職人",
+    teaserLines: [
+      "夜23時に YOASOBI から Fred again.. へ繋ぐ再生履歴は、もはやプレイリストではなくお気に入り4曲への永住宣言です。",
+      "YouTube Music の連続再生記録は三日坊主を軽く超えており、ピーク時間帯が就寝予定の崩壊を物語っています。",
+    ],
+    verdict: "深夜の高揚感と中毒ループ、リピート常習犯の極み。",
+  },
+}
+
+export function getSampleRoastPreview(
+  platform: "youtube" | "spotify" | "youtube-music",
+  locale: Locale = "en",
+): RoastPreviewResult {
   if (platform === "spotify") return SPOTIFY_SAMPLE_ROASTS[locale] ?? SPOTIFY_SAMPLE_ROASTS.en
+  if (platform === "youtube-music") {
+    return YOUTUBE_MUSIC_SAMPLE_ROASTS[locale] ?? YOUTUBE_MUSIC_SAMPLE_ROASTS.en
+  }
   return YOUTUBE_SAMPLE_ROASTS[locale] ?? YOUTUBE_SAMPLE_ROASTS.en
 }
