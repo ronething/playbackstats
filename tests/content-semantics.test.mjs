@@ -101,13 +101,19 @@ test("Spotify weekday heatmap exposes exact values on hover and keyboard focus",
 
 test("Sitemap uses stable page-specific modification dates", () => {
   assert.doesNotMatch(sitemap, /new Date|currentDate/)
-  assert.equal((sitemap.match(/lastModified:/g) ?? []).length, 35)
+  assert.equal((sitemap.match(/lastModified:/g) ?? []).length, 40)
+  assert.match(sitemap, /lastModified: "2026-12-17"/)
   assert.match(sitemap, /lastModified: "2026-12-14"/)
   assert.match(sitemap, /lastModified: "2026-12-05"/)
   assert.match(sitemap, /lastModified: "2026-12-04"/)
   assert.match(sitemap, /lastModified: "2026-12-03"/)
   assert.match(sitemap, /lastModified: "2026-12-02"/)
   assert.match(sitemap, /lastModified: "2025-05-04"/)
+  assert.match(sitemap, /url: `\$\{baseUrl\}\/youtube-music`/)
+  assert.match(sitemap, /url: `\$\{baseUrl\}\/de\/youtube-music`/)
+  assert.match(sitemap, /url: `\$\{baseUrl\}\/fr\/youtube-music`/)
+  assert.match(sitemap, /url: `\$\{baseUrl\}\/es\/youtube-music`/)
+  assert.match(sitemap, /url: `\$\{baseUrl\}\/ja\/youtube-music`/)
   assert.match(sitemap, /url: `\$\{baseUrl\}\/de\/spotify`/)
   assert.match(sitemap, /url: `\$\{baseUrl\}\/fr\/spotify`/)
   assert.match(sitemap, /url: `\$\{baseUrl\}\/es\/spotify`/)
@@ -214,7 +220,27 @@ test("Localized Spotify pages provide bidirectional hreflang and native targetin
   assert.match(localizedSpotifyRoute, /generateStaticParams/)
   assert.match(localizedSpotifyRoute, /buildSpotifyMetadata/)
   assert.match(spotifyPage, /buildSpotifyMetadata\("en"\)/)
-  assert.match(header, /activePlatform === "spotify" \? localizeSpotifyPath\(candidate\) : localizeHome\(candidate\)/)
+  assert.match(header, /activePlatform === "spotify"\s*\?\s*localizeSpotifyPath\(candidate\)/)
+  assert.match(header, /activePlatform === "youtube-music"\s*\?\s*localizeYoutubeMusicPath\(candidate\)/)
+})
+
+test("Localized YouTube Music pages provide bidirectional hreflang and native targeting", () => {
+  const ytmI18n = readFileSync(new URL("../lib/youtube-music-i18n.ts", import.meta.url), "utf8")
+  const enYtmRoute = readFileSync(new URL("../app/(en)/youtube-music/page.tsx", import.meta.url), "utf8")
+  const localizedYtmRoute = readFileSync(
+    new URL("../app/(localized)/[locale]/youtube-music/page.tsx", import.meta.url),
+    "utf8",
+  )
+
+  assert.match(ytmI18n, /YouTube Music Recap/)
+  assert.match(ytmI18n, /YouTube Music ハイライト/)
+  assert.match(ytmI18n, /"x-default"/)
+  assert.match(ytmI18n, /alternateLocale/)
+  assert.doesNotMatch(ytmI18n, /\bkeywords\s*:/)
+  assert.match(enYtmRoute, /buildYoutubeMusicMetadata\("en"\)/)
+  assert.match(localizedYtmRoute, /dynamicParams = false/)
+  assert.match(localizedYtmRoute, /generateStaticParams/)
+  assert.match(localizedYtmRoute, /buildYoutubeMusicMetadata/)
 })
 
 test("Localized Spotify guide pages provide bidirectional hreflang, native targeting, and intent-first hero layout", () => {

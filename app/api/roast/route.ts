@@ -166,7 +166,12 @@ export async function POST(request: NextRequest) {
     process.env.TOAPIS_ROAST_MODEL,
     process.env.TOAPIS_ROAST_FALLBACK_MODELS,
   )
-  const platformName = summary.platform === "spotify" ? "Spotify listening" : "YouTube watch"
+  const platformName =
+    summary.platform === "spotify"
+      ? "Spotify listening"
+      : summary.platform === "youtube-music"
+        ? "YouTube Music listening"
+        : "YouTube watch"
   const langRule = buildLanguageInstruction(summary.locale)
 
   try {

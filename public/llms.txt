@@ -16,6 +16,8 @@
 
 - [YouTube Watch History Analyzer](https://playbackstats.com/): Analyze Google Takeout `.zip`, `watch-history.json`, or `watch-history.html` (including localized Takeout filenames).
   - Localized YouTube analyzers: [Deutsch](https://playbackstats.com/de), [Français](https://playbackstats.com/fr), [Español](https://playbackstats.com/es), [日本語](https://playbackstats.com/ja)
+- [YouTube Music Recap & Stats Analyzer](https://playbackstats.com/youtube-music): Isolate YouTube Music plays from the same Google Takeout export, automatically clean `- Topic` artist channels, and build an all-time or per-year YouTube Music Recap without invented watch time.
+  - Localized YouTube Music analyzers: [Deutsch](https://playbackstats.com/de/youtube-music), [Français](https://playbackstats.com/fr/youtube-music), [Español](https://playbackstats.com/es/youtube-music), [日本語](https://playbackstats.com/ja/youtube-music)
 - [Spotify Listening History Analyzer](https://playbackstats.com/spotify): Analyze Spotify Extended Streaming History (`my_spotify_data.zip`, `Streaming_History_Audio_*.json`, or unzipped folder) and Standard Streaming History (`StreamingHistory_music_*.json`) with automatic overlap deduplication.
   - Localized Spotify analyzers: [Deutsch](https://playbackstats.com/de/spotify), [Français](https://playbackstats.com/fr/spotify), [Español](https://playbackstats.com/es/spotify), [日本語](https://playbackstats.com/ja/spotify)
 

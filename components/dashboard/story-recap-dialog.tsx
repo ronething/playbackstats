@@ -16,6 +16,10 @@ import {
   renderShareCardCanvas,
   shareShareCardBlob,
 } from "@/lib/share-card-canvas"
+import {
+  YOUTUBE_MUSIC_SHARE_CARD_FILENAME,
+  buildYoutubeMusicShareCardModel,
+} from "@/lib/youtube-music-share-card"
 import { YOUTUBE_SHARE_CARD_FILENAME, buildYoutubeShareCardModel } from "@/lib/youtube-share-card"
 import type {
   YoutubeAdvancedStats,
@@ -43,6 +47,7 @@ interface StoryRecapDialogProps {
   topVideos: YoutubeTopVideo[]
   hourlyViews: YoutubeHourlyView[]
   monthlyChapters?: YoutubeMonthlyChapter[]
+  variant?: "youtube" | "youtube-music"
 }
 
 const MONTH_SHORT_FMT = new Intl.DateTimeFormat("en-US", { month: "short", year: "2-digit", timeZone: "UTC" })
@@ -88,7 +93,11 @@ export default function StoryRecapDialog({
   topVideos,
   hourlyViews,
   monthlyChapters,
+  variant = "youtube",
 }: StoryRecapDialogProps) {
+  const isMusic = variant === "youtube-music"
+  const shareCardFilename = isMusic ? YOUTUBE_MUSIC_SHARE_CARD_FILENAME : YOUTUBE_SHARE_CARD_FILENAME
+  const buildCardModel = isMusic ? buildYoutubeMusicShareCardModel : buildYoutubeShareCardModel
   const plusCopy = getRecapPlusCopy(locale)
   const roastCopy = plusCopy.roast
   const dialogRef = useRef<HTMLDialogElement | null>(null)
@@ -275,7 +284,7 @@ export default function StoryRecapDialog({
   const editionTitle = periodLabel === "All time" ? "ALL-TIME RECAP" : `${periodLabel.toUpperCase()} RECAP`
 
   const renderDefaultStoryPosterBlob = async () => {
-    const shareCardModel = buildYoutubeShareCardModel({
+    const shareCardModel = buildCardModel({
       advancedStats,
       channelCounts,
       hourlyViews,
@@ -298,7 +307,7 @@ export default function StoryRecapDialog({
     try {
       const rendered = await renderDefaultStoryPosterBlob()
       setLastPosterPreviewUrl(rendered.previewUrl)
-      downloadShareCardBlob(rendered.blob, YOUTUBE_SHARE_CARD_FILENAME)
+      downloadShareCardBlob(rendered.blob, shareCardFilename)
       setExportState("downloaded")
       trackEvent("story_recap_download_png", { period: periodLabel })
     } catch (error) {
@@ -312,7 +321,7 @@ export default function StoryRecapDialog({
     setExportState("rendering")
     try {
       const rendered = await renderDefaultStoryPosterBlob()
-      const shareCardModel = buildYoutubeShareCardModel({
+      const shareCardModel = buildCardModel({
         advancedStats,
         channelCounts,
         hourlyViews,
@@ -320,10 +329,14 @@ export default function StoryRecapDialog({
         stats,
         periodLabel: periodLabel === "All time" ? undefined : periodLabel,
       })
-      const shareUrl = buildAttributedShareUrl(
-        `https://playbackstats.com${locale === "en" ? "/" : `/${locale}`}`,
-        "card",
-      )
+      const sharePath = isMusic
+        ? locale === "en"
+          ? "/youtube-music"
+          : `/${locale}/youtube-music`
+        : locale === "en"
+          ? "/"
+          : `/${locale}`
+      const shareUrl = buildAttributedShareUrl(`https://playbackstats.com${sharePath}`, "card")
       const shareText = `${buildShareMessage({
         platform: "youtube",
         archetypeTitle: shareCardModel.archetypeTitle,
@@ -331,8 +344,8 @@ export default function StoryRecapDialog({
       })} ${shareUrl}`
       const outcome = await shareShareCardBlob(
         rendered.blob,
-        YOUTUBE_SHARE_CARD_FILENAME,
-        `My YouTube ${periodLabel} Recap`,
+        shareCardFilename,
+        `My ${isMusic ? "YouTube Music" : "YouTube"} ${periodLabel} Recap`,
         shareText,
       )
       if (outcome === "shared") {
@@ -356,7 +369,7 @@ export default function StoryRecapDialog({
   return (
     <dialog
       ref={dialogRef}
-      aria-label="Interactive YouTube Story Recap"
+      aria-label={isMusic ? "Interactive YouTube Music Story Recap" : "Interactive YouTube Story Recap"}
       {...({ closedby: "any" } as Record<string, string>)}
       className="story-recap-dialog"
     >
@@ -430,8 +443,9 @@ export default function StoryRecapDialog({
                 {stats.totalVideos.toLocaleString("en-US")}
               </h2>
               <p className="text-xl font-medium leading-snug text-zinc-200">
-                videos watched across{" "}
-                <span className="text-white">{stats.uniqueChannels.toLocaleString("en-US")}</span> channels.
+                {isMusic ? "music plays across " : "videos watched across "}
+                <span className="text-white">{stats.uniqueChannels.toLocaleString("en-US")}</span>{" "}
+                {isMusic ? "artists." : "channels."}
               </p>
               <div className="grid grid-cols-2 gap-4 border-t border-white/10 pt-5 font-mono text-xs">
                 <div>
@@ -451,7 +465,7 @@ export default function StoryRecapDialog({
           {slideIndex === 1 && (
             <div key="slide-1" className="story-slide-enter space-y-6">
               <span className="font-mono text-xs uppercase tracking-[0.18em] text-zinc-400">
-                The creator you returned to most
+                {isMusic ? "The artist you returned to most" : "The creator you returned to most"}
               </span>
               {topCreator ? (
                 <>
@@ -494,7 +508,7 @@ export default function StoryRecapDialog({
           {slideIndex === 2 && (
             <div key="slide-2" className="story-slide-enter space-y-5">
               <span className="font-mono text-xs uppercase tracking-[0.18em] text-red-400">
-                Most replayed video
+                {isMusic ? "Most replayed track" : "Most replayed video"}
               </span>
               {topVideo ? (
                 <div className="overflow-hidden rounded-2xl border border-white/15 bg-white/[0.03]">
@@ -558,7 +572,7 @@ export default function StoryRecapDialog({
                           <div className="text-sm font-semibold text-zinc-100">
                             {chapter.count.toLocaleString("en-US")}
                           </div>
-                          <div className="text-[11px] text-zinc-500">videos</div>
+                          <div className="text-[11px] text-zinc-500">{isMusic ? "plays" : "videos"}</div>
                         </div>
                       </div>
                     )
@@ -566,7 +580,7 @@ export default function StoryRecapDialog({
                 </div>
               ) : (
                 <p className="text-sm text-zinc-400">
-                  <span>{`Busiest single day: ${advancedStats?.maxDailyDate ?? ""} (${advancedStats?.maxDailyViews ?? 0} videos).`}</span>
+                  <span>{`Busiest single day: ${advancedStats?.maxDailyDate ?? ""} (${advancedStats?.maxDailyViews ?? 0} ${isMusic ? "plays" : "videos"}).`}</span>
                 </p>
               )}
             </div>
@@ -576,7 +590,7 @@ export default function StoryRecapDialog({
             <div key="slide-4" className="story-slide-enter space-y-6">
               <div>
                 <span className="font-mono text-xs uppercase tracking-[0.18em] text-zinc-400">
-                  Your viewing clock
+                  {isMusic ? "Your listening clock" : "Your viewing clock"}
                 </span>
                 <h2 className="mt-2 text-4xl font-semibold tracking-[-0.04em] text-white">
                   Peak at <span className="font-mono tabular-nums text-red-400">{peakHourLabel}</span>
@@ -683,7 +697,7 @@ export default function StoryRecapDialog({
             <div key="slide-6" className="story-slide-enter space-y-4">
               <div>
                 <span className="font-mono text-xs uppercase tracking-[0.18em] text-red-400">
-                  Your YouTube DNA
+                  {isMusic ? "Your YouTube Music DNA" : "Your YouTube DNA"}
                 </span>
                 <h2 className="mt-1.5 text-2xl font-semibold tracking-[-0.03em] text-white sm:text-3xl">
                   Save your recap

@@ -241,7 +241,9 @@ function openCheckoutDb(): Promise<IDBDatabase | null> {
   })
 }
 
-export async function savePendingDataset<T>(key: "youtube" | "spotify", payload: T): Promise<void> {
+export type PendingDatasetKey = "youtube" | "spotify" | "youtube-music"
+
+export async function savePendingDataset<T>(key: PendingDatasetKey, payload: T): Promise<void> {
   const db = await openCheckoutDb()
   if (!db) return
   await new Promise<void>((resolve) => {
@@ -263,7 +265,7 @@ export async function savePendingDataset<T>(key: "youtube" | "spotify", payload:
   })
 }
 
-export async function loadPendingDataset<T>(key: "youtube" | "spotify"): Promise<T | null> {
+export async function loadPendingDataset<T>(key: PendingDatasetKey): Promise<T | null> {
   const db = await openCheckoutDb()
   if (!db) return null
   return new Promise<T | null>((resolve) => {
@@ -290,7 +292,7 @@ export async function loadPendingDataset<T>(key: "youtube" | "spotify"): Promise
   })
 }
 
-export async function clearPendingDataset(key: "youtube" | "spotify"): Promise<void> {
+export async function clearPendingDataset(key: PendingDatasetKey): Promise<void> {
   const db = await openCheckoutDb()
   if (!db) return
   await new Promise<void>((resolve) => {

@@ -1,13 +1,14 @@
 import Link from "next/link"
-import { BookOpen, Globe2, Music2, Youtube } from "lucide-react"
+import { BookOpen, Disc3, Globe2, Music2, Youtube } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { getLandingContent, localeNames, locales, localizeHome, type Locale } from "@/lib/i18n"
 import { localizeGuidePath } from "@/lib/localized-guides"
 import { localizeSpotifyGuidePath } from "@/lib/localized-spotify-guides"
 import { localizeSpotifyPath } from "@/lib/spotify-i18n"
+import { localizeYoutubeMusicPath } from "@/lib/youtube-music-i18n"
 
-type Platform = "youtube" | "spotify"
+type Platform = "youtube" | "spotify" | "youtube-music"
 
 interface PlaybackHeaderProps {
   activePlatform?: Platform
@@ -28,13 +29,13 @@ export default function PlaybackHeader({
   const featuredGuideHref =
     activePlatform === "spotify"
       ? localizeSpotifyGuidePath(locale, "spotify-extended-streaming-history")
-      : locale === "ja"
+      : activePlatform === "youtube-music" || locale === "ja"
         ? localizeGuidePath(locale, "youtube-recap-not-showing")
         : localizeGuidePath(locale, "how-to-see-most-watched-youtube-channels")
   const featuredGuideLabel =
     activePlatform === "spotify"
       ? content.footer.spotifyGuide
-      : locale === "ja"
+      : activePlatform === "youtube-music" || locale === "ja"
         ? content.footer.recapFix
         : content.footer.topChannels
   const isFeaturedGuideCurrent = Boolean(currentPath && currentPath === featuredGuideHref)
@@ -46,6 +47,13 @@ export default function PlaybackHeader({
       label: "YouTube",
       icon: Youtube,
       activeClass: "border-red-500/25 bg-red-500/15 text-red-200",
+    },
+    {
+      id: "youtube-music" as const,
+      href: localizeYoutubeMusicPath(locale),
+      label: "YT Music",
+      icon: Disc3,
+      activeClass: "border-rose-500/30 bg-rose-500/15 text-rose-200",
     },
     {
       id: "spotify" as const,
@@ -127,7 +135,13 @@ export default function PlaybackHeader({
               {locales.map((candidate) => (
                 <Link
                   key={candidate}
-                  href={activePlatform === "spotify" ? localizeSpotifyPath(candidate) : localizeHome(candidate)}
+                  href={
+                    activePlatform === "spotify"
+                      ? localizeSpotifyPath(candidate)
+                      : activePlatform === "youtube-music"
+                        ? localizeYoutubeMusicPath(candidate)
+                        : localizeHome(candidate)
+                  }
                   hrefLang={candidate}
                   lang={candidate}
                   title={localeNames[candidate]}

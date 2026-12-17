@@ -16,6 +16,8 @@ const localImportFiles = [
   "../lib/youtube-thumbnails.ts",
   "../lib/youtube-dataset-store.ts",
   "../lib/youtube-share-card.ts",
+  "../lib/youtube-music-share-card.ts",
+  "../components/youtube-music/youtube-music-upload.tsx",
   "../lib/share-card-canvas.ts",
   "../components/spotify/spotify-upload.tsx",
   "../lib/spotify-import.ts",
