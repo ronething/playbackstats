@@ -20,6 +20,8 @@
   - Localized YouTube Music analyzers: [Deutsch](https://playbackstats.com/de/youtube-music), [Français](https://playbackstats.com/fr/youtube-music), [Español](https://playbackstats.com/es/youtube-music), [日本語](https://playbackstats.com/ja/youtube-music)
 - [Spotify Listening History Analyzer](https://playbackstats.com/spotify): Analyze Spotify Extended Streaming History (`my_spotify_data.zip`, `Streaming_History_Audio_*.json`, or unzipped folder) and Standard Streaming History (`StreamingHistory_music_*.json`) with automatic overlap deduplication.
   - Localized Spotify analyzers: [Deutsch](https://playbackstats.com/de/spotify), [Français](https://playbackstats.com/fr/spotify), [Español](https://playbackstats.com/es/spotify), [日本語](https://playbackstats.com/ja/spotify)
+- [TikTok Wrapped & Watch History Analyzer](https://playbackstats.com/tiktok): Analyze official TikTok JSON `.zip` or `user_data_tiktok.json` exports (2026 modernized and legacy schemas) completely inside your browser, with multi-ZIP merge deduplication, verified swipe pace, transparent estimated watch hours (`3m / 5m / 10m` session cutoff), 64-bit Snowflake video age decoding, and adaptive Ghost Mode for silent scrollers.
+  - Localized TikTok analyzers: [Deutsch](https://playbackstats.com/de/tiktok), [Français](https://playbackstats.com/fr/tiktok), [Español](https://playbackstats.com/es/tiktok), [日本語](https://playbackstats.com/ja/tiktok)
 
 ## YouTube Analyzer Capabilities
 
@@ -54,6 +56,9 @@
 - [How to Request & Analyze Spotify Extended Streaming History](https://playbackstats.com/guides/spotify-extended-streaming-history) ([DE](https://playbackstats.com/de/guides/spotify-extended-streaming-history), [FR](https://playbackstats.com/fr/guides/spotify-extended-streaming-history), [ES](https://playbackstats.com/es/guides/spotify-extended-streaming-history), [JA](https://playbackstats.com/ja/guides/spotify-extended-streaming-history))
 - [How to See Old Spotify Wrapped (2025, 2024, 2023 & All-Time)](https://playbackstats.com/guides/how-to-see-old-spotify-wrapped) ([DE](https://playbackstats.com/de/guides/how-to-see-old-spotify-wrapped), [FR](https://playbackstats.com/fr/guides/how-to-see-old-spotify-wrapped), [ES](https://playbackstats.com/es/guides/how-to-see-old-spotify-wrapped), [JA](https://playbackstats.com/ja/guides/how-to-see-old-spotify-wrapped))
 - [How to See Total Hours Listened on Spotify (Free)](https://playbackstats.com/guides/how-to-see-spotify-hours-listened)
+
+### TikTok Guides
+- [How to Get TikTok Wrapped 2026 (JSON Export Guide & Safety FAQ)](https://playbackstats.com/guides/how-to-get-tiktok-wrapped) ([DE](https://playbackstats.com/de/guides/how-to-get-tiktok-wrapped), [FR](https://playbackstats.com/fr/guides/how-to-get-tiktok-wrapped), [ES](https://playbackstats.com/es/guides/how-to-get-tiktok-wrapped), [JA](https://playbackstats.com/ja/guides/how-to-get-tiktok-wrapped))
 
 ### Policies & Source Code
 - [Privacy Policy](https://playbackstats.com/privacy)

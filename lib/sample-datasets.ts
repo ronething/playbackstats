@@ -1,5 +1,6 @@
 import type { Locale } from "./i18n.ts"
 import type { RoastPreviewResult } from "./roast-schema.ts"
+import { TIKTOK_SAMPLE_ROASTS } from "./tiktok-sample-datasets.ts"
 import { normalizeYoutubeHistory } from "./youtube-analysis.ts"
 import type { InMemoryYoutubeSession } from "./youtube-dataset-store.ts"
 import type { SpotifyDataset, SpotifyStream } from "./spotify-analysis.ts"
@@ -734,12 +735,15 @@ const YOUTUBE_MUSIC_SAMPLE_ROASTS: Record<Locale, RoastPreviewResult> = {
 }
 
 export function getSampleRoastPreview(
-  platform: "youtube" | "spotify" | "youtube-music",
+  platform: "youtube" | "spotify" | "youtube-music" | "tiktok",
   locale: Locale = "en",
 ): RoastPreviewResult {
   if (platform === "spotify") return SPOTIFY_SAMPLE_ROASTS[locale] ?? SPOTIFY_SAMPLE_ROASTS.en
   if (platform === "youtube-music") {
     return YOUTUBE_MUSIC_SAMPLE_ROASTS[locale] ?? YOUTUBE_MUSIC_SAMPLE_ROASTS.en
+  }
+  if (platform === "tiktok") {
+    return TIKTOK_SAMPLE_ROASTS[locale] ?? TIKTOK_SAMPLE_ROASTS.en
   }
   return YOUTUBE_SAMPLE_ROASTS[locale] ?? YOUTUBE_SAMPLE_ROASTS.en
 }

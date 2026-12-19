@@ -27,6 +27,14 @@ const localImportFiles = [
   "../lib/spotify-dataset-store.ts",
   "../lib/spotify-links.ts",
   "../lib/spotify-share-card.ts",
+  "../components/tiktok/tiktok-upload.tsx",
+  "../lib/tiktok-import.ts",
+  "../lib/tiktok-import.worker.ts",
+  "../lib/tiktok-worker-client.ts",
+  "../lib/tiktok-analysis.ts",
+  "../lib/tiktok-dataset-store.ts",
+  "../lib/tiktok-sample-datasets.ts",
+  "../lib/tiktok-share-card.ts",
 ]
 
 test("history import and analysis paths contain no network transmission primitive", () => {

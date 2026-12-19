@@ -1,14 +1,24 @@
 import Link from "next/link"
-import { BookOpen, Disc3, Globe2, Music2, Youtube } from "lucide-react"
+import { BookOpen, Clapperboard, Disc3, Globe2, Music2, Youtube } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { getLandingContent, localeNames, locales, localizeHome, type Locale } from "@/lib/i18n"
 import { localizeGuidePath } from "@/lib/localized-guides"
 import { localizeSpotifyGuidePath } from "@/lib/localized-spotify-guides"
+import { localizeTikTokGuidePath } from "@/lib/localized-tiktok-guides"
 import { localizeSpotifyPath } from "@/lib/spotify-i18n"
+import { localizeTikTokPath } from "@/lib/tiktok-i18n"
 import { localizeYoutubeMusicPath } from "@/lib/youtube-music-i18n"
 
-type Platform = "youtube" | "spotify" | "youtube-music"
+type Platform = "youtube" | "spotify" | "youtube-music" | "tiktok"
+
+const TIKTOK_GUIDE_HEADER_LABEL: Record<Locale, string> = {
+  en: "TikTok JSON guide",
+  de: "TikTok-JSON-Guide",
+  fr: "Guide JSON TikTok",
+  es: "Guía JSON TikTok",
+  ja: "TikTok JSON手順",
+}
 
 interface PlaybackHeaderProps {
   activePlatform?: Platform
@@ -27,17 +37,21 @@ export default function PlaybackHeader({
 }: PlaybackHeaderProps) {
   const content = getLandingContent(locale)
   const featuredGuideHref =
-    activePlatform === "spotify"
-      ? localizeSpotifyGuidePath(locale, "spotify-extended-streaming-history")
-      : activePlatform === "youtube-music" || locale === "ja"
-        ? localizeGuidePath(locale, "youtube-recap-not-showing")
-        : localizeGuidePath(locale, "how-to-see-most-watched-youtube-channels")
+    activePlatform === "tiktok"
+      ? localizeTikTokGuidePath(locale)
+      : activePlatform === "spotify"
+        ? localizeSpotifyGuidePath(locale, "spotify-extended-streaming-history")
+        : activePlatform === "youtube-music" || locale === "ja"
+          ? localizeGuidePath(locale, "youtube-recap-not-showing")
+          : localizeGuidePath(locale, "how-to-see-most-watched-youtube-channels")
   const featuredGuideLabel =
-    activePlatform === "spotify"
-      ? content.footer.spotifyGuide
-      : activePlatform === "youtube-music" || locale === "ja"
-        ? content.footer.recapFix
-        : content.footer.topChannels
+    activePlatform === "tiktok"
+      ? TIKTOK_GUIDE_HEADER_LABEL[locale]
+      : activePlatform === "spotify"
+        ? content.footer.spotifyGuide
+        : activePlatform === "youtube-music" || locale === "ja"
+          ? content.footer.recapFix
+          : content.footer.topChannels
   const isFeaturedGuideCurrent = Boolean(currentPath && currentPath === featuredGuideHref)
   const showGuideLink = Boolean(guideHref && guideHref !== featuredGuideHref)
   const platformLinks = [
@@ -61,6 +75,13 @@ export default function PlaybackHeader({
       label: "Spotify",
       icon: Music2,
       activeClass: "border-emerald-400/25 bg-emerald-400/15 text-emerald-200",
+    },
+    {
+      id: "tiktok" as const,
+      href: localizeTikTokPath(locale),
+      label: "TikTok",
+      icon: Clapperboard,
+      activeClass: "border-[#FE2C55]/35 bg-[#FE2C55]/[0.14] text-[#FF859D] [&_svg]:drop-shadow-[-1px_0_0_rgba(37,244,238,0.65)]",
     },
   ]
 
@@ -136,11 +157,13 @@ export default function PlaybackHeader({
                 <Link
                   key={candidate}
                   href={
-                    activePlatform === "spotify"
-                      ? localizeSpotifyPath(candidate)
-                      : activePlatform === "youtube-music"
-                        ? localizeYoutubeMusicPath(candidate)
-                        : localizeHome(candidate)
+                    activePlatform === "tiktok"
+                      ? localizeTikTokPath(candidate)
+                      : activePlatform === "spotify"
+                        ? localizeSpotifyPath(candidate)
+                        : activePlatform === "youtube-music"
+                          ? localizeYoutubeMusicPath(candidate)
+                          : localizeHome(candidate)
                   }
                   hrefLang={candidate}
                   lang={candidate}

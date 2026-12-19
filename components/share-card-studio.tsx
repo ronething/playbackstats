@@ -161,12 +161,13 @@ export default function ShareCardStudio({
   const hasHourlyData = useMemo(() => model.hourly.some((v) => v > 0), [model.hourly])
   const hasRepeatItem = Boolean(model.repeatItem)
   const isYoutube = model.platform === "youtube"
+  const effectiveArtPlatform = model.platform === "tiktok" ? "youtube" : model.platform
   const orderedArtworks = useMemo(
     () => [
-      ...SHARE_CARD_ARTWORKS.filter((art) => art.platform === model.platform),
-      ...SHARE_CARD_ARTWORKS.filter((art) => art.platform !== model.platform),
+      ...SHARE_CARD_ARTWORKS.filter((art) => art.platform === effectiveArtPlatform),
+      ...SHARE_CARD_ARTWORKS.filter((art) => art.platform !== effectiveArtPlatform),
     ],
-    [model.platform],
+    [effectiveArtPlatform],
   )
 
   useEffect(() => {
@@ -401,7 +402,9 @@ export default function ShareCardStudio({
       const publicBaseUrl =
         model.platform === "spotify"
           ? `https://playbackstats.com${locale === "en" ? "/spotify" : `/${locale}/spotify`}`
-          : `https://playbackstats.com${localizeHome(locale)}`
+          : model.platform === "tiktok"
+            ? `https://playbackstats.com${locale === "en" ? "/tiktok" : `/${locale}/tiktok`}`
+            : `https://playbackstats.com${localizeHome(locale)}`
       const shareUrl = buildAttributedShareUrl(publicBaseUrl, "card")
       const shareText = `${buildShareMessage({
         platform: model.platform,
@@ -488,7 +491,7 @@ export default function ShareCardStudio({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={preview.previewUrl}
-                  alt={`Preview of your locally generated ${model.platform === "youtube" ? "YouTube" : "Spotify"} DNA card`}
+                  alt={`Preview of your locally generated ${model.platform === "youtube" ? "YouTube" : model.platform === "tiktok" ? "TikTok" : "Spotify"} DNA card`}
                   width={preview.width}
                   height={preview.height}
                   draggable={isPlus}
@@ -829,7 +832,7 @@ export default function ShareCardStudio({
 
               {orderedArtworks.map((art) => {
                 const active = activeArtworkId === art.id
-                const isPlusArt = art.platform !== model.platform
+                const isPlusArt = art.platform !== effectiveArtPlatform
                 return (
                   <button
                     key={art.id}
@@ -982,7 +985,7 @@ export default function ShareCardStudio({
                   }
                   className="h-3.5 w-3.5 rounded accent-white"
                 />
-                <span>{model.platform === "youtube" ? "Most replayed video" : "Top track on repeat"}</span>
+                <span>{model.platform === "youtube" ? "Most replayed video" : model.platform === "tiktok" ? "Longest binge session" : "Top track on repeat"}</span>
               </label>
             )}
             <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-amber-300/25 bg-amber-400/[0.06] px-3 py-2 text-xs font-medium text-amber-100 select-none">
