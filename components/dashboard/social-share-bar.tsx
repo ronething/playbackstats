@@ -74,7 +74,9 @@ export default function SocialShareBar({
   const shareTitle =
     platform === "spotify"
       ? "Playback Stats — Spotify Listening DNA"
-      : "Playback Stats — YouTube Viewing DNA"
+      : platform === "tiktok"
+        ? "Playback Stats — TikTok Scrolling DNA"
+        : "Playback Stats — YouTube Viewing DNA"
 
   const announce = (message: string) => {
     let next = message

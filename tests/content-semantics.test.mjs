@@ -101,7 +101,8 @@ test("Spotify weekday heatmap exposes exact values on hover and keyboard focus",
 
 test("Sitemap uses stable page-specific modification dates", () => {
   assert.doesNotMatch(sitemap, /new Date|currentDate/)
-  assert.equal((sitemap.match(/lastModified:/g) ?? []).length, 40)
+  assert.equal((sitemap.match(/lastModified:/g) ?? []).length, 50)
+  assert.match(sitemap, /lastModified: "2026-12-19"/)
   assert.match(sitemap, /lastModified: "2026-12-17"/)
   assert.match(sitemap, /lastModified: "2026-12-14"/)
   assert.match(sitemap, /lastModified: "2026-12-05"/)
@@ -139,6 +140,16 @@ test("Sitemap uses stable page-specific modification dates", () => {
   assert.match(sitemap, /es\/guides\/how-to-see-old-spotify-wrapped/)
   assert.match(sitemap, /ja\/guides\/how-to-see-old-spotify-wrapped/)
   assert.match(sitemap, /guides\/how-to-see-spotify-hours-listened/)
+  assert.match(sitemap, /url: `\$\{baseUrl\}\/tiktok`/)
+  assert.match(sitemap, /url: `\$\{baseUrl\}\/de\/tiktok`/)
+  assert.match(sitemap, /url: `\$\{baseUrl\}\/fr\/tiktok`/)
+  assert.match(sitemap, /url: `\$\{baseUrl\}\/es\/tiktok`/)
+  assert.match(sitemap, /url: `\$\{baseUrl\}\/ja\/tiktok`/)
+  assert.match(sitemap, /guides\/how-to-get-tiktok-wrapped/)
+  assert.match(sitemap, /de\/guides\/how-to-get-tiktok-wrapped/)
+  assert.match(sitemap, /fr\/guides\/how-to-get-tiktok-wrapped/)
+  assert.match(sitemap, /es\/guides\/how-to-get-tiktok-wrapped/)
+  assert.match(sitemap, /ja\/guides\/how-to-get-tiktok-wrapped/)
 })
 
 test("Localized guide pages provide bidirectional hreflang and native targeting", () => {
@@ -719,4 +730,28 @@ test("GEO metadata includes llms.txt, pricing redirect, open-source Privacy link
   assert.match(spotifyLandingView, /github\.com\/ronething\/playbackstats \(MIT\)/)
   assert.match(spotifySource, /Can I see my top Spotify albums, skip rate, and devices used\?/)
   assert.match(spotifySource, /Can I make a Spotify Wrapped for any past year or compare years\?/)
+})
+
+test("TikTok analyzer and localized JSON export guide follow privacy, SEO, and navigation contracts", () => {
+  const tiktokI18n = readFileSync(new URL("../lib/tiktok-i18n.ts", import.meta.url), "utf8")
+  const tiktokGuideI18n = readFileSync(new URL("../lib/localized-tiktok-guides.ts", import.meta.url), "utf8")
+  const tiktokGuideView = readFileSync(
+    new URL("../components/guides/tiktok-wrapped-guide-view.tsx", import.meta.url),
+    "utf8",
+  )
+  const header = readFileSync(new URL("../components/playback-header.tsx", import.meta.url), "utf8")
+  const llmsTxt = readFileSync(new URL("../public/llms.txt", import.meta.url), "utf8")
+
+  assert.doesNotMatch(tiktokI18n, /\bkeywords\s*:/)
+  assert.doesNotMatch(tiktokGuideI18n, /\bkeywords\s*:/)
+  assert.match(tiktokGuideView, /<TikTokGuideInlineUpload/)
+  assert.match(tiktokGuideView, /<caption className="sr-only">/)
+  assert.match(tiktokGuideI18n, /Can someone hack your TikTok account/)
+  assert.match(tiktokGuideI18n, /JSON, NOT TXT/)
+  assert.match(llmsTxt, /https:\/\/playbackstats\.com\/tiktok/)
+  assert.match(llmsTxt, /https:\/\/playbackstats\.com\/guides\/how-to-get-tiktok-wrapped/)
+  assert.ok(
+    header.indexOf('id: "spotify"') < header.indexOf('id: "tiktok"'),
+    "TikTok should appear after Spotify in top navigation",
+  )
 })

@@ -1,7 +1,7 @@
 import { extractSpotifyTrackId, loadSpotifyArtworkBitmap } from "./spotify-artwork.ts"
 import { getYoutubeThumbnailUrl } from "./youtube-thumbnails.ts"
 
-export type ShareCardPlatform = "youtube" | "spotify"
+export type ShareCardPlatform = "youtube" | "spotify" | "tiktok"
 export type ShareCardTemplate = "poster" | "ticket" | "editorial" | "receipt"
 export type ShareCardAspect = "4:5" | "9:16"
 export type ShareCardTopCount = 5 | 3 | 0
@@ -158,7 +158,9 @@ export function isFreeShareCardConfig(
   if (options.hideWatermark) return false
   if (options.artworkId === "custom" || options.artworkId === "collage") return false
   const art = SHARE_CARD_ARTWORKS.find((item) => item.id === options.artworkId)
-  return art ? art.platform === platform : false
+  if (!art) return false
+  if (platform === "tiktok") return art.platform === "youtube"
+  return art.platform === platform
 }
 
 const remoteThumbCache = new Map<string, Promise<HTMLImageElement | null>>()

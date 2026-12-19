@@ -4,8 +4,18 @@ import { HardDrive } from "lucide-react"
 import { getLandingContent, localizeHome, type Locale } from "@/lib/i18n"
 import { localizeGuidePath } from "@/lib/localized-guides"
 import { localizeSpotifyGuidePath } from "@/lib/localized-spotify-guides"
+import { localizeTikTokGuidePath } from "@/lib/localized-tiktok-guides"
 import { localizeSpotifyPath } from "@/lib/spotify-i18n"
+import { localizeTikTokPath } from "@/lib/tiktok-i18n"
 import { localizeYoutubeMusicPath } from "@/lib/youtube-music-i18n"
+
+const TIKTOK_GUIDE_FOOTER_LABEL: Record<Locale, string> = {
+  en: "TikTok Wrapped guide",
+  de: "TikTok Wrapped Anleitung",
+  fr: "Guide Wrapped TikTok",
+  es: "Guía TikTok Wrapped",
+  ja: "TikTok Wrapped ガイド",
+}
 
 const OLD_WRAPPED_FOOTER_LABEL: Record<Locale, string> = {
   en: "Old Spotify Wrapped",
@@ -41,6 +51,7 @@ export default function PlaybackFooter({ locale = "en" }: PlaybackFooterProps) {
           <Link href={localizeHome(locale)} className="transition-colors hover:text-white">YouTube</Link>
           <Link href={localizeYoutubeMusicPath(locale)} className="transition-colors hover:text-white">YouTube Music</Link>
           <Link href={localizeSpotifyPath(locale)} className="transition-colors hover:text-white">Spotify</Link>
+          <Link href={localizeTikTokPath(locale)} className="transition-colors hover:text-white">TikTok</Link>
           <Link
             href="/guides/youtube-watch-history-json"
             hrefLang="en"
@@ -80,6 +91,12 @@ export default function PlaybackFooter({ locale = "en" }: PlaybackFooterProps) {
             className="transition-colors hover:text-white"
           >
             {SPOTIFY_HOURS_FOOTER_LABEL[locale]}{locale === "en" ? "" : " (EN)"}
+          </Link>
+          <Link
+            href={localizeTikTokGuidePath(locale)}
+            className="transition-colors hover:text-white"
+          >
+            {TIKTOK_GUIDE_FOOTER_LABEL[locale]}
           </Link>
           <Link href="/privacy" hrefLang="en" className="transition-colors hover:text-white">{content.footer.privacy}</Link>
           <Link href="/terms" hrefLang="en" className="transition-colors hover:text-white">{content.footer.terms}</Link>
