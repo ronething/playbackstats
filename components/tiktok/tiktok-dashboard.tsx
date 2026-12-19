@@ -19,6 +19,7 @@ import DataExportCard from "@/components/dashboard/data-export-card"
 import SocialShareBar from "@/components/dashboard/social-share-bar"
 import RecapPlusModal, { type RecapPlusModalView } from "@/components/recap-plus-modal"
 import ShareCardStudio from "@/components/share-card-studio"
+import TikTokActivityChronicle from "@/components/tiktok/tiktok-activity-chronicle"
 import TikTokStoryDialog from "@/components/tiktok/tiktok-story-dialog"
 import { Button } from "@/components/ui/button"
 import { trackEvent } from "@/lib/analytics"
@@ -45,7 +46,6 @@ import {
   getTikTokWeekdayName,
   type TikTokAnalysisRange,
   type TikTokDashboardData,
-  type TikTokDailyPoint,
   type TikTokSessionCutoffSeconds,
 } from "@/lib/tiktok-analysis"
 import type { InMemoryTikTokSession } from "@/lib/tiktok-dataset-store"
@@ -67,14 +67,6 @@ interface TikTokDashboardProps {
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const
 const CUTOFF_OPTIONS: readonly TikTokSessionCutoffSeconds[] = [180, 300, 600]
-
-const HEAT_LEVEL_CLASSES: Record<0 | 1 | 2 | 3 | 4, string> = {
-  0: "bg-white/[0.045]",
-  1: "bg-[#FE2C55]/25",
-  2: "bg-[#FE2C55]/45",
-  3: "bg-[#FE2C55]/70",
-  4: "bg-[#FE2C55]",
-}
 
 function formatHourRange(hour: number): string {
   const start = `${String(hour).padStart(2, "0")}:00`
@@ -110,53 +102,6 @@ function buildEditorialSubline(data: TikTokDashboardData, intlLocale: string): s
       ? `${data.totalComments.toLocaleString(intlLocale)} comments logged`
       : `zero comments logged (Ghost Mode)`
   return `Across ${active} active days and ${unique} unique clips, you swiped past ${Math.round(data.quickSkipPct)}% in ≤5s with ${modeClause}.`
-}
-
-interface CalendarCell {
-  dateKey: string
-  count: number
-  level: 0 | 1 | 2 | 3 | 4
-}
-
-function buildWeeklyCalendarGrid(dailyPoints: TikTokDailyPoint[]): CalendarCell[] {
-  if (dailyPoints.length === 0) return []
-  const countByDate = new Map<string, number>()
-  let maxDaily = 0
-  for (const pt of dailyPoints) {
-    countByDate.set(pt.date, pt.count)
-    if (pt.count > maxDaily) maxDaily = pt.count
-  }
-
-  const latestKey = dailyPoints[dailyPoints.length - 1].date
-  const oldestKey = dailyPoints[0].date
-  const [endY, endM, endD] = latestKey.split("-").map(Number)
-  const [startY, startM, startD] = oldestKey.split("-").map(Number)
-  const endUtc = Date.UTC(endY, endM - 1, endD)
-  const oldestUtc = Date.UTC(startY, startM - 1, startD)
-
-  const spanDays = Math.min(364, Math.max(28, Math.round((endUtc - oldestUtc) / 86_400_000) + 1))
-  const startUtc = endUtc - (spanDays - 1) * 86_400_000
-  const startDate = new Date(startUtc)
-  const mondayOffset = (startDate.getUTCDay() + 6) % 7
-  const alignedStartUtc = startUtc - mondayOffset * 86_400_000
-
-  const cells: CalendarCell[] = []
-  const positiveMax = Math.max(1, maxDaily)
-  for (let ts = alignedStartUtc; ts <= endUtc; ts += 86_400_000) {
-    const d = new Date(ts)
-    const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`
-    const count = countByDate.get(key) ?? 0
-    let level: 0 | 1 | 2 | 3 | 4 = 0
-    if (count > 0) {
-      const ratio = count / positiveMax
-      if (ratio <= 0.2) level = 1
-      else if (ratio <= 0.45) level = 2
-      else if (ratio <= 0.72) level = 3
-      else level = 4
-    }
-    cells.push({ dateKey: key, count, level })
-  }
-  return cells
 }
 
 function syncPeriodParam(range: TikTokAnalysisRange): void {
@@ -199,7 +144,6 @@ export default function TikTokDashboard({
   const [cutoffSeconds, setCutoffSeconds] = useState<TikTokSessionCutoffSeconds>(300)
   const [quizChoice, setQuizChoice] = useState<string | null>(null)
   const [hoveredClockSlot, setHoveredClockSlot] = useState<string | null>(null)
-  const [hoveredCalDay, setHoveredCalDay] = useState<string | null>(null)
   const [blurSearches, setBlurSearches] = useState(false)
   const [blurComments, setBlurComments] = useState(true)
   const [hideCardTotals, setHideCardTotals] = useState(false)
@@ -326,7 +270,6 @@ export default function TikTokDashboard({
     () => getTikTokHistoryPreview(session.dataset.watchHistory, 5),
     [session.dataset.watchHistory],
   )
-  const calendarCells = useMemo(() => (data ? buildWeeklyCalendarGrid(data.dailyPoints) : []), [data])
 
   // Daypart split & 7x24 matrix metrics (exact match to YouTube ViewingClock)
   const clockAnalytics = useMemo(() => {
@@ -1038,72 +981,19 @@ export default function TikTokDashboard({
           </div>
         </section>
 
-        {/* CHAPTER 03: ACTIVITY CHRONICLE & STREAK (True 7-row weekly calendar matching YouTube MonthlyChronicle) */}
-        <section aria-labelledby="tiktok-ch3-title" className="border-b border-white/[0.08] py-12 sm:py-14">
-          <div className="mb-8 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <span className="font-mono text-xs text-zinc-500">03 / ACTIVITY CHRONICLE</span>
-              <h2
-                id="tiktok-ch3-title"
-                className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-white sm:text-3xl"
-              >
-                {data.longestStreakDays}-day streak across{" "}
-                <span className="font-mono tabular-nums text-[#FE2C55]">{data.activeDays}</span> active days
-              </h2>
-            </div>
-            <p aria-live="polite" className="font-mono text-xs tabular-nums text-zinc-400">
-              {hoveredCalDay ??
-                (data.busiestDay
-                  ? `Busiest day: ${data.busiestDay.date} (${data.busiestDay.count} videos)`
-                  : "Hover any day for exact count")}
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-5 sm:p-6">
-            <div className="overflow-x-auto pb-1">
-              <div className="inline-grid grid-flow-col grid-rows-7 gap-[4px]">
-                {calendarCells.map((cell) => {
-                  const label = `${cell.dateKey} · ${cell.count.toLocaleString(intlLocale)} ${cell.count === 1 ? "video" : "videos"}`
-                  return (
-                    <button
-                      key={cell.dateKey}
-                      type="button"
-                      aria-label={label}
-                      onMouseEnter={() => setHoveredCalDay(label)}
-                      onFocus={() => setHoveredCalDay(label)}
-                      onMouseLeave={() => setHoveredCalDay(null)}
-                      className={cn(
-                        "h-3.5 w-3.5 rounded-[3px] border border-white/[0.03] transition-colors hover:border-white/60",
-                        HEAT_LEVEL_CLASSES[cell.level],
-                      )}
-                    />
-                  )
-                })}
-              </div>
-            </div>
-
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-white/[0.06] pt-4 text-xs text-zinc-500">
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-1 font-mono">
-                <span>
-                  Streak: <strong className="text-zinc-200">{data.longestStreakDays}d</strong>
-                  {data.longestStreakDays > 1 ? ` (${data.longestStreakStart} – ${data.longestStreakEnd})` : ""}
-                </span>
-                {data.busiestDay && (
-                  <span>
-                    Peak day: <strong className="text-zinc-200">{data.busiestDay.date}</strong> ({data.busiestDay.count} vids)
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center gap-1.5 font-mono text-[10px]">
-                <span>Less</span>
-                {([0, 1, 2, 3, 4] as const).map((lvl) => (
-                  <span key={lvl} className={`h-3 w-3 rounded-[2px] ${HEAT_LEVEL_CLASSES[lvl]}`} />
-                ))}
-                <span>More</span>
-              </div>
-            </div>
-          </div>
-        </section>
+        {/* CHAPTER 03: ACTIVITY CHRONICLE & STREAK (Adaptive split for <=6mo exports, full stacked chronicle for multi-export archives) */}
+        <TikTokActivityChronicle
+          dailyPoints={data.dailyPoints}
+          totalWatches={data.totalWatches}
+          activeDays={data.activeDays}
+          spanDays={data.spanDays}
+          avgPerActiveDay={data.avgPerActiveDay}
+          longestStreakDays={data.longestStreakDays}
+          longestStreakStart={data.longestStreakStart}
+          longestStreakEnd={data.longestStreakEnd}
+          busiestDay={data.busiestDay}
+          intlLocale={intlLocale}
+        />
 
         {/* CHAPTER 04: ASYMMETRIC BENTO — SNOWFLAKE VIDEO AGE, ADAPTIVE PROFILE, SEARCH DNA & REWATCHES */}
         <section aria-labelledby="tiktok-ch4-title" className="border-b border-white/[0.08] py-12 sm:py-14">
