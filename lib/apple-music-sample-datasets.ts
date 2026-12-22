@@ -34,7 +34,7 @@ export const SAMPLE_APPLE_MUSIC_CATALOG: readonly SampleCatalogTrack[] = [
     genres: ["R&B/Soul", "Pop"],
   },
   {
-    trackId: "1657869398",
+    trackId: "1658650499",
     artist: "SZA",
     song: "Snooze",
     album: "SOS",
@@ -44,23 +44,23 @@ export const SAMPLE_APPLE_MUSIC_CATALOG: readonly SampleCatalogTrack[] = [
     genres: ["R&B/Soul", "Pop"],
   },
   {
-    trackId: "1649434004",
+    trackId: "1649434293",
     artist: "Taylor Swift",
     song: "Anti-Hero",
     album: "Midnights",
     avgMs: 200_690,
     weight: 16,
-    artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/67/b5/01/67b501d5-362e-797e-7dbd-942b9e273084/22UM1IM24801.rgb.jpg/600x600bb.jpg",
+    artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/3d/01/f2/3d01f2e5-5a08-835f-3d30-d031720b2b80/22UM1IM07364.rgb.jpg/600x600bb.jpg",
     genres: ["Pop", "Alternative"],
   },
   {
-    trackId: "1649434008",
+    trackId: "1649434301",
     artist: "Taylor Swift",
     song: "Midnight Rain",
     album: "Midnights",
     avgMs: 174_782,
     weight: 11,
-    artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/67/b5/01/67b501d5-362e-797e-7dbd-942b9e273084/22UM1IM24801.rgb.jpg/600x600bb.jpg",
+    artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/3d/01/f2/3d01f2e5-5a08-835f-3d30-d031720b2b80/22UM1IM07364.rgb.jpg/600x600bb.jpg",
     genres: ["Pop"],
   },
   {
@@ -74,7 +74,7 @@ export const SAMPLE_APPLE_MUSIC_CATALOG: readonly SampleCatalogTrack[] = [
     genres: ["Alternative", "Pop"],
   },
   {
-    trackId: "1739659144",
+    trackId: "1739659140",
     artist: "Billie Eilish",
     song: "LUNCH",
     album: "HIT ME HARD AND SOFT",
@@ -84,7 +84,7 @@ export const SAMPLE_APPLE_MUSIC_CATALOG: readonly SampleCatalogTrack[] = [
     genres: ["Alternative", "Pop"],
   },
   {
-    trackId: "1499378108",
+    trackId: "1499386265",
     artist: "The Weeknd",
     song: "Blinding Lights",
     album: "After Hours",
@@ -104,7 +104,7 @@ export const SAMPLE_APPLE_MUSIC_CATALOG: readonly SampleCatalogTrack[] = [
     genres: ["Hip-Hop/Rap"],
   },
   {
-    trackId: "617154241",
+    trackId: "617154362",
     artist: "Daft Punk",
     song: "Instant Crush (feat. Julian Casablancas)",
     album: "Random Access Memories",
@@ -126,13 +126,13 @@ export const SAMPLE_APPLE_MUSIC_CATALOG: readonly SampleCatalogTrack[] = [
     forgotten: true,
   },
   {
-    trackId: "1645071249",
+    trackId: "1640463908",
     artist: "Fred again..",
     song: "Delilah (pull me out of this)",
     album: "Actual Life 3",
     avgMs: 250_533,
     weight: 9,
-    artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/0f/0d/2c/0f0d2c88-d352-9726-2c88-d3529726/5054197487613.jpg/600x600bb.jpg",
+    artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/b0/9c/b7/b09cb72c-cca9-5d66-bc9d-a9b5e5f86b22/5054197236389.jpg/600x600bb.jpg",
     genres: ["Electronic", "Dance"],
   },
 ]
@@ -142,9 +142,6 @@ export function getSampleAppleMusicArtworkMap(): Record<string, string> {
   for (const item of SAMPLE_APPLE_MUSIC_CATALOG) {
     map[item.trackId] = item.artworkUrl
   }
-  // Safe fallback for Fred again.. verified URL from lookup
-  map["1645071249"] =
-    "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/90/52/6e/90526e94-89c7-8387-458f-1972f7995d48/1200214495824.jpg/600x600bb.jpg"
   return map
 }
 

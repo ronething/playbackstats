@@ -104,6 +104,16 @@ export default function PrivacyPolicy() {
                 audio.
               </p>
               <p>
+                On the Apple Music dashboard, public album cover artwork, store links, and 30-second preview metadata
+                for the displayed top artists, tracks, and albums are fetched directly by your browser from
+                Apple&apos;s public iTunes Lookup endpoint (<code className="font-mono text-zinc-200">itunes.apple.com/lookup</code>{" "}
+                and <code className="font-mono text-zinc-200">mzstatic.com</code>) with{" "}
+                <code className="font-mono text-zinc-200">no-referrer</code> and without credentials. Optional 30-second
+                audio previews are streamed directly from Apple&apos;s preview host (
+                <code className="font-mono text-zinc-200">audio-ssl.itunes.apple.com</code>) only after you click Play.
+                Playback Stats does not proxy, cache, download, or store any audio.
+              </p>
+              <p>
                 <strong>Optional AI Roast &amp; Recap Plus Pass:</strong> Your YouTube and Spotify files always stay
                 local in your browser. When your dashboard generates the AI Roast preview or when you run a full AI
                 diagnosis, Playback Stats sends only a small anonymized summary (your top 12 creator/artist names, top 8

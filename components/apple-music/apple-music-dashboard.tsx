@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
 import {
+  ArrowUpRight,
   AudioLines,
   Calendar,
   Disc3,
@@ -22,6 +23,13 @@ import {
 } from "lucide-react"
 
 import AppleMusicArtwork from "@/components/apple-music/apple-music-artwork"
+import {
+  AppleMusicAlbumPlayButton,
+  AppleMusicCoverPlayButton,
+  AppleMusicPreviewDock,
+  useAppleMusicPreviewPlayer,
+  type AppleMusicPreviewTrack,
+} from "@/components/apple-music/apple-music-preview-player"
 import AppleMusicStoryDialog from "@/components/apple-music/apple-music-story-dialog"
 import AiRoastCard from "@/components/dashboard/ai-roast-card"
 import DataExportCard from "@/components/dashboard/data-export-card"
@@ -40,8 +48,10 @@ import {
   type AppleMusicAnalysisRange,
 } from "@/lib/apple-music-analysis"
 import {
-  resolveAppleMusicArtworksBatch,
+  buildAppleMusicTrackUrl,
+  resolveAppleMusicCatalogBatch,
   seedAppleMusicArtworkCache,
+  type AppleMusicCatalogItem,
 } from "@/lib/apple-music-artwork"
 import type { InMemoryAppleMusicSession } from "@/lib/apple-music-dataset-store"
 import { localizeAppleMusicPath } from "@/lib/apple-music-i18n"
@@ -134,6 +144,8 @@ export default function AppleMusicDashboard({
     }
     return {}
   })
+  const [catalogMap, setCatalogMap] = useState<Record<string, AppleMusicCatalogItem>>({})
+  const previewPlayer = useAppleMusicPreviewPlayer()
 
   const isPlus = useSyncExternalStore(subscribePlusStatus, getPlusStatusSnapshot, () => false)
   const [plusModal, setPlusModal] = useState<{
@@ -185,9 +197,16 @@ export default function AppleMusicDashboard({
     for (const payout of analysis.subscriptionRoi?.artistPayouts.slice(0, 8) ?? []) ids.push(payout.sampleTrackId)
 
     let cancelled = false
-    void resolveAppleMusicArtworksBatch(ids, session.dataset.source.storefront).then((resolved) => {
+    void resolveAppleMusicCatalogBatch(ids, session.dataset.source.storefront).then((resolved) => {
       if (cancelled || Object.keys(resolved).length === 0) return
-      setArtworkMap((prev) => ({ ...prev, ...resolved }))
+      setCatalogMap((prev) => ({ ...prev, ...resolved }))
+      const nextArt: Record<string, string> = {}
+      for (const [id, item] of Object.entries(resolved)) {
+        if (item.artworkUrl) nextArt[id] = item.artworkUrl
+      }
+      if (Object.keys(nextArt).length > 0) {
+        setArtworkMap((prev) => ({ ...prev, ...nextArt }))
+      }
     })
     return () => {
       cancelled = true
@@ -317,6 +336,42 @@ export default function AppleMusicDashboard({
   const roi = analysis.subscriptionRoi
   const publicShareUrl = `${PLAYBACK_STATS_SITE_URL}${localizeAppleMusicPath(locale)}`
 
+  const buildPreviewTrack = (
+    key: string,
+    songName: string,
+    artistName: string,
+    trackId?: string,
+  ): { previewTrack: AppleMusicPreviewTrack | null; appleMusicUrl: string | null } => {
+    const meta = trackId ? catalogMap[trackId] : undefined
+    const appleMusicUrl = buildAppleMusicTrackUrl({
+      trackId,
+      storefront: session.dataset.source.storefront,
+      songName,
+      artistName,
+      catalogUrl: meta?.appleMusicUrl,
+    })
+    if (!meta?.previewUrl) {
+      return { previewTrack: null, appleMusicUrl }
+    }
+    return {
+      previewTrack: {
+        key,
+        trackId,
+        songName,
+        artistName,
+        artworkUrl: (trackId ? artworkMap[trackId] : undefined) ?? meta.artworkUrl,
+        previewUrl: meta.previewUrl,
+        appleMusicUrl,
+      },
+      appleMusicUrl,
+    }
+  }
+
+  const handleResetAll = () => {
+    previewPlayer.stop()
+    onReset()
+  }
+
   const endReasonBars = [
     {
       label: "Natural End of Track",
@@ -440,7 +495,7 @@ export default function AppleMusicDashboard({
             )}
             <button
               type="button"
-              onClick={onReset}
+              onClick={handleResetAll}
               className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 text-xs font-medium text-zinc-300 transition-colors hover:bg-white/[0.1] hover:text-white"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -708,7 +763,7 @@ export default function AppleMusicDashboard({
               </h2>
             </div>
             <p className="text-sm text-zinc-400">
-              High-res album artwork fetched directly from Apple&apos;s public iTunes catalog by numeric Track ID.
+              Click any track cover for an instant 30s Apple Music preview (or open directly in Apple Music).
             </p>
           </div>
 
@@ -832,44 +887,93 @@ export default function AppleMusicDashboard({
               </div>
 
               <div className="space-y-2.5">
-                {sortedTracks.map((track, idx) => (
-                  <div
-                    key={`${track.artistName}-${track.songName}-${idx}`}
-                    className="flex items-center gap-3 rounded-2xl border border-white/[0.05] bg-zinc-950/55 px-3 py-2.5 transition-colors hover:border-white/[0.14]"
-                  >
-                    <span
+                {sortedTracks.map((track, idx) => {
+                  const rowKey = `top:${track.trackId ?? `${track.artistName}|${track.songName}`}`
+                  const { previewTrack, appleMusicUrl } = buildPreviewTrack(
+                    rowKey,
+                    track.songName,
+                    track.artistName,
+                    track.trackId,
+                  )
+                  const isActive = previewPlayer.activeTrack?.key === rowKey
+                  return (
+                    <div
+                      key={`${track.artistName}-${track.songName}-${idx}`}
                       className={cn(
-                        "w-6 text-right font-mono text-xs font-bold tabular-nums",
-                        idx === 0 ? "text-[#FB5C74]" : "text-zinc-500",
+                        "group relative flex items-center gap-3 overflow-hidden rounded-2xl border bg-zinc-950/55 px-3 py-2.5 transition-colors",
+                        isActive
+                          ? "border-[#FA233B]/55 bg-[#FA233B]/[0.08]"
+                          : "border-white/[0.05] hover:border-white/[0.14]",
                       )}
                     >
-                      {String(idx + 1).padStart(2, "0")}
-                    </span>
-                    <AppleMusicArtwork
-                      src={track.trackId ? artworkMap[track.trackId] : undefined}
-                      alt={`${track.songName} — ${track.artistName}`}
-                      size="md"
-                      resolution={300}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-white">{track.songName}</p>
-                      <p className="truncate text-xs text-zinc-400">
-                        {track.artistName}
-                        {track.albumName ? ` · ${track.albumName}` : ""}
-                      </p>
+                      {isActive ? (
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[#FA233B]/20"
+                        >
+                          <div
+                            className="h-full bg-[#FA233B] transition-all duration-150"
+                            style={{ width: `${previewPlayer.progressPct}%` }}
+                          />
+                        </div>
+                      ) : null}
+                      <span
+                        className={cn(
+                          "w-6 text-right font-mono text-xs font-bold tabular-nums",
+                          idx === 0 || isActive ? "text-[#FB5C74]" : "text-zinc-500",
+                        )}
+                      >
+                        {String(idx + 1).padStart(2, "0")}
+                      </span>
+                      <AppleMusicCoverPlayButton
+                        src={track.trackId ? artworkMap[track.trackId] : undefined}
+                        alt={`${track.songName} — ${track.artistName}`}
+                        size="md"
+                        previewTrack={previewTrack}
+                        isActive={isActive}
+                        isPlaying={previewPlayer.isPlaying}
+                        isLoading={previewPlayer.isLoading}
+                        onToggle={previewPlayer.toggleTrack}
+                      />
+                      <div className="min-w-0 flex-1">
+                        {appleMusicUrl ? (
+                          <a
+                            href={appleMusicUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex max-w-full items-center gap-1 text-sm font-semibold text-white transition-colors hover:text-[#FDA4AF]"
+                            title={`Open ${track.songName} in Apple Music`}
+                          >
+                            <span className="truncate">{track.songName}</span>
+                            <ArrowUpRight
+                              className="h-3.5 w-3.5 shrink-0 text-zinc-500 opacity-0 transition-opacity group-hover:opacity-100"
+                              aria-hidden="true"
+                            />
+                          </a>
+                        ) : (
+                          <p className="truncate text-sm font-semibold text-white">{track.songName}</p>
+                        )}
+                        <p className="truncate text-xs text-zinc-400">
+                          {track.artistName}
+                          {track.albumName ? ` · ${track.albumName}` : ""}
+                        </p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="font-mono text-xs font-bold tabular-nums text-white">
+                          {trackSort === "hours" ? `${track.hours.toFixed(1)} hr` : `${track.plays} plays`}
+                        </p>
+                        <p className="font-mono text-[10px] text-zinc-500">
+                          {trackSort === "hours" ? `${track.plays} plays` : `${track.hours.toFixed(1)} hr`} ·{" "}
+                          {track.completionPct}%
+                        </p>
+                      </div>
                     </div>
-                    <div className="shrink-0 text-right">
-                      <p className="font-mono text-xs font-bold tabular-nums text-white">
-                        {trackSort === "hours" ? `${track.hours.toFixed(1)} hr` : `${track.plays} plays`}
-                      </p>
-                      <p className="font-mono text-[10px] text-zinc-500">
-                        {trackSort === "hours" ? `${track.plays} plays` : `${track.hours.toFixed(1)} hr`} ·{" "}
-                        {track.completionPct}%
-                      </p>
-                    </div>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
+              <p className="mt-3 text-[11px] text-zinc-500">
+                30s previews provided courtesy of iTunes / Apple Music · Click any title to open in Apple Music.
+              </p>
             </div>
           </div>
         </section>
@@ -897,33 +1001,79 @@ export default function AppleMusicDashboard({
             </div>
 
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-              {visibleAlbums.map((album, idx) => (
-                <article
-                  key={`${album.artistName}-${album.albumName}-${idx}`}
-                  className="group rounded-2xl border border-white/[0.08] bg-white/[0.025] p-3 transition-all hover:border-[#FA233B]/35 hover:bg-white/[0.05]"
-                >
-                  <AppleMusicArtwork
-                    src={album.trackId ? artworkMap[album.trackId] : undefined}
-                    alt={`${album.albumName} by ${album.artistName}`}
-                    size="square"
-                    resolution={600}
-                    className="transition-transform duration-300 group-hover:scale-[1.02]"
+              {visibleAlbums.map((album, idx) => {
+                const rowKey = `album:${album.trackId ?? `${album.artistName}|${album.albumName}`}`
+                const catalogTrackName = album.trackId ? catalogMap[album.trackId]?.trackName : undefined
+                const { previewTrack, appleMusicUrl } = buildPreviewTrack(
+                  rowKey,
+                  catalogTrackName || album.albumName,
+                  album.artistName,
+                  album.trackId,
+                )
+                const isActive = previewPlayer.activeTrack?.key === rowKey
+                return (
+                  <article
+                    key={`${album.artistName}-${album.albumName}-${idx}`}
+                    className={cn(
+                      "group relative overflow-hidden rounded-2xl border p-3 transition-all",
+                      isActive
+                        ? "border-[#FA233B]/60 bg-[#FA233B]/[0.08]"
+                        : "border-white/[0.08] bg-white/[0.025] hover:border-[#FA233B]/35 hover:bg-white/[0.05]",
+                    )}
                   >
-                    <span className="absolute left-2.5 top-2.5 rounded-lg border border-white/20 bg-black/65 px-2 py-0.5 font-mono text-[11px] font-bold text-white backdrop-blur-md">
-                      #{idx + 1}
-                    </span>
-                  </AppleMusicArtwork>
-                  <h3 className="mt-3 truncate text-sm font-semibold text-white" title={album.albumName}>
-                    {album.albumName}
-                  </h3>
-                  <p className="truncate text-xs text-zinc-400" title={album.artistName}>
-                    {album.artistName}
-                  </p>
-                  <p className="mt-1.5 font-mono text-[11px] text-[#FDA4AF]">
-                    {album.hours.toFixed(1)} hr · {album.plays} plays
-                  </p>
-                </article>
-              ))}
+                    {isActive ? (
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[#FA233B]/20"
+                      >
+                        <div
+                          className="h-full bg-[#FA233B] transition-all duration-150"
+                          style={{ width: `${previewPlayer.progressPct}%` }}
+                        />
+                      </div>
+                    ) : null}
+                    <AppleMusicArtwork
+                      src={album.trackId ? artworkMap[album.trackId] : undefined}
+                      alt={`${album.albumName} by ${album.artistName}`}
+                      size="square"
+                      resolution={600}
+                      className="transition-transform duration-300 group-hover:scale-[1.02]"
+                    >
+                      <span className="absolute left-2.5 top-2.5 rounded-lg border border-white/20 bg-black/65 px-2 py-0.5 font-mono text-[11px] font-bold text-white backdrop-blur-md">
+                        #{idx + 1}
+                      </span>
+                      <AppleMusicAlbumPlayButton
+                        previewTrack={previewTrack}
+                        isActive={isActive}
+                        isPlaying={previewPlayer.isPlaying}
+                        isLoading={previewPlayer.isLoading}
+                        onToggle={previewPlayer.toggleTrack}
+                      />
+                    </AppleMusicArtwork>
+                    {appleMusicUrl ? (
+                      <a
+                        href={appleMusicUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-3 block truncate text-sm font-semibold text-white transition-colors hover:text-[#FDA4AF]"
+                        title={`Open ${album.albumName} in Apple Music`}
+                      >
+                        {album.albumName}
+                      </a>
+                    ) : (
+                      <h3 className="mt-3 truncate text-sm font-semibold text-white" title={album.albumName}>
+                        {album.albumName}
+                      </h3>
+                    )}
+                    <p className="truncate text-xs text-zinc-400" title={album.artistName}>
+                      {album.artistName}
+                    </p>
+                    <p className="mt-1.5 font-mono text-[11px] text-[#FDA4AF]">
+                      {album.hours.toFixed(1)} hr · {album.plays} plays
+                    </p>
+                  </article>
+                )
+              })}
             </div>
           </section>
         )}
@@ -979,27 +1129,55 @@ export default function AppleMusicDashboard({
               </div>
               {analysis.mostSkipped.length > 0 ? (
                 <div className="mt-4 space-y-2.5">
-                  {analysis.mostSkipped.slice(0, 6).map((tr, idx) => (
-                    <div
-                      key={`${tr.artistName}-${tr.songName}-${idx}`}
-                      className="flex items-center gap-3 rounded-xl border border-white/[0.06] bg-zinc-950/60 px-3 py-2"
-                    >
-                      <AppleMusicArtwork
-                        src={tr.trackId ? artworkMap[tr.trackId] : undefined}
-                        alt={tr.songName}
-                        size="xs"
-                        resolution={300}
-                      />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs font-semibold text-white">{tr.songName}</p>
-                        <p className="truncate text-[11px] text-zinc-400">{tr.artistName}</p>
+                  {analysis.mostSkipped.slice(0, 6).map((tr, idx) => {
+                    const rowKey = `skip:${tr.trackId ?? `${tr.artistName}|${tr.songName}`}`
+                    const { previewTrack, appleMusicUrl } = buildPreviewTrack(
+                      rowKey,
+                      tr.songName,
+                      tr.artistName,
+                      tr.trackId,
+                    )
+                    const isActive = previewPlayer.activeTrack?.key === rowKey
+                    return (
+                      <div
+                        key={`${tr.artistName}-${tr.songName}-${idx}`}
+                        className={cn(
+                          "flex items-center gap-3 rounded-xl border bg-zinc-950/60 px-3 py-2 transition-colors",
+                          isActive ? "border-[#FA233B]/55 bg-[#FA233B]/[0.08]" : "border-white/[0.06]",
+                        )}
+                      >
+                        <AppleMusicCoverPlayButton
+                          src={tr.trackId ? artworkMap[tr.trackId] : undefined}
+                          alt={tr.songName}
+                          size="xs"
+                          previewTrack={previewTrack}
+                          isActive={isActive}
+                          isPlaying={previewPlayer.isPlaying}
+                          isLoading={previewPlayer.isLoading}
+                          onToggle={previewPlayer.toggleTrack}
+                        />
+                        <div className="min-w-0 flex-1">
+                          {appleMusicUrl ? (
+                            <a
+                              href={appleMusicUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="block truncate text-xs font-semibold text-white hover:text-[#FDA4AF]"
+                            >
+                              {tr.songName}
+                            </a>
+                          ) : (
+                            <p className="truncate text-xs font-semibold text-white">{tr.songName}</p>
+                          )}
+                          <p className="truncate text-[11px] text-zinc-400">{tr.artistName}</p>
+                        </div>
+                        <div className="shrink-0 text-right font-mono">
+                          <p className="text-xs font-bold text-amber-300">{tr.skips} skips</p>
+                          <p className="text-[10px] text-zinc-500">{tr.skipRatePct}% skip rate</p>
+                        </div>
                       </div>
-                      <div className="shrink-0 text-right font-mono">
-                        <p className="text-xs font-bold text-amber-300">{tr.skips} skips</p>
-                        <p className="text-[10px] text-zinc-500">{tr.skipRatePct}% skip rate</p>
-                      </div>
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
               ) : (
                 <p className="mt-6 text-xs text-zinc-500">No forward-skip telemetry recorded in this window.</p>
@@ -1152,27 +1330,55 @@ export default function AppleMusicDashboard({
 
               {analysis.lyrics.topSongs.length > 0 ? (
                 <div className="mt-4 space-y-2.5">
-                  {analysis.lyrics.topSongs.slice(0, 5).map((item, idx) => (
-                    <div
-                      key={`${item.artistName}-${item.songName}-${idx}`}
-                      className="flex items-center gap-3 rounded-xl border border-white/[0.06] bg-zinc-950/60 px-3 py-2"
-                    >
-                      <AppleMusicArtwork
-                        src={item.trackId ? artworkMap[item.trackId] : undefined}
-                        alt={item.songName}
-                        size="xs"
-                        resolution={300}
-                      />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs font-semibold text-white">{item.songName}</p>
-                        <p className="truncate text-[11px] text-zinc-400">
-                          {item.artistName}
-                          {item.peakDateCount > 2 ? ` · peak ${item.peakDateCount}× on ${item.peakDate}` : ""}
-                        </p>
+                  {analysis.lyrics.topSongs.slice(0, 5).map((item, idx) => {
+                    const rowKey = `lyric:${item.trackId ?? `${item.artistName}|${item.songName}`}`
+                    const { previewTrack, appleMusicUrl } = buildPreviewTrack(
+                      rowKey,
+                      item.songName,
+                      item.artistName,
+                      item.trackId,
+                    )
+                    const isActive = previewPlayer.activeTrack?.key === rowKey
+                    return (
+                      <div
+                        key={`${item.artistName}-${item.songName}-${idx}`}
+                        className={cn(
+                          "flex items-center gap-3 rounded-xl border bg-zinc-950/60 px-3 py-2 transition-colors",
+                          isActive ? "border-[#FA233B]/55 bg-[#FA233B]/[0.08]" : "border-white/[0.06]",
+                        )}
+                      >
+                        <AppleMusicCoverPlayButton
+                          src={item.trackId ? artworkMap[item.trackId] : undefined}
+                          alt={item.songName}
+                          size="xs"
+                          previewTrack={previewTrack}
+                          isActive={isActive}
+                          isPlaying={previewPlayer.isPlaying}
+                          isLoading={previewPlayer.isLoading}
+                          onToggle={previewPlayer.toggleTrack}
+                        />
+                        <div className="min-w-0 flex-1">
+                          {appleMusicUrl ? (
+                            <a
+                              href={appleMusicUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="block truncate text-xs font-semibold text-white hover:text-[#FDA4AF]"
+                            >
+                              {item.songName}
+                            </a>
+                          ) : (
+                            <p className="truncate text-xs font-semibold text-white">{item.songName}</p>
+                          )}
+                          <p className="truncate text-[11px] text-zinc-400">
+                            {item.artistName}
+                            {item.peakDateCount > 2 ? ` · peak ${item.peakDateCount}× on ${item.peakDate}` : ""}
+                          </p>
+                        </div>
+                        <span className="shrink-0 font-mono text-xs font-bold text-[#FB5C74]">{item.count}×</span>
                       </div>
-                      <span className="shrink-0 font-mono text-xs font-bold text-[#FB5C74]">{item.count}×</span>
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
               ) : (
                 <p className="mt-5 text-xs leading-6 text-zinc-500">
@@ -1193,26 +1399,54 @@ export default function AppleMusicDashboard({
                   </div>
                   {analysis.forgottenGems.length > 0 ? (
                     <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
-                      {analysis.forgottenGems.slice(0, 6).map((gem, idx) => (
-                        <div
-                          key={`${gem.artistName}-${gem.songName}-${idx}`}
-                          className="flex items-center gap-3 rounded-xl border border-white/[0.06] bg-zinc-950/60 p-2.5"
-                        >
-                          <AppleMusicArtwork
-                            src={gem.trackId ? artworkMap[gem.trackId] : undefined}
-                            alt={gem.songName}
-                            size="xs"
-                            resolution={300}
-                          />
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-xs font-semibold text-white">{gem.songName}</p>
-                            <p className="truncate text-[11px] text-zinc-400">{gem.artistName}</p>
-                            <p className="font-mono text-[10px] text-zinc-500">
-                              {gem.earlyPlays} plays · last {gem.lastPlayedDate}
-                            </p>
+                      {analysis.forgottenGems.slice(0, 6).map((gem, idx) => {
+                        const rowKey = `gem:${gem.trackId ?? `${gem.artistName}|${gem.songName}`}`
+                        const { previewTrack, appleMusicUrl } = buildPreviewTrack(
+                          rowKey,
+                          gem.songName,
+                          gem.artistName,
+                          gem.trackId,
+                        )
+                        const isActive = previewPlayer.activeTrack?.key === rowKey
+                        return (
+                          <div
+                            key={`${gem.artistName}-${gem.songName}-${idx}`}
+                            className={cn(
+                              "flex items-center gap-3 rounded-xl border bg-zinc-950/60 p-2.5 transition-colors",
+                              isActive ? "border-[#FA233B]/55 bg-[#FA233B]/[0.08]" : "border-white/[0.06]",
+                            )}
+                          >
+                            <AppleMusicCoverPlayButton
+                              src={gem.trackId ? artworkMap[gem.trackId] : undefined}
+                              alt={gem.songName}
+                              size="xs"
+                              previewTrack={previewTrack}
+                              isActive={isActive}
+                              isPlaying={previewPlayer.isPlaying}
+                              isLoading={previewPlayer.isLoading}
+                              onToggle={previewPlayer.toggleTrack}
+                            />
+                            <div className="min-w-0 flex-1">
+                              {appleMusicUrl ? (
+                                <a
+                                  href={appleMusicUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="block truncate text-xs font-semibold text-white hover:text-[#FDA4AF]"
+                                >
+                                  {gem.songName}
+                                </a>
+                              ) : (
+                                <p className="truncate text-xs font-semibold text-white">{gem.songName}</p>
+                              )}
+                              <p className="truncate text-[11px] text-zinc-400">{gem.artistName}</p>
+                              <p className="font-mono text-[10px] text-zinc-500">
+                                {gem.earlyPlays} plays · last {gem.lastPlayedDate}
+                              </p>
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        )
+                      })}
                     </div>
                   ) : (
                     <p className="mt-5 text-xs text-zinc-500">Needs multi-year listening history to detect forgotten gems.</p>
@@ -1481,6 +1715,19 @@ export default function AppleMusicDashboard({
           isSample={session.isSample}
           roastVerdict={roastVerdict}
           onRequestPlusUpgrade={(req) => openPlusModal("upgrade", "story_video", req)}
+        />
+
+        <AppleMusicPreviewDock
+          activeTrack={previewPlayer.activeTrack}
+          isPlaying={previewPlayer.isPlaying}
+          isLoading={previewPlayer.isLoading}
+          currentTime={previewPlayer.currentTime}
+          duration={previewPlayer.duration}
+          progressPct={previewPlayer.progressPct}
+          error={previewPlayer.error}
+          onToggle={previewPlayer.toggleTrack}
+          onSeek={previewPlayer.seek}
+          onClose={previewPlayer.stop}
         />
 
         <RecapPlusModal
