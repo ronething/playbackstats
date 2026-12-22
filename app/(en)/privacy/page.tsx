@@ -36,8 +36,9 @@ export default function PrivacyPolicy() {
             <section className="space-y-4">
               <h2 className="text-2xl font-bold">Introduction</h2>
               <p>
-                Playback Stats helps you visualize personal YouTube and Spotify history. This policy explains which
-                data stays in your browser and which limited site-level analytics may be collected.
+                Playback Stats helps you visualize personal YouTube, YouTube Music, Spotify, TikTok, and Apple Music
+                history. This policy explains which data stays in your browser and which limited site-level analytics
+                may be collected.
               </p>
             </section>
 
@@ -45,7 +46,7 @@ export default function PrivacyPolicy() {
               <h2 className="text-2xl font-bold">Data Collection and Processing</h2>
               <p>
                 <strong>Client-Side Processing Only:</strong> Our service operates entirely within your web browser.
-                When you select a supported YouTube or Spotify history file:
+                When you select a supported YouTube, YouTube Music, Spotify, TikTok, or Apple Music history export:
               </p>
               <ul className="list-disc pl-6 space-y-2">
                 <li>The file is processed locally on your device</li>
@@ -114,8 +115,8 @@ export default function PrivacyPolicy() {
                 Playback Stats does not proxy, cache, download, or store any audio.
               </p>
               <p>
-                <strong>Optional AI Roast &amp; Recap Plus Pass:</strong> Your YouTube and Spotify files always stay
-                local in your browser. When your dashboard generates the AI Roast preview or when you run a full AI
+                <strong>Optional AI Roast &amp; Recap Plus Pass:</strong> Your YouTube, YouTube Music, Spotify, TikTok,
+                and Apple Music files always stay local in your browser. When your dashboard generates the AI Roast preview or when you run a full AI
                 diagnosis, Playback Stats sends only a small anonymized summary (your top 12 creator/artist names, top 8
                 repeat titles, and aggregate counters—never your raw history file or full timeline) solely to generate
                 the commentary in real time without storing it.
@@ -146,7 +147,7 @@ export default function PrivacyPolicy() {
             <section className="space-y-4">
               <h2 className="text-2xl font-bold">Your Data Rights</h2>
               <p>
-                Because Playback Stats does not require user accounts and processes your YouTube and Spotify files
+                Because Playback Stats does not require user accounts and processes your history export files
                 entirely in your browser, you can clear local session data at any time by closing the tab or clearing
                 your browser storage.
               </p>

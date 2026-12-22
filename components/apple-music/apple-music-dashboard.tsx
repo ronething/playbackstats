@@ -1774,7 +1774,7 @@ export default function AppleMusicDashboard({
         {/* CSV Export */}
         <section id="apple-music-csv-export" className="pt-12">
           <DataExportCard
-            platform="spotify"
+            platform="apple-music"
             locale={locale}
             periodLabel={periodLabel}
             isPlus={isPlus}
@@ -1824,7 +1824,7 @@ export default function AppleMusicDashboard({
         <RecapPlusModal
           open={plusModal.open}
           onClose={() => setPlusModal((prev) => ({ ...prev, open: false }))}
-          platform="spotify"
+          platform="apple-music"
           returnPath={localizeAppleMusicPath(locale)}
           locale={locale}
           isPlus={isPlus}

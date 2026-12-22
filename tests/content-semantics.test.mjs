@@ -595,7 +595,9 @@ test("Spotify landing includes accessible interactive sample preview, tracked Pr
     new URL("../app/(en)/guides/spotify-extended-streaming-history/page.tsx", import.meta.url),
     "utf8",
   )
-  assert.match(freeVsPlus, /isSpotify \? "#spotify-upload" : "#upload"/)
+  assert.match(freeVsPlus, /"youtube-music": "#youtube-music-upload"/)
+  assert.match(freeVsPlus, /spotify: "#spotify-upload"/)
+  assert.match(freeVsPlus, /youtube: "#upload"/)
   assert.match(spotifySource, /Beyond Wrapped/)
   assert.match(spotifySource, /How is this different from Spotify Wrapped 2026\?/)
   assert.match(spotifyExtendedGuide, /<SpotifyGuideActions/)
@@ -795,4 +797,24 @@ test("Apple Music analyzer and localized export guide follow privacy, SEO, and n
   assert.match(llmsTxt, /https:\/\/playbackstats\.com\/guides\/apple-music-play-activity-csv/)
   assert.match(header, /id: "apple-music"/)
   assert.match(header, /activePlatform === "apple-music"\s*\?\s*localizeAppleMusicPath\(candidate\)/)
+})
+
+test("Cache-Control, deploymentId skew protection, header breakpoints, and multi-platform wiring stay intact", () => {
+  const nextConfig = readFileSync(new URL("../next.config.mjs", import.meta.url), "utf8")
+  const header = readFileSync(new URL("../components/playback-header.tsx", import.meta.url), "utf8")
+  const mobileNav = readFileSync(new URL("../components/playback-mobile-nav.tsx", import.meta.url), "utf8")
+  const aiRoastCard = readFileSync(new URL("../components/dashboard/ai-roast-card.tsx", import.meta.url), "utf8")
+  const ytmLanding = readFileSync(
+    new URL("../components/youtube-music/youtube-music-landing-view.tsx", import.meta.url),
+    "utf8",
+  )
+
+  assert.match(nextConfig, /deploymentId/)
+  assert.match(nextConfig, /public, max-age=0, must-revalidate/)
+  assert.match(header, /hidden min-w-0 items-center gap-2 lg:flex/)
+  assert.match(mobileNav, /lg:hidden/)
+  assert.match(mobileNav, /neutralPlatformLabel/)
+  assert.match(aiRoastCard, /summary\.platform === "apple-music"/)
+  assert.match(aiRoastCard, /summary\.platform === "youtube-music"/)
+  assert.match(ytmLanding, /<FreeVsPlusSection locale=\{locale\} platform="youtube-music" \/>/)
 })

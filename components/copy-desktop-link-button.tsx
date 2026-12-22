@@ -99,7 +99,7 @@ export default function CopyDesktopLinkButton({
     }
     try {
       await navigator.share({
-        title: "Playback Stats — Analyze your YouTube & Spotify history",
+        title: "Playback Stats — Local History Analyzer (YouTube, Spotify, Apple Music, TikTok)",
         url: resolveAbsoluteUrl(),
       })
       trackEvent("copy_desktop_link", { surface, method: "native_share" })

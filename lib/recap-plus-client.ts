@@ -8,10 +8,12 @@ const IDB_NAME = "playbackstats-local-checkout"
 const IDB_STORE = "pending_datasets"
 const DATASET_TTL_MS = 24 * 60 * 60 * 1000
 
+export type RecapPlusPlatform = "youtube" | "spotify" | "youtube-music" | "tiktok" | "apple-music"
+
 export interface PendingCheckoutState {
   sessionId: string
   orderNo?: string
-  platform: "youtube" | "spotify"
+  platform: RecapPlusPlatform
   createdAt: number
 }
 
@@ -479,7 +481,7 @@ export async function requestRoastFull(
 }
 
 export async function startRecapPlusCheckout(input: {
-  platform: "youtube" | "spotify"
+  platform: RecapPlusPlatform
   returnPath: string
   email?: string
   locale?: string

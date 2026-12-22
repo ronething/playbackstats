@@ -1,5 +1,11 @@
+const deploymentId =
+  process.env.NEXT_DEPLOYMENT_ID?.trim() ||
+  process.env.GITHUB_SHA?.trim().slice(0, 12) ||
+  undefined
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  ...(deploymentId ? { deploymentId } : {}),
   images: {
     unoptimized: true,
   },
@@ -26,6 +32,15 @@ const nextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+        ],
+      },
+      {
+        // Prevent CDN/proxy/browser caches from serving stale HTML or RSC payloads across deploys
+        // while leaving hashed /_next/static/* and public media cache headers untouched.
+        source:
+          "/((?!_next/static|_next/image|api/|promo/|share-art/|.*\\.(?:jpg|jpeg|png|webp|svg|ico|xml|txt|webmanifest|mp4|srt)$).*)",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=0, must-revalidate" },
         ],
       },
     ]

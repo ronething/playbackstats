@@ -148,7 +148,7 @@ export async function createRecapPlusCheckoutSession(
   input: {
     origin: string
     returnPath: string
-    platform: "youtube" | "spotify"
+    platform: "youtube" | "spotify" | "youtube-music" | "tiktok" | "apple-music"
     email?: string
   },
   override?: AnywayRuntimeConfig,

@@ -46,16 +46,18 @@ export default function TermsOfService() {
             <section className="space-y-4">
               <h2 className="text-2xl font-bold">2. Description of Service &amp; Optional Recap Plus Pass</h2>
               <p>
-                Playback Stats provides free, local browser tools for visualizing supported YouTube and Spotify history
-                data. Core analysis, charts, filters, interactive Story Recap playback, base share cards, and a short AI
-                Roast preview are available free of charge without creating an account.
+                Playback Stats provides free, local browser tools for visualizing supported YouTube, YouTube Music,
+                Spotify, TikTok, and Apple Music history data. Core analysis, charts, filters, interactive Story Recap
+                playback, base share cards, and a short AI Roast preview are available free of charge without creating
+                an account.
               </p>
               <p>
                 We also offer an optional <strong>Recap Plus 30-Day Pass</strong> for a one-time payment of{" "}
                 {RECAP_PLUS_PRICE_LABEL} USD
                 with no recurring subscription or automatic renewal. A single pass unlocks full 3-tone AI diagnoses,
                 animated 9:16 Story video exports, the Thermal Receipt share card and watermark-free PNG exports, and
-                cleaned CSV exports across both YouTube and Spotify for 30 days from the purchase date. You may analyze
+                cleaned CSV exports across all supported analyzers (YouTube, YouTube Music, Spotify, TikTok, and Apple
+                Music) for 30 days from the purchase date. You may analyze
                 multiple files during your 30-day pass period; reasonable fair-use limits apply to AI-generated
                 diagnoses while local video, image, and CSV exports are unlimited.
               </p>
@@ -97,7 +99,8 @@ export default function TermsOfService() {
             <section className="space-y-4">
               <h2 className="text-2xl font-bold">4. Acceptable Use Policy &amp; AI Commentary Standards</h2>
               <p>
-                Playback Stats processes your YouTube and Spotify export files locally in your browser and renders share
+                Playback Stats processes your YouTube, YouTube Music, Spotify, TikTok, and Apple Music export files
+                locally in your browser and renders share
                 cards and 9:16 recap videos client-side from your own statistics—it does not generate AI images or AI
                 videos. Promotional links to external partner tools lead to separate third-party websites governed by
                 their own terms and policies.

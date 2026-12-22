@@ -11,7 +11,6 @@ import TikTokInteractivePreview from "@/components/tiktok/tiktok-interactive-pre
 import TikTokUpload from "@/components/tiktok/tiktok-upload"
 import { trackEvent } from "@/lib/analytics"
 import type { Locale } from "@/lib/i18n"
-import { localizeTikTokGuidePath } from "@/lib/localized-tiktok-guides"
 import {
   cleanCheckoutCallbackUrl,
   clearPendingDataset,
@@ -130,7 +129,6 @@ interface TikTokAnalyzerProps {
 
 export default function TikTokAnalyzer({ locale = "en", landingSections }: TikTokAnalyzerProps) {
   const hero = getTikTokContent(locale).hero
-  const guidePath = localizeTikTokGuidePath(locale)
   const [session, setSession] = useState<InMemoryTikTokSession | null>(null)
   const [initialRange, setInitialRange] = useState<TikTokAnalysisRange>("all")
   const prevHasSessionRef = useRef(false)
@@ -254,7 +252,7 @@ export default function TikTokAnalyzer({ locale = "en", landingSections }: TikTo
       </Suspense>
       <PlaybackHeader
         activePlatform="tiktok"
-        guideHref={session ? undefined : guidePath}
+        guideHref={session ? undefined : "#how-to-export"}
         locale={locale}
         showLanguageSwitcher={!session}
       />

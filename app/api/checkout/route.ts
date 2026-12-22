@@ -12,7 +12,7 @@ import { createWaffoRecapPlusCheckoutSession } from "@/lib/waffo-server"
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" } as const
 
 const checkoutBodySchema = z.object({
-  platform: z.enum(["youtube", "spotify"]).default("youtube"),
+  platform: z.enum(["youtube", "spotify", "youtube-music", "tiktok", "apple-music"]).default("youtube"),
   returnPath: z.string().max(200).default("/dashboard"),
   email: z
     .union([

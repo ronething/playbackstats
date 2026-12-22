@@ -1465,7 +1465,7 @@ export default function TikTokDashboard({
         {/* CSV Export */}
         <section id="tiktok-csv-export" className="pt-12">
           <DataExportCard
-            platform="youtube"
+            platform="tiktok"
             locale={locale}
             periodLabel={periodLabel}
             isPlus={isPlus}
@@ -1500,7 +1500,7 @@ export default function TikTokDashboard({
         <RecapPlusModal
           open={plusModal.open}
           onClose={() => setPlusModal((prev) => ({ ...prev, open: false }))}
-          platform="youtube"
+          platform="tiktok"
           returnPath={localizeTikTokPath(locale)}
           locale={locale}
           isPlus={isPlus}

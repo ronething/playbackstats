@@ -254,15 +254,15 @@ export default function AppleMusicGuideView({ locale = "en" }: AppleMusicGuideVi
           <section aria-labelledby="next-title" className="mt-20 sm:mt-24">
             <div className="rounded-3xl border border-[#FA233B]/25 bg-gradient-to-br from-[#FA233B]/[0.1] via-zinc-900/70 to-transparent p-7 sm:p-10">
               <h2 id="next-title" className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
-                Ready to see your all-time Apple Music stats?
+                {content.nextSection.title}
               </h2>
               <p className="mt-4 max-w-2xl text-sm leading-7 text-zinc-300 sm:text-base">
-                Open the interactive analyzer with your Part 1 ZIP or test the live sample dashboard first.
+                {content.nextSection.description}
               </p>
               <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                 <Button asChild className="h-11 bg-[#FA233B] font-semibold text-white hover:bg-[#e11d37]">
                   <Link href={appleMusicPath}>
-                    Open Apple Music Analyzer
+                    {content.nextSection.primaryCta}
                     <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
                   </Link>
                 </Button>
@@ -271,14 +271,14 @@ export default function AppleMusicGuideView({ locale = "en" }: AppleMusicGuideVi
                   variant="outline"
                   className="h-11 border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.08] hover:text-white"
                 >
-                  <Link href={localizeSpotifyPath(locale)}>Spotify Analyzer</Link>
+                  <Link href={localizeSpotifyPath(locale)}>{content.nextSection.spotifyCta}</Link>
                 </Button>
                 <Button
                   asChild
                   variant="outline"
                   className="h-11 border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.08] hover:text-white"
                 >
-                  <Link href={localizeHome(locale)}>YouTube Analyzer</Link>
+                  <Link href={localizeHome(locale)}>{content.nextSection.youtubeCta}</Link>
                 </Button>
               </div>
             </div>

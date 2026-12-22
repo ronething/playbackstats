@@ -102,7 +102,7 @@ export function buildWebApplicationSchema({
         price: "3.99",
         priceCurrency: "USD",
         description:
-          "Optional one-time unlock (no subscription) across YouTube and Spotify for Top 100 vault search, watermark-free share cards, animated Story videos, full AI diagnosis, and cleaned CSV exports.",
+          "Optional one-time unlock (no subscription) across all supported Playback Stats analyzers (YouTube, YouTube Music, Spotify, TikTok, and Apple Music) for Top 100 vault search, watermark-free share cards, animated Story videos, full AI diagnosis, and cleaned CSV exports.",
       },
     ],
   }

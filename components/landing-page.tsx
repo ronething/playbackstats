@@ -22,6 +22,7 @@ import PlaybackHeader from "@/components/playback-header"
 import PromoVideoShowcase from "@/components/promo-video-showcase"
 import YoutubeInteractivePreview from "@/components/youtube-interactive-preview"
 import { Button } from "@/components/ui/button"
+import { localizeAppleMusicPath } from "@/lib/apple-music-i18n"
 import { getLandingContent, localizeHome, type Locale } from "@/lib/i18n"
 import {
   PLAYBACK_STATS_GITHUB_URL,
@@ -35,6 +36,8 @@ import { localizeGuidePath } from "@/lib/localized-guides"
 import { localizeSpotifyGuidePath } from "@/lib/localized-spotify-guides"
 import { PROMO_VIDEO_EMBED_BASE_URL, PROMO_VIDEO_POSTER } from "@/lib/promo-video"
 import { localizeSpotifyPath } from "@/lib/spotify-i18n"
+import { localizeTikTokPath } from "@/lib/tiktok-i18n"
+import { localizeYoutubeMusicPath } from "@/lib/youtube-music-i18n"
 
 const promiseIcons = [CalendarDays, Users, Clock3]
 const discoveryIcons = [BarChart3, Repeat2, Sparkles, ShieldCheck]
@@ -345,16 +348,31 @@ export default function LandingPage({ locale }: LandingPageProps) {
 
             <div className="mt-14 flex flex-col items-start justify-between gap-4 rounded-3xl border border-[#1DB954]/20 bg-[#1DB954]/[0.05] p-6 sm:flex-row sm:items-center sm:p-7">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#4ade80]">Spotify</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#4ade80]">Spotify · YT Music · TikTok · Apple Music</p>
                 <p className="mt-1.5 text-base font-semibold text-white">
                   {content.footer.spotifyGuide}
                 </p>
               </div>
-              <div className="flex flex-wrap gap-3">
+              <div className="flex flex-wrap gap-2.5">
                 <Button asChild className="bg-[#1DB954] font-semibold text-zinc-950 hover:bg-[#1ed760]">
                   <Link href={localizeSpotifyPath(locale)}>
                     Spotify Analyzer
                     <ArrowUpRight className="ml-1.5 h-4 w-4" aria-hidden="true" />
+                  </Link>
+                </Button>
+                <Button asChild variant="outline" className="border-white/15 bg-white/[0.04] text-white hover:bg-white/10 hover:text-white">
+                  <Link href={localizeAppleMusicPath(locale)}>
+                    Apple Music
+                  </Link>
+                </Button>
+                <Button asChild variant="outline" className="border-white/15 bg-white/[0.04] text-white hover:bg-white/10 hover:text-white">
+                  <Link href={localizeTikTokPath(locale)}>
+                    TikTok
+                  </Link>
+                </Button>
+                <Button asChild variant="outline" className="border-white/15 bg-white/[0.04] text-white hover:bg-white/10 hover:text-white">
+                  <Link href={localizeYoutubeMusicPath(locale)}>
+                    YouTube Music
                   </Link>
                 </Button>
                 <Button asChild variant="outline" className="border-white/15 bg-white/[0.04] text-white hover:bg-white/10 hover:text-white">

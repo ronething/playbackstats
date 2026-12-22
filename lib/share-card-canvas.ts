@@ -2,7 +2,7 @@ import { isTrustedAppleArtworkUrl, loadAppleMusicArtworkBitmap } from "./apple-m
 import { extractSpotifyTrackId, loadSpotifyArtworkBitmap } from "./spotify-artwork.ts"
 import { getYoutubeThumbnailUrl } from "./youtube-thumbnails.ts"
 
-export type ShareCardPlatform = "youtube" | "spotify" | "tiktok" | "apple-music"
+export type ShareCardPlatform = "youtube" | "youtube-music" | "spotify" | "tiktok" | "apple-music"
 export type ShareCardTemplate = "poster" | "ticket" | "editorial" | "receipt"
 export type ShareCardAspect = "4:5" | "9:16"
 export type ShareCardTopCount = 5 | 3 | 0
@@ -160,7 +160,7 @@ export function isFreeShareCardConfig(
   if (options.artworkId === "custom" || options.artworkId === "collage") return false
   const art = SHARE_CARD_ARTWORKS.find((item) => item.id === options.artworkId)
   if (!art) return false
-  if (platform === "tiktok") return art.platform === "youtube"
+  if (platform === "tiktok" || platform === "youtube-music") return art.platform === "youtube"
   if (platform === "apple-music") return art.platform === "spotify"
   return art.platform === platform
 }
@@ -1580,7 +1580,17 @@ function renderReceiptTemplate(
   ctx.textAlign = "center"
   ctx.fillStyle = "#18181b"
   setFont(ctx, 800, 38, FONT_MONO)
-  ctx.fillText(model.platform === "spotify" ? "SPOTIFY RECEIPT" : "YOUTUBE RECEIPT", W / 2, y)
+  const receiptHeading =
+    model.platform === "spotify"
+      ? "SPOTIFY RECEIPT"
+      : model.platform === "apple-music"
+        ? "APPLE MUSIC RECEIPT"
+        : model.platform === "tiktok"
+          ? "TIKTOK RECEIPT"
+          : model.platform === "youtube-music"
+            ? "YT MUSIC RECEIPT"
+            : "YOUTUBE RECEIPT"
+  ctx.fillText(receiptHeading, W / 2, y)
   y += 34
   ctx.fillStyle = "#52525b"
   setFont(ctx, 600, 17, FONT_MONO)

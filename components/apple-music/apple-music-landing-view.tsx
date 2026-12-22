@@ -157,7 +157,7 @@ export default function AppleMusicLandingView({ locale = "en" }: AppleMusicLandi
               </div>
             </section>
 
-            <FreeVsPlusSection locale={locale} platform="youtube" />
+            <FreeVsPlusSection locale={locale} platform="apple-music" />
 
             <section id="faq" className="border-b border-white/[0.07] py-12 sm:py-24" aria-labelledby="am-faq-title">
               <div className="mx-auto w-full max-w-4xl px-4 sm:px-6 lg:px-8">
