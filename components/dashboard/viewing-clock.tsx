@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react"
 
+import PolarRhythmClock from "@/components/mobile/polar-rhythm-clock"
 import type {
   YoutubeAdvancedStats,
   YoutubeHourlyView,
@@ -28,6 +29,7 @@ export default function ViewingClock({
   advancedStats,
 }: ViewingClockProps) {
   const [hoveredSlot, setHoveredSlot] = useState<string | null>(null)
+  const [mobileClockMode, setMobileClockMode] = useState<"dial" | "matrix">("dial")
 
   const totalViews = useMemo(
     () => hourlyViews.reduce((sum, item) => sum + item.count, 0),
@@ -83,6 +85,16 @@ export default function ViewingClock({
     return raw.map((item) => ({ ...item, isPeak: item.count === topCount && topCount > 0 }))
   }, [advancedStats, hourlyViews, totalViews])
 
+  const polarSlots = useMemo(
+    () =>
+      hourlyViews.map((slot) => ({
+        hour: slot.hour,
+        value: slot.count,
+        formattedValue: `${slot.count.toLocaleString("en-US")} ${slot.count === 1 ? "play" : "plays"}`,
+      })),
+    [hourlyViews],
+  )
+
   if (totalViews === 0) return null
 
   const daypartBarTone = (isPeak: boolean, index: number) => {
@@ -113,17 +125,62 @@ export default function ViewingClock({
           {hoveredSlot ? (
             <span key="clock-hovered">{hoveredSlot}</span>
           ) : (
-            <span key="clock-idle">Browser local timezone · Hover any cell for exact count</span>
+            <span key="clock-idle">
+              <span className="sm:hidden">Browser local timezone · Tap any hour wedge</span>
+              <span className="hidden sm:inline">Browser local timezone · Hover any cell for exact count</span>
+            </span>
           )}
         </p>
       </div>
 
       <div translate="no" className="notranslate grid gap-8 lg:grid-cols-[1.45fr_0.55fr] lg:items-start">
-        {/* Left: 7x24 Weekday x Hour Matrix (or 24h waveform fallback for legacy snapshots) */}
+        {/* Left: Mobile 24h Polar Dial (with toggle) + Desktop 7x24 Weekday x Hour Matrix */}
         <div className="min-w-0 rounded-2xl border border-white/[0.08] bg-white/[0.02] p-5 sm:p-6">
           {hasMatrix && weekdayHours ? (
             <>
-              <div className="overflow-x-auto pb-1">
+              <div className="mb-4 flex items-center justify-between gap-2 sm:hidden">
+                <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-400">
+                  24h Rhythm
+                </span>
+                <div className="inline-flex rounded-lg border border-white/10 bg-black/40 p-0.5 text-[11px] font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => setMobileClockMode("dial")}
+                    className={`rounded-md px-2.5 py-1 transition-colors ${
+                      mobileClockMode === "dial" ? "bg-red-500 text-white" : "text-zinc-400"
+                    }`}
+                  >
+                    24h Dial
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMobileClockMode("matrix")}
+                    className={`rounded-md px-2.5 py-1 transition-colors ${
+                      mobileClockMode === "matrix" ? "bg-red-500 text-white" : "text-zinc-400"
+                    }`}
+                  >
+                    7×24 Grid
+                  </button>
+                </div>
+              </div>
+
+              {mobileClockMode === "dial" && (
+                <div className="sm:hidden">
+                  <PolarRhythmClock
+                    slots={polarSlots}
+                    peakHour={peakHour}
+                    accentHex="#ef4444"
+                    peakSummary={
+                      peakMatrixSlot && peakMatrixSlot.count > 0
+                        ? `Peak: ${WEEKDAYS[peakMatrixSlot.day]} ${formatHourRange(peakMatrixSlot.hour)}`
+                        : undefined
+                    }
+                  />
+                </div>
+              )}
+
+              <div className={mobileClockMode === "dial" ? "hidden sm:block" : "block"}>
+                <div className="overflow-x-auto pb-1">
                 <div className="min-w-[600px]">
                   <div
                     className="grid items-center gap-[4px]"
@@ -191,6 +248,7 @@ export default function ViewingClock({
                   <span>24-hour local rhythm</span>
                 </div>
               )}
+              </div>
             </>
           ) : (
             <div>

@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo } from "react"
+import { useMemo, useState } from "react"
 import {
   Clock3,
   Disc3,
@@ -8,6 +8,7 @@ import {
   Repeat2,
 } from "lucide-react"
 
+import PolarRhythmClock from "@/components/mobile/polar-rhythm-clock"
 import SpotifyArtwork from "@/components/spotify/spotify-artwork"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
@@ -27,8 +28,19 @@ function formatHours(hours: number): string {
 }
 
 export default function SpotifyInsightsExplorer({ analysis }: SpotifyInsightsExplorerProps) {
+  const [mobileClockMode, setMobileClockMode] = useState<"dial" | "matrix">("dial")
   const { comparison, listeningPattern } = analysis
   const maxHeatMinutes = Math.max(1, ...analysis.weekdayHours.map((item) => item.minutes))
+
+  const polarSlots = useMemo(
+    () =>
+      analysis.hourly.map((slot) => ({
+        hour: slot.hour,
+        value: slot.minutes,
+        formattedValue: `${Math.round(slot.minutes).toLocaleString("en-US")} min`,
+      })),
+    [analysis.hourly],
+  )
 
   const peakHour = useMemo(() => {
     const best = analysis.hourly.reduce(
@@ -103,7 +115,8 @@ export default function SpotifyInsightsExplorer({ analysis }: SpotifyInsightsExp
           </h2>
         </div>
         <p className="font-mono text-xs text-zinc-400">
-          Browser local timezone · Hover or focus any cell for exact minutes
+          <span className="sm:hidden">Browser local timezone · Tap any hour wedge</span>
+          <span className="hidden sm:inline">Browser local timezone · Hover or focus any cell for exact minutes</span>
         </p>
       </div>
 
@@ -117,6 +130,43 @@ export default function SpotifyInsightsExplorer({ analysis }: SpotifyInsightsExp
             </p>
           </CardHeader>
           <CardContent>
+            <div className="mb-4 flex items-center justify-between gap-2 sm:hidden">
+              <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-400">
+                24h Rhythm
+              </span>
+              <div className="inline-flex rounded-lg border border-white/10 bg-black/40 p-0.5 text-[11px] font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setMobileClockMode("dial")}
+                  className={`rounded-md px-2.5 py-1 transition-colors ${
+                    mobileClockMode === "dial" ? "bg-[#1DB954] text-zinc-950" : "text-zinc-400"
+                  }`}
+                >
+                  24h Dial
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileClockMode("matrix")}
+                  className={`rounded-md px-2.5 py-1 transition-colors ${
+                    mobileClockMode === "matrix" ? "bg-[#1DB954] text-zinc-950" : "text-zinc-400"
+                  }`}
+                >
+                  7×24 Grid
+                </button>
+              </div>
+            </div>
+
+            {mobileClockMode === "dial" && (
+              <div className="sm:hidden">
+                <PolarRhythmClock
+                  slots={polarSlots}
+                  peakHour={peakHour}
+                  accentHex="#1DB954"
+                />
+              </div>
+            )}
+
+            <div className={mobileClockMode === "dial" ? "hidden sm:block" : "block"}>
             <TooltipProvider delayDuration={100} skipDelayDuration={50}>
               <div className="overflow-x-auto pb-2">
                 <div className="min-w-[680px]">
@@ -189,6 +239,7 @@ export default function SpotifyInsightsExplorer({ analysis }: SpotifyInsightsExp
                 </div>
               </div>
             </TooltipProvider>
+            </div>
 
             {/* Compact 7-day Weekday Balance */}
             <div className="mt-4 border-t border-white/[0.06] pt-4">

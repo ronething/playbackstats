@@ -475,18 +475,18 @@ export default function ShareCardStudio({
     <section
       translate="no"
       aria-labelledby={titleId}
-      className={`notranslate w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-br ${surfaceGradientClass} p-5 sm:p-6`}
+      className={`notranslate w-full overflow-x-clip rounded-2xl border border-white/[0.08] bg-gradient-to-br ${surfaceGradientClass} p-4 sm:p-6`}
     >
-      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,300px)_1fr] lg:items-start lg:gap-7">
-        {/* Left: Live Card Preview + Export Actions */}
-        <div className="flex flex-col items-center gap-3">
+      <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,300px)_1fr] lg:items-start lg:gap-7">
+        {/* Left / Mobile Sticky Top Stage: Live Card Preview + Desktop Export Actions */}
+        <div className="sticky top-14 z-20 -mx-4 flex flex-col items-center gap-2.5 border-b border-white/[0.08] bg-zinc-950/92 px-4 py-3 backdrop-blur-xl sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:gap-3 lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
           <button
             type="button"
             onClick={handleOpenPreview}
             disabled={!preview}
             aria-label="Open full-size share card preview"
             className={`group relative overflow-hidden rounded-2xl border border-white/15 bg-black/30 shadow-2xl shadow-black/40 transition-transform hover:scale-[1.01] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 disabled:cursor-default ${
-              options.aspect === "9:16" ? "w-56 sm:w-60" : "w-64 sm:w-72"
+              options.aspect === "9:16" ? "w-36 sm:w-44 lg:w-60" : "w-48 sm:w-56 lg:w-72"
             }`}
           >
             {preview ? (
@@ -534,7 +534,7 @@ export default function ShareCardStudio({
             )}
           </button>
 
-          <div translate="no" className="notranslate flex w-full max-w-72 flex-col gap-2">
+          <div translate="no" className="notranslate hidden w-full max-w-72 flex-col gap-2 lg:flex">
             {requiresPlusExport ? (
               <Button
                 key="desktop-plus-export"
@@ -672,7 +672,7 @@ export default function ShareCardStudio({
           </div>
 
           <p
-            className={`text-center text-xs ${
+            className={`hidden text-center text-xs lg:block ${
               previewError || actionState === "error" ? "text-red-300" : "text-zinc-500"
             }`}
             aria-live="polite"

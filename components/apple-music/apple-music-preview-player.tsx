@@ -300,6 +300,7 @@ interface AppleMusicPreviewDockProps {
   onToggle: (track: AppleMusicPreviewTrack) => void
   onSeek: (seconds: number) => void
   onClose: () => void
+  hideOnMobile?: boolean
 }
 
 export function AppleMusicPreviewDock({
@@ -313,13 +314,17 @@ export function AppleMusicPreviewDock({
   onToggle,
   onSeek,
   onClose,
+  hideOnMobile = false,
 }: AppleMusicPreviewDockProps) {
   if (!activeTrack) return null
 
   return (
     <aside
       aria-label="Apple Music 30-second audio preview"
-      className="fixed bottom-4 left-1/2 z-40 w-[calc(100%-1.5rem)] max-w-2xl -translate-x-1/2 rounded-2xl border border-[#FA233B]/35 bg-zinc-950/95 p-3 shadow-2xl shadow-black/75 backdrop-blur-xl sm:px-4 sm:py-3"
+      className={cn(
+        "fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] left-1/2 z-40 w-[calc(100%-1.5rem)] max-w-2xl -translate-x-1/2 rounded-2xl border border-[#FA233B]/35 bg-zinc-950/95 p-3 shadow-2xl shadow-black/75 backdrop-blur-xl sm:px-4 sm:py-3 lg:bottom-4",
+        hideOnMobile && "hidden lg:block",
+      )}
     >
       <div className="flex items-center gap-3">
         <AppleMusicArtwork

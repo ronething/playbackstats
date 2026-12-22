@@ -17,6 +17,13 @@ import CopyDesktopLinkButton from "@/components/copy-desktop-link-button"
 import AiRoastCard from "@/components/dashboard/ai-roast-card"
 import DataExportCard from "@/components/dashboard/data-export-card"
 import SocialShareBar from "@/components/dashboard/social-share-bar"
+import {
+  MobileDashboardTabBar,
+  MobileFilterDrawerBar,
+  MobileTabSection,
+  type MobileDashboardTab,
+} from "@/components/mobile/mobile-dashboard-shell"
+import PolarRhythmClock from "@/components/mobile/polar-rhythm-clock"
 import RecapPlusModal, { type RecapPlusModalView } from "@/components/recap-plus-modal"
 import ShareCardStudio from "@/components/share-card-studio"
 import TikTokActivityChronicle from "@/components/tiktok/tiktok-activity-chronicle"
@@ -144,6 +151,8 @@ export default function TikTokDashboard({
   const [cutoffSeconds, setCutoffSeconds] = useState<TikTokSessionCutoffSeconds>(300)
   const [quizChoice, setQuizChoice] = useState<string | null>(null)
   const [hoveredClockSlot, setHoveredClockSlot] = useState<string | null>(null)
+  const [mobileClockMode, setMobileClockMode] = useState<"dial" | "matrix">("dial")
+  const [mobileTab, setMobileTab] = useState<MobileDashboardTab>("overview")
   const [blurSearches, setBlurSearches] = useState(false)
   const [blurComments, setBlurComments] = useState(true)
   const [hideCardTotals, setHideCardTotals] = useState(false)
@@ -325,8 +334,15 @@ export default function TikTokDashboard({
   }
 
   const jumpToSection = (id: string) => {
-    const el = document.getElementById(id)
-    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" })
+    if (id === "tiktok-dna-studio" || id === "tiktok-csv-export") {
+      setMobileTab("studio")
+    } else if (id === "tiktok-roast") {
+      setMobileTab("roast")
+    }
+    requestAnimationFrame(() => {
+      const el = document.getElementById(id)
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" })
+    })
   }
 
   if (!data || !shareCardModel || !roastSummary || !summaryPreview || !clockAnalytics) {
@@ -504,6 +520,12 @@ export default function TikTokDashboard({
 
               <a
                 href="#tiktok-dna-studio"
+                onClick={(event) => {
+                  if (window.innerWidth < 1024) {
+                    event.preventDefault()
+                    jumpToSection("tiktok-dna-studio")
+                  }
+                }}
                 className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-4 text-sm font-medium text-zinc-100 transition-all hover:border-white/25 hover:bg-white/[0.08] active:scale-[0.98]"
               >
                 <ImageIcon className="h-4 w-4 text-zinc-300" aria-hidden="true" />
@@ -530,8 +552,14 @@ export default function TikTokDashboard({
             </div>
           </div>
 
-          {/* Single cohesive Filter & Session Cutoff Bar (matches YoutubeFilterBar) */}
-          <div className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.025] px-4 py-3">
+          {/* Single cohesive Filter & Session Cutoff Bar (Vaul sheet on mobile, full inline bar on desktop) */}
+          <div className="mt-5 lg:mt-8">
+          <MobileFilterDrawerBar
+            platform="tiktok"
+            periodLabel={periodLabel}
+            summaryText={`${cutoffSeconds / 60}m gap`}
+          >
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.025] px-4 py-3">
             <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Time period filter">
               {(["all", "last12Months", ...availableYears.map((y) => `year:${y}` as const)] as TikTokAnalysisRange[]).map(
                 (candidate) => {
@@ -599,9 +627,12 @@ export default function TikTokDashboard({
               </button>
             </div>
           </div>
+          </MobileFilterDrawerBar>
+          </div>
         </section>
 
-        {/* Borderless Typographic 4-Column KPI Strip (Exact match to YouTube StatsOverview!) */}
+        {/* Borderless Typographic 4-Column KPI Strip (Overview tab) */}
+        <MobileTabSection tab="overview" activeTab={mobileTab}>
         <section
           aria-label="Key TikTok metrics"
           className="border-b border-white/[0.08] pb-10 pt-2"
@@ -677,7 +708,9 @@ export default function TikTokDashboard({
           </div>
         </section>
 
-        {/* CHAPTER 01: SWIPE PACE & BINGE SESSIONS (Exact YouTube CreatorsAndReplays editorial rhythm) */}
+        {/* CHAPTER 01: SWIPE PACE & BINGE SESSIONS (Charts tab) */}
+        </MobileTabSection>
+        <MobileTabSection tab="charts" activeTab={mobileTab}>
         <section aria-labelledby="tiktok-ch1-title" className="border-b border-white/[0.08] py-12 sm:py-14">
           <div className="mb-8 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
@@ -821,7 +854,9 @@ export default function TikTokDashboard({
           </div>
         </section>
 
-        {/* CHAPTER 02: VIEWING CLOCK — Real 7x24 Interactive Heatmap Matrix (Exact match to YouTube ViewingClock!) */}
+        {/* CHAPTER 02 & 03: VIEWING CLOCK + ACTIVITY CHRONICLE (Overview tab) */}
+        </MobileTabSection>
+        <MobileTabSection tab="overview" activeTab={mobileTab}>
         <section aria-labelledby="tiktok-ch2-title" className="border-b border-white/[0.08] py-12 sm:py-14">
           <div className="mb-8 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
@@ -841,14 +876,66 @@ export default function TikTokDashboard({
                 hoveredClockSlot ? "text-[#FF859D]" : "text-zinc-400",
               )}
             >
-              {hoveredClockSlot ?? "Browser local timezone · Hover any cell for exact count"}
+              {hoveredClockSlot ?? (
+                <>
+                  <span className="sm:hidden">Browser local timezone · Tap any hour wedge</span>
+                  <span className="hidden sm:inline">Browser local timezone · Hover any cell for exact count</span>
+                </>
+              )}
             </p>
           </div>
 
           <div className="grid gap-8 lg:grid-cols-[1.45fr_0.55fr] lg:items-start">
-            {/* Left: 7x24 Weekday x Hour Matrix */}
+            {/* Left: Mobile 24h Polar Dial + Desktop 7x24 Weekday x Hour Matrix */}
             <div className="min-w-0 rounded-2xl border border-white/[0.08] bg-white/[0.02] p-5 sm:p-6">
-              <div className="overflow-x-auto pb-1">
+              <div className="mb-4 flex items-center justify-between gap-2 sm:hidden">
+                <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-400">
+                  24h Rhythm
+                </span>
+                <div className="inline-flex rounded-lg border border-white/10 bg-black/40 p-0.5 text-[11px] font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => setMobileClockMode("dial")}
+                    className={cn(
+                      "rounded-md px-2.5 py-1 transition-colors",
+                      mobileClockMode === "dial" ? "bg-[#FE2C55] text-white" : "text-zinc-400",
+                    )}
+                  >
+                    24h Dial
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMobileClockMode("matrix")}
+                    className={cn(
+                      "rounded-md px-2.5 py-1 transition-colors",
+                      mobileClockMode === "matrix" ? "bg-[#FE2C55] text-white" : "text-zinc-400",
+                    )}
+                  >
+                    7×24 Grid
+                  </button>
+                </div>
+              </div>
+
+              {mobileClockMode === "dial" && (
+                <div className="sm:hidden">
+                  <PolarRhythmClock
+                    slots={data.hourlyCounts.map((count, hour) => ({
+                      hour,
+                      value: count,
+                      formattedValue: `${count.toLocaleString(intlLocale)} clips`,
+                    }))}
+                    peakHour={data.peakHour}
+                    accentHex="#FE2C55"
+                    peakSummary={
+                      clockAnalytics.peakCell.count > 0
+                        ? `Peak: ${WEEKDAYS[clockAnalytics.peakCell.day]} ${formatHourRange(clockAnalytics.peakCell.hour)}`
+                        : undefined
+                    }
+                  />
+                </div>
+              )}
+
+              <div className={cn("overflow-x-auto pb-1", mobileClockMode === "dial" && "hidden sm:block")}>
                 <div className="min-w-[600px]">
                   <div
                     className="grid items-center gap-[4px]"
@@ -995,7 +1082,9 @@ export default function TikTokDashboard({
           intlLocale={intlLocale}
         />
 
-        {/* CHAPTER 04: ASYMMETRIC BENTO — SNOWFLAKE VIDEO AGE, ADAPTIVE PROFILE, SEARCH DNA & REWATCHES */}
+        {/* CHAPTER 04 + AI ROAST (Roast tab) */}
+        </MobileTabSection>
+        <MobileTabSection tab="roast" activeTab={mobileTab}>
         <section aria-labelledby="tiktok-ch4-title" className="border-b border-white/[0.08] py-12 sm:py-14">
           <div className="mb-8">
             <span className="font-mono text-xs text-zinc-500">04 / VIDEO AGE, ENGAGEMENT &amp; SEARCH DNA</span>
@@ -1324,8 +1413,13 @@ export default function TikTokDashboard({
             }}
             onDownloadCsv={() => jumpToSection("tiktok-csv-export")}
           />
+        </section>
+        </MobileTabSection>
 
-          <div id="tiktok-dna-studio" className="mt-10 space-y-3">
+        {/* SHARE CARD STUDIO & CSV EXPORT (Studio tab) */}
+        <MobileTabSection tab="studio" activeTab={mobileTab}>
+        <section className="border-b border-white/[0.08] py-10 sm:py-14">
+          <div id="tiktok-dna-studio" className="space-y-3">
             <div className="flex justify-end">
               <button
                 type="button"
@@ -1383,6 +1477,14 @@ export default function TikTokDashboard({
             onRequestPlusUpgrade={(req) => openPlusModal("upgrade", "csv_export", req)}
           />
         </section>
+        </MobileTabSection>
+
+        <MobileDashboardTabBar
+          platform="tiktok"
+          activeTab={mobileTab}
+          onTabChange={setMobileTab}
+          chartsLabel="Pace"
+        />
 
         <TikTokStoryDialog
           open={storyOpen}

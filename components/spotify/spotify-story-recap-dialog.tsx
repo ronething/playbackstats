@@ -396,13 +396,13 @@ export default function SpotifyStoryRecapDialog({
     >
       <div
         translate="no"
-        className="notranslate relative flex h-[min(86dvh,720px)] w-full flex-col overflow-hidden rounded-[1.75rem] border border-white/15 bg-[#0a0d0b] text-white shadow-2xl shadow-black/80"
+        className="notranslate relative flex h-[100dvh] w-full flex-col overflow-hidden rounded-none border-0 bg-[#0a0d0b] text-white shadow-2xl shadow-black/80 sm:h-[min(86dvh,720px)] sm:rounded-[1.75rem] sm:border sm:border-white/15"
       >
         <div className="pointer-events-none absolute -top-24 left-1/2 h-72 w-72 -translate-x-1/2 rounded-full bg-[#1DB954]/20 blur-[100px]" />
         <div className="ps-grain absolute inset-0" />
 
         {/* Top Progress Bars + Controls */}
-        <div className="relative z-20 px-5 pt-4">
+        <div className="relative z-20 px-5 pt-[max(1rem,env(safe-area-inset-top))] sm:pt-4">
           <div className="grid grid-cols-7 gap-1.5">
             {Array.from({ length: TOTAL_SLIDES }, (_, index) => (
               <button
@@ -462,8 +462,37 @@ export default function SpotifyStoryRecapDialog({
           </div>
         </div>
 
-        {/* Interactive Story Stage */}
-        <div className="relative z-10 flex flex-1 flex-col justify-center overflow-y-auto px-6 py-6 sm:px-8">
+        {/* Interactive Story Stage (tap left/right edges on mobile to navigate, hold to pause) */}
+        <div
+          className="relative z-10 flex flex-1 flex-col justify-center overflow-y-auto px-6 py-6 sm:px-8"
+          onPointerDown={(event) => {
+            const target = event.target as HTMLElement | null
+            if (target?.closest("button, a, input")) return
+            if (slideIndex < TOTAL_SLIDES - 1) setPaused(true)
+          }}
+          onPointerUp={() => {
+            if (slideIndex < TOTAL_SLIDES - 1) setPaused(false)
+          }}
+          onPointerCancel={() => {
+            if (slideIndex < TOTAL_SLIDES - 1) setPaused(false)
+          }}
+        >
+          {slideIndex < TOTAL_SLIDES - 1 && (
+            <>
+              <button
+                type="button"
+                aria-label="Previous slide"
+                onClick={() => setSlideIndex((current) => Math.max(0, current - 1))}
+                className="absolute inset-y-0 left-0 z-10 w-[30%] cursor-pointer bg-transparent focus:outline-none sm:hidden"
+              />
+              <button
+                type="button"
+                aria-label="Next slide"
+                onClick={() => setSlideIndex((current) => Math.min(TOTAL_SLIDES - 1, current + 1))}
+                className="absolute inset-y-0 right-0 z-10 w-[70%] cursor-pointer bg-transparent focus:outline-none sm:hidden"
+              />
+            </>
+          )}
           {slideIndex === 0 && (
             <div key="slide-0" className="story-slide-enter space-y-6">
               <span className="inline-block rounded-md border border-[#1DB954]/35 bg-[#1DB954]/15 px-2.5 py-1 font-mono text-[11px] tracking-[0.18em] text-[#4ade80]">
@@ -1011,8 +1040,39 @@ export default function SpotifyStoryRecapDialog({
           )}
         </div>
 
-        {/* Bottom Prev / Next Bar */}
-        <div className="relative z-20 flex items-center justify-between border-t border-white/[0.08] bg-black/30 px-5 py-3.5 backdrop-blur">
+        {/* Mobile Touch Hint Footer (< sm) */}
+        <div className="relative z-20 flex items-center justify-between border-t border-white/[0.06] bg-black/35 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur sm:hidden">
+          <span className="font-mono text-[11px] text-zinc-400">
+            {slideIndex === TOTAL_SLIDES - 1 ? "Recap complete" : "Tap sides · Hold to pause"}
+          </span>
+          <div className="flex items-center gap-2">
+            {slideIndex > 0 && (
+              <button
+                type="button"
+                onClick={() => setSlideIndex((current) => Math.max(0, current - 1))}
+                className="inline-flex h-10 items-center rounded-full border border-white/12 bg-white/[0.06] px-3.5 text-xs font-medium text-zinc-200 active:scale-[0.97]"
+              >
+                Back
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                if (slideIndex < TOTAL_SLIDES - 1) {
+                  setSlideIndex((current) => current + 1)
+                } else {
+                  void closeAnimated()
+                }
+              }}
+              className="inline-flex h-10 items-center rounded-full bg-white px-4 text-xs font-semibold text-zinc-950 active:scale-[0.97]"
+            >
+              {slideIndex === TOTAL_SLIDES - 1 ? "Done" : "Next"}
+            </button>
+          </div>
+        </div>
+
+        {/* Desktop Bottom Prev / Next Bar (sm+) */}
+        <div className="relative z-20 hidden items-center justify-between border-t border-white/[0.08] bg-black/30 px-5 py-3.5 backdrop-blur sm:flex">
           <button
             type="button"
             disabled={slideIndex === 0}
