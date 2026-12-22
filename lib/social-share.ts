@@ -1,4 +1,4 @@
-export type SocialSharePlatform = "youtube" | "spotify" | "tiktok"
+export type SocialSharePlatform = "youtube" | "spotify" | "tiktok" | "apple-music"
 
 export type SocialShareChannel =
   | "native"
@@ -61,6 +61,13 @@ export function buildShareMessage({
       return `I got ${safeArchetype} on my Spotify DNA — analyzed 100% privately in my browser on Playback Stats. What does your listening history say about you?`
     }
     return "I analyzed my Spotify listening history 100% privately in my browser on Playback Stats. What does your listening DNA look like?"
+  }
+
+  if (platform === "apple-music") {
+    if (safeArchetype) {
+      return `I got ${safeArchetype} on my Apple Music DNA — analyzed 100% privately in my browser on Playback Stats. What does your listening history say about you?`
+    }
+    return "I analyzed my Apple Music listening history 100% privately in my browser on Playback Stats. What does your listening DNA look like?"
   }
 
   if (platform === "tiktok") {

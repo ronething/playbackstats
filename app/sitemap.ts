@@ -1,5 +1,7 @@
 import { MetadataRoute } from "next"
 
+import { getAppleMusicLanguageAlternates } from "@/lib/apple-music-i18n"
+import { getAppleMusicGuideAlternates } from "@/lib/localized-apple-music-guides"
 import { getGuideLanguageAlternates } from "@/lib/localized-guides"
 import { getSpotifyGuideLanguageAlternates } from "@/lib/localized-spotify-guides"
 import { getTikTokGuideLanguageAlternates } from "@/lib/localized-tiktok-guides"
@@ -23,6 +25,8 @@ const spotifyLanguages = getSpotifyLanguageAlternates()
 const youtubeMusicLanguages = getYoutubeMusicLanguageAlternates()
 const tiktokLanguages = getTikTokLanguageAlternates()
 const tiktokGuideLanguages = getTikTokGuideLanguageAlternates()
+const appleMusicLanguages = getAppleMusicLanguageAlternates()
+const appleMusicGuideLanguages = getAppleMusicGuideAlternates()
 const spotifyExtendedGuideLanguages = getSpotifyGuideLanguageAlternates("spotify-extended-streaming-history")
 const spotifyOldWrappedGuideLanguages = getSpotifyGuideLanguageAlternates("how-to-see-old-spotify-wrapped")
 
@@ -167,6 +171,41 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "monthly",
       priority: 0.9,
       alternates: { languages: tiktokLanguages },
+    },
+    {
+      url: `${baseUrl}/apple-music`,
+      lastModified: "2026-12-22",
+      changeFrequency: "monthly",
+      priority: 0.9,
+      alternates: { languages: appleMusicLanguages },
+    },
+    {
+      url: `${baseUrl}/de/apple-music`,
+      lastModified: "2026-12-22",
+      changeFrequency: "monthly",
+      priority: 0.9,
+      alternates: { languages: appleMusicLanguages },
+    },
+    {
+      url: `${baseUrl}/fr/apple-music`,
+      lastModified: "2026-12-22",
+      changeFrequency: "monthly",
+      priority: 0.9,
+      alternates: { languages: appleMusicLanguages },
+    },
+    {
+      url: `${baseUrl}/es/apple-music`,
+      lastModified: "2026-12-22",
+      changeFrequency: "monthly",
+      priority: 0.9,
+      alternates: { languages: appleMusicLanguages },
+    },
+    {
+      url: `${baseUrl}/ja/apple-music`,
+      lastModified: "2026-12-22",
+      changeFrequency: "monthly",
+      priority: 0.9,
+      alternates: { languages: appleMusicLanguages },
     },
     {
       url: `${baseUrl}/guides/youtube-watch-history-json`,
@@ -360,6 +399,41 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "monthly",
       priority: 0.8,
       alternates: { languages: tiktokGuideLanguages },
+    },
+    {
+      url: `${baseUrl}/guides/apple-music-play-activity-csv`,
+      lastModified: "2026-12-22",
+      changeFrequency: "monthly",
+      priority: 0.8,
+      alternates: { languages: appleMusicGuideLanguages },
+    },
+    {
+      url: `${baseUrl}/de/guides/apple-music-play-activity-csv`,
+      lastModified: "2026-12-22",
+      changeFrequency: "monthly",
+      priority: 0.8,
+      alternates: { languages: appleMusicGuideLanguages },
+    },
+    {
+      url: `${baseUrl}/fr/guides/apple-music-play-activity-csv`,
+      lastModified: "2026-12-22",
+      changeFrequency: "monthly",
+      priority: 0.8,
+      alternates: { languages: appleMusicGuideLanguages },
+    },
+    {
+      url: `${baseUrl}/es/guides/apple-music-play-activity-csv`,
+      lastModified: "2026-12-22",
+      changeFrequency: "monthly",
+      priority: 0.8,
+      alternates: { languages: appleMusicGuideLanguages },
+    },
+    {
+      url: `${baseUrl}/ja/guides/apple-music-play-activity-csv`,
+      lastModified: "2026-12-22",
+      changeFrequency: "monthly",
+      priority: 0.8,
+      alternates: { languages: appleMusicGuideLanguages },
     },
     {
       url: `${baseUrl}/privacy`,

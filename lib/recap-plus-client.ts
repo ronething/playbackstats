@@ -241,7 +241,7 @@ function openCheckoutDb(): Promise<IDBDatabase | null> {
   })
 }
 
-export type PendingDatasetKey = "youtube" | "spotify" | "youtube-music" | "tiktok"
+export type PendingDatasetKey = "youtube" | "spotify" | "youtube-music" | "tiktok" | "apple-music"
 
 export async function savePendingDataset<T>(key: PendingDatasetKey, payload: T): Promise<void> {
   const db = await openCheckoutDb()

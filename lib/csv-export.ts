@@ -1,3 +1,4 @@
+import type { AppleMusicAnalysis, AppleMusicPlayEvent } from "@/lib/apple-music-analysis"
 import type { SpotifyAnalysis, SpotifyStream } from "@/lib/spotify-analysis"
 import type { TikTokDashboardData, TikTokWatchRecord } from "@/lib/tiktok-analysis"
 import type { YoutubeDashboardData, YoutubeNormalizedRecord } from "@/lib/youtube-analysis"
@@ -315,6 +316,111 @@ export function downloadTikTokHistoryCsv(watches: TikTokWatchRecord[], rangeLabe
   const rows = [TIKTOK_HISTORY_HEADERS, ...newestFirst.map(formatTikTokHistoryRow)]
   return triggerCsvDownload(
     `playbackstats-tiktok-${toSlug(rangeLabel)}-cleaned-history.csv`,
+    buildCsvText(rows),
+  )
+}
+
+export function buildAppleMusicSummaryRows(analysis: AppleMusicAnalysis): {
+  headers: string[]
+  rows: Array<Array<string | number>>
+} {
+  const headers = ["section", "rank", "name", "secondary", "hours", "plays", "extra"]
+  const rows: Array<Array<string | number>> = [
+    [
+      "overview",
+      1,
+      "Total Listening Time",
+      `${analysis.activeDays} active days`,
+      analysis.totalHours,
+      analysis.qualifiedPlays,
+      `${analysis.endReasons.naturalEnd.pct}% completed`,
+    ],
+    ...analysis.topArtists.slice(0, 50).map((artist, index) => [
+      "top_artists",
+      index + 1,
+      artist.name,
+      `${artist.uniqueTracks} tracks`,
+      artist.hours,
+      artist.plays,
+      `${artist.sharePct}% share`,
+    ]),
+    ...analysis.topTracks.slice(0, 50).map((track, index) => [
+      "top_tracks",
+      index + 1,
+      track.songName,
+      track.artistName,
+      track.hours,
+      track.plays,
+      `${track.completionPct}% completed`,
+    ]),
+    ...analysis.topAlbums.slice(0, 20).map((album, index) => [
+      "top_albums",
+      index + 1,
+      album.albumName,
+      album.artistName,
+      album.hours,
+      album.plays,
+      "",
+    ]),
+  ]
+  return { headers, rows }
+}
+
+const APPLE_MUSIC_HISTORY_HEADERS = [
+  "played_at_utc",
+  "local_date",
+  "artist",
+  "song",
+  "album",
+  "duration_sec",
+  "end_reason",
+  "device",
+]
+
+function formatAppleMusicHistoryRow(play: AppleMusicPlayEvent): string[] {
+  return [
+    new Date(play.timestamp).toISOString(),
+    play.localDate,
+    play.artistName,
+    play.songName,
+    play.albumName,
+    String(Math.round(play.durationMs / 1000)),
+    play.endReason,
+    play.device,
+  ]
+}
+
+export function getAppleMusicSummaryPreview(analysis: AppleMusicAnalysis, limit = 5): CsvTablePreview {
+  const { headers, rows } = buildAppleMusicSummaryRows(analysis)
+  return {
+    headers,
+    rows: rows.slice(0, limit).map((row) => row.map((cell) => String(cell))),
+    totalRows: rows.length,
+  }
+}
+
+export function getAppleMusicHistoryPreview(plays: AppleMusicPlayEvent[], limit = 5): CsvTablePreview {
+  const newestFirst = [...plays].sort((a, b) => b.timestamp - a.timestamp)
+  return {
+    headers: APPLE_MUSIC_HISTORY_HEADERS,
+    rows: newestFirst.slice(0, limit).map(formatAppleMusicHistoryRow),
+    totalRows: plays.length,
+  }
+}
+
+export function downloadAppleMusicCsv(analysis: AppleMusicAnalysis, rangeLabel = "all-time"): string {
+  const { headers, rows } = buildAppleMusicSummaryRows(analysis)
+  return triggerCsvDownload(
+    `playbackstats-apple-music-${toSlug(rangeLabel)}-summary.csv`,
+    buildCsvText([headers, ...rows]),
+  )
+}
+
+export function downloadAppleMusicHistoryCsv(plays: AppleMusicPlayEvent[], rangeLabel = "all-time"): string {
+  const newestFirst = [...plays].sort((a, b) => b.timestamp - a.timestamp)
+  const rows = [APPLE_MUSIC_HISTORY_HEADERS, ...newestFirst.map(formatAppleMusicHistoryRow)]
+  return triggerCsvDownload(
+    `playbackstats-apple-music-${toSlug(rangeLabel)}-cleaned-history.csv`,
     buildCsvText(rows),
   )
 }

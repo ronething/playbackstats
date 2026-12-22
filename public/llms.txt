@@ -22,6 +22,8 @@
   - Localized Spotify analyzers: [Deutsch](https://playbackstats.com/de/spotify), [Français](https://playbackstats.com/fr/spotify), [Español](https://playbackstats.com/es/spotify), [日本語](https://playbackstats.com/ja/spotify)
 - [TikTok Wrapped & Watch History Analyzer](https://playbackstats.com/tiktok): Analyze official TikTok JSON `.zip` or `user_data_tiktok.json` exports (2026 modernized and legacy schemas) completely inside your browser, with multi-ZIP merge deduplication, verified swipe pace, transparent estimated watch hours (`3m / 5m / 10m` session cutoff), 64-bit Snowflake video age decoding, and adaptive Ghost Mode for silent scrollers.
   - Localized TikTok analyzers: [Deutsch](https://playbackstats.com/de/tiktok), [Français](https://playbackstats.com/fr/tiktok), [Español](https://playbackstats.com/es/tiktok), [日本語](https://playbackstats.com/ja/tiktok)
+- [Apple Music Stats & Replay Analyzer](https://playbackstats.com/apple-music): Analyze official Apple Media Services privacy exports (3-level nested ZIPs, `Apple Music Play Activity.csv`, or standalone `Play History Daily Tracks.csv`) locally inside your browser via a streaming Web Worker. Runs a 7-tier local catalog join to recover artists and Track IDs, renders 600px album cover galleries, separates `LYRIC_DISPLAY` from playback hours, tracks HomePod/Siri/Dolby Atmos habits, skips Game Center Part 2 and Click Activity, and includes an optional Apple Music subscription cost-per-hour & direct-to-artist payout breakdown.
+  - Localized Apple Music analyzers: [Deutsch](https://playbackstats.com/de/apple-music), [Français](https://playbackstats.com/fr/apple-music), [Español](https://playbackstats.com/es/apple-music), [日本語](https://playbackstats.com/ja/apple-music)
 
 ## YouTube Analyzer Capabilities
 
@@ -59,6 +61,9 @@
 
 ### TikTok Guides
 - [How to Get TikTok Wrapped 2026 (JSON Export Guide & Safety FAQ)](https://playbackstats.com/guides/how-to-get-tiktok-wrapped) ([DE](https://playbackstats.com/de/guides/how-to-get-tiktok-wrapped), [FR](https://playbackstats.com/fr/guides/how-to-get-tiktok-wrapped), [ES](https://playbackstats.com/es/guides/how-to-get-tiktok-wrapped), [JA](https://playbackstats.com/ja/guides/how-to-get-tiktok-wrapped))
+
+### Apple Music Guides
+- [How to Download & Analyze Apple Music Play Activity.csv (Privacy ZIP Guide)](https://playbackstats.com/guides/apple-music-play-activity-csv) ([DE](https://playbackstats.com/de/guides/apple-music-play-activity-csv), [FR](https://playbackstats.com/fr/guides/apple-music-play-activity-csv), [ES](https://playbackstats.com/es/guides/apple-music-play-activity-csv), [JA](https://playbackstats.com/ja/guides/apple-music-play-activity-csv))
 
 ### Policies & Source Code
 - [Privacy Policy](https://playbackstats.com/privacy)

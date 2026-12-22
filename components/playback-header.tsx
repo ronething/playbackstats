@@ -1,8 +1,10 @@
 import Link from "next/link"
-import { BookOpen, Clapperboard, Disc3, Globe2, Music2, Youtube } from "lucide-react"
+import { BookOpen, Clapperboard, Disc3, Globe2, Headphones, Music2, Youtube } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { localizeAppleMusicPath } from "@/lib/apple-music-i18n"
 import { getLandingContent, localeNames, locales, localizeHome, type Locale } from "@/lib/i18n"
+import { localizeAppleMusicGuidePath } from "@/lib/localized-apple-music-guides"
 import { localizeGuidePath } from "@/lib/localized-guides"
 import { localizeSpotifyGuidePath } from "@/lib/localized-spotify-guides"
 import { localizeTikTokGuidePath } from "@/lib/localized-tiktok-guides"
@@ -10,7 +12,7 @@ import { localizeSpotifyPath } from "@/lib/spotify-i18n"
 import { localizeTikTokPath } from "@/lib/tiktok-i18n"
 import { localizeYoutubeMusicPath } from "@/lib/youtube-music-i18n"
 
-type Platform = "youtube" | "spotify" | "youtube-music" | "tiktok"
+type Platform = "youtube" | "spotify" | "youtube-music" | "tiktok" | "apple-music"
 
 const TIKTOK_GUIDE_HEADER_LABEL: Record<Locale, string> = {
   en: "TikTok JSON guide",
@@ -18,6 +20,14 @@ const TIKTOK_GUIDE_HEADER_LABEL: Record<Locale, string> = {
   fr: "Guide JSON TikTok",
   es: "Guía JSON TikTok",
   ja: "TikTok JSON手順",
+}
+
+const APPLE_MUSIC_GUIDE_HEADER_LABEL: Record<Locale, string> = {
+  en: "Apple Music CSV guide",
+  de: "Apple-Music-Guide",
+  fr: "Guide Apple Music",
+  es: "Guía Apple Music",
+  ja: "Apple Music手順",
 }
 
 interface PlaybackHeaderProps {
@@ -37,21 +47,25 @@ export default function PlaybackHeader({
 }: PlaybackHeaderProps) {
   const content = getLandingContent(locale)
   const featuredGuideHref =
-    activePlatform === "tiktok"
-      ? localizeTikTokGuidePath(locale)
-      : activePlatform === "spotify"
-        ? localizeSpotifyGuidePath(locale, "spotify-extended-streaming-history")
-        : activePlatform === "youtube-music" || locale === "ja"
-          ? localizeGuidePath(locale, "youtube-recap-not-showing")
-          : localizeGuidePath(locale, "how-to-see-most-watched-youtube-channels")
+    activePlatform === "apple-music"
+      ? localizeAppleMusicGuidePath(locale)
+      : activePlatform === "tiktok"
+        ? localizeTikTokGuidePath(locale)
+        : activePlatform === "spotify"
+          ? localizeSpotifyGuidePath(locale, "spotify-extended-streaming-history")
+          : activePlatform === "youtube-music" || locale === "ja"
+            ? localizeGuidePath(locale, "youtube-recap-not-showing")
+            : localizeGuidePath(locale, "how-to-see-most-watched-youtube-channels")
   const featuredGuideLabel =
-    activePlatform === "tiktok"
-      ? TIKTOK_GUIDE_HEADER_LABEL[locale]
-      : activePlatform === "spotify"
-        ? content.footer.spotifyGuide
-        : activePlatform === "youtube-music" || locale === "ja"
-          ? content.footer.recapFix
-          : content.footer.topChannels
+    activePlatform === "apple-music"
+      ? APPLE_MUSIC_GUIDE_HEADER_LABEL[locale]
+      : activePlatform === "tiktok"
+        ? TIKTOK_GUIDE_HEADER_LABEL[locale]
+        : activePlatform === "spotify"
+          ? content.footer.spotifyGuide
+          : activePlatform === "youtube-music" || locale === "ja"
+            ? content.footer.recapFix
+            : content.footer.topChannels
   const isFeaturedGuideCurrent = Boolean(currentPath && currentPath === featuredGuideHref)
   const showGuideLink = Boolean(guideHref && guideHref !== featuredGuideHref)
   const platformLinks = [
@@ -83,6 +97,13 @@ export default function PlaybackHeader({
       icon: Clapperboard,
       activeClass: "border-[#FE2C55]/35 bg-[#FE2C55]/[0.14] text-[#FF859D] [&_svg]:drop-shadow-[-1px_0_0_rgba(37,244,238,0.65)]",
     },
+    {
+      id: "apple-music" as const,
+      href: localizeAppleMusicPath(locale),
+      label: "Apple Music",
+      icon: Headphones,
+      activeClass: "border-[#FA233B]/35 bg-[#FA233B]/[0.16] text-[#FECDD3]",
+    },
   ]
 
   return (
@@ -111,7 +132,7 @@ export default function PlaybackHeader({
                   href={platform.href}
                   aria-current={isActive && !currentPath ? "page" : undefined}
                   className={cn(
-                    "flex h-8 items-center gap-1.5 rounded-lg border border-transparent px-2 text-xs font-medium text-zinc-400 transition-all duration-200 hover:bg-white/[0.06] hover:text-white active:scale-[0.98] sm:px-3",
+                    "flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border border-transparent px-2 text-xs font-medium text-zinc-400 transition-all duration-200 hover:bg-white/[0.06] hover:text-white active:scale-[0.98] sm:px-2.5",
                     isActive && platform.activeClass,
                   )}
                 >
@@ -157,13 +178,15 @@ export default function PlaybackHeader({
                 <Link
                   key={candidate}
                   href={
-                    activePlatform === "tiktok"
-                      ? localizeTikTokPath(candidate)
-                      : activePlatform === "spotify"
-                        ? localizeSpotifyPath(candidate)
-                        : activePlatform === "youtube-music"
-                          ? localizeYoutubeMusicPath(candidate)
-                          : localizeHome(candidate)
+                    activePlatform === "apple-music"
+                      ? localizeAppleMusicPath(candidate)
+                      : activePlatform === "tiktok"
+                        ? localizeTikTokPath(candidate)
+                        : activePlatform === "spotify"
+                          ? localizeSpotifyPath(candidate)
+                          : activePlatform === "youtube-music"
+                            ? localizeYoutubeMusicPath(candidate)
+                            : localizeHome(candidate)
                   }
                   hrefLang={candidate}
                   lang={candidate}
