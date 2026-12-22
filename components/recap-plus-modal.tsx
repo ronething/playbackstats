@@ -432,8 +432,13 @@ export default function RecapPlusModal({
       {...({ closedby: "any" } as Record<string, string>)}
       className="recap-plus-dialog"
     >
-      <div className="relative flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-[1.75rem] border border-white/15 bg-gradient-to-b from-[#171315] via-[#111114] to-[#0c0c0f] text-white shadow-2xl shadow-black/85">
+      <div className="relative flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-[26px] rounded-b-none border-x-0 border-b-0 border-t border-white/15 bg-gradient-to-b from-[#171315] via-[#111114] to-[#0c0c0f] pb-[env(safe-area-inset-bottom)] text-white shadow-2xl shadow-black/85 sm:rounded-[1.75rem] sm:border sm:pb-0">
         <div className="pointer-events-none absolute -top-24 left-1/2 h-56 w-80 -translate-x-1/2 rounded-full bg-amber-400/15 blur-[90px]" />
+
+        {/* Mobile drag handle indicator */}
+        <div className="relative z-10 flex justify-center pt-2.5 sm:hidden" aria-hidden="true">
+          <span className="h-1.5 w-11 rounded-full bg-white/20" />
+        </div>
 
         {/* Header */}
         <div className="relative z-10 flex items-start justify-between gap-4 border-b border-white/[0.08] px-5 py-4 sm:px-6 sm:py-5">

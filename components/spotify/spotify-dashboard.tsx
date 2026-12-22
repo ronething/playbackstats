@@ -21,6 +21,12 @@ import DeepRankingsVault from "@/components/dashboard/deep-rankings-vault"
 import SocialShareBar from "@/components/dashboard/social-share-bar"
 import StoryVideoExportControls from "@/components/dashboard/story-video-export-controls"
 import NewYearPromoCard from "@/components/new-year-promo-card"
+import {
+  MobileDashboardTabBar,
+  MobileFilterDrawerBar,
+  MobileTabSection,
+  type MobileDashboardTab,
+} from "@/components/mobile/mobile-dashboard-shell"
 import RecapPlusModal, { type RecapPlusModalView } from "@/components/recap-plus-modal"
 import SpotifyArtwork from "@/components/spotify/spotify-artwork"
 import SpotifyDnaCard from "@/components/spotify/spotify-dna-card"
@@ -202,6 +208,7 @@ export default function SpotifyDashboard({
   const [activeTrackId, setActiveTrackId] = useState<string | null>(null)
   const [featuredCover, setFeaturedCover] = useState<{ uri: string; url: string | null } | null>(null)
   const [storyOpen, setStoryOpen] = useState(false)
+  const [mobileTab, setMobileTab] = useState<MobileDashboardTab>("overview")
   const isPlus = useSyncExternalStore(subscribePlusStatus, getPlusStatusSnapshot, () => false)
   const [roastVerdict, setRoastVerdict] = useState<string | undefined>(undefined)
   const [requestedTemplate, setRequestedTemplate] = useState<ShareCardTemplate | null>(null)
@@ -232,13 +239,22 @@ export default function SpotifyDashboard({
   }
 
   const handleJumpFromPlusModal = (section: "ai_roast" | "video" | "dna" | "csv") => {
+    const tabMap: Record<typeof section, MobileDashboardTab> = {
+      ai_roast: "roast",
+      video: "studio",
+      dna: "studio",
+      csv: "studio",
+    }
     const idMap = {
       ai_roast: "ai-roast-studio",
       video: "spotify-plus-exports",
       dna: "spotify-dna-studio",
       csv: "csv-export-card",
     } as const
-    document.getElementById(idMap[section])?.scrollIntoView({ behavior: "smooth" })
+    setMobileTab(tabMap[section])
+    requestAnimationFrame(() => {
+      document.getElementById(idMap[section])?.scrollIntoView({ behavior: "smooth" })
+    })
   }
 
   const availableYears = useMemo(() => getSpotifyAvailableYears(dataset), [dataset])
@@ -500,6 +516,15 @@ export default function SpotifyDashboard({
 
               <a
                 href="#spotify-dna-studio"
+                onClick={(event) => {
+                  if (window.innerWidth < 1024) {
+                    event.preventDefault()
+                    setMobileTab("studio")
+                    requestAnimationFrame(() => {
+                      document.getElementById("spotify-dna-studio")?.scrollIntoView({ behavior: "smooth" })
+                    })
+                  }
+                }}
                 className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-4 text-sm font-medium text-zinc-100 transition-all hover:border-white/25 hover:bg-white/[0.08] active:scale-[0.98]"
               >
                 <ImageIcon className="h-4 w-4 text-zinc-300" aria-hidden="true" />
@@ -552,17 +577,24 @@ export default function SpotifyDashboard({
           </div>
 
           {/* Interactive Period Filter Bar */}
-          <div className="mt-8">
-            <SpotifyFilterBar
-              availableYears={availableYears}
-              range={range}
-              dateRangeLabel={dateRangeLabel}
-              onChange={handleRangeChange}
-            />
+          <div className="mt-5 lg:mt-8">
+            <MobileFilterDrawerBar
+              platform="spotify"
+              periodLabel={analysis.range.label}
+              summaryText={dateRangeLabel}
+            >
+              <SpotifyFilterBar
+                availableYears={availableYears}
+                range={range}
+                dateRangeLabel={dateRangeLabel}
+                onChange={handleRangeChange}
+              />
+            </MobileFilterDrawerBar>
           </div>
         </section>
 
         {/* Chapter 00: Architectural Hairline Metrics Strip */}
+        <MobileTabSection tab="overview" activeTab={mobileTab}>
         <section
           aria-label="Listening summary"
           translate="no"
@@ -606,8 +638,10 @@ export default function SpotifyDashboard({
             ))}
           </div>
         </section>
+        </MobileTabSection>
 
         {/* Chapter 01: Top Artists Spotlight + Top Tracks on Repeat + Deep Vault */}
+        <MobileTabSection tab="charts" activeTab={mobileTab}>
         <section aria-labelledby="spotify-artists-replays-title" className="border-b border-white/[0.08] py-12 sm:py-14">
           <div className="mb-8 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
@@ -941,8 +975,10 @@ export default function SpotifyDashboard({
             }}
           />
         </section>
+        </MobileTabSection>
 
         {/* AI Roast Studio */}
+        <MobileTabSection tab="roast" activeTab={mobileTab}>
         <AiRoastCard
           summary={roastSummary}
           datasetKey={`spotify:${dataset.source.retainedRecords}:${dataset.streams[0]?.timestamp ?? 0}:${dataset.streams.at(-1)?.timestamp ?? 0}:${dataset.isSample ? "sample" : "real"}`}
@@ -955,15 +991,23 @@ export default function SpotifyDashboard({
           onApplyToReceipt={(verdict) => {
             setRoastVerdict(verdict)
             setRequestedTemplate("receipt")
-            document.getElementById("spotify-dna-studio")?.scrollIntoView({ behavior: "smooth" })
+            setMobileTab("studio")
+            requestAnimationFrame(() => {
+              document.getElementById("spotify-dna-studio")?.scrollIntoView({ behavior: "smooth" })
+            })
           }}
-          onJumpToVideo={() =>
-            document.getElementById("spotify-plus-exports")?.scrollIntoView({ behavior: "smooth" })
-          }
+          onJumpToVideo={() => {
+            setMobileTab("studio")
+            requestAnimationFrame(() => {
+              document.getElementById("spotify-plus-exports")?.scrollIntoView({ behavior: "smooth" })
+            })
+          }}
           onDownloadCsv={() => downloadSpotifyHistoryCsv(activeRangeStreams, analysis.range.label)}
         />
+        </MobileTabSection>
 
-        {/* Chapter 02: Interactive Monthly Chronicle + 52-Week Daily Activity Heatmap + Years */}
+        {/* Chapter 02 & 03: Monthly Chronicle + 7x24 Listening Clock */}
+        <MobileTabSection tab="overview" activeTab={mobileTab}>
         <div className="dashboard-section-deferred">
           <SpotifyMonthlyChronicle
             monthlyChapters={analysis.monthlyChapters}
@@ -973,17 +1017,21 @@ export default function SpotifyDashboard({
           />
         </div>
 
-        {/* Chapter 03: 7x24 Listening Clock, Dayparts, Listening Shape, Albums, Rotation & Surface Behavior */}
         <div className="dashboard-section-deferred">
           <SpotifyInsightsExplorer analysis={analysis} />
         </div>
+        </MobileTabSection>
 
-        {/* Chapter 04: Signature Moments Bento (Bookends, Streak, Busiest Day, Playback Behavior & Devices) */}
+        {/* Chapter 04: Signature Moments Bento */}
+        <MobileTabSection tab="roast" activeTab={mobileTab}>
         <div className="dashboard-section-deferred">
           <SpotifySignatureMoments analysis={analysis} />
         </div>
+        </MobileTabSection>
 
-        {/* Story Video & Clean CSV Export Studio */}
+        {/* Studio Tab: DNA Share Card Studio (first on mobile) + Video & Clean CSV Export */}
+        <MobileTabSection tab="studio" activeTab={mobileTab}>
+        <div className="flex flex-col-reverse lg:flex-col">
         <section
           id="spotify-plus-exports"
           aria-label="Spotify Story Video and CSV Exports"
@@ -1014,7 +1062,6 @@ export default function SpotifyDashboard({
           />
         </section>
 
-        {/* Chapter 05: DNA Share Card Studio + Matrix Promo + Social Share */}
         <section
           id="spotify-dna-studio"
           aria-labelledby="spotify-export-share-title"
@@ -1067,13 +1114,24 @@ export default function SpotifyDashboard({
             </p>
           </div>
         </section>
+        </div>
+        </MobileTabSection>
+
+        <MobileDashboardTabBar
+          platform="spotify"
+          activeTab={mobileTab}
+          onTabChange={setMobileTab}
+        />
 
         <SpotifyStoryRecapDialog
           open={storyOpen}
           onClose={() => setStoryOpen(false)}
-          onJumpToDnaCard={() =>
-            document.getElementById("spotify-dna-studio")?.scrollIntoView({ behavior: "smooth" })
-          }
+          onJumpToDnaCard={() => {
+            setMobileTab("studio")
+            requestAnimationFrame(() => {
+              document.getElementById("spotify-dna-studio")?.scrollIntoView({ behavior: "smooth" })
+            })
+          }}
           analysis={analysis}
           dateRangeLabel={dateRangeLabel}
           locale={locale}

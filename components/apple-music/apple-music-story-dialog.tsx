@@ -180,11 +180,38 @@ export default function AppleMusicStoryDialog({
       ref={dialogRef}
       onClose={onClose}
       aria-label="Apple Music Story Recap"
-      className="m-auto w-full max-w-4xl rounded-3xl border border-white/15 bg-zinc-950 p-0 text-white backdrop:bg-black/80 backdrop:backdrop-blur-md"
+      className="m-0 h-[100dvh] max-h-[100dvh] w-screen max-w-none overflow-y-auto rounded-none border-0 bg-zinc-950 p-0 text-white backdrop:bg-black/85 backdrop:backdrop-blur-md sm:m-auto sm:h-auto sm:max-h-[92dvh] sm:w-full sm:max-w-4xl sm:rounded-3xl sm:border sm:border-white/15"
     >
-      <div className="grid gap-6 p-5 sm:p-7 lg:grid-cols-[340px_1fr]">
+      <div className="grid gap-5 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] sm:gap-6 sm:p-7 lg:grid-cols-[340px_1fr]">
+        {/* Mobile top close header */}
+        <div className="flex items-center justify-between lg:hidden">
+          <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-zinc-400">
+            Apple Music Story · {slideIndex + 1}/{TOTAL_SLIDES}
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close Story Recap"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/12 bg-white/[0.06] text-zinc-200 active:scale-[0.96]"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+
         {/* Left: Apple Music Blurred Artwork 9:16 Story Card */}
         <div className="relative mx-auto flex aspect-[9/15.2] w-full max-w-[340px] flex-col justify-between overflow-hidden rounded-[28px] border border-white/15 bg-[#12090e] p-5 shadow-2xl">
+          <button
+            type="button"
+            aria-label="Previous slide"
+            onClick={goPrev}
+            className="absolute inset-y-12 left-0 z-10 w-[30%] cursor-pointer bg-transparent focus:outline-none sm:hidden"
+          />
+          <button
+            type="button"
+            aria-label="Next slide"
+            onClick={goNext}
+            className="absolute inset-y-12 right-0 z-10 w-[70%] cursor-pointer bg-transparent focus:outline-none sm:hidden"
+          />
           {activeSlide.art ? (
             <div
               aria-hidden="true"

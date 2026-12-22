@@ -366,6 +366,16 @@ dialog.story-recap-dialog {
   transition-behavior: allow-discrete;
 }
 
+@media (max-width: 639px) {
+  dialog.story-recap-dialog {
+    margin: 0;
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+  }
+}
+
 dialog.story-recap-dialog:modal {
   overscroll-behavior: contain;
 }
@@ -450,6 +460,15 @@ dialog.recap-plus-dialog {
   width: calc(100vw - 24px);
   max-height: 92dvh;
   overflow: visible;
+}
+
+@media (max-width: 639px) {
+  dialog.recap-plus-dialog {
+    margin: auto auto 0;
+    width: 100vw;
+    max-width: 100vw;
+    max-height: 90dvh;
+  }
 }
 
 dialog.recap-plus-dialog:modal {

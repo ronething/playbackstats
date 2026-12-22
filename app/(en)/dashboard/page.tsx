@@ -17,6 +17,12 @@ import StoryRecapDialog from "@/components/dashboard/story-recap-dialog"
 import StoryVideoExportControls from "@/components/dashboard/story-video-export-controls"
 import ViewingClock from "@/components/dashboard/viewing-clock"
 import YoutubeFilterBar from "@/components/dashboard/youtube-filter-bar"
+import {
+  MobileDashboardTabBar,
+  MobileFilterDrawerBar,
+  MobileTabSection,
+  type MobileDashboardTab,
+} from "@/components/mobile/mobile-dashboard-shell"
 import PlaybackFooter from "@/components/playback-footer"
 import PlaybackHeader from "@/components/playback-header"
 import RecapPlusModal, { type RecapPlusModalView } from "@/components/recap-plus-modal"
@@ -148,6 +154,7 @@ export default function DashboardPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [storyOpen, setStoryOpen] = useState(false)
+  const [mobileTab, setMobileTab] = useState<MobileDashboardTab>("overview")
   const isPlus = useSyncExternalStore(subscribePlusStatus, getPlusStatusSnapshot, () => false)
   const [roastVerdict, setRoastVerdict] = useState<string | undefined>(undefined)
   const [requestedCardTemplate, setRequestedCardTemplate] = useState<ShareCardTemplate | null>(null)
@@ -373,11 +380,17 @@ export default function DashboardPage() {
   }
 
   const handleJumpToDnaCard = () => {
-    document.getElementById("dna-studio")?.scrollIntoView({ behavior: "smooth" })
+    setMobileTab("studio")
+    requestAnimationFrame(() => {
+      document.getElementById("dna-studio")?.scrollIntoView({ behavior: "smooth" })
+    })
   }
 
   const handleJumpToVideo = () => {
-    document.getElementById("plus-export-studio")?.scrollIntoView({ behavior: "smooth" })
+    setMobileTab("studio")
+    requestAnimationFrame(() => {
+      document.getElementById("plus-export-studio")?.scrollIntoView({ behavior: "smooth" })
+    })
   }
 
   const openPlusModal = (
@@ -397,13 +410,22 @@ export default function DashboardPage() {
   }
 
   const handleJumpFromPlusModal = (section: "ai_roast" | "video" | "dna" | "csv") => {
+    const tabMap: Record<typeof section, MobileDashboardTab> = {
+      ai_roast: "roast",
+      video: "studio",
+      dna: "studio",
+      csv: "studio",
+    }
     const idMap = {
       ai_roast: "ai-roast-studio",
       video: "plus-export-studio",
       dna: "dna-studio",
       csv: "csv-export-card",
     } as const
-    document.getElementById(idMap[section])?.scrollIntoView({ behavior: "smooth" })
+    setMobileTab(tabMap[section])
+    requestAnimationFrame(() => {
+      document.getElementById(idMap[section])?.scrollIntoView({ behavior: "smooth" })
+    })
   }
 
   const handleBeforeCheckout = async () => {
@@ -644,9 +666,9 @@ export default function DashboardPage() {
             </div>
           )}
 
-          {/* Editorial Cover Hero */}
-          <section className="pb-8">
-            <div className="flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between">
+          {/* Editorial Cover Hero (always visible on Overview on mobile; full header on desktop) */}
+          <section className={mobileTab === "overview" ? "pb-6 lg:pb-8" : "pb-4 lg:pb-8"}>
+            <div className={mobileTab === "overview" ? "flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between lg:gap-7" : "hidden lg:flex lg:flex-row lg:items-end lg:justify-between lg:gap-7"}>
               <div className="max-w-2xl">
                 <div translate="no" className="notranslate flex flex-wrap items-center gap-2.5 text-xs">
                   <span key="issue-label" className="font-mono font-semibold uppercase tracking-[0.2em] text-red-400">
@@ -702,6 +724,12 @@ export default function DashboardPage() {
 
                   <a
                     href="#dna-studio"
+                    onClick={(event) => {
+                      if (window.innerWidth < 1024) {
+                        event.preventDefault()
+                        handleJumpToDnaCard()
+                      }
+                    }}
                     className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-4 text-sm font-medium text-zinc-100 transition-all hover:border-white/25 hover:bg-white/[0.08] active:scale-[0.98]"
                   >
                     <ImageIcon className="h-4 w-4 text-zinc-300" aria-hidden="true" />
@@ -743,19 +771,30 @@ export default function DashboardPage() {
               )}
             </div>
 
-            {/* Interactive Filter Bar (in-memory session) OR Snapshot Reload Notice */}
-            <div className="mt-8">
+            {/* Interactive Filter Bar (Vaul bottom sheet on mobile, full inline bar on desktop) */}
+            <div className="mt-5 lg:mt-8">
               {session && filteredAnalysis ? (
                 <div key="youtube-filter-bar">
-                  <YoutubeFilterBar
-                    summary={session.dataset.summary}
-                    filters={filters}
-                    counts={filteredAnalysis.counts}
-                    dateRangeLabel={dateRangeLabel}
-                    defaultExcludeAds={defaultExcludeAds}
-                    onChange={handleFilterChange}
-                    onReset={handleResetFilters}
-                  />
+                  <MobileFilterDrawerBar
+                    platform="youtube"
+                    periodLabel={periodLabel}
+                    activeFilterCount={
+                      (filters.excludeYoutubeMusic ? 1 : 0) +
+                      (filters.excludeAdsAndNonVideo ? 1 : 0) +
+                      (filters.excludeShortsUrl ? 1 : 0)
+                    }
+                    summaryText={dateRangeLabel}
+                  >
+                    <YoutubeFilterBar
+                      summary={session.dataset.summary}
+                      filters={filters}
+                      counts={filteredAnalysis.counts}
+                      dateRangeLabel={dateRangeLabel}
+                      defaultExcludeAds={defaultExcludeAds}
+                      onChange={handleFilterChange}
+                      onReset={handleResetFilters}
+                    />
+                  </MobileFilterDrawerBar>
                 </div>
               ) : (
                 <section
@@ -806,145 +845,166 @@ export default function DashboardPage() {
           ) : (
             <div key="dashboard-stats-content">
               {/* Chapter 00: Architectural Hairline Metrics Strip */}
-              <StatsOverview
-                stats={stats}
-                activeDays={advancedStats?.activeDays}
-                comparison={comparison}
-              />
+              <MobileTabSection tab="overview" activeTab={mobileTab}>
+                <StatsOverview
+                  stats={stats}
+                  activeDays={advancedStats?.activeDays}
+                  comparison={comparison}
+                />
+              </MobileTabSection>
 
               {/* Chapter 01: Creators Spotlight + On-Repeat Video Stub + Top 100 & Search Vault */}
-              <CreatorsAndReplays
-                channelCounts={channelCounts}
-                topVideos={topVideos}
-                totalVideos={stats.totalVideos}
-                locale={locale}
-                isPlus={isPlus}
-                isSample={Boolean(session?.isSample)}
-                retainedRecords={retainedRecords}
-                onRequestPlusUpgrade={(req) => openPlusModal("top_rankings", "upgrade", req)}
-              />
+              <MobileTabSection tab="charts" activeTab={mobileTab}>
+                <CreatorsAndReplays
+                  channelCounts={channelCounts}
+                  topVideos={topVideos}
+                  totalVideos={stats.totalVideos}
+                  locale={locale}
+                  isPlus={isPlus}
+                  isSample={Boolean(session?.isSample)}
+                  retainedRecords={retainedRecords}
+                  onRequestPlusUpgrade={(req) => openPlusModal("top_rankings", "upgrade", req)}
+                />
+              </MobileTabSection>
 
               {/* AI Roast + Recap Plus ($3.99 One-Time Unlock) */}
               {roastSummary && (
-                <AiRoastCard
-                  summary={roastSummary}
-                  datasetKey={
-                    session
-                      ? `youtube:${session.dataset.summary.totalRecords}:${session.dataset.summary.oldestTimestamp}:${session.dataset.summary.newestTimestamp}:${session.isSample ? "sample" : "real"}`
-                      : activeData
-                        ? `youtube:snapshot:${activeData.stats.totalVideos}:${activeData.stats.uniqueChannels}`
-                        : "youtube"
-                  }
-                  locale={locale}
-                  isPlus={isPlus}
-                  isSample={Boolean(session?.isSample)}
-                  receiptModel={youtubeShareCardModel}
-                  onOpenPlusModal={(view, req) => openPlusModal("ai_roast", view, req)}
-                  onVerdictReady={setRoastVerdict}
-                  onApplyToReceipt={(verdict) => {
-                    setRoastVerdict(verdict)
-                    setRequestedCardTemplate("receipt")
-                    handleJumpToDnaCard()
-                  }}
-                  onJumpToVideo={handleJumpToVideo}
-                  onDownloadCsv={
-                    retainedRecords.length > 0
-                      ? () => downloadYoutubeHistoryCsv(retainedRecords, periodLabel)
-                      : activeData
-                        ? () => downloadYoutubeCsv(activeData, periodLabel)
-                        : undefined
-                  }
-                />
+                <MobileTabSection tab="roast" activeTab={mobileTab}>
+                  <AiRoastCard
+                    summary={roastSummary}
+                    datasetKey={
+                      session
+                        ? `youtube:${session.dataset.summary.totalRecords}:${session.dataset.summary.oldestTimestamp}:${session.dataset.summary.newestTimestamp}:${session.isSample ? "sample" : "real"}`
+                        : activeData
+                          ? `youtube:snapshot:${activeData.stats.totalVideos}:${activeData.stats.uniqueChannels}`
+                          : "youtube"
+                    }
+                    locale={locale}
+                    isPlus={isPlus}
+                    isSample={Boolean(session?.isSample)}
+                    receiptModel={youtubeShareCardModel}
+                    onOpenPlusModal={(view, req) => openPlusModal("ai_roast", view, req)}
+                    onVerdictReady={setRoastVerdict}
+                    onApplyToReceipt={(verdict) => {
+                      setRoastVerdict(verdict)
+                      setRequestedCardTemplate("receipt")
+                      handleJumpToDnaCard()
+                    }}
+                    onJumpToVideo={handleJumpToVideo}
+                    onDownloadCsv={
+                      retainedRecords.length > 0
+                        ? () => downloadYoutubeHistoryCsv(retainedRecords, periodLabel)
+                        : activeData
+                          ? () => downloadYoutubeCsv(activeData, periodLabel)
+                          : undefined
+                    }
+                  />
+                </MobileTabSection>
               )}
 
               {/* Chapter 02: Interactive Monthly Chronicle + 52-Week Activity Heatmap */}
-              <div className="dashboard-section-deferred">
-                <MonthlyChronicle
-                  dailyViews={dailyViews}
-                  monthlyChapters={monthlyChapters}
-                />
-              </div>
+              <MobileTabSection tab="overview" activeTab={mobileTab}>
+                <div className="dashboard-section-deferred">
+                  <MonthlyChronicle
+                    dailyViews={dailyViews}
+                    monthlyChapters={monthlyChapters}
+                  />
+                </div>
 
-              {/* Chapter 03: 7x24 Viewing Clock + Daypart Breakdown */}
-              <div className="dashboard-section-deferred">
-                <ViewingClock
-                  hourlyViews={hourlyViews}
-                  weekdayHours={weekdayHours}
-                  advancedStats={advancedStats}
-                />
-              </div>
+                {/* Chapter 03: 7x24 Viewing Clock + Daypart Breakdown */}
+                <div className="dashboard-section-deferred">
+                  <ViewingClock
+                    hourlyViews={hourlyViews}
+                    weekdayHours={weekdayHours}
+                    advancedStats={advancedStats}
+                  />
+                </div>
+              </MobileTabSection>
 
               {/* Chapter 04: Signature Moments Bento (Bookends with Thumbnails, Streak, Busiest Day, Habits) */}
               {advancedStats && (
-                <div className="dashboard-section-deferred">
-                  <SignatureMoments
-                    stats={stats}
-                    advancedStats={advancedStats}
-                    channelCounts={channelCounts}
-                  />
+                <MobileTabSection tab="roast" activeTab={mobileTab}>
+                  <div className="dashboard-section-deferred">
+                    <SignatureMoments
+                      stats={stats}
+                      advancedStats={advancedStats}
+                      channelCounts={channelCounts}
+                    />
+                  </div>
+                </MobileTabSection>
+              )}
+
+              {/* Chapter 05 + Plus Exports (Studio tab on mobile; preserves desktop vertical order with lg:flex-col) */}
+              <MobileTabSection tab="studio" activeTab={mobileTab}>
+                <div className="flex flex-col-reverse lg:flex-col">
+                  {/* Plus Video & Clean CSV Export Studio */}
+                  {activeData && youtubeSummaryCsvPreview && (
+                    <section
+                      id="plus-export-studio"
+                      aria-label="Story Video and CSV Data Export"
+                      className="dashboard-section-deferred space-y-6 border-b border-white/[0.08] py-12 sm:py-14"
+                    >
+                      <StoryVideoExportControls
+                        platform="youtube"
+                        locale={locale}
+                        isPlus={isPlus}
+                        isSample={Boolean(session?.isSample)}
+                        onRequestPlusUpgrade={(req) => openPlusModal("story_video", "upgrade", req)}
+                        youtubeInput={{
+                          periodLabel,
+                          dateRangeLabel,
+                          stats,
+                          advancedStats,
+                          channelCounts,
+                          topVideos,
+                          hourlyViews,
+                          roastVerdict,
+                        }}
+                      />
+                      <DataExportCard
+                        platform="youtube"
+                        locale={locale}
+                        periodLabel={periodLabel}
+                        isPlus={isPlus}
+                        isSample={Boolean(session?.isSample)}
+                        summaryPreview={youtubeSummaryCsvPreview}
+                        historyPreview={youtubeHistoryCsvPreview}
+                        onDownloadSummary={() => downloadYoutubeCsv(activeData, periodLabel)}
+                        onDownloadHistory={
+                          retainedRecords.length > 0
+                            ? () => downloadYoutubeHistoryCsv(retainedRecords, periodLabel)
+                            : undefined
+                        }
+                        onRequestPlusUpgrade={(req) => openPlusModal("csv_export", "upgrade", req)}
+                      />
+                    </section>
+                  )}
+
+                  {/* Chapter 05: Flush DNA Share Card Studio + Social Share */}
+                  <div className="dashboard-section-deferred">
+                    <SocialShare
+                      stats={stats}
+                      advancedStats={advancedStats}
+                      channelCounts={channelCounts}
+                      hourlyViews={hourlyViews}
+                      topVideos={topVideos}
+                      periodLabel={session ? formatYoutubeRangeLabel(filters.range) : undefined}
+                      locale={locale}
+                      isPlus={isPlus}
+                      isSample={Boolean(session?.isSample)}
+                      roastVerdict={roastVerdict}
+                      requestedTemplate={requestedCardTemplate}
+                      onRequestPlusUpgrade={(req) => openPlusModal("receipt_card", "upgrade", req)}
+                    />
+                  </div>
                 </div>
-              )}
+              </MobileTabSection>
 
-              {/* Plus Video & Clean CSV Export Studio */}
-              {activeData && youtubeSummaryCsvPreview && (
-                <section
-                  id="plus-export-studio"
-                  aria-label="Story Video and CSV Data Export"
-                  className="dashboard-section-deferred space-y-6 border-b border-white/[0.08] py-12 sm:py-14"
-                >
-                  <StoryVideoExportControls
-                    platform="youtube"
-                    locale={locale}
-                    isPlus={isPlus}
-                    isSample={Boolean(session?.isSample)}
-                    onRequestPlusUpgrade={(req) => openPlusModal("story_video", "upgrade", req)}
-                    youtubeInput={{
-                      periodLabel,
-                      dateRangeLabel,
-                      stats,
-                      advancedStats,
-                      channelCounts,
-                      topVideos,
-                      hourlyViews,
-                      roastVerdict,
-                    }}
-                  />
-                  <DataExportCard
-                    platform="youtube"
-                    locale={locale}
-                    periodLabel={periodLabel}
-                    isPlus={isPlus}
-                    isSample={Boolean(session?.isSample)}
-                    summaryPreview={youtubeSummaryCsvPreview}
-                    historyPreview={youtubeHistoryCsvPreview}
-                    onDownloadSummary={() => downloadYoutubeCsv(activeData, periodLabel)}
-                    onDownloadHistory={
-                      retainedRecords.length > 0
-                        ? () => downloadYoutubeHistoryCsv(retainedRecords, periodLabel)
-                        : undefined
-                    }
-                    onRequestPlusUpgrade={(req) => openPlusModal("csv_export", "upgrade", req)}
-                  />
-                </section>
-              )}
-
-              {/* Chapter 05: Flush DNA Share Card Studio + Social Share */}
-              <div className="dashboard-section-deferred">
-                <SocialShare
-                  stats={stats}
-                  advancedStats={advancedStats}
-                  channelCounts={channelCounts}
-                  hourlyViews={hourlyViews}
-                  topVideos={topVideos}
-                  periodLabel={session ? formatYoutubeRangeLabel(filters.range) : undefined}
-                  locale={locale}
-                  isPlus={isPlus}
-                  isSample={Boolean(session?.isSample)}
-                  roastVerdict={roastVerdict}
-                  requestedTemplate={requestedCardTemplate}
-                  onRequestPlusUpgrade={(req) => openPlusModal("receipt_card", "upgrade", req)}
-                />
-              </div>
+              <MobileDashboardTabBar
+                platform="youtube"
+                activeTab={mobileTab}
+                onTabChange={setMobileTab}
+              />
 
               {/* Interactive 7-Slide Story Recap Modal */}
               <StoryRecapDialog

@@ -34,6 +34,13 @@ import AppleMusicStoryDialog from "@/components/apple-music/apple-music-story-di
 import AiRoastCard from "@/components/dashboard/ai-roast-card"
 import DataExportCard from "@/components/dashboard/data-export-card"
 import SocialShareBar from "@/components/dashboard/social-share-bar"
+import {
+  MobileDashboardTabBar,
+  MobileFilterDrawerBar,
+  MobileTabSection,
+  type MobileDashboardTab,
+} from "@/components/mobile/mobile-dashboard-shell"
+import PolarRhythmClock from "@/components/mobile/polar-rhythm-clock"
 import RecapPlusModal, { type RecapPlusModalView } from "@/components/recap-plus-modal"
 import ShareCardStudio from "@/components/share-card-studio"
 import { Button } from "@/components/ui/button"
@@ -133,6 +140,8 @@ export default function AppleMusicDashboard({
   const [artistQuery, setArtistQuery] = useState("")
   const [showCostOnCard, setShowCostOnCard] = useState(true)
   const [hoveredSlot, setHoveredSlot] = useState<{ day: number; hour: number; hours: number } | null>(null)
+  const [mobileClockMode, setMobileClockMode] = useState<"dial" | "matrix">("dial")
+  const [mobileTab, setMobileTab] = useState<MobileDashboardTab>("overview")
   const [storyOpen, setStoryOpen] = useState(false)
   const [roastVerdict, setRoastVerdict] = useState<string | undefined>(undefined)
   const [requestedCardTemplate, setRequestedCardTemplate] = useState<ShareCardTemplate | null>(null)
@@ -236,8 +245,15 @@ export default function AppleMusicDashboard({
   }
 
   const jumpToSection = (id: string) => {
-    const el = document.getElementById(id)
-    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" })
+    if (id === "apple-music-dna-studio" || id === "apple-music-csv-export") {
+      setMobileTab("studio")
+    } else if (id === "apple-music-roast") {
+      setMobileTab("roast")
+    }
+    requestAnimationFrame(() => {
+      const el = document.getElementById(id)
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" })
+    })
   }
 
   const sortedTracks = useMemo(() => {
@@ -455,7 +471,7 @@ export default function AppleMusicDashboard({
                 Daily Tracks Lightweight Mode · UTC calibrated
               </span>
             ) : (
-              <span className="font-mono text-[11px] text-zinc-400">
+              <span className="hidden font-mono text-[11px] text-zinc-400 sm:inline">
                 7-tier catalog join: <strong className="text-zinc-200">{joinRatePct.toFixed(2)}%</strong> ·{" "}
                 {session.dataset.source.storefront || "Global"}
               </span>
@@ -476,7 +492,10 @@ export default function AppleMusicDashboard({
               className="h-8 rounded-lg bg-[#FA233B] px-3 text-xs font-semibold text-white hover:bg-[#e11d37]"
             >
               <Play className="mr-1.5 h-3 w-3 fill-current" aria-hidden="true" />
-              Story Recap (R)
+              <span>Story Recap</span>
+              <kbd className="ml-1.5 hidden rounded border border-white/25 bg-black/20 px-1 py-0.5 font-mono text-[10px] sm:inline">
+                R
+              </kbd>
             </Button>
             {isPlus ? (
               <span className="inline-flex h-8 items-center gap-1 rounded-lg border border-amber-400/35 bg-amber-400/15 px-2.5 text-xs font-semibold text-amber-200">
@@ -540,55 +559,64 @@ export default function AppleMusicDashboard({
             </div>
           </div>
 
-          {/* Period Filter Bar */}
-          <div className="mt-6 flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter listening period">
-            <button
-              type="button"
-              onClick={() => handleRangeChange("all")}
-              className={cn(
-                "rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
-                range === "all"
-                  ? "bg-[#FA233B] text-white shadow-sm shadow-[#FA233B]/30"
-                  : "border border-white/10 bg-white/[0.03] text-zinc-400 hover:bg-white/[0.08] hover:text-white",
-              )}
+          {/* Period Filter Bar (Vaul sheet on mobile, full pills on desktop) */}
+          <div className="mt-5 lg:mt-6">
+            <MobileFilterDrawerBar
+              platform="apple-music"
+              periodLabel={periodLabel}
+              summaryText={`${analysis.totalHours.toFixed(1)} hr`}
             >
-              All time
-            </button>
-            <button
-              type="button"
-              onClick={() => handleRangeChange("last12Months")}
-              className={cn(
-                "rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
-                range === "last12Months"
-                  ? "bg-[#FA233B] text-white shadow-sm shadow-[#FA233B]/30"
-                  : "border border-white/10 bg-white/[0.03] text-zinc-400 hover:bg-white/[0.08] hover:text-white",
-              )}
-            >
-              Last 12m
-            </button>
-            {availableYears.map((yr) => {
-              const yrRange: AppleMusicAnalysisRange = `year:${yr}`
-              const active = range === yrRange
-              return (
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter listening period">
                 <button
-                  key={yr}
                   type="button"
-                  onClick={() => handleRangeChange(yrRange)}
+                  onClick={() => handleRangeChange("all")}
                   className={cn(
-                    "rounded-lg px-2.5 py-1.5 font-mono text-xs font-medium transition-colors",
-                    active
+                    "rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
+                    range === "all"
                       ? "bg-[#FA233B] text-white shadow-sm shadow-[#FA233B]/30"
                       : "border border-white/10 bg-white/[0.03] text-zinc-400 hover:bg-white/[0.08] hover:text-white",
                   )}
                 >
-                  {yr}
+                  All time
                 </button>
-              )
-            })}
+                <button
+                  type="button"
+                  onClick={() => handleRangeChange("last12Months")}
+                  className={cn(
+                    "rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
+                    range === "last12Months"
+                      ? "bg-[#FA233B] text-white shadow-sm shadow-[#FA233B]/30"
+                      : "border border-white/10 bg-white/[0.03] text-zinc-400 hover:bg-white/[0.08] hover:text-white",
+                  )}
+                >
+                  Last 12m
+                </button>
+                {availableYears.map((yr) => {
+                  const yrRange: AppleMusicAnalysisRange = `year:${yr}`
+                  const active = range === yrRange
+                  return (
+                    <button
+                      key={yr}
+                      type="button"
+                      onClick={() => handleRangeChange(yrRange)}
+                      className={cn(
+                        "rounded-lg px-2.5 py-1.5 font-mono text-xs font-medium transition-colors",
+                        active
+                          ? "bg-[#FA233B] text-white shadow-sm shadow-[#FA233B]/30"
+                          : "border border-white/10 bg-white/[0.03] text-zinc-400 hover:bg-white/[0.08] hover:text-white",
+                      )}
+                    >
+                      {yr}
+                    </button>
+                  )
+                })}
+              </div>
+            </MobileFilterDrawerBar>
           </div>
         </section>
 
-        {/* Borderless 4-Column Typographic KPI Strip */}
+        {/* Borderless 4-Column Typographic KPI Strip + Yearly Chronicle (Overview tab) */}
+        <MobileTabSection tab="overview" activeTab={mobileTab}>
         <section aria-label="Key Apple Music metrics" className="border-b border-white/[0.08] py-8">
           <div className="grid grid-cols-2 gap-x-6 gap-y-8 divide-white/[0.08] lg:grid-cols-4 lg:gap-x-0 lg:divide-x">
             <div className="lg:pr-6">
@@ -752,8 +780,10 @@ export default function AppleMusicDashboard({
             </div>
           </section>
         )}
+        </MobileTabSection>
 
-        {/* CHAPTER 02: TOP ARTISTS & TOP TRACKS WITH REAL ALBUM ART */}
+        {/* CHAPTER 02 & 03: TOP ARTISTS, TRACKS & ALBUM GALLERY (Charts tab) */}
+        <MobileTabSection tab="charts" activeTab={mobileTab}>
         <section aria-labelledby="am-ch2-title" className="border-b border-white/[0.08] py-12">
           <div className="mb-8 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
@@ -1078,7 +1108,9 @@ export default function AppleMusicDashboard({
           </section>
         )}
 
-        {/* CHAPTER 04: APPLE-EXCLUSIVE TELEMETRY */}
+        {/* CHAPTER 04: APPLE-EXCLUSIVE TELEMETRY (Overview tab on mobile) */}
+        </MobileTabSection>
+        <MobileTabSection tab="overview" activeTab={mobileTab}>
         <section aria-labelledby="am-ch4-title" className="border-b border-white/[0.08] py-12">
           <div className="mb-8">
             <span className="font-mono text-xs text-zinc-500">04 / APPLE-EXCLUSIVE TELEMETRY</span>
@@ -1203,13 +1235,57 @@ export default function AppleMusicDashboard({
                     </span>
                   ) : (
                     <span key="clock-idle" className="text-zinc-500">
-                      Hover or focus any cell to inspect exact local hours
+                      <span className="sm:hidden">Tap any hour wedge to inspect exact hours</span>
+                      <span className="hidden sm:inline">Hover or focus any cell to inspect exact local hours</span>
                     </span>
                   )}
                 </div>
               </div>
 
-              <div className="mt-5 overflow-x-auto">
+              <div className="mt-4 flex items-center justify-between gap-2 sm:hidden">
+                <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-400">
+                  24h Rhythm
+                </span>
+                <div className="inline-flex rounded-lg border border-white/10 bg-black/40 p-0.5 text-[11px] font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => setMobileClockMode("dial")}
+                    className={cn(
+                      "rounded-md px-2.5 py-1 transition-colors",
+                      mobileClockMode === "dial" ? "bg-[#FA233B] text-white" : "text-zinc-400",
+                    )}
+                  >
+                    24h Dial
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMobileClockMode("matrix")}
+                    className={cn(
+                      "rounded-md px-2.5 py-1 transition-colors",
+                      mobileClockMode === "matrix" ? "bg-[#FA233B] text-white" : "text-zinc-400",
+                    )}
+                  >
+                    7×24 Grid
+                  </button>
+                </div>
+              </div>
+
+              {mobileClockMode === "dial" && (
+                <div className="mt-4 sm:hidden">
+                  <PolarRhythmClock
+                    slots={analysis.hourlyHours.map((hrs, h) => ({
+                      hour: h,
+                      value: hrs,
+                      formattedValue: `${hrs.toFixed(1)} hr`,
+                    }))}
+                    peakHour={analysis.peakHour}
+                    accentHex="#FA233B"
+                    peakSummary={`Peak: ${getAppleMusicWeekdayName(analysis.peakWeekdayIndex).slice(0, 3)} ${formatAppleMusicHourLabel(analysis.peakHour)}`}
+                  />
+                </div>
+              )}
+
+              <div className={cn("mt-5 overflow-x-auto", mobileClockMode === "dial" && "hidden sm:block")}>
                 <div className="min-w-[600px] space-y-1.5">
                   <div className="grid grid-cols-[44px_repeat(24,minmax(0,1fr))] gap-1 text-center font-mono text-[10px] text-zinc-500">
                     <span />
@@ -1495,8 +1571,10 @@ export default function AppleMusicDashboard({
             )}
           </div>
         </section>
+        </MobileTabSection>
 
-        {/* CHAPTER 05 (OPTIONAL EASTER EGG): SUBSCRIPTION ROI & DIRECT-TO-ARTIST PAYOUTS */}
+        {/* CHAPTER 05 + AI ROAST (Roast tab on mobile) */}
+        <MobileTabSection tab="roast" activeTab={mobileTab}>
         {roi ? (
           <section aria-labelledby="am-ch5-title" className="border-b border-white/[0.08] py-12">
             <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -1642,8 +1720,13 @@ export default function AppleMusicDashboard({
             }}
             onDownloadCsv={() => jumpToSection("apple-music-csv-export")}
           />
+        </section>
+        </MobileTabSection>
 
-          <div id="apple-music-dna-studio" className="mt-10 space-y-3">
+        {/* SHARE CARD STUDIO & CSV EXPORT (Studio tab on mobile) */}
+        <MobileTabSection tab="studio" activeTab={mobileTab}>
+        <section className="border-b border-white/[0.08] py-10 sm:py-12">
+          <div id="apple-music-dna-studio" className="space-y-3">
             {roi ? (
               <div className="flex justify-end">
                 <button
@@ -1703,6 +1786,13 @@ export default function AppleMusicDashboard({
             onRequestPlusUpgrade={(req) => openPlusModal("upgrade", "csv_export", req)}
           />
         </section>
+        </MobileTabSection>
+
+        <MobileDashboardTabBar
+          platform="apple-music"
+          activeTab={mobileTab}
+          onTabChange={setMobileTab}
+        />
 
         <AppleMusicStoryDialog
           open={storyOpen}
@@ -1728,6 +1818,7 @@ export default function AppleMusicDashboard({
           onToggle={previewPlayer.toggleTrack}
           onSeek={previewPlayer.seek}
           onClose={previewPlayer.stop}
+          hideOnMobile={mobileTab === "studio"}
         />
 
         <RecapPlusModal

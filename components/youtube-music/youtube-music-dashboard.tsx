@@ -15,6 +15,12 @@ import StatsOverview from "@/components/dashboard/stats-overview"
 import StoryRecapDialog from "@/components/dashboard/story-recap-dialog"
 import StoryVideoExportControls from "@/components/dashboard/story-video-export-controls"
 import ViewingClock from "@/components/dashboard/viewing-clock"
+import {
+  MobileDashboardTabBar,
+  MobileFilterDrawerBar,
+  MobileTabSection,
+  type MobileDashboardTab,
+} from "@/components/mobile/mobile-dashboard-shell"
 import RecapPlusModal, { type RecapPlusModalView } from "@/components/recap-plus-modal"
 import ShareCardStudio from "@/components/share-card-studio"
 import { Button } from "@/components/ui/button"
@@ -120,6 +126,7 @@ export default function YoutubeMusicDashboard({
     setRange(initialRange)
   }
   const [storyOpen, setStoryOpen] = useState(false)
+  const [mobileTab, setMobileTab] = useState<MobileDashboardTab>("overview")
   const [roastVerdict, setRoastVerdict] = useState<string | undefined>(undefined)
   const [requestedCardTemplate, setRequestedCardTemplate] = useState<ShareCardTemplate | null>(null)
   const isPlus = useSyncExternalStore(subscribePlusStatus, getPlusStatusSnapshot, () => false)
@@ -360,6 +367,15 @@ export default function YoutubeMusicDashboard({
             </Button>
             <a
               href="#youtube-music-dna"
+              onClick={(event) => {
+                if (window.innerWidth < 1024) {
+                  event.preventDefault()
+                  setMobileTab("studio")
+                  requestAnimationFrame(() => {
+                    document.getElementById("youtube-music-dna")?.scrollIntoView({ behavior: "smooth" })
+                  })
+                }
+              }}
               className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.04] px-4 text-sm font-medium text-zinc-200 transition-colors hover:bg-white/[0.09] hover:text-white"
             >
               <ImageIcon className="h-4 w-4 text-rose-300" aria-hidden="true" />
@@ -378,6 +394,11 @@ export default function YoutubeMusicDashboard({
         </div>
 
         {/* Period Filter Pills */}
+        <MobileFilterDrawerBar
+          platform="youtube-music"
+          periodLabel={periodLabel}
+          summaryText={dateRangeLabel}
+        >
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Time period filter">
           <button
             type="button"
@@ -419,72 +440,91 @@ export default function YoutubeMusicDashboard({
             )
           })}
         </div>
+        </MobileFilterDrawerBar>
       </div>
 
-      <StatsOverview
-        stats={data.stats}
-        activeDays={data.advancedStats?.activeDays}
-        comparison={data.comparison}
-        variant="youtube-music"
-      />
-
-      <CreatorsAndReplays
-        channelCounts={data.channelCounts}
-        topVideos={data.topVideos}
-        totalVideos={data.stats.totalVideos}
-        locale={locale}
-        isPlus={isPlus}
-        isSample={Boolean(session.isSample)}
-        retainedRecords={filtered.retainedRecords}
-        onRequestPlusUpgrade={(request) => openPlusModal("upgrade", "top_rankings", request)}
-        variant="youtube-music"
-      />
-
-      {data.monthlyChapters && data.monthlyChapters.length > 0 && (
-        <MonthlyChronicle
-          dailyViews={data.dailyViews}
-          monthlyChapters={data.monthlyChapters}
-        />
-      )}
-
-      <ViewingClock
-        hourlyViews={data.hourlyViews}
-        weekdayHours={data.weekdayHours}
-        advancedStats={data.advancedStats}
-      />
-
-      {data.advancedStats && (
-        <SignatureMoments
+      <MobileTabSection tab="overview" activeTab={mobileTab}>
+        <StatsOverview
           stats={data.stats}
-          advancedStats={data.advancedStats}
-          channelCounts={data.channelCounts}
+          activeDays={data.advancedStats?.activeDays}
+          comparison={data.comparison}
+          variant="youtube-music"
         />
-      )}
+      </MobileTabSection>
 
-      <section id="youtube-music-roast" className="scroll-mt-24">
-        <AiRoastCard
-          summary={roastSummary}
-          datasetKey={`ytm:${periodLabel}:${data.stats.totalVideos}:${data.channelCounts[0]?.name ?? ""}`}
+      <MobileTabSection tab="charts" activeTab={mobileTab}>
+        <CreatorsAndReplays
+          channelCounts={data.channelCounts}
+          topVideos={data.topVideos}
+          totalVideos={data.stats.totalVideos}
           locale={locale}
           isPlus={isPlus}
           isSample={Boolean(session.isSample)}
-          receiptModel={shareCardModel}
-          onOpenPlusModal={(view, request) => openPlusModal(view ?? "upgrade", "ai_roast", request)}
-          onVerdictReady={(verdict) => setRoastVerdict(verdict)}
-          onApplyToReceipt={(verdict) => {
-            setRoastVerdict(verdict)
-            setRequestedCardTemplate("receipt")
-            document.getElementById("youtube-music-dna")?.scrollIntoView({ behavior: "smooth" })
-          }}
-          onJumpToVideo={() => {
-            document.getElementById("youtube-music-video")?.scrollIntoView({ behavior: "smooth" })
-          }}
-          onDownloadCsv={() => {
-            document.getElementById("youtube-music-csv")?.scrollIntoView({ behavior: "smooth" })
-          }}
+          retainedRecords={filtered.retainedRecords}
+          onRequestPlusUpgrade={(request) => openPlusModal("upgrade", "top_rankings", request)}
+          variant="youtube-music"
         />
-      </section>
+      </MobileTabSection>
 
+      <MobileTabSection tab="overview" activeTab={mobileTab}>
+        {data.monthlyChapters && data.monthlyChapters.length > 0 && (
+          <MonthlyChronicle
+            dailyViews={data.dailyViews}
+            monthlyChapters={data.monthlyChapters}
+          />
+        )}
+
+        <ViewingClock
+          hourlyViews={data.hourlyViews}
+          weekdayHours={data.weekdayHours}
+          advancedStats={data.advancedStats}
+        />
+      </MobileTabSection>
+
+      <MobileTabSection tab="roast" activeTab={mobileTab}>
+        {data.advancedStats && (
+          <SignatureMoments
+            stats={data.stats}
+            advancedStats={data.advancedStats}
+            channelCounts={data.channelCounts}
+          />
+        )}
+
+        <section id="youtube-music-roast" className="scroll-mt-24">
+          <AiRoastCard
+            summary={roastSummary}
+            datasetKey={`ytm:${periodLabel}:${data.stats.totalVideos}:${data.channelCounts[0]?.name ?? ""}`}
+            locale={locale}
+            isPlus={isPlus}
+            isSample={Boolean(session.isSample)}
+            receiptModel={shareCardModel}
+            onOpenPlusModal={(view, request) => openPlusModal(view ?? "upgrade", "ai_roast", request)}
+            onVerdictReady={(verdict) => setRoastVerdict(verdict)}
+            onApplyToReceipt={(verdict) => {
+              setRoastVerdict(verdict)
+              setRequestedCardTemplate("receipt")
+              setMobileTab("studio")
+              requestAnimationFrame(() => {
+                document.getElementById("youtube-music-dna")?.scrollIntoView({ behavior: "smooth" })
+              })
+            }}
+            onJumpToVideo={() => {
+              setMobileTab("studio")
+              requestAnimationFrame(() => {
+                document.getElementById("youtube-music-video")?.scrollIntoView({ behavior: "smooth" })
+              })
+            }}
+            onDownloadCsv={() => {
+              setMobileTab("studio")
+              requestAnimationFrame(() => {
+                document.getElementById("youtube-music-csv")?.scrollIntoView({ behavior: "smooth" })
+              })
+            }}
+          />
+        </section>
+      </MobileTabSection>
+
+      <MobileTabSection tab="studio" activeTab={mobileTab}>
       <section id="youtube-music-dna" className="scroll-mt-24 space-y-6">
         <ShareCardStudio
           model={shareCardModel}
@@ -533,7 +573,7 @@ export default function YoutubeMusicDashboard({
       </section>
 
       {summaryPreview && (
-        <section id="youtube-music-csv" className="scroll-mt-24">
+        <section id="youtube-music-csv" className="mt-8 scroll-mt-24">
           <DataExportCard
             platform="youtube"
             locale={locale}
@@ -550,12 +590,22 @@ export default function YoutubeMusicDashboard({
           />
         </section>
       )}
+      </MobileTabSection>
+
+      <MobileDashboardTabBar
+        platform="youtube-music"
+        activeTab={mobileTab}
+        onTabChange={setMobileTab}
+      />
 
       <StoryRecapDialog
         open={storyOpen}
         onClose={() => setStoryOpen(false)}
         onJumpToDnaCard={() => {
-          document.getElementById("youtube-music-dna")?.scrollIntoView({ behavior: "smooth" })
+          setMobileTab("studio")
+          requestAnimationFrame(() => {
+            document.getElementById("youtube-music-dna")?.scrollIntoView({ behavior: "smooth" })
+          })
         }}
         locale={locale}
         isPlus={isPlus}

@@ -187,9 +187,9 @@ export default function TikTokStoryDialog({
         if (event.target === dialogRef.current) onClose()
       }}
       aria-labelledby="tiktok-story-title"
-      className="m-auto w-[min(94vw,410px)] rounded-3xl border border-white/[0.12] bg-zinc-950 p-0 text-white shadow-2xl backdrop:bg-black/80 backdrop:backdrop-blur-md"
+      className="m-0 h-[100dvh] max-h-[100dvh] w-screen max-w-none rounded-none border-0 bg-zinc-950 p-0 text-white shadow-2xl backdrop:bg-black/85 backdrop:backdrop-blur-md sm:m-auto sm:h-auto sm:max-h-[92dvh] sm:w-[min(94vw,410px)] sm:rounded-3xl sm:border sm:border-white/[0.12]"
     >
-      <div className="relative flex min-h-[590px] flex-col justify-between overflow-hidden bg-[radial-gradient(circle_at_20%_0%,rgba(37,244,238,0.08),transparent_42%),radial-gradient(circle_at_80%_0%,rgba(254,44,85,0.14),transparent_50%),#09090b] p-5 sm:p-6">
+      <div className="relative flex min-h-[100dvh] flex-col justify-between overflow-hidden bg-[radial-gradient(circle_at_20%_0%,rgba(37,244,238,0.08),transparent_42%),radial-gradient(circle_at_80%_0%,rgba(254,44,85,0.14),transparent_50%),#09090b] px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] sm:min-h-[590px] sm:p-6">
         <div>
           <div className="flex gap-1.5" aria-hidden="true">
             {slides.map((_, idx) => (
@@ -217,7 +217,23 @@ export default function TikTokStoryDialog({
           </div>
         </div>
 
-        <div className="my-auto py-8 text-left">
+        <div className="relative my-auto py-8 text-left">
+          {slideIndex < TOTAL_SLIDES - 1 && (
+            <>
+              <button
+                type="button"
+                aria-label="Previous slide"
+                onClick={goPrev}
+                className="absolute inset-y-0 left-0 z-10 w-[30%] cursor-pointer bg-transparent focus:outline-none sm:hidden"
+              />
+              <button
+                type="button"
+                aria-label="Next slide"
+                onClick={goNext}
+                className="absolute inset-y-0 right-0 z-10 w-[70%] cursor-pointer bg-transparent focus:outline-none sm:hidden"
+              />
+            </>
+          )}
           <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#FF6B8A]">
             {activeSlide.eyebrow}
           </p>
