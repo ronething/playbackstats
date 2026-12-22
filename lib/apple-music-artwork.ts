@@ -1,8 +1,16 @@
-const SESSION_CACHE_PREFIX = "ps:am-art:v2:"
+const SESSION_CACHE_PREFIX = "ps:am-cat:v4:"
 const LOOKUP_TIMEOUT_MS = 7000
 const BATCH_SIZE = 40
 
-const memoryCache = new Map<string, string | null>()
+export interface AppleMusicCatalogItem {
+  artworkUrl?: string
+  previewUrl?: string
+  appleMusicUrl?: string
+  trackName?: string
+}
+
+const catalogCache = new Map<string, AppleMusicCatalogItem>()
+const catalogFetchedIds = new Set<string>()
 const inflightBatches = new Map<string, Promise<void>>()
 const bitmapCache = new Map<string, Promise<HTMLImageElement | null>>()
 
@@ -44,6 +52,34 @@ export function isTrustedAppleArtworkUrl(rawUrl: unknown): rawUrl is string {
   }
 }
 
+export function isTrustedApplePreviewUrl(rawUrl: unknown): rawUrl is string {
+  if (typeof rawUrl !== "string") return false
+  try {
+    const parsed = new URL(rawUrl)
+    if (parsed.protocol !== "https:") return false
+    const host = parsed.hostname.toLowerCase()
+    return (
+      host === "audio-ssl.itunes.apple.com" ||
+      host.endsWith(".itunes.apple.com") ||
+      host.endsWith(".mzstatic.com")
+    )
+  } catch {
+    return false
+  }
+}
+
+export function isTrustedAppleMusicUrl(rawUrl: unknown): rawUrl is string {
+  if (typeof rawUrl !== "string") return false
+  try {
+    const parsed = new URL(rawUrl)
+    if (parsed.protocol !== "https:") return false
+    const host = parsed.hostname.toLowerCase()
+    return host === "music.apple.com" || host === "itunes.apple.com"
+  } catch {
+    return false
+  }
+}
+
 export function resizeAppleArtworkUrl(url: string, size: 300 | 600 = 300): string {
   if (!isTrustedAppleArtworkUrl(url)) return url
   return url.replace(/\/\d+x\d+bb\.(jpg|png|webp)$/i, `/${size}x${size}bb.jpg`)
@@ -55,21 +91,47 @@ export function storefrontToCountryCode(storefront?: string): string {
   return STOREFRONT_COUNTRY_MAP[key] ?? "us"
 }
 
-function readSessionCache(trackId: string): string | undefined {
+export function buildAppleMusicTrackUrl(options: {
+  trackId?: string
+  storefront?: string
+  songName?: string
+  artistName?: string
+  catalogUrl?: string
+}): string | null {
+  if (isTrustedAppleMusicUrl(options.catalogUrl)) return options.catalogUrl
+  const country = storefrontToCountryCode(options.storefront)
+  const cleanId = (options.trackId ?? "").trim()
+  if (/^\d{4,16}$/.test(cleanId)) {
+    return `https://music.apple.com/${country}/song/${cleanId}`
+  }
+  const query = [options.songName?.trim(), options.artistName?.trim()]
+    .filter((part): part is string => Boolean(part && part.toLowerCase() !== "unknown artist"))
+    .join(" ")
+  if (!query) return null
+  return `https://music.apple.com/${country}/search?term=${encodeURIComponent(query)}`
+}
+
+function readSessionCache(trackId: string): AppleMusicCatalogItem | undefined {
   if (typeof window === "undefined") return undefined
   try {
     const raw = window.sessionStorage.getItem(`${SESSION_CACHE_PREFIX}${trackId}`)
     if (!raw) return undefined
-    return isTrustedAppleArtworkUrl(raw) ? raw : undefined
+    const parsed = JSON.parse(raw) as AppleMusicCatalogItem
+    const clean: AppleMusicCatalogItem = {}
+    if (isTrustedAppleArtworkUrl(parsed.artworkUrl)) clean.artworkUrl = parsed.artworkUrl
+    if (isTrustedApplePreviewUrl(parsed.previewUrl)) clean.previewUrl = parsed.previewUrl
+    if (isTrustedAppleMusicUrl(parsed.appleMusicUrl)) clean.appleMusicUrl = parsed.appleMusicUrl
+    if (typeof parsed.trackName === "string" && parsed.trackName.trim()) clean.trackName = parsed.trackName.trim()
+    return clean
   } catch {
     return undefined
   }
 }
 
-function writeSessionCache(trackId: string, url: string): void {
+function writeSessionCache(trackId: string, item: AppleMusicCatalogItem): void {
   if (typeof window === "undefined") return
   try {
-    window.sessionStorage.setItem(`${SESSION_CACHE_PREFIX}${trackId}`, url)
+    window.sessionStorage.setItem(`${SESSION_CACHE_PREFIX}${trackId}`, JSON.stringify(item))
   } catch {
     // Ignore private-mode storage quota errors.
   }
@@ -78,27 +140,27 @@ function writeSessionCache(trackId: string, url: string): void {
 export function seedAppleMusicArtworkCache(entries: Record<string, string>): void {
   for (const [trackId, url] of Object.entries(entries)) {
     if (trackId && isTrustedAppleArtworkUrl(url)) {
-      memoryCache.set(trackId, url)
+      const existing = catalogCache.get(trackId) ?? {}
+      catalogCache.set(trackId, { ...existing, artworkUrl: url })
     }
   }
 }
 
 export function getCachedAppleMusicArtwork(trackId: string | undefined, size: 300 | 600 = 300): string | null {
   if (!trackId) return null
-  if (memoryCache.has(trackId)) {
-    const cached = memoryCache.get(trackId)
-    return cached ? resizeAppleArtworkUrl(cached, size) : null
-  }
+  const mem = catalogCache.get(trackId)
+  if (mem?.artworkUrl) return resizeAppleArtworkUrl(mem.artworkUrl, size)
   const stored = readSessionCache(trackId)
   if (stored) {
-    memoryCache.set(trackId, stored)
-    return resizeAppleArtworkUrl(stored, size)
+    catalogCache.set(trackId, { ...mem, ...stored })
+    catalogFetchedIds.add(trackId)
+    return stored.artworkUrl ? resizeAppleArtworkUrl(stored.artworkUrl, size) : null
   }
   return null
 }
 
-async function fetchLookupBatch(ids: string[], country?: string): Promise<Map<string, string>> {
-  const result = new Map<string, string>()
+async function fetchLookupBatch(ids: string[], country?: string): Promise<Map<string, AppleMusicCatalogItem>> {
+  const result = new Map<string, AppleMusicCatalogItem>()
   if (typeof window === "undefined" || ids.length === 0) return result
 
   const controller = typeof AbortController !== "undefined" ? new AbortController() : null
@@ -114,19 +176,45 @@ async function fetchLookupBatch(ids: string[], country?: string): Promise<Map<st
     })
     if (!response.ok) return result
     const payload = (await response.json()) as {
-      results?: Array<{ trackId?: number | string; collectionId?: number | string; artworkUrl100?: string }>
+      results?: Array<{
+        trackId?: number | string
+        collectionId?: number | string
+        trackName?: string
+        artworkUrl100?: string
+        previewUrl?: string
+        trackViewUrl?: string
+        collectionViewUrl?: string
+      }>
     }
     for (const item of payload.results ?? []) {
-      const rawArt = item.artworkUrl100
-      if (!isTrustedAppleArtworkUrl(rawArt)) continue
-      const highRes = resizeAppleArtworkUrl(rawArt, 600)
-      if (item.trackId !== undefined) result.set(String(item.trackId), highRes)
+      const entry: AppleMusicCatalogItem = {}
+      if (typeof item.trackName === "string" && item.trackName.trim()) {
+        entry.trackName = item.trackName.trim()
+      }
+      if (isTrustedAppleArtworkUrl(item.artworkUrl100)) {
+        entry.artworkUrl = resizeAppleArtworkUrl(item.artworkUrl100, 600)
+      }
+      if (isTrustedApplePreviewUrl(item.previewUrl)) {
+        entry.previewUrl = item.previewUrl
+      }
+      if (isTrustedAppleMusicUrl(item.trackViewUrl)) {
+        entry.appleMusicUrl = item.trackViewUrl
+      } else if (isTrustedAppleMusicUrl(item.collectionViewUrl)) {
+        entry.appleMusicUrl = item.collectionViewUrl
+      }
+
+      if (item.trackId !== undefined) {
+        result.set(String(item.trackId), entry)
+      }
       if (item.collectionId !== undefined && !result.has(String(item.collectionId))) {
-        result.set(String(item.collectionId), highRes)
+        result.set(String(item.collectionId), {
+          artworkUrl: entry.artworkUrl,
+          appleMusicUrl: isTrustedAppleMusicUrl(item.collectionViewUrl) ? item.collectionViewUrl : entry.appleMusicUrl,
+        })
       }
     }
   } catch {
-    // Graceful fallback to monogram tiles
+    // Graceful fallback to monogram tiles and Apple Music external links
   } finally {
     if (timer !== null) window.clearTimeout(timer)
   }
@@ -135,13 +223,13 @@ async function fetchLookupBatch(ids: string[], country?: string): Promise<Map<st
 }
 
 /**
- * Resolves high-res album artwork URLs for a list of Apple Music numeric Track IDs
+ * Resolves high-res album artwork, 30s iTunes preview URLs, and official Apple Music links
  * in ONE batched iTunes Lookup request per 40 IDs (avoiding HTTP 429 rate limits).
  */
-export async function resolveAppleMusicArtworksBatch(
+export async function resolveAppleMusicCatalogBatch(
   rawTrackIds: readonly (string | undefined)[],
   storefront?: string,
-): Promise<Record<string, string>> {
+): Promise<Record<string, AppleMusicCatalogItem>> {
   const uniqueIds = Array.from(
     new Set(
       rawTrackIds
@@ -150,16 +238,24 @@ export async function resolveAppleMusicArtworksBatch(
     ),
   )
 
-  const resolved: Record<string, string> = {}
+  const resolved: Record<string, AppleMusicCatalogItem> = {}
   const missing: string[] = []
 
   for (const id of uniqueIds) {
-    const cached = getCachedAppleMusicArtwork(id, 600)
-    if (cached) {
-      resolved[id] = cached
-    } else if (!memoryCache.has(id)) {
-      missing.push(id)
+    if (catalogFetchedIds.has(id)) {
+      const cached = catalogCache.get(id)
+      if (cached) resolved[id] = cached
+      continue
     }
+    const stored = readSessionCache(id)
+    if (stored) {
+      const merged = { ...(catalogCache.get(id) ?? {}), ...stored }
+      catalogCache.set(id, merged)
+      catalogFetchedIds.add(id)
+      resolved[id] = merged
+      continue
+    }
+    missing.push(id)
   }
 
   if (missing.length === 0 || typeof window === "undefined") {
@@ -174,14 +270,27 @@ export async function resolveAppleMusicArtworksBatch(
     if (!inflight) {
       inflight = (async () => {
         const primary = await fetchLookupBatch(slice, country)
-        const stillMissing = slice.filter((id) => !primary.has(id))
+        const stillMissing = slice.filter((id) => !primary.has(id) || !primary.get(id)?.previewUrl)
         const fallback =
-          stillMissing.length > 0 && country !== "us" ? await fetchLookupBatch(stillMissing, "us") : new Map<string, string>()
+          stillMissing.length > 0 && country !== "us"
+            ? await fetchLookupBatch(stillMissing, "us")
+            : new Map<string, AppleMusicCatalogItem>()
 
         for (const id of slice) {
-          const url = primary.get(id) ?? fallback.get(id) ?? null
-          memoryCache.set(id, url)
-          if (url) writeSessionCache(id, url)
+          const seeded = catalogCache.get(id) ?? {}
+          const p = primary.get(id) ?? {}
+          const f = fallback.get(id) ?? {}
+          const merged: AppleMusicCatalogItem = {
+            artworkUrl: p.artworkUrl ?? f.artworkUrl ?? seeded.artworkUrl,
+            previewUrl: p.previewUrl ?? f.previewUrl ?? seeded.previewUrl,
+            appleMusicUrl: p.appleMusicUrl ?? f.appleMusicUrl ?? seeded.appleMusicUrl,
+            trackName: p.trackName ?? f.trackName ?? seeded.trackName,
+          }
+          catalogCache.set(id, merged)
+          catalogFetchedIds.add(id)
+          if (merged.artworkUrl || merged.previewUrl || merged.appleMusicUrl) {
+            writeSessionCache(id, merged)
+          }
         }
       })().finally(() => {
         inflightBatches.delete(batchKey)
@@ -192,10 +301,24 @@ export async function resolveAppleMusicArtworksBatch(
   }
 
   for (const id of uniqueIds) {
-    const url = memoryCache.get(id)
-    if (url) resolved[id] = url
+    const item = catalogCache.get(id)
+    if (item && (item.artworkUrl || item.previewUrl || item.appleMusicUrl)) {
+      resolved[id] = item
+    }
   }
   return resolved
+}
+
+export async function resolveAppleMusicArtworksBatch(
+  rawTrackIds: readonly (string | undefined)[],
+  storefront?: string,
+): Promise<Record<string, string>> {
+  const catalog = await resolveAppleMusicCatalogBatch(rawTrackIds, storefront)
+  const artworks: Record<string, string> = {}
+  for (const [id, item] of Object.entries(catalog)) {
+    if (item.artworkUrl) artworks[id] = item.artworkUrl
+  }
+  return artworks
 }
 
 export function loadAppleMusicArtworkBitmap(

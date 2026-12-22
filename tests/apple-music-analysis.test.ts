@@ -4,6 +4,11 @@ import { strToU8, zipSync } from "fflate"
 
 import { analyzeAppleMusicDataset } from "../lib/apple-music-analysis.ts"
 import {
+  buildAppleMusicTrackUrl,
+  isTrustedAppleMusicUrl,
+  isTrustedApplePreviewUrl,
+} from "../lib/apple-music-artwork.ts"
+import {
   AppleMusicImportError,
   createCsvStreamParser,
   processAppleMusicFileBatch,
@@ -299,4 +304,36 @@ test("sample Apple Music dataset and share card model build real album collage a
     showCostPerHour: false,
   })
   assert.equal(cardHiddenRoi.subStats[2]?.unit, "Top Streak")
+})
+
+test("Apple Music catalog URL validators accept only trusted Apple hosts and build clean fallbacks", () => {
+  assert.equal(
+    isTrustedApplePreviewUrl(
+      "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/45/2b/ea/sample.plus.aac.p.m4a",
+    ),
+    true,
+  )
+  assert.equal(isTrustedApplePreviewUrl("http://audio-ssl.itunes.apple.com/insecure.m4a"), false)
+  assert.equal(isTrustedApplePreviewUrl("https://evil.example/track.m4a"), false)
+
+  assert.equal(isTrustedAppleMusicUrl("https://music.apple.com/us/album/sos/1657869377?i=1657869393"), true)
+  assert.equal(isTrustedAppleMusicUrl("https://evil.example/song"), false)
+
+  assert.equal(
+    buildAppleMusicTrackUrl({
+      trackId: "1657869393",
+      storefront: "China Mainland",
+      songName: "Kill Bill",
+      artistName: "SZA",
+    }),
+    "https://music.apple.com/cn/song/1657869393",
+  )
+  assert.equal(
+    buildAppleMusicTrackUrl({
+      storefront: "United States",
+      songName: "Kill Bill",
+      artistName: "SZA",
+    }),
+    "https://music.apple.com/us/search?term=Kill%20Bill%20SZA",
+  )
 })
