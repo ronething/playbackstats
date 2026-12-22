@@ -3,37 +3,22 @@ import { ArrowUpRight, Play, Sparkles } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { getActivePromoOffer, type PromoSurface } from "@/lib/promo-config"
 
-interface NewYearPromoCardProps {
+interface VideoPromoCardProps {
   surface: Extract<PromoSurface, "youtube" | "spotify">
 }
 
-export default function NewYearPromoCard({
-  surface,
-}: NewYearPromoCardProps) {
+export default function VideoPromoCard({ surface }: VideoPromoCardProps) {
   const promo = getActivePromoOffer(surface)
   const headingId = `${surface}-promo-title`
-  const isAmber = promo.accent === "amber"
 
   return (
     <section
       id="matrix-video-promo"
       aria-labelledby={headingId}
-      className={`group relative w-full overflow-hidden rounded-2xl border p-5 sm:p-6 ${
-        isAmber
-          ? "border-amber-400/20 bg-gradient-to-br from-amber-500/[0.12] via-zinc-950/95 to-rose-500/[0.09]"
-          : "border-violet-400/20 bg-gradient-to-br from-violet-500/[0.12] via-zinc-950/95 to-emerald-500/[0.09]"
-      }`}
+      className="group relative w-full overflow-hidden rounded-2xl border border-violet-400/20 bg-gradient-to-br from-violet-500/[0.12] via-zinc-950/95 to-emerald-500/[0.09] p-5 sm:p-6"
     >
-      <div
-        className={`pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full blur-3xl ${
-          isAmber ? "bg-amber-400/15" : "bg-violet-400/15"
-        }`}
-      />
-      <div
-        className={`pointer-events-none absolute -bottom-20 left-8 h-44 w-52 rounded-full blur-3xl ${
-          isAmber ? "bg-orange-500/15" : "bg-emerald-500/15"
-        }`}
-      />
+      <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-violet-400/15 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-20 left-8 h-44 w-52 rounded-full bg-emerald-500/15 blur-3xl" />
 
       <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center">
         <a
@@ -74,11 +59,7 @@ export default function NewYearPromoCard({
             />
           </div>
 
-          <div
-            className={`relative z-[3] aspect-[9/16] w-[112px] overflow-hidden rounded-[13px] border bg-zinc-900 shadow-2xl shadow-black/75 transition-transform duration-300 ease-out group-hover:scale-[1.03] motion-reduce:transition-none ${
-              isAmber ? "border-amber-300/50 ring-1 ring-orange-400/20" : "border-violet-300/50 ring-1 ring-violet-400/20"
-            }`}
-          >
+          <div className="relative z-[3] aspect-[9/16] w-[112px] overflow-hidden rounded-[13px] border border-violet-300/50 bg-zinc-900 shadow-2xl shadow-black/75 ring-1 ring-violet-400/20 transition-transform duration-300 ease-out group-hover:scale-[1.03] motion-reduce:transition-none">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={promo.posters.center}
@@ -100,7 +81,7 @@ export default function NewYearPromoCard({
             </span>
             <div className="pointer-events-none absolute inset-x-2 bottom-1.5 flex items-center justify-between font-mono text-[9.5px] font-semibold text-white">
               <span className="inline-flex items-center gap-1">
-                <span className={`h-1.5 w-1.5 rounded-full ${isAmber ? "bg-amber-300" : "bg-violet-300"}`} />
+                <span className="h-1.5 w-1.5 rounded-full bg-violet-300" />
                 10s
               </span>
               <span>AUDIO</span>
@@ -110,13 +91,7 @@ export default function NewYearPromoCard({
 
         <div className="flex flex-1 flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
-            <div
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${
-                isAmber
-                  ? "border-amber-300/25 bg-amber-400/10 text-amber-200"
-                  : "border-violet-300/25 bg-violet-400/10 text-violet-200"
-              }`}
-            >
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-violet-300/25 bg-violet-400/10 px-2.5 py-1 text-xs font-medium text-violet-200">
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               {promo.badge}
             </div>
@@ -140,11 +115,7 @@ export default function NewYearPromoCard({
 
           <Button
             asChild
-            className={`h-auto min-h-[44px] shrink-0 whitespace-normal px-4 py-2.5 text-center font-semibold leading-snug ${
-              isAmber
-                ? "bg-amber-300 text-zinc-950 hover:bg-amber-200"
-                : "bg-violet-300 text-zinc-950 hover:bg-violet-200"
-            }`}
+            className="h-auto min-h-[44px] shrink-0 whitespace-normal bg-violet-300 px-4 py-2.5 text-center font-semibold leading-snug text-zinc-950 hover:bg-violet-200"
           >
             <a
               href={promo.href}

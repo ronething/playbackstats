@@ -3,7 +3,7 @@
 import { useMemo } from "react"
 
 import SocialShareBar from "@/components/dashboard/social-share-bar"
-import NewYearPromoCard from "@/components/new-year-promo-card"
+import VideoPromoCard from "@/components/video-promo-card"
 import ShareCardStudio from "@/components/share-card-studio"
 import { localizeHome, type Locale } from "@/lib/i18n"
 import type { PlusUpgradeRequest } from "@/lib/recap-plus-i18n"
@@ -95,7 +95,7 @@ export default function SocialShare({
         onRequestPlusUpgrade={onRequestPlusUpgrade}
       />
 
-      <NewYearPromoCard surface="youtube" />
+      <VideoPromoCard surface="youtube" />
 
       <SocialShareBar
         platform="youtube"
