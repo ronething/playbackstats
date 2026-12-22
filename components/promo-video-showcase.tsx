@@ -101,7 +101,7 @@ export default function PromoVideoShowcase({ locale }: PromoVideoShowcaseProps) 
                       {content.durationLabel}
                     </span>
                     <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                      <span className="inline-flex items-center gap-2.5 rounded-full border border-white/25 bg-red-500/95 px-5 py-3 text-sm font-semibold text-white shadow-2xl shadow-black/60 transition-transform duration-200 group-hover:scale-105 group-hover:bg-red-500 motion-reduce:transition-none sm:px-6 sm:py-3.5 sm:text-base">
+                      <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-white/25 bg-red-500/95 px-4 py-2.5 text-xs font-semibold text-white shadow-2xl shadow-black/60 transition-transform duration-200 group-hover:scale-105 group-hover:bg-red-500 motion-reduce:transition-none sm:gap-2.5 sm:px-6 sm:py-3.5 sm:text-base">
                         <Play className="h-4 w-4 fill-current sm:h-5 sm:w-5" aria-hidden="true" />
                         <span>{content.playLabel}</span>
                       </span>

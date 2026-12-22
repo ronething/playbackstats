@@ -322,7 +322,7 @@ export function AppleMusicPreviewDock({
     <aside
       aria-label="Apple Music 30-second audio preview"
       className={cn(
-        "fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] left-1/2 z-40 w-[calc(100%-1.5rem)] max-w-2xl -translate-x-1/2 rounded-2xl border border-[#FA233B]/35 bg-zinc-950/95 p-3 shadow-2xl shadow-black/75 backdrop-blur-xl sm:px-4 sm:py-3 lg:bottom-4",
+        "fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] left-1/2 z-40 w-[calc(100%-1.5rem)] max-w-2xl -translate-x-1/2 rounded-2xl border border-[#FA233B]/35 bg-zinc-950/95 px-3 py-2.5 shadow-2xl shadow-black/75 backdrop-blur-xl sm:px-4 sm:py-3 lg:bottom-4",
         hideOnMobile && "hidden lg:block",
       )}
     >
@@ -362,7 +362,7 @@ export function AppleMusicPreviewDock({
             </span>
           </div>
 
-          <div className="mt-1.5 flex items-center gap-2">
+          <div className="mt-2 flex items-center gap-2">
             <input
               type="range"
               min={0}
@@ -371,7 +371,7 @@ export function AppleMusicPreviewDock({
               value={Math.min(currentTime, duration || 30)}
               onChange={(e) => onSeek(Number(e.target.value))}
               aria-label="Seek preview position"
-              className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/15 accent-[#FA233B]"
+              className="ps-audio-range h-1.5 w-full cursor-pointer rounded-full bg-white/15"
               style={{
                 background: `linear-gradient(to right, #FA233B ${progressPct}%, rgba(255,255,255,0.14) ${progressPct}%)`,
               }}
@@ -389,13 +389,13 @@ export function AppleMusicPreviewDock({
         </button>
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-2 text-[11px] text-zinc-400">
-        <span className="inline-flex items-center gap-1.5">
-          <Volume2 className="h-3 w-3 text-[#FB5C74]" aria-hidden="true" />
+      <div className="mt-2 flex items-center justify-between gap-2 border-t border-white/[0.07] pt-1.5 text-[10.5px] text-zinc-400 sm:pt-2 sm:text-[11px]">
+        <span className="inline-flex min-w-0 items-center gap-1.5">
+          <Volume2 className="h-3 w-3 shrink-0 text-[#FB5C74]" aria-hidden="true" />
           {error ? (
-            <span className="text-amber-300">{error}</span>
+            <span className="truncate text-amber-300">{error}</span>
           ) : (
-            <span>30s preview provided courtesy of iTunes / Apple Music</span>
+            <span className="truncate">30s preview · courtesy of iTunes / Apple Music</span>
           )}
         </span>
         {activeTrack.appleMusicUrl ? (
@@ -403,7 +403,7 @@ export function AppleMusicPreviewDock({
             href={activeTrack.appleMusicUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 font-medium text-[#FDA4AF] underline-offset-4 hover:text-white hover:underline"
+            className="inline-flex shrink-0 items-center gap-1 font-medium text-[#FDA4AF] underline-offset-4 hover:text-white hover:underline"
           >
             <span>Open in Apple Music</span>
             <ExternalLink className="h-3 w-3" aria-hidden="true" />

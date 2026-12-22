@@ -469,8 +469,8 @@ export default function TikTokDashboard({
         )}
 
         {/* Editorial Cover Hero (Exact YouTube Dashboard architecture) */}
-        <section className="pb-8">
-          <div className="flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between">
+        <section className={mobileTab === "overview" ? "pb-8" : "pb-4 lg:pb-8"}>
+          <div className={cn("flex-col gap-7 lg:flex-row lg:items-end lg:justify-between", mobileTab === "overview" ? "flex" : "hidden lg:flex")}>
             <div className="max-w-2xl">
               <div className="flex flex-wrap items-center gap-2.5 text-xs">
                 <span className="font-mono font-semibold uppercase tracking-[0.2em] text-[#FE2C55]">
@@ -553,7 +553,7 @@ export default function TikTokDashboard({
           </div>
 
           {/* Single cohesive Filter & Session Cutoff Bar (Vaul sheet on mobile, full inline bar on desktop) */}
-          <div className="mt-5 lg:mt-8">
+          <div className={mobileTab === "overview" ? "mt-5 lg:mt-8" : "mt-0 lg:mt-8"}>
           <MobileFilterDrawerBar
             platform="tiktok"
             periodLabel={periodLabel}

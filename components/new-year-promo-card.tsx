@@ -46,7 +46,7 @@ export default function NewYearPromoCard({
           data-rybbit-prop-variant="fanned_3_posters"
           data-rybbit-prop-area="visual"
           data-rybbit-prop-destination={promo.destination}
-          className="relative mx-auto flex h-48 w-56 shrink-0 items-center justify-center sm:mx-0 sm:h-52 sm:w-60"
+          className="relative mx-auto flex h-[206px] w-56 shrink-0 items-center justify-center sm:mx-0 sm:h-52 sm:w-60"
         >
           <div className="absolute z-[1] aspect-[9/16] w-[102px] -translate-x-[54px] translate-y-2 -rotate-[10deg] scale-[0.87] overflow-hidden rounded-xl border border-white/15 bg-zinc-900 brightness-75 shadow-xl shadow-black/60 transition-transform duration-300 ease-out group-hover:-translate-x-[64px] group-hover:translate-y-1 group-hover:-rotate-[13deg] group-hover:scale-90 group-hover:brightness-95 motion-reduce:transition-none">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -140,7 +140,7 @@ export default function NewYearPromoCard({
 
           <Button
             asChild
-            className={`h-11 shrink-0 font-semibold ${
+            className={`h-auto min-h-[44px] shrink-0 whitespace-normal px-4 py-2.5 text-center font-semibold leading-snug ${
               isAmber
                 ? "bg-amber-300 text-zinc-950 hover:bg-amber-200"
                 : "bg-violet-300 text-zinc-950 hover:bg-violet-200"

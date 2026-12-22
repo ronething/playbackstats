@@ -595,12 +595,12 @@ export default function RecapPlusModal({
                       }}
                       className={
                         platform === "spotify"
-                          ? "h-12 w-full bg-[#1DB954] text-sm font-semibold text-zinc-950 shadow-lg shadow-[#1DB954]/20 hover:bg-[#1ed760]"
-                          : "h-12 w-full bg-red-500 text-sm font-semibold text-white shadow-lg shadow-red-500/20 hover:bg-red-400"
+                          ? "h-auto min-h-[48px] w-full whitespace-normal bg-[#1DB954] px-4 py-2.5 text-center text-sm font-semibold leading-snug text-zinc-950 shadow-lg shadow-[#1DB954]/20 hover:bg-[#1ed760]"
+                          : "h-auto min-h-[48px] w-full whitespace-normal bg-red-500 px-4 py-2.5 text-center text-sm font-semibold leading-snug text-white shadow-lg shadow-red-500/20 hover:bg-red-400"
                       }
                     >
-                      <Upload className="mr-2 h-4 w-4" aria-hidden="true" />
-                      {copy.sampleUploadCta}
+                      <Upload className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{copy.sampleUploadCta}</span>
                     </Button>
 
                     <button
@@ -629,19 +629,19 @@ export default function RecapPlusModal({
                     onClick={() => void handleInstantCheckout()}
                     className={
                       isSample
-                        ? "h-11 w-full border border-white/15 bg-white/[0.06] text-xs font-medium text-zinc-100 hover:border-amber-300/40 hover:bg-white/[0.1]"
-                        : "h-12 w-full bg-amber-300 text-sm font-semibold text-zinc-950 shadow-lg shadow-amber-400/15 hover:bg-amber-200"
+                        ? "h-auto min-h-[44px] w-full whitespace-normal border border-white/15 bg-white/[0.06] px-4 py-2.5 text-center text-xs font-medium leading-snug text-zinc-100 hover:border-amber-300/40 hover:bg-white/[0.1]"
+                        : "h-auto min-h-[48px] w-full whitespace-normal bg-amber-300 px-4 py-2.5 text-center text-sm font-semibold leading-snug text-zinc-950 shadow-lg shadow-amber-400/15 hover:bg-amber-200"
                     }
                   >
                     {checkoutBusy ? (
                       <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
-                        {copy.checkoutBusy}
+                        <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+                        <span>{copy.checkoutBusy}</span>
                       </>
                     ) : (
                       <>
-                        <Sparkles className="mr-2 h-4 w-4" aria-hidden="true" />
-                        {isSample ? copy.sampleContinueCheckoutCta : copy.sourceCta[sourceFeature]}
+                        <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>{isSample ? copy.sampleContinueCheckoutCta : copy.sourceCta[sourceFeature]}</span>
                       </>
                     )}
                   </Button>

@@ -530,3 +530,31 @@ details.ps-faq-item summary::-webkit-details-marker {
     transition: none;
   }
 }
+
+/* Compact custom audio scrubber thumb so iOS Safari does not draw a giant default knob */
+input[type="range"].ps-audio-range {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+input[type="range"].ps-audio-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 2px solid #FA233B;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+}
+
+input[type="range"].ps-audio-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 2px solid #FA233B;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+}

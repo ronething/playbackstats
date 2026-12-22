@@ -475,8 +475,8 @@ export default function SpotifyDashboard({
         )}
 
         {/* Editorial Cover Hero */}
-        <section className="pb-8">
-          <div className="flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between">
+        <section className={mobileTab === "overview" ? "pb-8" : "pb-4 lg:pb-8"}>
+          <div className={`${mobileTab === "overview" ? "flex" : "hidden lg:flex"} flex-col gap-7 lg:flex-row lg:items-end lg:justify-between`}>
             <div className="max-w-2xl">
               <div translate="no" className="notranslate flex flex-wrap items-center gap-2.5 text-xs">
                 <span key="issue-label" className="font-mono font-semibold uppercase tracking-[0.2em] text-[#4ade80]">
@@ -577,7 +577,7 @@ export default function SpotifyDashboard({
           </div>
 
           {/* Interactive Period Filter Bar */}
-          <div className="mt-5 lg:mt-8">
+          <div className={mobileTab === "overview" ? "mt-5 lg:mt-8" : "mt-0 lg:mt-8"}>
             <MobileFilterDrawerBar
               platform="spotify"
               periodLabel={analysis.range.label}
