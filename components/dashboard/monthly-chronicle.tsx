@@ -289,7 +289,7 @@ export default function MonthlyChronicle({ dailyViews, monthlyChapters }: Monthl
 
         {/* Daily Activity Calendar Heatmap (up to 52 weeks) */}
         {calendarCells.length > 0 && (
-          <div className="mt-8 border-t border-white/[0.08] pt-6">
+          <div className="mt-8 min-w-0 border-t border-white/[0.08] pt-6">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span className="font-mono text-xs font-medium text-zinc-300">Daily activity cadence</span>

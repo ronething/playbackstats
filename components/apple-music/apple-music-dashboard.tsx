@@ -769,7 +769,7 @@ export default function AppleMusicDashboard({
 
           <div className="grid gap-8 lg:grid-cols-2">
             {/* Top Artists */}
-            <div className="rounded-3xl border border-white/[0.09] bg-white/[0.025] p-5 sm:p-6">
+            <div className="min-w-0 rounded-3xl border border-white/[0.09] bg-white/[0.025] p-5 sm:p-6">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <h3 className="text-lg font-semibold text-white">
                   Top Artists{" "}
@@ -859,7 +859,7 @@ export default function AppleMusicDashboard({
             </div>
 
             {/* Top Tracks */}
-            <div className="rounded-3xl border border-white/[0.09] bg-white/[0.025] p-5 sm:p-6">
+            <div className="min-w-0 rounded-3xl border border-white/[0.09] bg-white/[0.025] p-5 sm:p-6">
               <div className="mb-4 flex items-center justify-between gap-3">
                 <h3 className="text-lg font-semibold text-white">Top Tracks</h3>
                 <div className="inline-flex rounded-lg border border-white/10 bg-zinc-950/75 p-0.5 text-[11px]">
@@ -1089,7 +1089,7 @@ export default function AppleMusicDashboard({
 
           <div className="grid gap-6 lg:grid-cols-12">
             {/* End Reason Breakdown */}
-            <article className="rounded-3xl border border-white/[0.09] bg-white/[0.025] p-6 lg:col-span-6">
+            <article className="min-w-0 rounded-3xl border border-white/[0.09] bg-white/[0.025] p-6 lg:col-span-6">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-500">
                   End Reason Telemetry
@@ -1185,7 +1185,7 @@ export default function AppleMusicDashboard({
             </article>
 
             {/* 7x24 Local Heatmap & 24h Clock */}
-            <article className="rounded-3xl border border-white/[0.09] bg-white/[0.025] p-6 lg:col-span-12">
+            <article className="min-w-0 rounded-3xl border border-white/[0.09] bg-white/[0.025] p-5 sm:p-6 lg:col-span-12">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-500">
@@ -1520,7 +1520,7 @@ export default function AppleMusicDashboard({
             </div>
 
             <div className="grid gap-6 lg:grid-cols-12">
-              <div className="space-y-4 rounded-3xl border border-[#FA233B]/25 bg-gradient-to-br from-[#FA233B]/[0.1] via-zinc-950/90 to-zinc-950 p-6 lg:col-span-5">
+              <div className="min-w-0 space-y-4 rounded-3xl border border-[#FA233B]/25 bg-gradient-to-br from-[#FA233B]/[0.1] via-zinc-950/90 to-zinc-950 p-6 lg:col-span-5">
                 <div className="grid grid-cols-2 gap-3">
                   <div className="rounded-2xl border border-white/[0.08] bg-zinc-950/75 p-4">
                     <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-zinc-500">Total Paid</p>

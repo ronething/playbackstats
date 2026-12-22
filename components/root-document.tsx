@@ -1,13 +1,30 @@
-import type { Metadata } from "next"
+import type { Metadata, Viewport } from "next"
 import Script from "next/script"
 
 import PromoBanner from "@/components/promo-banner"
 import { getLandingContent, type Locale } from "@/lib/i18n"
 
+export const ROOT_VIEWPORT: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#09090b",
+  colorScheme: "dark",
+}
+
 export const ROOT_METADATA: Metadata = {
   metadataBase: new URL("https://playbackstats.com"),
   authors: [{ name: "Playback Stats" }],
   generator: "Next.js",
+  manifest: "/site.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "Playback Stats",
+  },
+  icons: {
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
   openGraph: {
     images: [{ url: "/og-youtube.jpg", width: 1200, height: 630, alt: "Playback Stats" }],
   },
