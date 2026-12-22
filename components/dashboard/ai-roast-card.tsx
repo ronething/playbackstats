@@ -383,7 +383,7 @@ export default function AiRoastCard({
         </p>
       </div>
 
-      <div translate="no" className="notranslate overflow-hidden rounded-3xl border border-white/[0.1] bg-gradient-to-br from-[#161116] via-[#111114] to-[#0d1114] p-5 shadow-2xl shadow-black/30 sm:p-7">
+      <div translate="no" className="notranslate overflow-hidden rounded-3xl border border-white/[0.1] bg-gradient-to-br from-[#161116] via-[#111114] to-[#0d1114] p-4 shadow-2xl shadow-black/30 sm:p-7">
         {/* Top bar: status badge + manual fallback trigger if not yet loaded */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
@@ -424,16 +424,16 @@ export default function AiRoastCard({
               type="button"
               onClick={() => void runPreview("click")}
               disabled={loadingPreview}
-              className="h-11 shrink-0 bg-red-500 font-semibold text-white hover:bg-red-400"
+              className="h-auto min-h-[44px] shrink-0 whitespace-normal bg-red-500 px-4 py-2.5 text-center font-semibold leading-snug text-white hover:bg-red-400"
             >
               {loadingPreview ? (
-                <span key="roast-preview-loading" className="inline-flex items-center">
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                <span key="roast-preview-loading" className="inline-flex items-center gap-2">
+                  <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
                   <span>{copy.previewLoading}</span>
                 </span>
               ) : (
-                <span key="roast-preview-idle" className="inline-flex items-center">
-                  <Flame className="mr-2 h-4 w-4" aria-hidden="true" />
+                <span key="roast-preview-idle" className="inline-flex items-center gap-2">
+                  <Flame className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>{copy.previewCta}</span>
                 </span>
               )}
@@ -446,16 +446,16 @@ export default function AiRoastCard({
               type="button"
               onClick={() => void handleGenerateFull(activeTone, true)}
               disabled={loadingFull}
-              className="h-11 shrink-0 bg-emerald-500 font-semibold text-zinc-950 hover:bg-emerald-400"
+              className="h-auto min-h-[44px] shrink-0 whitespace-normal bg-emerald-500 px-4 py-2.5 text-center font-semibold leading-snug text-zinc-950 hover:bg-emerald-400"
             >
               {loadingFull ? (
-                <span key="roast-full-loading" className="inline-flex items-center">
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                <span key="roast-full-loading" className="inline-flex items-center gap-2">
+                  <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
                   <span>{copy.fullLoading}</span>
                 </span>
               ) : (
-                <span key="roast-full-idle" className="inline-flex items-center">
-                  <Sparkles className="mr-2 h-4 w-4" aria-hidden="true" />
+                <span key="roast-full-idle" className="inline-flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>{copy.fullCta}</span>
                 </span>
               )}
@@ -474,7 +474,7 @@ export default function AiRoastCard({
           <div key="roast-free-teaser-slot" className="mt-6">
             {preview ? (
               <div key="roast-teaser-loaded" className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_212px] lg:items-stretch">
-                <div className="flex min-h-[224px] flex-col justify-between space-y-3.5 rounded-2xl border border-red-400/25 bg-black/35 p-5">
+                <div className="flex min-h-[224px] flex-col justify-between space-y-3.5 rounded-2xl border border-red-400/25 bg-black/35 p-4 sm:p-5">
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-red-300">
@@ -554,7 +554,7 @@ export default function AiRoastCard({
                 aria-live="polite"
                 className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_212px] lg:items-stretch"
               >
-                <div className="flex min-h-[224px] flex-col justify-between space-y-3.5 rounded-2xl border border-red-400/20 bg-black/35 p-5">
+                <div className="flex min-h-[224px] flex-col justify-between space-y-3.5 rounded-2xl border border-red-400/20 bg-black/35 p-4 sm:p-5">
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-red-300">
@@ -802,14 +802,14 @@ export default function AiRoastCard({
 
         {/* Paywall Upgrade Strip when not yet Plus */}
         {!isPlus && (
-          <div className="mt-6 rounded-2xl border border-amber-400/25 bg-gradient-to-br from-amber-500/[0.09] via-zinc-950/85 to-red-500/[0.08] p-5">
+          <div className="mt-5 rounded-2xl border border-amber-400/25 bg-gradient-to-br from-amber-500/[0.09] via-zinc-950/85 to-red-500/[0.08] p-4 sm:mt-6 sm:p-5">
             <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-              <div className="space-y-3">
-                <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/30 bg-amber-400/15 px-2.5 py-0.5 text-xs font-semibold text-amber-200">
-                  <Lock className="h-3 w-3" aria-hidden="true" />
+              <div className="min-w-0 space-y-3">
+                <div className="inline-flex max-w-full items-start gap-2 rounded-xl border border-amber-300/30 bg-amber-400/15 px-3 py-1.5 text-xs font-semibold leading-snug text-amber-200 sm:items-center sm:rounded-full sm:py-1">
+                  <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 sm:mt-0" aria-hidden="true" />
                   <span>{copy.upgradePill}</span>
                 </div>
-                <ul className="space-y-1.5 text-xs leading-5 text-zinc-300 sm:text-sm">
+                <ul className="space-y-2 text-[13px] leading-5 text-zinc-200 sm:text-sm sm:leading-6">
                   {plusCopy.perks.map((perk) => (
                     <li key={perk} className="flex items-start gap-2">
                       <Check className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
@@ -819,13 +819,13 @@ export default function AiRoastCard({
                 </ul>
               </div>
 
-              <div className="flex shrink-0 flex-col gap-2 sm:min-w-[250px]">
+              <div className="flex shrink-0 flex-col gap-2.5 sm:min-w-[250px]">
                 <Button
                   type="button"
                   onClick={() => openUpgradeFromGate("ai_roast_upgrade_cta")}
-                  className="h-11 w-full bg-amber-300 font-semibold text-zinc-950 hover:bg-amber-200"
+                  className="h-auto min-h-[46px] w-full whitespace-normal rounded-xl bg-amber-300 px-4 py-2.5 text-center text-sm font-semibold leading-snug text-zinc-950 hover:bg-amber-200"
                 >
-                  <Lock className="mr-2 h-4 w-4" aria-hidden="true" />
+                  <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>{copy.upgradeCta}</span>
                 </Button>
 
@@ -840,12 +840,14 @@ export default function AiRoastCard({
                     })
                     onOpenPlusModal("restore")
                   }}
-                  className="text-center text-xs font-medium text-amber-200/90 underline decoration-amber-300/35 underline-offset-4 transition-colors hover:text-amber-100"
+                  className="py-0.5 text-center text-xs font-medium text-amber-200/90 underline decoration-amber-300/40 underline-offset-4 transition-colors hover:text-amber-100"
                 >
                   {copy.restoreLink}
                 </button>
 
-                <p className="text-center text-[11px] text-zinc-500">{copy.browserSavedNote}</p>
+                <p className="text-balance text-center text-[11px] leading-4 text-zinc-400">
+                  {copy.browserSavedNote}
+                </p>
               </div>
             </div>
           </div>

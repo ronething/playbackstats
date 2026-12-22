@@ -724,7 +724,7 @@ export default function ShareCardStudio({
                       onClick={() =>
                         updateOption("template", item.value, "template", item.value, Boolean(item.plus))
                       }
-                      className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors ${
+                      className={`inline-flex items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 text-[11px] font-semibold transition-colors sm:px-2 sm:text-xs ${
                         active
                           ? `border ${accentActiveClass}`
                           : "border border-transparent text-zinc-400 hover:text-white"
@@ -807,12 +807,12 @@ export default function ShareCardStudio({
               </div>
             </div>
 
-            <div className="grid max-w-xl grid-cols-5 gap-2">
+            <div className="no-scrollbar -mx-1 flex snap-x gap-2.5 overflow-x-auto px-1 pb-1 sm:mx-0 sm:grid sm:max-w-xl sm:grid-cols-5 sm:gap-2 sm:overflow-visible sm:px-0 sm:pb-0">
               {/* Personalized Top Videos / Top Artists Collage Tile */}
               <button
                 type="button"
                 onClick={() => updateOption("artworkId", "collage", "artwork", "collage", true)}
-                className={`group relative flex aspect-[3/4] flex-col items-center justify-center overflow-hidden rounded-xl border bg-gradient-to-br p-2 text-center transition-all ${
+                className={`group relative flex aspect-[3/4] w-[78px] shrink-0 snap-start flex-col items-center justify-center overflow-hidden rounded-xl border bg-gradient-to-br p-2 text-center transition-all sm:w-auto ${
                   isYoutube
                     ? "from-red-500/30 via-zinc-900 to-amber-500/20"
                     : "from-[#1DB954]/30 via-zinc-900 to-emerald-500/20"
@@ -841,7 +841,7 @@ export default function ShareCardStudio({
                     key={art.id}
                     type="button"
                     onClick={() => updateOption("artworkId", art.id, "artwork", art.id, isPlusArt)}
-                    className={`group relative aspect-[3/4] overflow-hidden rounded-xl border transition-all ${
+                    className={`group relative aspect-[3/4] w-[78px] shrink-0 snap-start overflow-hidden rounded-xl border transition-all sm:w-auto ${
                       active
                         ? "border-white ring-2 ring-white/25"
                         : "border-white/10 opacity-80 hover:border-white/35 hover:opacity-100"
@@ -1012,10 +1012,10 @@ export default function ShareCardStudio({
                 key="mobile-plus-export"
                 type="button"
                 onClick={() => handleLockedExportClick("_mobile")}
-                className="h-11 w-full bg-amber-300 font-semibold text-zinc-950 hover:bg-amber-200"
+                className="h-auto min-h-[44px] w-full whitespace-normal bg-amber-300 px-4 py-2.5 text-center font-semibold leading-snug text-zinc-950 hover:bg-amber-200"
               >
-                <span className="inline-flex items-center justify-center">
-                  <Lock className="mr-2 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="inline-flex items-center justify-center gap-2">
+                  <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>{plusUnlockLabel}</span>
                 </span>
               </Button>

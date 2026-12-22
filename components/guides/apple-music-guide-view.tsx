@@ -162,7 +162,7 @@ export default function AppleMusicGuideView({ locale = "en" }: AppleMusicGuideVi
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#FB5C74]">
                 PRIVACY.APPLE.COM EXPORT
               </p>
-              <h2 id="steps-title" className="mt-4 text-balance text-3xl font-bold tracking-tight text-white sm:text-4xl">
+              <h2 id="steps-title" className="mt-4 text-balance text-2xl font-bold tracking-tight text-white sm:text-4xl">
                 {content.stepsSection.title}
               </h2>
               <p className="mt-3 text-sm leading-7 text-zinc-400">{content.stepsSection.subtitle}</p>
@@ -195,7 +195,7 @@ export default function AppleMusicGuideView({ locale = "en" }: AppleMusicGuideVi
           <section aria-labelledby="files-title" className="mt-20 sm:mt-24">
             <div className="max-w-3xl">
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#FB5C74]">ARCHIVE ANATOMY</p>
-              <h2 id="files-title" className="mt-4 text-balance text-3xl font-bold tracking-tight text-white sm:text-4xl">
+              <h2 id="files-title" className="mt-4 break-words text-2xl font-bold tracking-tight text-white [overflow-wrap:anywhere] sm:text-4xl">
                 {content.filesSection.title}
               </h2>
             </div>
@@ -237,7 +237,7 @@ export default function AppleMusicGuideView({ locale = "en" }: AppleMusicGuideVi
           <section aria-labelledby="faq-title" className="mt-20 sm:mt-24">
             <div className="max-w-3xl">
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#FB5C74]">FAQ</p>
-              <h2 id="faq-title" className="mt-4 text-balance text-3xl font-bold tracking-tight text-white sm:text-4xl">
+              <h2 id="faq-title" className="mt-4 text-balance text-2xl font-bold tracking-tight text-white sm:text-4xl">
                 {content.faqSection.title}
               </h2>
             </div>

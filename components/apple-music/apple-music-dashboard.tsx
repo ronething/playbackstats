@@ -524,8 +524,8 @@ export default function AppleMusicDashboard({
         </div>
 
         {/* Hero Title & Period Controls */}
-        <section className="border-b border-white/[0.08] pb-8">
-          <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+        <section className={cn("border-b border-white/[0.08]", mobileTab === "overview" ? "pb-8" : "pb-4 lg:pb-8")}>
+          <div className={cn("flex-col gap-6 md:flex-row md:items-end md:justify-between", mobileTab === "overview" ? "flex" : "hidden lg:flex")}>
             <div className="flex items-start gap-4 sm:gap-5">
               <AppleMusicArtwork
                 src={heroArtUrl}
@@ -560,7 +560,7 @@ export default function AppleMusicDashboard({
           </div>
 
           {/* Period Filter Bar (Vaul sheet on mobile, full pills on desktop) */}
-          <div className="mt-5 lg:mt-6">
+          <div className={cn(mobileTab === "overview" ? "mt-5 lg:mt-6" : "mt-0 lg:mt-6")}>
             <MobileFilterDrawerBar
               platform="apple-music"
               periodLabel={periodLabel}

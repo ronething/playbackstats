@@ -301,8 +301,8 @@ export default function YoutubeMusicDashboard({
       )}
 
       {/* Editorial Header + Period Pills */}
-      <div className="space-y-6 border-b border-white/[0.08] pb-8">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className={`border-b border-white/[0.08] ${mobileTab === "overview" ? "space-y-6 pb-8" : "space-y-0 pb-4 lg:space-y-6 lg:pb-8"}`}>
+        <div className={`${mobileTab === "overview" ? "flex" : "hidden lg:flex"} flex-wrap items-center justify-between gap-3`}>
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-400/30 bg-rose-500/15 px-3 py-1 font-mono text-[11px] font-medium text-rose-200">
               YOUTUBE MUSIC · {periodLabel.toUpperCase()}
@@ -342,7 +342,7 @@ export default function YoutubeMusicDashboard({
           </div>
         </div>
 
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+        <div className={`${mobileTab === "overview" ? "flex" : "hidden lg:flex"} flex-col gap-5 lg:flex-row lg:items-end lg:justify-between`}>
           <div className="max-w-3xl">
             <h1 className="text-balance text-3xl font-bold tracking-[-0.04em] text-white sm:text-4xl lg:text-5xl">
               {headline}
