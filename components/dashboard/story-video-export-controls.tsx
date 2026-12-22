@@ -8,6 +8,7 @@ import type { Locale } from "@/lib/i18n"
 import { getRecapPlusCopy, type PlusUpgradeRequest } from "@/lib/recap-plus-i18n"
 import {
   createStoryPreviewDeck,
+  exportAppleMusicStoryVideo,
   exportSpotifyStoryVideo,
   exportStoryRecapVideo,
   loadStoryPreviewThumbnails,
@@ -15,13 +16,14 @@ import {
   STORY_PREVIEW_SLIDE_COUNT,
   STORY_PREVIEW_SLIDE_MS,
   STORY_VIDEO_TEMPLATES,
+  type AppleMusicStoryVideoInput,
   type SpotifyStoryVideoInput,
   type StoryVideoInput,
   type StoryVideoTemplate,
 } from "@/lib/story-video-export"
 
 interface StoryVideoExportControlsProps {
-  platform: "youtube" | "spotify"
+  platform: "youtube" | "spotify" | "apple-music"
   locale?: Locale
   isPlus: boolean
   isSample?: boolean
@@ -29,6 +31,7 @@ interface StoryVideoExportControlsProps {
   onBeforeExport?: () => void
   youtubeInput?: Omit<StoryVideoInput, "template" | "includeThumbnails" | "hideWatermark">
   spotifyInput?: Omit<SpotifyStoryVideoInput, "template" | "includeThumbnails" | "hideWatermark">
+  appleMusicInput?: Omit<AppleMusicStoryVideoInput, "template" | "includeThumbnails" | "hideWatermark">
   compact?: boolean
 }
 
@@ -41,6 +44,7 @@ export default function StoryVideoExportControls({
   onBeforeExport,
   youtubeInput,
   spotifyInput,
+  appleMusicInput,
   compact = false,
 }: StoryVideoExportControlsProps) {
   const copy = getRecapPlusCopy(locale).video
@@ -86,8 +90,16 @@ export default function StoryVideoExportControls({
               hideWatermark: isPlus && hideWatermark,
             }
           : undefined,
+        appleMusicInput: appleMusicInput
+          ? {
+              ...appleMusicInput,
+              template,
+              includeThumbnails,
+              hideWatermark: isPlus && hideWatermark,
+            }
+          : undefined,
       }),
-    [hideWatermark, includeThumbnails, isPlus, platform, spotifyInput, template, youtubeInput],
+    [appleMusicInput, hideWatermark, includeThumbnails, isPlus, platform, spotifyInput, template, youtubeInput],
   )
 
   // Respect prefers-reduced-motion on initial mount
@@ -281,7 +293,20 @@ export default function StoryVideoExportControls({
                   if (stage) setStageText(stage)
                 },
               )
-            : null
+            : platform === "apple-music" && appleMusicInput
+              ? await exportAppleMusicStoryVideo(
+                  {
+                    ...appleMusicInput,
+                    template,
+                    includeThumbnails,
+                    hideWatermark,
+                  },
+                  (pct, stage) => {
+                    setVideoProgress(pct)
+                    if (stage) setStageText(stage)
+                  },
+                )
+              : null
 
       if (!result) {
         trackEvent("story_recap_video_error", { platform, template, surface })

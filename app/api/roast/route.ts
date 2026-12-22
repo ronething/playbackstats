@@ -169,11 +169,13 @@ export async function POST(request: NextRequest) {
   const platformName =
     summary.platform === "spotify"
       ? "Spotify listening"
-      : summary.platform === "youtube-music"
-        ? "YouTube Music listening"
-        : summary.platform === "tiktok"
-          ? "TikTok scrolling and watch"
-          : "YouTube watch"
+      : summary.platform === "apple-music"
+        ? "Apple Music listening"
+        : summary.platform === "youtube-music"
+          ? "YouTube Music listening"
+          : summary.platform === "tiktok"
+            ? "TikTok scrolling and watch"
+            : "YouTube watch"
   const langRule = buildLanguageInstruction(summary.locale)
 
   try {

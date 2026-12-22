@@ -1,3 +1,9 @@
+import {
+  formatAppleMusicHourLabel,
+  getAppleMusicWeekdayName,
+  type AppleMusicAnalysis,
+} from "@/lib/apple-music-analysis"
+import { loadAppleMusicArtworkBitmap } from "@/lib/apple-music-artwork"
 import type { SpotifyAnalysis } from "@/lib/spotify-analysis"
 import { collectDistinctSpotifyArtworkUris, loadSpotifyArtworkBitmap } from "@/lib/spotify-artwork"
 import type {
@@ -65,8 +71,17 @@ export interface SpotifyStoryVideoInput {
   hideWatermark?: boolean
 }
 
+export interface AppleMusicStoryVideoInput {
+  analysis: AppleMusicAnalysis
+  artworkUrlsByTrackId?: Record<string, string>
+  roastVerdict?: string
+  template?: StoryVideoTemplate
+  includeThumbnails?: boolean
+  hideWatermark?: boolean
+}
+
 interface StoryVideoDeck {
-  platform: "youtube" | "spotify"
+  platform: "youtube" | "spotify" | "apple-music"
   periodLabel: string
   dateRangeLabel: string
   accentHex: string
@@ -234,7 +249,9 @@ async function preloadDeckThumbnails(deck: StoryVideoDeck): Promise<Map<string, 
       img:
         deck.platform === "spotify"
           ? await loadSpotifyArtworkBitmap(url, 4500)
-          : await loadYoutubeThumbnailBitmap(url),
+          : deck.platform === "apple-music"
+            ? await loadAppleMusicArtworkBitmap(url, 4500)
+            : await loadYoutubeThumbnailBitmap(url),
     })),
   )
   for (const item of results) {
@@ -331,6 +348,84 @@ function buildYoutubeDeck(input: StoryVideoInput): StoryVideoDeck {
       ["#1 CREATOR", (topCreator?.name || "—").slice(0, 22)],
       ["LONGEST STREAK", `${input.advancedStats?.longestStreak ?? 0} days`],
       ["PEAK HOUR", formatHour(peakHour)],
+    ],
+    roastVerdict: input.roastVerdict,
+    hideWatermark: Boolean(input.hideWatermark),
+  }
+}
+
+function buildAppleMusicDeck(input: AppleMusicStoryVideoInput): StoryVideoDeck {
+  const { analysis, artworkUrlsByTrackId = {} } = input
+  const includeThumbs = input.includeThumbnails !== false
+  const topArtist = analysis.topArtists[0]
+  const topTrack = analysis.topTracks[0]
+  const maxArtistHours = Math.max(1, ...analysis.topArtists.slice(0, 5).map((a) => a.hours))
+  const collageUrls: string[] = []
+  const seen = new Set<string>()
+  const pushTid = (tid?: string) => {
+    if (!tid) return
+    const url = artworkUrlsByTrackId[tid]
+    if (url && !seen.has(url)) {
+      seen.add(url)
+      collageUrls.push(url)
+    }
+  }
+  if (includeThumbs) {
+    for (const alb of analysis.topAlbums) {
+      pushTid(alb.trackId)
+      if (collageUrls.length >= 6) break
+    }
+    for (const tr of analysis.topTracks) {
+      pushTid(tr.trackId)
+      if (collageUrls.length >= 6) break
+    }
+  }
+
+  return {
+    platform: "apple-music",
+    periodLabel: analysis.rangeLabel,
+    dateRangeLabel:
+      analysis.earliestDate && analysis.latestDate
+        ? `${analysis.earliestDate} – ${analysis.latestDate}`
+        : analysis.rangeLabel,
+    accentHex: "#FA233B",
+    accentSoftHex: "#FDA4AF",
+    heroCount: Math.round(analysis.totalHours),
+    heroUnit: "hours of Apple Music",
+    heroSubline: `${analysis.qualifiedPlays.toLocaleString("en-US")} plays · ${analysis.uniqueArtists.toLocaleString("en-US")} artists`,
+    heroMetaLeft: ["COMPLETION", `${analysis.endReasons.naturalEnd.pct}%`],
+    heroMetaRight: ["ACTIVE DAYS", analysis.activeDays.toLocaleString("en-US")],
+    topCreatorHeading: "NO. 01 ARTIST",
+    topCreatorName: topArtist?.name || "Your Top Artist",
+    topCreatorMetric: topArtist
+      ? `${topArtist.hours.toFixed(1)} hrs · ${topArtist.plays.toLocaleString("en-US")} plays`
+      : "Most played artist",
+    runnerUps: analysis.topArtists.slice(1, 5).map((artist) => ({
+      name: artist.name,
+      metric: `${artist.hours.toFixed(1)}h`,
+      ratio: Math.max(0.12, artist.hours / maxArtistHours),
+    })),
+    topItemHeading: "MOST PLAYED TRACK",
+    topItemCountLabel: `${(topTrack?.plays ?? 1).toLocaleString("en-US")}×`,
+    topItemName: topTrack?.songName || "Your #1 repeat track",
+    topItemCreator: topTrack?.artistName || "Apple Music",
+    topItemThumbnailUrl: includeThumbs && topTrack?.trackId ? artworkUrlsByTrackId[topTrack.trackId] : undefined,
+    collageVideoUrls: collageUrls,
+    peakHour: analysis.peakHour,
+    peakHourLabel: formatAppleMusicHourLabel(analysis.peakHour),
+    clockSubline: `Peak listening hour · Top day: ${getAppleMusicWeekdayName(analysis.peakWeekdayIndex)}`,
+    hourlyBars: analysis.hourlyHours.map((value, hour) => ({ hour, value })),
+    streakValueLabel: `${analysis.longestStreak.days} DAYS`,
+    streakSubline: "Longest unbroken listening streak",
+    busiestHeading: "BIGGEST LISTENING DAY",
+    busiestValue: `${analysis.biggestDay.hours.toFixed(1)} hours`,
+    busiestSubline: analysis.biggestDay.date || analysis.rangeLabel,
+    summaryHeading: "YOUR APPLE MUSIC DNA",
+    summaryRows: [
+      ["TOTAL HOURS", `${analysis.totalHours.toLocaleString("en-US")} hrs`],
+      ["#1 ARTIST", (topArtist?.name || "—").slice(0, 22)],
+      ["COMPLETION", `${analysis.endReasons.naturalEnd.pct}%`],
+      ["PEAK HOUR", formatAppleMusicHourLabel(analysis.peakHour)],
     ],
     roastVerdict: input.roastVerdict,
     hideWatermark: Boolean(input.hideWatermark),
@@ -1567,15 +1662,19 @@ export const STORY_PREVIEW_SLIDE_COUNT = TOTAL_SLIDES
 export const STORY_PREVIEW_SLIDE_MS = SLIDE_SECONDS * 1000
 
 export function createStoryPreviewDeck(input: {
-  platform: "youtube" | "spotify"
+  platform: "youtube" | "spotify" | "apple-music"
   youtubeInput?: StoryVideoInput
   spotifyInput?: SpotifyStoryVideoInput
+  appleMusicInput?: AppleMusicStoryVideoInput
 }): StoryVideoDeck | null {
   if (input.platform === "youtube" && input.youtubeInput) {
     return buildYoutubeDeck(input.youtubeInput)
   }
   if (input.platform === "spotify" && input.spotifyInput) {
     return buildSpotifyDeck(input.spotifyInput)
+  }
+  if (input.platform === "apple-music" && input.appleMusicInput) {
+    return buildAppleMusicDeck(input.appleMusicInput)
   }
   return null
 }
@@ -1616,5 +1715,13 @@ export async function exportSpotifyStoryVideo(
   onProgress?: (percent: number, stage?: string) => void,
 ): Promise<{ blob: Blob; filename: string; mimeType: string; loadedThumbnails: number }> {
   const deck = buildSpotifyDeck(input)
+  return recordStoryDeck(deck, input.template ?? "editorial", onProgress)
+}
+
+export async function exportAppleMusicStoryVideo(
+  input: AppleMusicStoryVideoInput,
+  onProgress?: (percent: number, stage?: string) => void,
+): Promise<{ blob: Blob; filename: string; mimeType: string; loadedThumbnails: number }> {
+  const deck = buildAppleMusicDeck(input)
   return recordStoryDeck(deck, input.template ?? "editorial", onProgress)
 }

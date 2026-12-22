@@ -734,11 +734,57 @@ const YOUTUBE_MUSIC_SAMPLE_ROASTS: Record<Locale, RoastPreviewResult> = {
   },
 }
 
+const APPLE_MUSIC_SAMPLE_ROASTS: Record<Locale, RoastPreviewResult> = {
+  en: {
+    badge: "HomePod Album Purist",
+    teaserLines: [
+      "Asking Siri to play SZA on HomePod with a 78% natural completion rate proves your smart speaker knows your comfort zone better than your friends do.",
+      "Your cost-per-hour dropped to pennies in peak years — then spiked in 2024 when you basically tipped Apple to keep your library warm.",
+    ],
+    verdict: "Zero sync errors, full-album loyalty, certified Siri radio resident.",
+  },
+  de: {
+    badge: "HomePod-Alben-Purist",
+    teaserLines: [
+      "Siri auf dem HomePod nach SZA zu fragen und 78 % bis zur letzten Sekunde durchzuhören beweist: Dein Lautsprecher kennt deine Komfortzone besser als jeder Freund.",
+      "In deinen Spitzenjahren zahltest du Centbeträge pro Stunde – nur 2024 hast du Apple quasi fürs Warmhalten deiner Mediathek bezahlt.",
+    ],
+    verdict: "Keine Sync-Fehler, volle Album-Treue, zertifizierter Siri-Stammgast.",
+  },
+  fr: {
+    badge: "Puriste Album sur HomePod",
+    teaserLines: [
+      "Demander SZA à Siri sur HomePod avec 78 % d'écoute jusqu'à la dernière seconde prouve que votre enceinte connaît vos habitudes mieux que vos amis.",
+      "Votre coût par heure a fondu lors de vos années records, avant de flamber en 2024 comme un pourboire géant offert à Apple.",
+    ],
+    verdict: "Zéro erreur de synchro, fidélité album absolue, abonné Siri certifié.",
+  },
+  es: {
+    badge: "Purista de Álbumes en HomePod",
+    teaserLines: [
+      "Pedirle SZA a Siri en HomePod con un 78 % de reproducción completa demuestra que tu altavoz conoce tu zona de confort mejor que tus amigos.",
+      "Tu coste por hora bajó a céntimos en tus años pico, pero en 2024 básicamente le diste propina a Apple por guardar tu biblioteca.",
+    ],
+    verdict: "Cero fallos de sincronización, lealtad de álbum y rutina Siri certificada.",
+  },
+  ja: {
+    badge: "HomePod フル尺聴き込み職人",
+    teaserLines: [
+      "HomePod の Siri 経由で SZA を流し、78% を最後まで聴き切る履歴は、もはやスピーカーの方が友人よりあなたの好みを熟知している証拠です。",
+      "絶頂期は1時間あたり数円の神コスパなのに、2024年だけ聴取時間が落ちて実質 Apple への寄付状態になっていました。",
+    ],
+    verdict: "同期エラーゼロ、アルバム完走主義、Siri 常連リスナー認定。",
+  },
+}
+
 export function getSampleRoastPreview(
-  platform: "youtube" | "spotify" | "youtube-music" | "tiktok",
+  platform: "youtube" | "spotify" | "youtube-music" | "tiktok" | "apple-music",
   locale: Locale = "en",
 ): RoastPreviewResult {
   if (platform === "spotify") return SPOTIFY_SAMPLE_ROASTS[locale] ?? SPOTIFY_SAMPLE_ROASTS.en
+  if (platform === "apple-music") {
+    return APPLE_MUSIC_SAMPLE_ROASTS[locale] ?? APPLE_MUSIC_SAMPLE_ROASTS.en
+  }
   if (platform === "youtube-music") {
     return YOUTUBE_MUSIC_SAMPLE_ROASTS[locale] ?? YOUTUBE_MUSIC_SAMPLE_ROASTS.en
   }

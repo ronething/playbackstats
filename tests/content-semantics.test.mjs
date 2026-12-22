@@ -101,7 +101,8 @@ test("Spotify weekday heatmap exposes exact values on hover and keyboard focus",
 
 test("Sitemap uses stable page-specific modification dates", () => {
   assert.doesNotMatch(sitemap, /new Date|currentDate/)
-  assert.equal((sitemap.match(/lastModified:/g) ?? []).length, 50)
+  assert.equal((sitemap.match(/lastModified:/g) ?? []).length, 60)
+  assert.match(sitemap, /lastModified: "2026-12-22"/)
   assert.match(sitemap, /lastModified: "2026-12-19"/)
   assert.match(sitemap, /lastModified: "2026-12-17"/)
   assert.match(sitemap, /lastModified: "2026-12-14"/)
@@ -150,6 +151,16 @@ test("Sitemap uses stable page-specific modification dates", () => {
   assert.match(sitemap, /fr\/guides\/how-to-get-tiktok-wrapped/)
   assert.match(sitemap, /es\/guides\/how-to-get-tiktok-wrapped/)
   assert.match(sitemap, /ja\/guides\/how-to-get-tiktok-wrapped/)
+  assert.match(sitemap, /url: `\$\{baseUrl\}\/apple-music`/)
+  assert.match(sitemap, /url: `\$\{baseUrl\}\/de\/apple-music`/)
+  assert.match(sitemap, /url: `\$\{baseUrl\}\/fr\/apple-music`/)
+  assert.match(sitemap, /url: `\$\{baseUrl\}\/es\/apple-music`/)
+  assert.match(sitemap, /url: `\$\{baseUrl\}\/ja\/apple-music`/)
+  assert.match(sitemap, /guides\/apple-music-play-activity-csv/)
+  assert.match(sitemap, /de\/guides\/apple-music-play-activity-csv/)
+  assert.match(sitemap, /fr\/guides\/apple-music-play-activity-csv/)
+  assert.match(sitemap, /es\/guides\/apple-music-play-activity-csv/)
+  assert.match(sitemap, /ja\/guides\/apple-music-play-activity-csv/)
 })
 
 test("Localized guide pages provide bidirectional hreflang and native targeting", () => {
@@ -754,4 +765,31 @@ test("TikTok analyzer and localized JSON export guide follow privacy, SEO, and n
     header.indexOf('id: "spotify"') < header.indexOf('id: "tiktok"'),
     "TikTok should appear after Spotify in top navigation",
   )
+})
+
+test("Apple Music analyzer and localized export guide follow privacy, SEO, and navigation contracts", () => {
+  const amI18n = readFileSync(new URL("../lib/apple-music-i18n.ts", import.meta.url), "utf8")
+  const amGuideI18n = readFileSync(new URL("../lib/localized-apple-music-guides.ts", import.meta.url), "utf8")
+  const amGuideView = readFileSync(
+    new URL("../components/guides/apple-music-guide-view.tsx", import.meta.url),
+    "utf8",
+  )
+  const amDashboard = readFileSync(
+    new URL("../components/apple-music/apple-music-dashboard.tsx", import.meta.url),
+    "utf8",
+  )
+  const header = readFileSync(new URL("../components/playback-header.tsx", import.meta.url), "utf8")
+  const llmsTxt = readFileSync(new URL("../public/llms.txt", import.meta.url), "utf8")
+
+  assert.doesNotMatch(amI18n, /\bkeywords\s*:/)
+  assert.doesNotMatch(amGuideI18n, /\bkeywords\s*:/)
+  assert.match(amGuideView, /<AppleMusicGuideInlineUpload/)
+  assert.match(amGuideView, /<caption className="sr-only">/)
+  assert.match(amDashboard, /translate="no"/)
+  assert.match(amDashboard, /key="clock-hovered"/)
+  assert.match(amDashboard, /key="clock-idle"/)
+  assert.match(llmsTxt, /https:\/\/playbackstats\.com\/apple-music/)
+  assert.match(llmsTxt, /https:\/\/playbackstats\.com\/guides\/apple-music-play-activity-csv/)
+  assert.match(header, /id: "apple-music"/)
+  assert.match(header, /activePlatform === "apple-music"\s*\?\s*localizeAppleMusicPath\(candidate\)/)
 })

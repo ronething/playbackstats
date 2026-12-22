@@ -1,7 +1,8 @@
+import { isTrustedAppleArtworkUrl, loadAppleMusicArtworkBitmap } from "./apple-music-artwork.ts"
 import { extractSpotifyTrackId, loadSpotifyArtworkBitmap } from "./spotify-artwork.ts"
 import { getYoutubeThumbnailUrl } from "./youtube-thumbnails.ts"
 
-export type ShareCardPlatform = "youtube" | "spotify" | "tiktok"
+export type ShareCardPlatform = "youtube" | "spotify" | "tiktok" | "apple-music"
 export type ShareCardTemplate = "poster" | "ticket" | "editorial" | "receipt"
 export type ShareCardAspect = "4:5" | "9:16"
 export type ShareCardTopCount = 5 | 3 | 0
@@ -160,6 +161,7 @@ export function isFreeShareCardConfig(
   const art = SHARE_CARD_ARTWORKS.find((item) => item.id === options.artworkId)
   if (!art) return false
   if (platform === "tiktok") return art.platform === "youtube"
+  if (platform === "apple-music") return art.platform === "spotify"
   return art.platform === platform
 }
 
@@ -169,6 +171,9 @@ function loadRemoteThumbnail(rawUrl: string): Promise<HTMLImageElement | null> {
   if (typeof window === "undefined") return Promise.resolve(null)
   if (extractSpotifyTrackId(rawUrl)) {
     return loadSpotifyArtworkBitmap(rawUrl, 4500)
+  }
+  if (isTrustedAppleArtworkUrl(rawUrl)) {
+    return loadAppleMusicArtworkBitmap(rawUrl, 4500)
   }
   const thumbUrl = getYoutubeThumbnailUrl(rawUrl, "mqdefault")
   if (!thumbUrl) return Promise.resolve(null)
@@ -208,7 +213,8 @@ async function buildCollageBackdropCanvas(model: ShareCardModel): Promise<HTMLCa
   ctx.fillStyle = model.palette.bgBase
   ctx.fillRect(0, 0, W, H)
 
-  const urls = (model.collageVideoUrls ?? []).slice(0, model.platform === "spotify" ? 8 : 12)
+  const isSquareArt = model.platform === "spotify" || model.platform === "apple-music"
+  const urls = (model.collageVideoUrls ?? []).slice(0, isSquareArt ? 8 : 12)
   const loaded = (await Promise.all(urls.map((u) => loadRemoteThumbnail(u)))).filter(
     (item): item is HTMLImageElement => Boolean(item),
   )
@@ -217,7 +223,6 @@ async function buildCollageBackdropCanvas(model: ShareCardModel): Promise<HTMLCa
   ctx.translate(W / 2, H / 2)
   ctx.rotate(-0.11)
 
-  const isSquareArt = model.platform === "spotify"
   const cols = isSquareArt ? 4 : 3
   const rows = 5
   const tileW = isSquareArt ? 310 : 410

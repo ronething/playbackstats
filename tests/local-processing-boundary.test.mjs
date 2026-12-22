@@ -35,6 +35,14 @@ const localImportFiles = [
   "../lib/tiktok-dataset-store.ts",
   "../lib/tiktok-sample-datasets.ts",
   "../lib/tiktok-share-card.ts",
+  "../components/apple-music/apple-music-upload.tsx",
+  "../lib/apple-music-import.ts",
+  "../lib/apple-music-import.worker.ts",
+  "../lib/apple-music-worker-client.ts",
+  "../lib/apple-music-analysis.ts",
+  "../lib/apple-music-dataset-store.ts",
+  "../lib/apple-music-sample-datasets.ts",
+  "../lib/apple-music-share-card.ts",
 ]
 
 test("history import and analysis paths contain no network transmission primitive", () => {

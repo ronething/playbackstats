@@ -1,13 +1,23 @@
 import Link from "next/link"
 import { HardDrive } from "lucide-react"
 
+import { localizeAppleMusicPath } from "@/lib/apple-music-i18n"
 import { getLandingContent, localizeHome, type Locale } from "@/lib/i18n"
+import { localizeAppleMusicGuidePath } from "@/lib/localized-apple-music-guides"
 import { localizeGuidePath } from "@/lib/localized-guides"
 import { localizeSpotifyGuidePath } from "@/lib/localized-spotify-guides"
 import { localizeTikTokGuidePath } from "@/lib/localized-tiktok-guides"
 import { localizeSpotifyPath } from "@/lib/spotify-i18n"
 import { localizeTikTokPath } from "@/lib/tiktok-i18n"
 import { localizeYoutubeMusicPath } from "@/lib/youtube-music-i18n"
+
+const APPLE_MUSIC_GUIDE_FOOTER_LABEL: Record<Locale, string> = {
+  en: "Apple Music CSV guide",
+  de: "Apple Music Anleitung",
+  fr: "Guide CSV Apple Music",
+  es: "Guía CSV Apple Music",
+  ja: "Apple Music CSV ガイド",
+}
 
 const TIKTOK_GUIDE_FOOTER_LABEL: Record<Locale, string> = {
   en: "TikTok Wrapped guide",
@@ -52,6 +62,7 @@ export default function PlaybackFooter({ locale = "en" }: PlaybackFooterProps) {
           <Link href={localizeYoutubeMusicPath(locale)} className="transition-colors hover:text-white">YouTube Music</Link>
           <Link href={localizeSpotifyPath(locale)} className="transition-colors hover:text-white">Spotify</Link>
           <Link href={localizeTikTokPath(locale)} className="transition-colors hover:text-white">TikTok</Link>
+          <Link href={localizeAppleMusicPath(locale)} className="transition-colors hover:text-white">Apple Music</Link>
           <Link
             href="/guides/youtube-watch-history-json"
             hrefLang="en"
@@ -97,6 +108,12 @@ export default function PlaybackFooter({ locale = "en" }: PlaybackFooterProps) {
             className="transition-colors hover:text-white"
           >
             {TIKTOK_GUIDE_FOOTER_LABEL[locale]}
+          </Link>
+          <Link
+            href={localizeAppleMusicGuidePath(locale)}
+            className="transition-colors hover:text-white"
+          >
+            {APPLE_MUSIC_GUIDE_FOOTER_LABEL[locale]}
           </Link>
           <Link href="/privacy" hrefLang="en" className="transition-colors hover:text-white">{content.footer.privacy}</Link>
           <Link href="/terms" hrefLang="en" className="transition-colors hover:text-white">{content.footer.terms}</Link>
