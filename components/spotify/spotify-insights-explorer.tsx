@@ -109,7 +109,7 @@ export default function SpotifyInsightsExplorer({ analysis }: SpotifyInsightsExp
 
       {/* 7x24 Weekday x Hour Matrix + Daypart & Weekday Split */}
       <div className="grid gap-6 lg:grid-cols-[1.42fr_0.58fr] lg:items-start">
-        <Card className="border-white/[0.08] bg-white/[0.02] text-white">
+        <Card className="min-w-0 border-white/[0.08] bg-white/[0.02] text-white">
           <CardHeader className="pb-3">
             <CardTitle className="text-base font-semibold">Your week, hour by hour</CardTitle>
             <p className="text-xs leading-5 text-zinc-400">
@@ -390,7 +390,7 @@ export default function SpotifyInsightsExplorer({ analysis }: SpotifyInsightsExp
 
       {/* Behavior by listening surface table */}
       {analysis.platformBehavior.length > 0 ? (
-        <Card className="border-white/[0.08] bg-white/[0.02] text-white">
+        <Card className="min-w-0 border-white/[0.08] bg-white/[0.02] text-white">
           <CardHeader className="pb-3">
             <CardTitle className="text-base font-semibold">Behavior by listening surface</CardTitle>
             <p className="text-xs leading-5 text-zinc-400">

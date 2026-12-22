@@ -847,7 +847,7 @@ export default function TikTokDashboard({
 
           <div className="grid gap-8 lg:grid-cols-[1.45fr_0.55fr] lg:items-start">
             {/* Left: 7x24 Weekday x Hour Matrix */}
-            <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-5 sm:p-6">
+            <div className="min-w-0 rounded-2xl border border-white/[0.08] bg-white/[0.02] p-5 sm:p-6">
               <div className="overflow-x-auto pb-1">
                 <div className="min-w-[600px]">
                   <div

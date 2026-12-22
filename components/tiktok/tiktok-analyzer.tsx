@@ -254,9 +254,9 @@ export default function TikTokAnalyzer({ locale = "en", landingSections }: TikTo
       </Suspense>
       <PlaybackHeader
         activePlatform="tiktok"
-        guideHref={guidePath}
+        guideHref={session ? undefined : guidePath}
         locale={locale}
-        showLanguageSwitcher
+        showLanguageSwitcher={!session}
       />
 
       <main id="main-content" className="min-h-[75vh]">

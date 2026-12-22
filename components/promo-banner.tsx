@@ -14,7 +14,7 @@ export default function PromoBanner({ locale = "en" }: PromoBannerProps) {
   const content = getLandingContent(locale).promo
 
   return (
-    <div className="w-full border-b border-amber-400/20 bg-gradient-to-r from-zinc-950 via-amber-950/35 to-zinc-950 text-white">
+    <div className="hidden w-full border-b border-amber-400/20 bg-gradient-to-r from-zinc-950 via-amber-950/35 to-zinc-950 text-white md:block">
       <Link
         href={NEW_YEAR_VIDEO_URL}
         target="_blank"

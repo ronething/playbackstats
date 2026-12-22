@@ -1,7 +1,8 @@
 import "@/app/globals.css"
-import RootDocument, { ROOT_METADATA } from "@/components/root-document"
+import RootDocument, { ROOT_METADATA, ROOT_VIEWPORT } from "@/components/root-document"
 
 export const metadata = ROOT_METADATA
+export const viewport = ROOT_VIEWPORT
 
 export default function EnRootLayout({
   children,
