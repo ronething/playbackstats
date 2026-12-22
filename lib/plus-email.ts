@@ -45,14 +45,14 @@ export async function sendPassReceiptEmail(
     `Valid Until: ${validUntil}`,
     `Registered Email: ${input.to}`,
     "",
-    "What is unlocked across both YouTube & Spotify:",
+    "What is unlocked across all Playback Stats analyzers (YouTube, YouTube Music, Spotify, TikTok & Apple Music):",
     "- Full 4-chapter AI Diagnosis in 3 tones (Savage, Therapist, Awards Hype; fair-use limits apply)",
     "- 3 animated 9:16 Story Recap video templates (Editorial, Receipt Roll, Neon Kinetic)",
     "- Thermal Receipt share card + watermark-free PNG exports",
     "- Dual cleaned CSV exports (Full History + Summary Rankings)",
     "",
     "Using another browser or device?",
-    "Open https://playbackstats.com (or /spotify), click Recap Plus -> Restore Pass, enter this email address, and we will email you a 6-digit code to activate your pass immediately.",
+    "Open https://playbackstats.com (or /spotify, /youtube-music, /tiktok, /apple-music), click Recap Plus -> Restore Pass, enter this email address, and we will email you a 6-digit code to activate your pass immediately.",
     "",
     "Questions? Reply to support@playbackstats.com.",
   ].join("\n")
@@ -64,7 +64,7 @@ export async function sendPassReceiptEmail(
     <p style="margin:0 0 8px;font-size:12px;letter-spacing:0.14em;text-transform:uppercase;color:#fcd34d;font-weight:700;">Playback Stats · Recap Plus</p>
     <h1 style="margin:0 0 12px;font-size:22px;line-height:1.3;color:#ffffff;">Your 30-Day Recap Plus Pass is active</h1>
     <p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#a1a1aa;">
-      One-time payment (${RECAP_PLUS_PRICE_LABEL}, no auto-renewal). Works across both YouTube and Spotify exports.
+      One-time payment (${RECAP_PLUS_PRICE_LABEL}, no auto-renewal). Works across YouTube, YouTube Music, Spotify, TikTok, and Apple Music exports.
     </p>
     <div style="background:#18181b;border:1px solid #27272a;border-radius:12px;padding:16px;margin-bottom:20px;font-size:13px;line-height:1.8;">
       <div><span style="color:#a1a1aa;">Order reference:</span> <strong style="color:#ffffff;font-family:ui-monospace,monospace;">${safeOrder}</strong></div>
@@ -84,7 +84,7 @@ export async function sendPassReceiptEmail(
       </p>
     </div>
     <p style="margin:0;font-size:12px;color:#71717a;">
-      Your YouTube and Spotify files stay 100% local in your browser. Need help? Reply to support@playbackstats.com.
+      Your history export files stay 100% local in your browser. Need help? Reply to support@playbackstats.com.
     </p>
   </div>
 </body>

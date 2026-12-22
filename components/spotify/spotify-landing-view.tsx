@@ -15,6 +15,7 @@ import PlaybackFooter from "@/components/playback-footer"
 import SpotifyAnalyzer from "@/components/spotify/spotify-analyzer"
 import SpotifyPrivacyLink from "@/components/spotify/spotify-privacy-link"
 import { Button } from "@/components/ui/button"
+import { localizeAppleMusicPath } from "@/lib/apple-music-i18n"
 import { localizeHome, type Locale } from "@/lib/i18n"
 import {
   PLAYBACK_STATS_GITHUB_URL,
@@ -27,6 +28,8 @@ import {
 import { localizeGuidePath } from "@/lib/localized-guides"
 import { localizeSpotifyGuidePath } from "@/lib/localized-spotify-guides"
 import { getSpotifyContent, localizeSpotifyPath } from "@/lib/spotify-i18n"
+import { localizeTikTokPath } from "@/lib/tiktok-i18n"
+import { localizeYoutubeMusicPath } from "@/lib/youtube-music-i18n"
 
 const discoveryIcons = [Clock3, BarChart3, Sparkles, HeartPulse] as const
 
@@ -256,11 +259,26 @@ export default function SpotifyLandingView({ locale = "en" }: SpotifyLandingView
                   {content.youtubeBanner.title}
                 </p>
               </div>
-              <div className="flex flex-wrap gap-3">
+              <div className="flex flex-wrap gap-2.5">
                 <Button asChild className="bg-red-500 font-semibold text-white hover:bg-red-400">
                   <Link href={homePath}>
                     {content.youtubeBanner.primaryCta}
                     <ArrowUpRight className="ml-1.5 h-4 w-4" aria-hidden="true" />
+                  </Link>
+                </Button>
+                <Button asChild variant="outline" className="border-white/15 bg-white/[0.04] text-white hover:bg-white/10 hover:text-white">
+                  <Link href={localizeAppleMusicPath(locale)}>
+                    Apple Music
+                  </Link>
+                </Button>
+                <Button asChild variant="outline" className="border-white/15 bg-white/[0.04] text-white hover:bg-white/10 hover:text-white">
+                  <Link href={localizeTikTokPath(locale)}>
+                    TikTok
+                  </Link>
+                </Button>
+                <Button asChild variant="outline" className="border-white/15 bg-white/[0.04] text-white hover:bg-white/10 hover:text-white">
+                  <Link href={localizeYoutubeMusicPath(locale)}>
+                    YouTube Music
                   </Link>
                 </Button>
                 <Button asChild variant="outline" className="border-white/15 bg-white/[0.04] text-white hover:bg-white/10 hover:text-white">

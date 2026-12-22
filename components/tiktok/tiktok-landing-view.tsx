@@ -187,7 +187,7 @@ export default function TikTokLandingView({ locale = "en" }: TikTokLandingViewPr
               </div>
             </section>
 
-            <FreeVsPlusSection locale={locale} platform="youtube" />
+            <FreeVsPlusSection locale={locale} platform="tiktok" />
 
             <section id="faq" className="border-b border-white/[0.07] py-12 sm:py-24" aria-labelledby="tiktok-faq-title">
               <div className="mx-auto w-full max-w-4xl px-4 sm:px-6 lg:px-8">

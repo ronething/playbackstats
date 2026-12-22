@@ -34,6 +34,7 @@ import {
   requestPassRestoreCode,
   savePendingCheckout,
   startRecapPlusCheckout,
+  type RecapPlusPlatform,
   verifyPassRestoreCode,
   verifyRecapPlusCheckout,
 } from "@/lib/recap-plus-client"
@@ -45,7 +46,7 @@ export type RecapPlusModalView = "upgrade" | "restore" | "status"
 interface RecapPlusModalProps {
   open: boolean
   onClose: () => void
-  platform: "youtube" | "spotify"
+  platform: RecapPlusPlatform
   returnPath: string
   locale?: Locale
   isPlus: boolean
@@ -596,7 +597,13 @@ export default function RecapPlusModal({
                       className={
                         platform === "spotify"
                           ? "h-auto min-h-[48px] w-full whitespace-normal bg-[#1DB954] px-4 py-2.5 text-center text-sm font-semibold leading-snug text-zinc-950 shadow-lg shadow-[#1DB954]/20 hover:bg-[#1ed760]"
-                          : "h-auto min-h-[48px] w-full whitespace-normal bg-red-500 px-4 py-2.5 text-center text-sm font-semibold leading-snug text-white shadow-lg shadow-red-500/20 hover:bg-red-400"
+                          : platform === "apple-music"
+                            ? "h-auto min-h-[48px] w-full whitespace-normal bg-[#FA233B] px-4 py-2.5 text-center text-sm font-semibold leading-snug text-white shadow-lg shadow-[#FA233B]/20 hover:bg-[#e11d37]"
+                            : platform === "tiktok"
+                              ? "h-auto min-h-[48px] w-full whitespace-normal bg-[#FE2C55] px-4 py-2.5 text-center text-sm font-semibold leading-snug text-white shadow-lg shadow-[#FE2C55]/20 hover:bg-[#ea284e]"
+                              : platform === "youtube-music"
+                                ? "h-auto min-h-[48px] w-full whitespace-normal bg-rose-500 px-4 py-2.5 text-center text-sm font-semibold leading-snug text-white shadow-lg shadow-rose-500/20 hover:bg-rose-400"
+                                : "h-auto min-h-[48px] w-full whitespace-normal bg-red-500 px-4 py-2.5 text-center text-sm font-semibold leading-snug text-white shadow-lg shadow-red-500/20 hover:bg-red-400"
                       }
                     >
                       <Upload className="h-4 w-4 shrink-0" aria-hidden="true" />

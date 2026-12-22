@@ -10,6 +10,7 @@ import {
   Disc3,
   Globe2,
   Headphones,
+  LayoutGrid,
   Music2,
   Youtube,
 } from "lucide-react"
@@ -43,6 +44,8 @@ export interface MobileNavLocaleItem {
 
 interface PlaybackMobileNavProps {
   activePlatform?: MobileNavPlatformId
+  neutralPlatformLabel?: string
+  drawerDescription?: string
   platforms: readonly MobileNavPlatformItem[]
   featuredGuide: {
     href: string
@@ -65,6 +68,8 @@ const PLATFORM_ICON: Record<MobileNavPlatformId, typeof Youtube> = {
 
 export default function PlaybackMobileNav({
   activePlatform,
+  neutralPlatformLabel = "Analyzers",
+  drawerDescription = "100% browser-local analyzers — switch platform anytime.",
   platforms,
   featuredGuide,
   locale,
@@ -73,22 +78,24 @@ export default function PlaybackMobileNav({
   showLanguageSwitcher,
 }: PlaybackMobileNavProps) {
   const [open, setOpen] = useState(false)
-  const current = platforms.find((item) => item.id === activePlatform) ?? platforms[0]
-  const CurrentIcon = PLATFORM_ICON[current.id]
+  const current = activePlatform ? platforms.find((item) => item.id === activePlatform) ?? null : null
+  const CurrentIcon = current ? PLATFORM_ICON[current.id] : LayoutGrid
+  const currentLabel = current?.label ?? neutralPlatformLabel
+  const currentDotClass = current?.dotClass ?? "bg-zinc-400"
 
   return (
-    <div className="flex flex-1 items-center justify-between gap-2 md:hidden">
+    <div className="flex flex-1 items-center justify-between gap-2 lg:hidden">
       <button
         type="button"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={`Switch platform (${current.label})`}
+        aria-label={`Switch platform (${currentLabel})`}
         className="inline-flex h-10 max-w-[196px] items-center gap-2 rounded-full border border-white/12 bg-white/[0.06] pl-2.5 pr-3 text-xs font-semibold text-white transition-transform active:scale-[0.97]"
       >
-        <span className={cn("h-2 w-2 shrink-0 rounded-full", current.dotClass)} aria-hidden="true" />
+        <span className={cn("h-2 w-2 shrink-0 rounded-full", currentDotClass)} aria-hidden="true" />
         <CurrentIcon className="h-3.5 w-3.5 shrink-0 text-zinc-200" aria-hidden="true" />
-        <span className="truncate">{current.label}</span>
+        <span className="truncate">{currentLabel}</span>
         <ChevronDown className="h-3.5 w-3.5 shrink-0 text-zinc-400" aria-hidden="true" />
       </button>
 
@@ -126,7 +133,7 @@ export default function PlaybackMobileNav({
               Playback Stats
             </DrawerTitle>
             <DrawerDescription className="text-xs text-zinc-400">
-              100% browser-local analyzers — switch platform anytime.
+              {drawerDescription}
             </DrawerDescription>
           </DrawerHeader>
 

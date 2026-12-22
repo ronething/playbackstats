@@ -21,10 +21,13 @@ import FileUploadForm from "@/components/file-upload-form"
 import TakeoutWaitPanel from "@/components/takeout-wait-panel"
 import { Button } from "@/components/ui/button"
 import { trackEvent } from "@/lib/analytics"
+import { localizeAppleMusicPath } from "@/lib/apple-music-i18n"
 import { localizeHome, type Locale } from "@/lib/i18n"
 import { getSampleRoastPreview } from "@/lib/sample-datasets"
 import { localizeSpotifyPath } from "@/lib/spotify-i18n"
+import { localizeTikTokPath } from "@/lib/tiktok-i18n"
 import type { InMemoryYoutubeSession } from "@/lib/youtube-dataset-store"
+import { localizeYoutubeMusicPath } from "@/lib/youtube-music-i18n"
 
 export type DashboardEmptySampleSurface =
   | "dashboard_empty_hero"
@@ -405,14 +408,34 @@ export default function DashboardEmptyState({
           <span>{backToHomeLabel}</span>
         </Button>
 
-        <Link
-          href={localizeSpotifyPath(locale)}
-          className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-emerald-300 transition-colors hover:bg-emerald-500/10 hover:text-emerald-200"
-        >
-          <Music2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>{copy.spotifyLink}</span>
-          <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        </Link>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Link
+            href={localizeSpotifyPath(locale)}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-emerald-300 transition-colors hover:bg-emerald-500/10 hover:text-emerald-200"
+          >
+            <Music2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>{copy.spotifyLink}</span>
+            <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          </Link>
+          <Link
+            href={localizeAppleMusicPath(locale)}
+            className="inline-flex min-h-10 items-center rounded-lg px-2.5 py-2 text-xs font-medium text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white"
+          >
+            Apple Music
+          </Link>
+          <Link
+            href={localizeTikTokPath(locale)}
+            className="inline-flex min-h-10 items-center rounded-lg px-2.5 py-2 text-xs font-medium text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white"
+          >
+            TikTok
+          </Link>
+          <Link
+            href={localizeYoutubeMusicPath(locale)}
+            className="inline-flex min-h-10 items-center rounded-lg px-2.5 py-2 text-xs font-medium text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white"
+          >
+            YT Music
+          </Link>
+        </div>
       </div>
     </div>
   )

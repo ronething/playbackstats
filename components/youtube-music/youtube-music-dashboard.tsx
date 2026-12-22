@@ -540,7 +540,7 @@ export default function YoutubeMusicDashboard({
           onRequestPlusUpgrade={(request) => openPlusModal("upgrade", "receipt_card", request)}
         />
         <SocialShareBar
-          platform="youtube"
+          platform="youtube-music"
           archetypeTitle={shareCardModel.archetypeTitle}
           baseUrl={canonicalUrl}
           locale={locale}
@@ -575,7 +575,7 @@ export default function YoutubeMusicDashboard({
       {summaryPreview && (
         <section id="youtube-music-csv" className="mt-8 scroll-mt-24">
           <DataExportCard
-            platform="youtube"
+            platform="youtube-music"
             locale={locale}
             periodLabel={periodLabel}
             isPlus={isPlus}
@@ -626,7 +626,7 @@ export default function YoutubeMusicDashboard({
       <RecapPlusModal
         open={plusModal.open}
         onClose={() => setPlusModal((prev) => ({ ...prev, open: false }))}
-        platform="youtube"
+        platform="youtube-music"
         returnPath={youtubeMusicReturnPath}
         locale={locale}
         isPlus={isPlus}

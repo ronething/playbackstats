@@ -3,14 +3,33 @@ import { Check, ShieldCheck, Sparkles } from "lucide-react"
 import type { Locale } from "@/lib/i18n"
 import { getRecapPlusCopy } from "@/lib/recap-plus-i18n"
 
+type FreeVsPlusPlatform = "youtube" | "spotify" | "youtube-music" | "tiktok" | "apple-music"
+
 interface FreeVsPlusSectionProps {
   locale?: Locale
-  platform: "youtube" | "spotify"
+  platform: FreeVsPlusPlatform
+}
+
+const EYEBROW_ACCENT_CLASS: Record<FreeVsPlusPlatform, string> = {
+  youtube: "text-red-300",
+  "youtube-music": "text-rose-300",
+  spotify: "text-[#4ade80]",
+  tiktok: "text-[#FF859D]",
+  "apple-music": "text-[#FB5C74]",
+}
+
+const UPLOAD_ANCHOR_BY_PLATFORM: Record<FreeVsPlusPlatform, string> = {
+  youtube: "#upload",
+  "youtube-music": "#youtube-music-upload",
+  spotify: "#spotify-upload",
+  tiktok: "#upload",
+  "apple-music": "#upload",
 }
 
 export default function FreeVsPlusSection({ locale = "en", platform }: FreeVsPlusSectionProps) {
   const copy = getRecapPlusCopy(locale).pricingSection
-  const isSpotify = platform === "spotify"
+  const eyebrowAccentClass = EYEBROW_ACCENT_CLASS[platform]
+  const uploadHref = UPLOAD_ANCHOR_BY_PLATFORM[platform]
 
   return (
     <section
@@ -20,11 +39,7 @@ export default function FreeVsPlusSection({ locale = "en", platform }: FreeVsPlu
     >
       <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="max-w-2xl">
-          <p
-            className={`text-xs font-semibold uppercase tracking-[0.2em] ${
-              isSpotify ? "text-[#4ade80]" : "text-red-300"
-            }`}
-          >
+          <p className={`text-xs font-semibold uppercase tracking-[0.2em] ${eyebrowAccentClass}`}>
             {copy.eyebrow}
           </p>
           <h2 id="free-vs-plus-title" className="mt-3 text-2xl font-bold tracking-tight text-white sm:mt-4 sm:text-4xl">
@@ -84,7 +99,7 @@ export default function FreeVsPlusSection({ locale = "en", platform }: FreeVsPlu
             <div className="mt-6 space-y-3 border-t border-white/10 pt-5">
               {copy.pricingCta && (
                 <a
-                  href={isSpotify ? "#spotify-upload" : "#upload"}
+                  href={uploadHref}
                   data-rybbit-event="pricing_plus_cta_click"
                   data-rybbit-prop-platform={platform}
                   data-rybbit-prop-locale={locale}

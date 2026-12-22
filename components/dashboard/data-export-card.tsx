@@ -9,8 +9,18 @@ import type { CsvTablePreview } from "@/lib/csv-export"
 import type { Locale } from "@/lib/i18n"
 import { getRecapPlusCopy, type PlusUpgradeRequest } from "@/lib/recap-plus-i18n"
 
+type DataExportPlatform = "youtube" | "spotify" | "youtube-music" | "tiktok" | "apple-music"
+
+const DATA_EXPORT_ACCENT_CLASS: Record<DataExportPlatform, string> = {
+  youtube: "text-red-400",
+  "youtube-music": "text-rose-300",
+  spotify: "text-[#4ade80]",
+  tiktok: "text-[#FF859D]",
+  "apple-music": "text-[#FB5C74]",
+}
+
 interface DataExportCardProps {
-  platform: "youtube" | "spotify"
+  platform: DataExportPlatform
   locale?: Locale
   periodLabel: string
   isPlus: boolean
@@ -71,9 +81,7 @@ export default function DataExportCard({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <span
-            className={`font-mono text-[11px] font-semibold uppercase tracking-[0.16em] ${
-              platform === "spotify" ? "text-[#4ade80]" : "text-red-400"
-            }`}
+            className={`font-mono text-[11px] font-semibold uppercase tracking-[0.16em] ${DATA_EXPORT_ACCENT_CLASS[platform]}`}
           >
             {copy.eyebrow}
           </span>

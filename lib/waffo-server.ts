@@ -126,7 +126,7 @@ export async function createWaffoRecapPlusCheckoutSession(
   input: {
     origin: string
     returnPath: string
-    platform: "youtube" | "spotify"
+    platform: "youtube" | "spotify" | "youtube-music" | "tiktok" | "apple-music"
     locale?: string
     email?: string
   },

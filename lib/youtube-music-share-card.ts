@@ -124,7 +124,7 @@ export function buildYoutubeMusicShareCardModel(input: YoutubeMusicShareCardInpu
   const periodTag = input.periodLabel && /^\d{4}$/.test(input.periodLabel) ? input.periodLabel : "DNA"
 
   return {
-    platform: "youtube",
+    platform: "youtube-music",
     palette: YOUTUBE_MUSIC_PALETTE,
     defaultArtworkId: pickDefaultMusicArtwork(input.advancedStats),
     editionLabel: "YOUTUBE MUSIC EDITION",

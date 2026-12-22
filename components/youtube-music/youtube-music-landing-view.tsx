@@ -187,7 +187,7 @@ export default function YoutubeMusicLandingView({ locale = "en" }: YoutubeMusicL
               </div>
             </section>
 
-            <FreeVsPlusSection locale={locale} platform="youtube" />
+            <FreeVsPlusSection locale={locale} platform="youtube-music" />
 
             <section id="faq" className="border-b border-white/[0.07] py-12 sm:py-24" aria-labelledby="ytm-faq-title">
               <div className="mx-auto w-full max-w-4xl px-4 sm:px-6 lg:px-8">

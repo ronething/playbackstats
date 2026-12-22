@@ -22,7 +22,6 @@ import {
 import { getAppleMusicContent } from "@/lib/apple-music-i18n"
 import { createSampleAppleMusicDataset } from "@/lib/apple-music-sample-datasets"
 import type { Locale } from "@/lib/i18n"
-import { localizeAppleMusicGuidePath } from "@/lib/localized-apple-music-guides"
 import {
   cleanCheckoutCallbackUrl,
   clearPendingDataset,
@@ -134,7 +133,6 @@ export default function AppleMusicAnalyzer({
   landingSections,
 }: AppleMusicAnalyzerProps) {
   const hero = getAppleMusicContent(locale).hero
-  const guidePath = localizeAppleMusicGuidePath(locale)
   const [session, setSession] = useState<InMemoryAppleMusicSession | null>(null)
   const [initialRange, setInitialRange] = useState<AppleMusicAnalysisRange>("all")
   const [isOpeningSample, setIsOpeningSample] = useState(false)
@@ -263,7 +261,7 @@ export default function AppleMusicAnalyzer({
       </Suspense>
       <PlaybackHeader
         activePlatform="apple-music"
-        guideHref={isDashboard ? undefined : guidePath}
+        guideHref={isDashboard ? undefined : "#how-to-export"}
         locale={locale}
         showLanguageSwitcher={!isDashboard}
       />

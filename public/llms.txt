@@ -1,6 +1,6 @@
 # Playback Stats
 
-> Playback Stats (https://playbackstats.com/) is a free, open-source (MIT), privacy-first web app for analyzing YouTube watch history (from Google Takeout) and Spotify listening history (Standard and Extended Streaming History) completely inside your browser. History files are never uploaded, and no YouTube, Google, or Spotify account connection or API key is required on Playback Stats.
+> Playback Stats (https://playbackstats.com/) is a free, open-source (MIT), privacy-first web app for analyzing YouTube, YouTube Music, Spotify, TikTok, and Apple Music history exports completely inside your browser. History files are never uploaded, and no account connection or API key is required on Playback Stats.
 
 ## Key Facts & Privacy Architecture
 
@@ -9,7 +9,7 @@
 - **Open source (MIT License)**: Full source code is publicly auditable on GitHub at https://github.com/ronething/playbackstats
 - **No fabricated watch time for YouTube**: Google Takeout records viewing events and timestamps without reliable watch duration, so Playback Stats reports verified views, channel rankings, streaks, and timing habits instead of inventing a YouTube watch-hours number.
 - **Honest Spotify listening time**: Spotify exports include exact `ms_played` durations, so Playback Stats reports both true lifetime/yearly listening hours and 30-second qualified play counts separately.
-- **Interactive sample previews**: Both YouTube and Spotify analyzers include realistic interactive sample dashboards so visitors can explore every chart before exporting their own data.
+- **Interactive sample previews**: All five analyzers (YouTube, YouTube Music, Spotify, TikTok, and Apple Music) include realistic interactive sample dashboards so visitors can explore every chart before exporting their own data.
 - **Languages**: Available in English (`/`), German (`/de`), French (`/fr`), Spanish (`/es`), and Japanese (`/ja`).
 
 ## Core Tools
@@ -44,7 +44,7 @@
 
 - **Pricing section**: https://playbackstats.com/#pricing (and https://playbackstats.com/spotify#pricing)
 - **Core Analyzer ($0 / Free)**: Unlimited local analysis, all core charts and heatmaps, year filters, Top 10 rankings, Story Recap playback, free base DNA Poster card PNG, and free AI Roast teaser preview. No account required.
-- **Recap Plus ($3.99 one-time unlock, no subscription or auto-renewal)**: Optional 30-day pass valid across both YouTube and Spotify. Unlocks Top 100 rankings with instant history search and first/last activity dates, full 3-tone AI diagnosis, watermark-free Poster, Ticket, Cover, and Thermal Receipt cards (plus Top-Videos Collage and custom photo backdrops), 3 animated 9:16 Story Recap videos, cleaned CSV exports, and email OTP pass restore across devices.
+- **Recap Plus ($3.99 one-time unlock, no subscription or auto-renewal)**: Optional 30-day pass valid across all five analyzers (YouTube, YouTube Music, Spotify, TikTok, and Apple Music). Unlocks Top 100 rankings with instant history search and first/last activity dates, full 3-tone AI diagnosis, watermark-free Poster, Ticket, Cover, and Thermal Receipt cards (plus collage and custom photo backdrops), animated 9:16 Story Recap videos, cleaned CSV exports, and email OTP pass restore across devices.
 
 ## Guides & Documentation
 

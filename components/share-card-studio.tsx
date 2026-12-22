@@ -160,9 +160,13 @@ export default function ShareCardStudio({
 
   const hasHourlyData = useMemo(() => model.hourly.some((v) => v > 0), [model.hourly])
   const hasRepeatItem = Boolean(model.repeatItem)
-  const isYoutube = model.platform === "youtube"
+  const isYoutube = model.platform === "youtube" || model.platform === "youtube-music"
   const effectiveArtPlatform =
-    model.platform === "tiktok" ? "youtube" : model.platform === "apple-music" ? "spotify" : model.platform
+    model.platform === "tiktok" || model.platform === "youtube-music"
+      ? "youtube"
+      : model.platform === "apple-music"
+        ? "spotify"
+        : model.platform
   const orderedArtworks = useMemo(
     () => [
       ...SHARE_CARD_ARTWORKS.filter((art) => art.platform === effectiveArtPlatform),
@@ -403,11 +407,13 @@ export default function ShareCardStudio({
       const publicBaseUrl =
         model.platform === "spotify"
           ? `https://playbackstats.com${locale === "en" ? "/spotify" : `/${locale}/spotify`}`
-          : model.platform === "apple-music"
-            ? `https://playbackstats.com${locale === "en" ? "/apple-music" : `/${locale}/apple-music`}`
-            : model.platform === "tiktok"
-              ? `https://playbackstats.com${locale === "en" ? "/tiktok" : `/${locale}/tiktok`}`
-            : `https://playbackstats.com${localizeHome(locale)}`
+          : model.platform === "youtube-music"
+            ? `https://playbackstats.com${locale === "en" ? "/youtube-music" : `/${locale}/youtube-music`}`
+            : model.platform === "apple-music"
+              ? `https://playbackstats.com${locale === "en" ? "/apple-music" : `/${locale}/apple-music`}`
+              : model.platform === "tiktok"
+                ? `https://playbackstats.com${locale === "en" ? "/tiktok" : `/${locale}/tiktok`}`
+                : `https://playbackstats.com${localizeHome(locale)}`
       const shareUrl = buildAttributedShareUrl(publicBaseUrl, "card")
       const shareText = `${buildShareMessage({
         platform: model.platform,
@@ -494,7 +500,7 @@ export default function ShareCardStudio({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={preview.previewUrl}
-                  alt={`Preview of your locally generated ${model.platform === "youtube" ? "YouTube" : model.platform === "tiktok" ? "TikTok" : model.platform === "apple-music" ? "Apple Music" : "Spotify"} DNA card`}
+                  alt={`Preview of your locally generated ${model.platform === "youtube" ? "YouTube" : model.platform === "youtube-music" ? "YouTube Music" : model.platform === "tiktok" ? "TikTok" : model.platform === "apple-music" ? "Apple Music" : "Spotify"} DNA card`}
                   width={preview.width}
                   height={preview.height}
                   draggable={isPlus}

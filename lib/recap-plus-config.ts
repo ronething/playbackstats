@@ -6,7 +6,7 @@ export const RECAP_PLUS_DURATION_SECONDS = RECAP_PLUS_DURATION_DAYS * 24 * 60 * 
 
 export const RECAP_PLUS_PRODUCT_NAME = "Playback Stats Recap Plus — One-Time Unlock"
 export const RECAP_PLUS_DESCRIPTION =
-  "Buy once, instant unlock (no subscription or auto-renewal; 30-day access across YouTube & Spotify): full 3-tone AI Roast (fair-use limits apply), 3 animated 9:16 Story video templates, Thermal Receipt card + watermark-free PNGs, and full cleaned CSV exports."
+  "Buy once, instant unlock (no subscription or auto-renewal; 30-day access across YouTube, YouTube Music, Spotify, TikTok & Apple Music): full 3-tone AI Roast (fair-use limits apply), animated 9:16 Story video templates, Thermal Receipt card + watermark-free PNGs, and full cleaned CSV exports."
 
 export const ROAST_PREVIEW_HOURLY_LIMIT = 5
 export const ROAST_PREVIEW_DAILY_LIMIT = 10

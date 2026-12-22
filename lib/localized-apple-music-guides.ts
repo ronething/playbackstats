@@ -73,6 +73,13 @@ export interface AppleMusicGuideContent {
     title: string
     items: ReadonlyArray<{ question: string; answer: string }>
   }
+  nextSection: {
+    title: string
+    description: string
+    primaryCta: string
+    spotifyCta: string
+    youtubeCta: string
+  }
 }
 
 const EN_GUIDE: AppleMusicGuideContent = {
@@ -178,32 +185,81 @@ const EN_GUIDE: AppleMusicGuideContent = {
       },
     ],
   },
+  nextSection: {
+    title: "Ready to see your all-time Apple Music stats?",
+    description:
+      "Open the interactive analyzer with your Part 1 ZIP or test the live sample dashboard first.",
+    primaryCta: "Open Apple Music Analyzer",
+    spotifyCta: "Spotify Analyzer",
+    youtubeCta: "YouTube Analyzer",
+  },
 }
 
-const LOCALIZED_TITLES: Record<LocalizedAppleMusicGuideLocale, { title: string; h1: string; back: string; open: string }> = {
+const LOCALIZED_TITLES: Record<
+  LocalizedAppleMusicGuideLocale,
+  {
+    title: string
+    h1: string
+    back: string
+    open: string
+    nextSection: AppleMusicGuideContent["nextSection"]
+  }
+> = {
   de: {
     title: "Apple Music Play Activity.csv & Datenschutz-ZIP Anleitung (2026) | Playback Stats",
     h1: "Apple Music Play Activity.csv herunterladen & lokal analysieren",
     back: "Zurück zum Apple Music Analyzer",
     open: "privacy.apple.com öffnen",
+    nextSection: {
+      title: "Bereit für deine gesamte Apple Music Statistik?",
+      description:
+        "Öffne den interaktiven Analyzer mit deinem Teil-1-ZIP oder teste zuerst das Live-Beispiel-Dashboard.",
+      primaryCta: "Apple Music Analyzer öffnen",
+      spotifyCta: "Spotify Analyzer",
+      youtubeCta: "YouTube Analyzer",
+    },
   },
   fr: {
     title: "Guide Apple Music Play Activity.csv & ZIP Apple Privacy (2026) | Playback Stats",
     h1: "Télécharger et analyser Apple Music Play Activity.csv",
     back: "Retour à l'analyseur Apple Music",
     open: "Ouvrir privacy.apple.com",
+    nextSection: {
+      title: "Prêt à explorer vos statistiques Apple Music à vie ?",
+      description:
+        "Ouvrez l'analyseur interactif avec votre ZIP Partie 1 ou testez d'abord l'exemple en direct.",
+      primaryCta: "Ouvrir l'analyseur Apple Music",
+      spotifyCta: "Analyseur Spotify",
+      youtubeCta: "Analyseur YouTube",
+    },
   },
   es: {
     title: "Guía Apple Music Play Activity.csv y ZIP de Privacidad (2026) | Playback Stats",
     h1: "Cómo descargar y analizar Apple Music Play Activity.csv",
     back: "Volver al analizador de Apple Music",
     open: "Abrir privacy.apple.com",
+    nextSection: {
+      title: "¿Listo para ver tus estadísticas históricas de Apple Music?",
+      description:
+        "Abre el analizador interactivo con tu ZIP Parte 1 o prueba primero el panel de ejemplo en vivo.",
+      primaryCta: "Abrir analizador de Apple Music",
+      spotifyCta: "Analizador de Spotify",
+      youtubeCta: "Analizador de YouTube",
+    },
   },
   ja: {
     title: "Apple Music Play Activity.csv ダウンロード手順＆解析ガイド（2026）| Playback Stats",
     h1: "Apple Music Play Activity.csv の取得方法とローカル解析ガイド",
     back: "Apple Music アナライザーに戻る",
     open: "privacy.apple.com を開く",
+    nextSection: {
+      title: "生涯の Apple Music 統計を見てみませんか？",
+      description:
+        "パート 1 の ZIP をそのまま読み込むか、まずはライブサンプルのダッシュボードをお試しください。",
+      primaryCta: "Apple Music アナライザーを開く",
+      spotifyCta: "Spotify アナライザー",
+      youtubeCta: "YouTube アナライザー",
+    },
   },
 }
 
@@ -220,6 +276,7 @@ export function getAppleMusicGuideContent(locale: Locale = "en"): AppleMusicGuid
       title: loc.h1,
       openPrivacyLabel: loc.open,
     },
+    nextSection: loc.nextSection,
   }
 }
 

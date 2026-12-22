@@ -104,7 +104,17 @@ function buildLockedChapterLeads(summary: RoastSummaryInput): [
   { visible: string; blurred: string },
   { visible: string; blurred: string },
 ] {
-  const topCreator = summary.topCreators[0]?.name || (summary.platform === "spotify" ? "your #1 artist" : "your #1 channel")
+  const isMusicPlatform =
+    summary.platform === "spotify" ||
+    summary.platform === "apple-music" ||
+    summary.platform === "youtube-music"
+  const topCreator =
+    summary.topCreators[0]?.name ||
+    (isMusicPlatform
+      ? "your #1 artist"
+      : summary.platform === "tiktok"
+        ? "your #1 creator"
+        : "your #1 channel")
   const topCreatorMetric = summary.topCreators[0]?.metric || `${summary.totalEvents.toLocaleString("en-US")} plays`
   const topRepeat = summary.topRepeats[0]?.title || "your comfort replay"
   const topRepeatPlays = summary.topRepeats[0]?.plays ?? 3
@@ -374,7 +384,11 @@ export default function AiRoastCard({
             id="ai-roast-title"
             className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-white sm:text-3xl"
           >
-            {summary.platform === "spotify" ? copy.titleSpotify : copy.titleYoutube}
+            {summary.platform === "spotify" ||
+            summary.platform === "apple-music" ||
+            summary.platform === "youtube-music"
+              ? copy.titleSpotify
+              : copy.titleYoutube}
           </h2>
         </div>
         <p className="inline-flex items-center gap-1.5 text-xs text-zinc-400">
