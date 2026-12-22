@@ -4,6 +4,7 @@ import { ArrowUpRight, AudioLines, Disc3, Headphones, ReceiptText } from "lucide
 import AppleMusicAnalyzer from "@/components/apple-music/apple-music-analyzer"
 import FreeVsPlusSection from "@/components/free-vs-plus-section"
 import JsonLd from "@/components/json-ld"
+import FaqAccordion from "@/components/mobile/faq-accordion"
 import PlaybackFooter from "@/components/playback-footer"
 import { getAppleMusicContent, localizeAppleMusicPath } from "@/lib/apple-music-i18n"
 import { localizeHome, type Locale } from "@/lib/i18n"
@@ -69,7 +70,7 @@ export default function AppleMusicLandingView({ locale = "en" }: AppleMusicLandi
         landingSections={(
           <>
             <section
-              className="border-b border-white/[0.07] py-20 sm:py-24"
+              className="border-b border-white/[0.07] py-12 sm:py-24"
               aria-labelledby="am-discover-title"
             >
               <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -77,26 +78,26 @@ export default function AppleMusicLandingView({ locale = "en" }: AppleMusicLandi
                   <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#FB5C74]">
                     {content.discoveries.eyebrow}
                   </p>
-                  <h2 id="am-discover-title" className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">
+                  <h2 id="am-discover-title" className="mt-3 text-2xl font-bold tracking-tight sm:mt-4 sm:text-4xl">
                     {content.discoveries.title}
                   </h2>
-                  <p className="mt-4 text-base leading-7 text-zinc-400">
+                  <p className="mt-3 text-sm leading-6 text-zinc-400 sm:mt-4 sm:text-base sm:leading-7">
                     {content.discoveries.description}
                   </p>
                 </div>
 
-                <div className="mt-10 grid gap-4 sm:grid-cols-2">
+                <div className="no-scrollbar mt-7 -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:mt-10 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0">
                   {content.discoveries.items.map((item, index) => {
                     const Icon = discoveryIcons[index]
                     return (
                       <article
                         key={item.title}
-                        className="rounded-3xl border border-white/[0.08] bg-white/[0.03] p-6 transition-colors hover:border-[#FA233B]/30 hover:bg-white/[0.05] sm:p-7"
+                        className="w-[82vw] max-w-[310px] shrink-0 snap-start rounded-3xl border border-white/[0.08] bg-white/[0.03] p-5 transition-colors hover:border-[#FA233B]/30 hover:bg-white/[0.05] sm:w-auto sm:max-w-none sm:p-7"
                       >
                         <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FA233B]/[0.14] text-[#FB5C74]">
                           <Icon className="h-5 w-5" aria-hidden="true" />
                         </span>
-                        <h3 className="mt-6 text-lg font-semibold text-white">{item.title}</h3>
+                        <h3 className="mt-5 text-base font-semibold text-white sm:mt-6 sm:text-lg">{item.title}</h3>
                         <p className="mt-2 max-w-lg text-sm leading-6 text-zinc-400">{item.description}</p>
                       </article>
                     )
@@ -105,19 +106,19 @@ export default function AppleMusicLandingView({ locale = "en" }: AppleMusicLandi
               </div>
             </section>
 
-            <section id="how-to-export" className="border-b border-white/[0.07] py-20 sm:py-24">
-              <div className="mx-auto grid w-full max-w-7xl gap-12 px-4 sm:px-6 lg:grid-cols-[0.82fr_1.18fr] lg:px-8">
-                <div>
+            <section id="how-to-export" className="border-b border-white/[0.07] py-12 sm:py-24">
+              <div className="mx-auto grid w-full max-w-7xl gap-8 px-4 sm:gap-12 sm:px-6 lg:grid-cols-[0.82fr_1.18fr] lg:px-8">
+                <div className="min-w-0">
                   <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#FB5C74]">
                     {content.exportSection.eyebrow}
                   </p>
-                  <h2 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">
+                  <h2 className="mt-3 text-2xl font-bold tracking-tight sm:mt-4 sm:text-4xl">
                     {content.exportSection.title}
                   </h2>
-                  <p className="mt-5 text-base leading-7 text-zinc-400">
+                  <p className="mt-3 text-sm leading-6 text-zinc-400 sm:mt-5 sm:text-base sm:leading-7">
                     {content.exportSection.description}
                   </p>
-                  <div className="mt-7 flex flex-col gap-3 sm:flex-row lg:flex-col lg:items-start">
+                  <div className="mt-6 flex flex-col gap-3 sm:mt-7 sm:flex-row lg:flex-col lg:items-start">
                     <a
                       href={APPLE_PRIVACY_URL}
                       target="_blank"
@@ -137,11 +138,11 @@ export default function AppleMusicLandingView({ locale = "en" }: AppleMusicLandi
                   </div>
                 </div>
 
-                <ol className="space-y-4">
+                <ol className="no-scrollbar -mx-4 flex min-w-0 snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:block sm:space-y-4 sm:overflow-visible sm:px-0 sm:pb-0">
                   {content.exportSection.steps.map((item, idx) => (
                     <li
                       key={item.title}
-                      className="flex gap-4 rounded-3xl border border-white/[0.08] bg-white/[0.03] p-6"
+                      className="flex w-[82vw] max-w-[310px] shrink-0 snap-start flex-col gap-3 rounded-3xl border border-white/[0.08] bg-white/[0.03] p-5 sm:w-auto sm:max-w-none sm:flex-row sm:gap-4 sm:p-6"
                     >
                       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#FA233B]/35 bg-[#FA233B]/[0.14] font-mono text-sm font-semibold text-[#FDA4AF]">
                         0{idx + 1}
@@ -158,20 +159,17 @@ export default function AppleMusicLandingView({ locale = "en" }: AppleMusicLandi
 
             <FreeVsPlusSection locale={locale} platform="youtube" />
 
-            <section id="faq" className="border-b border-white/[0.07] py-20 sm:py-24" aria-labelledby="am-faq-title">
+            <section id="faq" className="border-b border-white/[0.07] py-12 sm:py-24" aria-labelledby="am-faq-title">
               <div className="mx-auto w-full max-w-4xl px-4 sm:px-6 lg:px-8">
                 <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#FB5C74]">FAQ</p>
-                <h2 id="am-faq-title" className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">
+                <h2 id="am-faq-title" className="mt-3 text-2xl font-bold tracking-tight sm:mt-4 sm:text-4xl">
                   {content.faq.title}
                 </h2>
-                <dl className="mt-10 divide-y divide-white/[0.08] border-y border-white/[0.08]">
-                  {content.faq.items.map((item) => (
-                    <div key={item.question} className="py-6">
-                      <dt className="text-base font-semibold text-white">{item.question}</dt>
-                      <dd className="mt-2.5 text-sm leading-6 text-zinc-400">{item.answer}</dd>
-                    </div>
-                  ))}
-                </dl>
+                <FaqAccordion
+                  items={content.faq.items}
+                  columns={1}
+                  accentHoverClass="group-open:text-[#FDA4AF]"
+                />
               </div>
             </section>
           </>

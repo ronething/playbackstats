@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation"
 import { AlertCircle, ArrowDown, ArrowUpRight, CheckCircle2, FileArchive, FileCode2, FileJson, FolderOpen, Loader2, Music2, Play, ShieldCheck, Smartphone, Upload, X } from "lucide-react"
 
 import CopyDesktopLinkButton from "@/components/copy-desktop-link-button"
+import MobileOutputHero from "@/components/mobile/mobile-output-hero"
 import TakeoutWaitPanel from "@/components/takeout-wait-panel"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -572,6 +573,57 @@ export default function FileUploadForm({
 
       {!file ? (
         <>
+          {surface === "landing" && (
+            <div className="space-y-4 sm:hidden">
+              <MobileOutputHero platform="youtube" locale={locale} />
+              <div className="flex flex-col gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => handleOpenSample("landing_mobile_hero")}
+                  className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-2xl bg-red-500 px-4 text-sm font-semibold text-white shadow-lg shadow-red-500/25 transition-colors hover:bg-red-400 active:scale-[0.99]"
+                >
+                  <Play className="h-4 w-4 fill-current" aria-hidden="true" />
+                  <span>{QUICK_ACTION_COPY[locale].trySample}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={openFilePicker}
+                  className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-2xl border border-white/15 bg-white/[0.05] px-4 text-sm font-medium text-white transition-colors hover:bg-white/10 active:scale-[0.99]"
+                >
+                  <Upload className="h-4 w-4 text-red-300" aria-hidden="true" />
+                  <span>{`${content.chooseFile.charAt(0).toUpperCase()}${content.chooseFile.slice(1)}`}</span>
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <CopyDesktopLinkButton
+                  url={`https://playbackstats.com${localizeHome(locale)}?period=2026#upload`}
+                  label={QUICK_ACTION_COPY[locale].copyDesktop}
+                  copiedLabel={QUICK_ACTION_COPY[locale].copied}
+                  surface={`youtube_${surface}_mobile`}
+                  showNativeShare
+                />
+                <a
+                  href="https://takeout.google.com/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => {
+                    trackEvent("takeout_outbound_click", { surface: `${surface}_mobile`, locale })
+                    setShowTakeoutWait(true)
+                  }}
+                  className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1 text-xs font-medium text-zinc-300 transition-colors hover:text-white"
+                >
+                  <span>{content.openTakeout}</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+              </div>
+              <div className="flex items-center justify-center gap-1.5 text-[11px] text-zinc-500">
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-red-300" aria-hidden="true" />
+                <span>{content.localNote}</span>
+              </div>
+            </div>
+          )}
+
+          <div className={surface === "landing" ? "hidden sm:block" : ""}>
           <div
             role="button"
             tabIndex={0}
@@ -750,6 +802,7 @@ export default function FileUploadForm({
             <span className="font-semibold text-zinc-200">{QUICK_ACTION_COPY[locale].takeoutTipPrefix}</span>{" "}
             <span>{QUICK_ACTION_COPY[locale].takeoutTipBody}</span>
           </p>
+          </div>
 
           <TakeoutWaitPanel
             open={showTakeoutWait}

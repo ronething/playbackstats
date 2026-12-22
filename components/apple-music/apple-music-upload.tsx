@@ -14,6 +14,7 @@ import {
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import MobileOutputHero from "@/components/mobile/mobile-output-hero"
 import { trackEvent } from "@/lib/analytics"
 import type { AppleMusicDataset } from "@/lib/apple-music-analysis"
 import { getAppleMusicContent } from "@/lib/apple-music-i18n"
@@ -210,6 +211,38 @@ export default function AppleMusicUpload({
         onChange={handleFileChange}
       />
 
+      {!compact && !isProcessing && (
+        <div className="space-y-4 sm:hidden">
+          <MobileOutputHero platform="apple-music" locale={locale} />
+          <div className="flex flex-col gap-2.5">
+            {onOpenSample ? (
+              <Button
+                type="button"
+                disabled={isOpeningSample}
+                onClick={onOpenSample}
+                className="h-[46px] w-full rounded-2xl border border-white/15 bg-gradient-to-b from-[#FF2F4B] to-[#FA233B] text-sm font-semibold text-white shadow-lg shadow-[#FA233B]/25 hover:brightness-110 active:scale-[0.99]"
+              >
+                <Play className="mr-1.5 h-4 w-4 fill-current" aria-hidden="true" />
+                {copy.trySample}
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => fileInputRef.current?.click()}
+              className="h-[46px] w-full rounded-2xl border-white/15 bg-white/[0.05] text-sm font-medium text-white hover:bg-white/10 active:scale-[0.99]"
+            >
+              <FileArchive className="mr-1.5 h-4 w-4 text-[#FB5C74]" aria-hidden="true" />
+              {copy.selectFiles}
+            </Button>
+          </div>
+          <div className="flex items-center justify-center gap-1.5 text-[11px] leading-4 text-zinc-500">
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#FB5C74]" aria-hidden="true" />
+            <span>{copy.privacyNote}</span>
+          </div>
+        </div>
+      )}
+
       <div
         onDragOver={(e) => {
           e.preventDefault()
@@ -219,6 +252,7 @@ export default function AppleMusicUpload({
         onDrop={(e) => void handleDrop(e)}
         className={cn(
           "relative rounded-[20px] border-2 border-dashed transition-all duration-200",
+          !compact && !isProcessing && "hidden sm:block",
           compact ? "p-5" : "p-6 sm:p-8",
           isDragging
             ? "border-[#FA233B] bg-[#FA233B]/[0.12]"

@@ -17,6 +17,7 @@ import {
 } from "lucide-react"
 
 import CopyDesktopLinkButton from "@/components/copy-desktop-link-button"
+import MobileOutputHero from "@/components/mobile/mobile-output-hero"
 import {
   bucketDurationMs,
   bucketFileSize,
@@ -198,6 +199,69 @@ export default function TikTokUpload({
 
   return (
     <div id="tiktok-upload" className="w-full">
+      <input
+        ref={fileInputRef}
+        id={inputId}
+        type="file"
+        multiple
+        accept=".zip,.json,.txt"
+        className="sr-only"
+        onClick={(event) => event.stopPropagation()}
+        onChange={(event) => {
+          if (event.target.files) void handleFiles(event.target.files)
+        }}
+      />
+
+      {!compact && !isProcessing && (
+        <div className="space-y-4 sm:hidden">
+          <MobileOutputHero platform="tiktok" locale={locale} />
+          <div className="flex flex-col gap-2.5">
+            {onOpenSample && (
+              <button
+                type="button"
+                onClick={() => onOpenSample("heavy")}
+                className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-2xl bg-[#FE2C55] px-4 text-sm font-semibold text-white shadow-lg shadow-[#FE2C55]/25 transition-colors hover:bg-[#EA284E] active:scale-[0.99]"
+              >
+                <Play className="h-4 w-4 fill-current" aria-hidden="true" />
+                <span>{copy.tryHeavy}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-2xl border border-white/15 bg-white/[0.05] px-4 text-sm font-medium text-white transition-colors hover:bg-white/10 active:scale-[0.99]"
+            >
+              <Upload className="h-4 w-4 text-[#FF859D]" aria-hidden="true" />
+              <span>{copy.selectFiles}</span>
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {onOpenSample && (
+              <button
+                type="button"
+                onClick={() => onOpenSample("lurker")}
+                className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.04] px-3 py-1 text-xs font-medium text-zinc-200 transition-colors hover:text-white"
+              >
+                <Ghost className="h-3 w-3 text-zinc-400" aria-hidden="true" />
+                <span>{copy.tryLurker}</span>
+              </button>
+            )}
+            <CopyDesktopLinkButton
+              url={desktopShareUrl}
+              label={desktopCopy.copy}
+              copiedLabel={desktopCopy.copied}
+              surface={`tiktok_${surface}_mobile`}
+              showNativeShare
+            />
+          </div>
+          <div className="flex items-center justify-center gap-1.5 text-[11px] text-zinc-500">
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#25F4EE]/80" aria-hidden="true" />
+            <span>{copy.privacyNote}</span>
+          </div>
+        </div>
+      )}
+
+      <div className={!compact && !isProcessing ? "hidden sm:block" : ""}>
       <div
         role="button"
         tabIndex={0}
@@ -225,18 +289,6 @@ export default function TikTokUpload({
             : "border-white/[0.14] bg-[#161823]/45 hover:border-[#FE2C55]/45 hover:bg-[#161823]/75",
         )}
       >
-        <input
-          ref={fileInputRef}
-          id={inputId}
-          type="file"
-          multiple
-          accept=".zip,.json,.txt"
-          className="sr-only"
-          onClick={(event) => event.stopPropagation()}
-          onChange={(event) => {
-            if (event.target.files) void handleFiles(event.target.files)
-          }}
-        />
 
         <div className="flex flex-col items-center justify-center space-y-3.5 sm:space-y-4">
           <div
@@ -367,6 +419,7 @@ export default function TikTokUpload({
           </p>
         </>
       )}
+      </div>
 
       {errorState && (
         <div

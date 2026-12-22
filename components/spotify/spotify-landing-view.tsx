@@ -10,6 +10,7 @@ import {
 
 import FreeVsPlusSection from "@/components/free-vs-plus-section"
 import JsonLd from "@/components/json-ld"
+import FaqAccordion from "@/components/mobile/faq-accordion"
 import PlaybackFooter from "@/components/playback-footer"
 import SpotifyAnalyzer from "@/components/spotify/spotify-analyzer"
 import SpotifyPrivacyLink from "@/components/spotify/spotify-privacy-link"
@@ -78,29 +79,29 @@ export default function SpotifyLandingView({ locale = "en" }: SpotifyLandingView
         locale={locale}
         landingSections={(
           <>
-        <section className="border-b border-white/[0.07] py-20 sm:py-24" aria-labelledby="discover-title">
+        <section className="border-b border-white/[0.07] py-12 sm:py-24" aria-labelledby="discover-title">
           <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl">
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#4ade80]">
                 {content.discoveries.eyebrow}
               </p>
-              <h2 id="discover-title" className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">
+              <h2 id="discover-title" className="mt-3 text-2xl font-bold tracking-tight sm:mt-4 sm:text-4xl">
                 {content.discoveries.title}
               </h2>
-              <p className="mt-4 text-base leading-7 text-zinc-400">
+              <p className="mt-3 text-sm leading-6 text-zinc-400 sm:mt-4 sm:text-base sm:leading-7">
                 {content.discoveries.description}
               </p>
             </div>
 
-            <div className="mt-10 grid gap-4 sm:grid-cols-2">
+            <div className="no-scrollbar mt-7 -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:mt-10 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0">
               {content.discoveries.items.map((item, index) => {
                 const Icon = discoveryIcons[index]
                 return (
-                  <article key={item.title} className="rounded-3xl border border-white/[0.08] bg-white/[0.03] p-6 transition-colors hover:bg-white/[0.05] sm:p-7">
+                  <article key={item.title} className="w-[82vw] max-w-[310px] shrink-0 snap-start rounded-3xl border border-white/[0.08] bg-white/[0.03] p-5 transition-colors hover:bg-white/[0.05] sm:w-auto sm:max-w-none sm:p-7">
                     <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#1DB954]/[0.12] text-[#4ade80]">
                       <Icon className="h-5 w-5" aria-hidden="true" />
                     </span>
-                    <h3 className="mt-6 text-lg font-semibold text-white">{item.title}</h3>
+                    <h3 className="mt-5 text-base font-semibold text-white sm:mt-6 sm:text-lg">{item.title}</h3>
                     <p className="mt-2 max-w-lg text-sm leading-6 text-zinc-400">{item.description}</p>
                   </article>
                 )
@@ -125,9 +126,9 @@ export default function SpotifyLandingView({ locale = "en" }: SpotifyLandingView
                   </p>
                 </div>
 
-                <dl className="mt-8 grid gap-3 md:grid-cols-3">
+                <dl className="no-scrollbar mt-6 -mx-2 flex snap-x snap-mandatory gap-3 overflow-x-auto px-2 pb-1 md:mx-0 md:mt-8 md:grid md:grid-cols-3 md:overflow-visible md:px-0 md:pb-0">
                   {content.method.details.map((item) => (
-                    <div key={item.title} className="rounded-2xl bg-white/[0.04] p-5 ring-1 ring-inset ring-white/[0.06]">
+                    <div key={item.title} className="w-[76vw] max-w-[280px] shrink-0 snap-start rounded-2xl bg-white/[0.04] p-4 ring-1 ring-inset ring-white/[0.06] md:w-auto md:max-w-none md:p-5">
                       <dt className="font-semibold text-white">{item.title}</dt>
                       <dd className="mt-2 text-sm leading-6 text-zinc-400">{item.description}</dd>
                     </div>
@@ -142,19 +143,19 @@ export default function SpotifyLandingView({ locale = "en" }: SpotifyLandingView
           </div>
         </section>
 
-        <section id="how-to-export" className="border-b border-white/[0.07] py-20 sm:py-24">
-          <div className="mx-auto grid w-full max-w-7xl gap-12 px-4 sm:px-6 lg:grid-cols-[0.8fr_1.2fr] lg:px-8">
-            <div>
+        <section id="how-to-export" className="border-b border-white/[0.07] py-12 sm:py-24">
+          <div className="mx-auto grid w-full max-w-7xl gap-8 px-4 sm:gap-12 sm:px-6 lg:grid-cols-[0.8fr_1.2fr] lg:px-8">
+            <div className="min-w-0">
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#4ade80]">
                 {content.exportSection.eyebrow}
               </p>
-              <h2 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">
+              <h2 className="mt-3 text-2xl font-bold tracking-tight sm:mt-4 sm:text-4xl">
                 {content.exportSection.title}
               </h2>
-              <p className="mt-5 text-base leading-7 text-zinc-400">
+              <p className="mt-3 text-sm leading-6 text-zinc-400 sm:mt-5 sm:text-base sm:leading-7">
                 {content.exportSection.description}
               </p>
-              <div className="mt-7 flex flex-col gap-3 sm:flex-row lg:flex-col lg:items-start">
+              <div className="mt-6 flex flex-col gap-3 sm:mt-7 sm:flex-row lg:flex-col lg:items-start">
                 <SpotifyPrivacyLink surface="export_steps" locale={locale} label={content.exportSection.openPrivacyLabel} />
                 <Link
                   href={localizeSpotifyGuidePath(locale, "spotify-extended-streaming-history")}
@@ -181,11 +182,11 @@ export default function SpotifyLandingView({ locale = "en" }: SpotifyLandingView
               </div>
             </div>
 
-            <ol className="grid gap-3 sm:grid-cols-2">
+            <ol className="no-scrollbar -mx-4 flex min-w-0 snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0">
               {content.exportSection.steps.map((step, index) => (
-                <li key={step.title} className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+                <li key={step.title} className="w-[80vw] max-w-[300px] shrink-0 snap-start rounded-2xl border border-white/10 bg-white/[0.03] p-5 sm:w-auto sm:max-w-none">
                   <span className="font-mono text-xs font-semibold text-[#4ade80]">0{index + 1}</span>
-                  <h3 className="mt-4 font-semibold text-white">{step.title}</h3>
+                  <h3 className="mt-3 font-semibold text-white sm:mt-4">{step.title}</h3>
                   <p className="mt-2 text-sm leading-6 text-zinc-400">{step.description}</p>
                 </li>
               ))}
@@ -193,7 +194,7 @@ export default function SpotifyLandingView({ locale = "en" }: SpotifyLandingView
           </div>
         </section>
 
-        <section className="border-b border-white/[0.07] py-20 sm:py-24" aria-labelledby="privacy-title">
+        <section className="border-b border-white/[0.07] py-12 sm:py-24" aria-labelledby="privacy-title">
           <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="grid overflow-hidden rounded-3xl border border-[#1DB954]/20 bg-gradient-to-br from-[#1DB954]/[0.12] via-white/[0.03] to-transparent lg:grid-cols-[1fr_0.9fr]">
               <div className="p-7 sm:p-10">
@@ -230,24 +231,21 @@ export default function SpotifyLandingView({ locale = "en" }: SpotifyLandingView
 
         <FreeVsPlusSection locale={locale} platform="spotify" />
 
-        <section className="py-20 sm:py-24" aria-labelledby="spotify-faq-title">
+        <section className="py-12 sm:py-24" aria-labelledby="spotify-faq-title">
           <div className="mx-auto w-full max-w-5xl px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl">
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#4ade80]">
                 {content.faq.eyebrow}
               </p>
-              <h2 id="spotify-faq-title" className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">
+              <h2 id="spotify-faq-title" className="mt-3 text-2xl font-bold tracking-tight sm:mt-4 sm:text-4xl">
                 {content.faq.title}
               </h2>
             </div>
-            <div className="mt-10 grid gap-x-10 gap-y-8 md:grid-cols-2">
-              {content.faq.items.map((faq) => (
-                <article key={faq.question} className="border-t border-white/10 pt-5">
-                  <h3 className="font-semibold text-white">{faq.question}</h3>
-                  <p className="mt-2 text-sm leading-6 text-zinc-400">{faq.answer}</p>
-                </article>
-              ))}
-            </div>
+            <FaqAccordion
+              items={content.faq.items}
+              columns={2}
+              accentHoverClass="group-open:text-[#4ade80]"
+            />
 
             <div className="mt-14 flex flex-col items-start justify-between gap-4 rounded-3xl border border-red-500/20 bg-red-500/[0.06] p-6 sm:flex-row sm:items-center sm:p-7">
               <div>
