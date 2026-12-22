@@ -20,6 +20,7 @@ import {
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import MobileOutputHero from "@/components/mobile/mobile-output-hero"
 import { bucketDurationMs, bucketFileSize, bucketRecordCount, getSafeFileExt, trackEvent } from "@/lib/analytics"
 import { getLandingContent, type Locale } from "@/lib/i18n"
 import { getYoutubeMusicContent } from "@/lib/youtube-music-i18n"
@@ -263,6 +264,60 @@ export default function YoutubeMusicUpload({
         </div>
       )}
 
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".zip,.json,.html,.htm"
+        className="sr-only"
+        onChange={(event) => {
+          acceptFile(pickBestFileFromList(event.target.files ?? []))
+          event.target.value = ""
+        }}
+      />
+      <input
+        ref={folderInputRef}
+        type="file"
+        multiple
+        // @ts-expect-error webkitdirectory is supported across desktop Chromium/Safari/Firefox
+        webkitdirectory=""
+        className="sr-only"
+        onChange={(event) => {
+          acceptFile(pickBestFileFromList(event.target.files ?? []))
+          event.target.value = ""
+        }}
+      />
+
+      {!selected && (
+        <div className="space-y-4 sm:hidden">
+          <MobileOutputHero platform="youtube-music" locale={locale} />
+          <div className="flex flex-col gap-2.5">
+            <Button
+              type="button"
+              disabled={isOpeningSample}
+              onClick={onOpenSample}
+              className="h-[46px] w-full rounded-2xl bg-rose-500 text-sm font-semibold text-white shadow-lg shadow-rose-500/25 hover:bg-rose-400 active:scale-[0.99]"
+            >
+              <Play className="mr-1.5 h-4 w-4 fill-current" aria-hidden="true" />
+              {copy.trySample}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isProcessing}
+              onClick={() => fileInputRef.current?.click()}
+              className="h-[46px] w-full rounded-2xl border-white/15 bg-white/[0.05] text-sm font-medium text-white hover:bg-white/10 active:scale-[0.99]"
+            >
+              <Upload className="mr-1.5 h-4 w-4 text-rose-300" aria-hidden="true" />
+              {copy.chooseFile}
+            </Button>
+          </div>
+          <p className="flex items-center justify-center gap-1.5 text-[11px] text-zinc-500">
+            <ShieldCheck className="h-3.5 w-3.5 text-rose-300" aria-hidden="true" />
+            <span>{copy.privacyLine}</span>
+          </p>
+        </div>
+      )}
+
       <div
         onDragOver={(event) => {
           event.preventDefault()
@@ -271,33 +326,13 @@ export default function YoutubeMusicUpload({
         onDragLeave={() => setIsDragging(false)}
         onDrop={handleDrop}
         className={`rounded-2xl border border-dashed p-5 text-center transition-colors sm:p-6 ${
+          !selected ? "hidden sm:block " : ""
+        }${
           isDragging
             ? "border-rose-400/70 bg-rose-500/10"
             : "border-white/15 bg-white/[0.025] hover:border-white/25"
         }`}
       >
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept=".zip,.json,.html,.htm"
-          className="sr-only"
-          onChange={(event) => {
-            acceptFile(pickBestFileFromList(event.target.files ?? []))
-            event.target.value = ""
-          }}
-        />
-        <input
-          ref={folderInputRef}
-          type="file"
-          multiple
-          // @ts-expect-error webkitdirectory is supported across desktop Chromium/Safari/Firefox
-          webkitdirectory=""
-          className="sr-only"
-          onChange={(event) => {
-            acceptFile(pickBestFileFromList(event.target.files ?? []))
-            event.target.value = ""
-          }}
-        />
 
         <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl border border-rose-400/25 bg-rose-500/12 text-rose-300">
           <Upload className="h-5 w-5" aria-hidden="true" />
@@ -460,7 +495,7 @@ export default function YoutubeMusicUpload({
           type="button"
           disabled={isOpeningSample}
           onClick={onOpenSample}
-          className="inline-flex items-center gap-1.5 font-medium text-white hover:text-rose-200 disabled:opacity-60"
+          className="hidden items-center gap-1.5 font-medium text-white hover:text-rose-200 disabled:opacity-60 sm:inline-flex"
         >
           <Play className="h-3 w-3 fill-current text-rose-400" aria-hidden="true" />
           <span>{isOpeningSample ? copy.openingSample : copy.trySample}</span>

@@ -23,6 +23,7 @@ import {
 } from "lucide-react"
 
 import CopyDesktopLinkButton from "@/components/copy-desktop-link-button"
+import MobileOutputHero from "@/components/mobile/mobile-output-hero"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import {
@@ -695,6 +696,61 @@ export default function SpotifyUpload({
 
       {selection.entries.length === 0 ? (
         <>
+          {surface === "landing" && (
+            <div className="space-y-4 sm:hidden">
+              <MobileOutputHero platform="spotify" locale={locale} />
+              <div className="flex flex-col gap-2.5">
+                <button
+                  type="button"
+                  disabled={isOpeningSample}
+                  onClick={() => triggerSampleOpen("landing_mobile_hero")}
+                  className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-2xl bg-[#1DB954] px-4 text-sm font-semibold text-zinc-950 shadow-lg shadow-[#1DB954]/20 transition-colors hover:bg-[#1ed760] active:scale-[0.99] disabled:opacity-70"
+                >
+                  <Play className="h-4 w-4 fill-current" aria-hidden="true" />
+                  <span>{isOpeningSample ? copy.openingSample : copy.trySample}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openFilePicker("files")}
+                  className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-2xl border border-white/15 bg-white/[0.05] px-4 text-sm font-medium text-white transition-colors hover:bg-white/10 active:scale-[0.99]"
+                >
+                  <Files className="h-4 w-4 text-[#4ade80]" aria-hidden="true" />
+                  <span>{copy.chooseZipOrJson}</span>
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <CopyDesktopLinkButton
+                  url={desktopUrl}
+                  label={copy.copyDesktopLabel}
+                  copiedLabel={copy.copiedDesktopLabel}
+                  surface="spotify_landing_mobile"
+                  showNativeShare
+                />
+                <a
+                  href="https://www.spotify.com/account/privacy/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() =>
+                    trackEvent("spotify_privacy_outbound_click", {
+                      platform: "spotify",
+                      surface: "hero_upload_mobile",
+                      locale,
+                    })
+                  }
+                  className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1 text-xs font-medium text-zinc-300 transition-colors hover:text-white"
+                >
+                  <span>{copy.openPrivacy}</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+              </div>
+              <div className="flex items-center justify-center gap-1.5 text-[11px] text-zinc-500">
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#4ade80]" aria-hidden="true" />
+                <span>{copy.privacyLine}</span>
+              </div>
+            </div>
+          )}
+
+          <div className={surface === "landing" ? "hidden space-y-4 sm:block" : "space-y-4"}>
           <div
             className={`rounded-3xl border border-dashed p-6 transition-all sm:p-8 ${
               isDragging
@@ -866,6 +922,7 @@ export default function SpotifyUpload({
               />
             </div>
           </div>
+          </div>
         </>
       ) : (
         <Card className="border-white/10 bg-zinc-900/80 text-white shadow-2xl shadow-black/20">
@@ -945,7 +1002,7 @@ export default function SpotifyUpload({
         </Card>
       )}
 
-      <p className="text-center text-xs leading-5 text-zinc-500">
+      <p className={`text-center text-xs leading-5 text-zinc-500 ${surface === "landing" && selection.entries.length === 0 ? "hidden sm:block" : ""}`}>
         {copy.bestResultsBeforeZip} <strong className="font-medium text-zinc-400">my_spotify_data.zip</strong>{" "}
         {copy.bestResultsMiddle}{" "}
         <strong className="font-medium text-zinc-400">Streaming_History_Audio_*.json</strong>{" "}

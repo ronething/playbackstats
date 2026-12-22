@@ -16,6 +16,7 @@ import FileUploadForm from "@/components/file-upload-form"
 import FreeVsPlusSection from "@/components/free-vs-plus-section"
 import JsonLd from "@/components/json-ld"
 import LandingTakeoutAction from "@/components/landing-takeout-action"
+import FaqAccordion from "@/components/mobile/faq-accordion"
 import PlaybackFooter from "@/components/playback-footer"
 import PlaybackHeader from "@/components/playback-header"
 import PromoVideoShowcase from "@/components/promo-video-showcase"
@@ -112,18 +113,18 @@ export default function LandingPage({ locale }: LandingPageProps) {
             <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.025)_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:linear-gradient(to_bottom,black,transparent_82%)]" />
           </div>
 
-          <div className="relative mx-auto grid w-full max-w-7xl items-center gap-7 px-4 py-8 sm:px-6 sm:py-14 lg:min-h-[720px] lg:grid-cols-[1.02fr_0.98fr] lg:gap-x-12 lg:gap-y-8 lg:px-8 lg:py-24">
+          <div className="relative mx-auto grid w-full max-w-7xl items-center gap-5 px-4 py-5 sm:gap-7 sm:px-6 sm:py-14 lg:min-h-[720px] lg:grid-cols-[1.02fr_0.98fr] lg:gap-x-12 lg:gap-y-8 lg:px-8 lg:py-24">
             <div className="max-w-2xl lg:col-start-1 lg:row-start-1 lg:self-end">
-              <div className="inline-flex items-center gap-2 rounded-full border border-red-500/25 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-200">
+              <div className="inline-flex items-center gap-2 rounded-full border border-red-500/25 bg-red-500/10 px-3 py-1 text-xs font-medium text-red-200 sm:py-1.5">
                 <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                 {content.hero.badge}
               </div>
 
               <h1
-                className={`mt-5 text-balance text-4xl font-bold text-white sm:mt-7 sm:text-5xl lg:text-6xl ${
+                className={`mt-3.5 text-balance text-[1.95rem] font-bold text-white sm:mt-7 sm:text-5xl lg:text-6xl ${
                   locale === "ja"
                     ? "leading-[1.2] tracking-[-0.02em] sm:leading-[1.18] lg:leading-[1.15]"
-                    : "tracking-[-0.04em]"
+                    : "leading-[1.1] tracking-[-0.04em] sm:leading-[1.06]"
                 }`}
               >
                 {content.hero.titlePrefix ? <>{content.hero.titlePrefix}{" "}</> : null}
@@ -132,34 +133,34 @@ export default function LandingPage({ locale }: LandingPageProps) {
                 </span>
                 {content.hero.titleSuffix ?? null}
               </h1>
-              <p className="mt-4 max-w-xl text-base leading-7 text-zinc-400 sm:mt-6 sm:text-lg sm:leading-8">
+              <p className="mt-2.5 max-w-xl text-sm leading-6 text-zinc-400 sm:mt-6 sm:text-lg sm:leading-8">
                 {content.hero.description}
               </p>
             </div>
 
             <div className="relative lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:pl-4">
               <div className="absolute -inset-6 rounded-[2rem] bg-red-500/[0.1] blur-2xl" />
-              <div className="relative rounded-[2rem] border border-white/10 bg-zinc-950/70 p-3 shadow-2xl shadow-black/30 backdrop-blur-xl sm:p-5">
+              <div className="relative rounded-[1.75rem] border border-white/10 bg-zinc-950/70 p-3.5 shadow-2xl shadow-black/30 backdrop-blur-xl sm:rounded-[2rem] sm:p-5">
                 <FileUploadForm locale={locale} />
               </div>
             </div>
 
-            <div className="max-w-2xl lg:col-start-1 lg:row-start-2 lg:self-start">
-              <div className="grid gap-3 sm:grid-cols-3">
+            <div className="min-w-0 max-w-2xl lg:col-start-1 lg:row-start-2 lg:self-start">
+              <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 sm:pb-0">
                 {content.promises.map((item, index) => {
                   const Icon = promiseIcons[index]
                   return (
-                    <div key={item.label} className="rounded-2xl border border-white/[0.08] bg-white/[0.035] p-4 backdrop-blur">
+                    <div key={item.label} className="w-[74vw] max-w-[260px] shrink-0 snap-start rounded-2xl border border-white/[0.08] bg-white/[0.035] p-3.5 backdrop-blur sm:w-auto sm:max-w-none sm:p-4">
                       <Icon className="h-4 w-4 text-red-300" aria-hidden="true" />
-                      <p className="mt-4 text-sm font-semibold text-white">{item.label}</p>
+                      <p className="mt-3 text-sm font-semibold text-white sm:mt-4">{item.label}</p>
                       <p className="mt-1 text-xs leading-5 text-zinc-500">{item.detail}</p>
                     </div>
                   )
                 })}
               </div>
 
-              <div className="mt-6 flex items-start gap-3 text-sm leading-6 text-zinc-500 sm:mt-8">
-                <History className="mt-1 h-4 w-4 shrink-0 text-red-300" aria-hidden="true" />
+              <div className="mt-5 flex items-start gap-3 text-xs leading-5 text-zinc-500 sm:mt-8 sm:text-sm sm:leading-6">
+                <History className="mt-0.5 h-4 w-4 shrink-0 text-red-300 sm:mt-1" aria-hidden="true" />
                 <p>{content.hero.trustLine}</p>
               </div>
 
@@ -180,23 +181,23 @@ export default function LandingPage({ locale }: LandingPageProps) {
 
         <PromoVideoShowcase locale={locale} />
 
-        <section className="border-b border-white/[0.07] py-20 sm:py-24" aria-labelledby="discover-title">
+        <section className="border-b border-white/[0.07] py-12 sm:py-24" aria-labelledby="discover-title">
           <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl">
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-red-300">{content.discoveries.eyebrow}</p>
-              <h2 id="discover-title" className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">{content.discoveries.title}</h2>
-              <p className="mt-4 text-base leading-7 text-zinc-400">{content.discoveries.description}</p>
+              <h2 id="discover-title" className="mt-3 text-2xl font-bold tracking-tight sm:mt-4 sm:text-4xl">{content.discoveries.title}</h2>
+              <p className="mt-3 text-sm leading-6 text-zinc-400 sm:mt-4 sm:text-base sm:leading-7">{content.discoveries.description}</p>
             </div>
 
-            <div className="mt-10 grid gap-4 sm:grid-cols-2">
+            <div className="no-scrollbar mt-7 -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:mt-10 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0">
               {content.discoveries.items.map((item, index) => {
                 const Icon = discoveryIcons[index]
                 return (
-                  <article key={item.title} className="rounded-3xl border border-white/[0.08] bg-white/[0.03] p-6 transition-colors hover:bg-white/[0.05] sm:p-7">
+                  <article key={item.title} className="w-[82vw] max-w-[310px] shrink-0 snap-start rounded-3xl border border-white/[0.08] bg-white/[0.03] p-5 transition-colors hover:bg-white/[0.05] sm:w-auto sm:max-w-none sm:p-7">
                     <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-500/[0.12] text-red-300">
                       <Icon className="h-5 w-5" aria-hidden="true" />
                     </span>
-                    <h3 className="mt-6 text-lg font-semibold text-white">{item.title}</h3>
+                    <h3 className="mt-5 text-base font-semibold text-white sm:mt-6 sm:text-lg">{item.title}</h3>
                     <p className="mt-2 max-w-lg text-sm leading-6 text-zinc-400">{item.description}</p>
                   </article>
                 )
@@ -251,9 +252,9 @@ export default function LandingPage({ locale }: LandingPageProps) {
                   </div>
                 </div>
 
-                <dl className="mt-8 grid gap-3 md:grid-cols-3">
+                <dl className="no-scrollbar mt-6 -mx-2 flex snap-x snap-mandatory gap-3 overflow-x-auto px-2 pb-1 md:mx-0 md:mt-8 md:grid md:grid-cols-3 md:overflow-visible md:px-0 md:pb-0">
                   {content.method.details.map((item) => (
-                    <div key={item.title} className="rounded-2xl bg-white/[0.04] p-5 ring-1 ring-inset ring-white/[0.06]">
+                    <div key={item.title} className="w-[76vw] max-w-[280px] shrink-0 snap-start rounded-2xl bg-white/[0.04] p-4 ring-1 ring-inset ring-white/[0.06] md:w-auto md:max-w-none md:p-5">
                       <dt className="font-semibold text-white">{item.title}</dt>
                       <dd className="mt-2 text-sm leading-6 text-zinc-400">{item.description}</dd>
                     </div>
@@ -269,27 +270,27 @@ export default function LandingPage({ locale }: LandingPageProps) {
           </div>
         </section>
 
-        <section id="how-to-export" className="border-b border-white/[0.07] py-20 sm:py-24">
-          <div className="mx-auto grid w-full max-w-7xl gap-12 px-4 sm:px-6 lg:grid-cols-[0.8fr_1.2fr] lg:px-8">
-            <div>
+        <section id="how-to-export" className="border-b border-white/[0.07] py-12 sm:py-24">
+          <div className="mx-auto grid w-full max-w-7xl gap-8 px-4 sm:gap-12 sm:px-6 lg:grid-cols-[0.8fr_1.2fr] lg:px-8">
+            <div className="min-w-0">
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-red-300">{content.export.eyebrow}</p>
-              <h2 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">{content.export.title}</h2>
-              <p className="mt-5 max-w-xl text-base leading-7 text-zinc-400">{content.export.description}</p>
+              <h2 className="mt-3 text-2xl font-bold tracking-tight sm:mt-4 sm:text-4xl">{content.export.title}</h2>
+              <p className="mt-3 max-w-xl text-sm leading-6 text-zinc-400 sm:mt-5 sm:text-base sm:leading-7">{content.export.description}</p>
               <LandingTakeoutAction locale={locale} openTakeoutLabel={content.export.action} />
               <Link
                 href="/guides/youtube-watch-history-json"
                 hrefLang="en"
-                className="mt-5 block text-sm text-zinc-400 underline-offset-4 transition-colors hover:text-white hover:underline"
+                className="mt-4 block text-sm text-zinc-400 underline-offset-4 transition-colors hover:text-white hover:underline sm:mt-5"
               >
                 {content.export.guideAction}{locale === "en" ? "" : " (EN)"}
               </Link>
             </div>
 
-            <ol className="grid gap-3 sm:grid-cols-2">
+            <ol className="no-scrollbar -mx-4 flex min-w-0 snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0">
               {content.export.steps.map((step, index) => (
-                <li key={step.title} className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+                <li key={step.title} className="w-[80vw] max-w-[300px] shrink-0 snap-start rounded-2xl border border-white/10 bg-white/[0.03] p-5 sm:w-auto sm:max-w-none">
                   <span className="font-mono text-xs font-semibold text-red-300">0{index + 1}</span>
-                  <h3 className="mt-4 font-semibold text-white">{step.title}</h3>
+                  <h3 className="mt-3 font-semibold text-white sm:mt-4">{step.title}</h3>
                   <p className="mt-2 text-sm leading-6 text-zinc-400">{step.description}</p>
                 </li>
               ))}
@@ -297,7 +298,7 @@ export default function LandingPage({ locale }: LandingPageProps) {
           </div>
         </section>
 
-        <section className="border-b border-white/[0.07] py-20 sm:py-24" aria-labelledby="privacy-title">
+        <section className="border-b border-white/[0.07] py-12 sm:py-24" aria-labelledby="privacy-title">
           <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="grid overflow-hidden rounded-3xl border border-red-500/20 bg-gradient-to-br from-red-500/[0.12] via-white/[0.025] to-transparent lg:grid-cols-[1fr_0.9fr]">
               <div className="p-7 sm:p-10">
@@ -330,20 +331,17 @@ export default function LandingPage({ locale }: LandingPageProps) {
 
         <FreeVsPlusSection locale={locale} platform="youtube" />
 
-        <section className="py-20 sm:py-24" aria-labelledby="youtube-faq-title">
+        <section className="py-12 sm:py-24" aria-labelledby="youtube-faq-title">
           <div className="mx-auto w-full max-w-5xl px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl">
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-red-300">{content.faq.eyebrow}</p>
-              <h2 id="youtube-faq-title" className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">{content.faq.title}</h2>
+              <h2 id="youtube-faq-title" className="mt-3 text-2xl font-bold tracking-tight sm:mt-4 sm:text-4xl">{content.faq.title}</h2>
             </div>
-            <div className="mt-10 grid gap-x-10 gap-y-8 md:grid-cols-2">
-              {content.faq.items.map((faq) => (
-                <article key={faq.question} className="border-t border-white/10 pt-5">
-                  <h3 className="font-semibold text-white">{faq.question}</h3>
-                  <p className="mt-2 text-sm leading-6 text-zinc-400">{faq.answer}</p>
-                </article>
-              ))}
-            </div>
+            <FaqAccordion
+              items={content.faq.items}
+              columns={2}
+              accentHoverClass="group-open:text-red-200"
+            />
 
             <div className="mt-14 flex flex-col items-start justify-between gap-4 rounded-3xl border border-[#1DB954]/20 bg-[#1DB954]/[0.05] p-6 sm:flex-row sm:items-center sm:p-7">
               <div>

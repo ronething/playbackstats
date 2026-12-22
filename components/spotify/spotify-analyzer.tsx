@@ -393,18 +393,18 @@ export default function SpotifyAnalyzer({ locale = "en", landingSections }: Spot
           <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.025)_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:linear-gradient(to_bottom,black,transparent_80%)]" />
         </div>
 
-        <div className="relative mx-auto grid w-full max-w-7xl items-center gap-7 px-4 py-8 sm:px-6 sm:py-14 lg:min-h-[720px] lg:grid-cols-[1.02fr_0.98fr] lg:gap-x-12 lg:gap-y-8 lg:px-8 lg:py-20">
+        <div className="relative mx-auto grid w-full max-w-7xl items-center gap-5 px-4 py-5 sm:gap-7 sm:px-6 sm:py-14 lg:min-h-[720px] lg:grid-cols-[1.02fr_0.98fr] lg:gap-x-12 lg:gap-y-8 lg:px-8 lg:py-20">
           <div className="max-w-2xl lg:col-start-1 lg:row-start-1 lg:self-end">
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#1DB954]/25 bg-[#1DB954]/10 px-3 py-1.5 text-xs font-medium text-[#4ade80]">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#1DB954]/25 bg-[#1DB954]/10 px-3 py-1 text-xs font-medium text-[#4ade80] sm:py-1.5">
               <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
               {hero.badge}
             </div>
 
             <h1
-              className={`mt-5 text-balance font-bold text-white sm:mt-7 ${
+              className={`mt-3.5 text-balance font-bold text-white sm:mt-7 ${
                 locale === "ja"
-                  ? "text-3xl leading-[1.22] tracking-[-0.02em] sm:text-5xl sm:leading-[1.18] lg:text-[3.35rem]"
-                  : "text-4xl tracking-[-0.04em] sm:text-5xl lg:text-6xl"
+                  ? "text-[1.85rem] leading-[1.22] tracking-[-0.02em] sm:text-5xl sm:leading-[1.18] lg:text-[3.35rem]"
+                  : "text-[1.95rem] leading-[1.1] tracking-[-0.04em] sm:text-5xl sm:leading-[1.06] lg:text-6xl"
               }`}
             >
               {hero.titlePrefix ? `${hero.titlePrefix} ` : ""}
@@ -413,11 +413,11 @@ export default function SpotifyAnalyzer({ locale = "en", landingSections }: Spot
               </span>
               {hero.titleSuffix ?? ""}
             </h1>
-            <p className="mt-4 max-w-xl text-base leading-7 text-zinc-400 sm:mt-6 sm:text-lg sm:leading-8">
+            <p className="mt-2.5 max-w-xl text-sm leading-6 text-zinc-400 sm:mt-6 sm:text-lg sm:leading-8">
               {hero.description}
             </p>
 
-            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
+            <div className="mt-6 hidden flex-wrap items-center gap-x-5 gap-y-3 sm:flex">
               <button
                 type="button"
                 disabled={isOpeningSample}
@@ -451,22 +451,22 @@ export default function SpotifyAnalyzer({ locale = "en", landingSections }: Spot
             </div>
           </div>
 
-          <div className="max-w-2xl lg:col-start-1 lg:row-start-2 lg:self-start">
-            <div className="grid gap-3 sm:grid-cols-3">
+          <div className="min-w-0 max-w-2xl lg:col-start-1 lg:row-start-2 lg:self-start">
+            <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 sm:pb-0">
               {hero.promises.map((item, index) => {
                 const Icon = promiseIcons[index]
                 return (
-                  <div key={item.label} className="rounded-2xl border border-white/[0.08] bg-white/[0.035] p-4 backdrop-blur">
+                  <div key={item.label} className="w-[74vw] max-w-[260px] shrink-0 snap-start rounded-2xl border border-white/[0.08] bg-white/[0.035] p-3.5 backdrop-blur sm:w-auto sm:max-w-none sm:p-4">
                     <Icon className="h-4 w-4 text-[#4ade80]" aria-hidden="true" />
-                    <p className="mt-4 text-sm font-semibold text-white">{item.label}</p>
+                    <p className="mt-3 text-sm font-semibold text-white sm:mt-4">{item.label}</p>
                     <p className="mt-1 text-xs leading-5 text-zinc-500">{item.detail}</p>
                   </div>
                 )
               })}
             </div>
 
-            <div className="mt-6 flex items-start gap-3 text-sm leading-6 text-zinc-500 sm:mt-8">
-              <Sparkles className="mt-1 h-4 w-4 shrink-0 text-[#4ade80]" aria-hidden="true" />
+            <div className="mt-5 flex items-start gap-3 text-xs leading-5 text-zinc-500 sm:mt-8 sm:text-sm sm:leading-6">
+              <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#4ade80] sm:mt-1" aria-hidden="true" />
               <p>{hero.trustLine}</p>
             </div>
           </div>

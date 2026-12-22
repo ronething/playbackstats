@@ -16,7 +16,7 @@ export default function FreeVsPlusSection({ locale = "en", platform }: FreeVsPlu
     <section
       id="pricing"
       aria-labelledby="free-vs-plus-title"
-      className="border-b border-white/[0.07] py-20 sm:py-24"
+      className="border-b border-white/[0.07] py-12 sm:py-24"
     >
       <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="max-w-2xl">
@@ -27,15 +27,15 @@ export default function FreeVsPlusSection({ locale = "en", platform }: FreeVsPlu
           >
             {copy.eyebrow}
           </p>
-          <h2 id="free-vs-plus-title" className="mt-4 text-3xl font-bold tracking-tight text-white sm:text-4xl">
+          <h2 id="free-vs-plus-title" className="mt-3 text-2xl font-bold tracking-tight text-white sm:mt-4 sm:text-4xl">
             {copy.title}
           </h2>
-          <p className="mt-4 text-base leading-7 text-zinc-400">{copy.subtitle}</p>
+          <p className="mt-3 text-sm leading-6 text-zinc-400 sm:mt-4 sm:text-base sm:leading-7">{copy.subtitle}</p>
         </div>
 
-        <div className="mt-10 grid gap-5 lg:grid-cols-2">
+        <div className="mt-7 grid gap-4 sm:mt-10 sm:gap-5 lg:grid-cols-2">
           {/* Free Tier */}
-          <article className="flex flex-col justify-between rounded-3xl border border-white/10 bg-white/[0.03] p-6 sm:p-8">
+          <article className="flex flex-col justify-between rounded-3xl border border-white/10 bg-white/[0.03] p-5 sm:p-8">
             <div>
               <div className="flex items-center justify-between gap-3">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-200">

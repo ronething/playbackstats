@@ -278,18 +278,18 @@ export default function TikTokAnalyzer({ locale = "en", landingSections }: TikTo
                 <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.025)_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:linear-gradient(to_bottom,black,transparent_82%)]" />
               </div>
 
-              <div className="relative mx-auto grid w-full max-w-7xl items-center gap-7 px-4 py-8 sm:px-6 sm:py-14 lg:min-h-[700px] lg:grid-cols-[1.02fr_0.98fr] lg:gap-x-12 lg:gap-y-8 lg:px-8 lg:py-20">
+              <div className="relative mx-auto grid w-full max-w-7xl items-center gap-5 px-4 py-5 sm:gap-7 sm:px-6 sm:py-14 lg:min-h-[700px] lg:grid-cols-[1.02fr_0.98fr] lg:gap-x-12 lg:gap-y-8 lg:px-8 lg:py-20">
                 <div className="max-w-2xl lg:col-start-1 lg:row-start-1 lg:self-end">
-                  <div className="inline-flex items-center gap-2 rounded-full border border-[#FE2C55]/30 bg-[#FE2C55]/[0.1] px-3 py-1.5 text-xs font-medium text-[#FFD0DA]">
+                  <div className="inline-flex items-center gap-2 rounded-full border border-[#FE2C55]/30 bg-[#FE2C55]/[0.1] px-3 py-1 text-xs font-medium text-[#FFD0DA] sm:py-1.5">
                     <ShieldCheck className="h-3.5 w-3.5 text-[#25F4EE]" aria-hidden="true" />
                     <span>{hero.badge}</span>
                   </div>
 
                   <h1
-                    className={`mt-5 text-balance text-4xl font-bold text-white sm:mt-7 sm:text-5xl lg:text-6xl ${
+                    className={`mt-3.5 text-balance text-[1.95rem] font-bold text-white sm:mt-7 sm:text-5xl lg:text-6xl ${
                       locale === "ja"
                         ? "leading-[1.2] tracking-[-0.02em] sm:leading-[1.18] lg:leading-[1.15]"
-                        : "tracking-[-0.04em]"
+                        : "leading-[1.1] tracking-[-0.04em] sm:leading-[1.06]"
                     }`}
                   >
                     {hero.titleLead}{" "}
@@ -299,14 +299,14 @@ export default function TikTokAnalyzer({ locale = "en", landingSections }: TikTo
                     {hero.titleTail}
                   </h1>
 
-                  <p className="mt-4 max-w-xl text-base leading-7 text-zinc-400 sm:mt-6 sm:text-lg sm:leading-8">
+                  <p className="mt-2.5 max-w-xl text-sm leading-6 text-zinc-400 sm:mt-6 sm:text-lg sm:leading-8">
                     {hero.description}
                   </p>
                 </div>
 
                 <div className="relative lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:pl-4">
                   <div className="absolute -inset-6 rounded-[2rem] bg-[#FE2C55]/[0.07] blur-2xl" />
-                  <div className="relative rounded-[2rem] border border-white/10 bg-[#12141D]/85 p-3 shadow-2xl shadow-black/40 backdrop-blur-xl sm:p-5">
+                  <div className="relative rounded-[1.75rem] border border-white/10 bg-[#12141D]/85 p-3.5 shadow-2xl shadow-black/40 backdrop-blur-xl sm:rounded-[2rem] sm:p-5">
                     <TikTokUpload
                       locale={locale}
                       surface="tiktok_hero"
@@ -317,25 +317,25 @@ export default function TikTokAnalyzer({ locale = "en", landingSections }: TikTo
                   </div>
                 </div>
 
-                <div className="max-w-2xl lg:col-start-1 lg:row-start-2 lg:self-start">
-                  <div className="grid gap-3 sm:grid-cols-3">
+                <div className="min-w-0 max-w-2xl lg:col-start-1 lg:row-start-2 lg:self-start">
+                  <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 sm:pb-0">
                     {hero.promises.map((item, idx) => {
                       const Icon = promiseIcons[idx]
                       return (
                         <div
                           key={item.title}
-                          className="rounded-2xl border border-white/[0.08] bg-[#161823]/55 p-4 backdrop-blur"
+                          className="w-[74vw] max-w-[260px] shrink-0 snap-start rounded-2xl border border-white/[0.08] bg-[#161823]/55 p-3.5 backdrop-blur sm:w-auto sm:max-w-none sm:p-4"
                         >
                           <Icon className={`h-4 w-4 ${idx === 2 ? "text-[#25F4EE]" : "text-[#FE2C55]"}`} aria-hidden="true" />
-                          <p className="mt-4 text-sm font-semibold text-white">{item.title}</p>
+                          <p className="mt-3 text-sm font-semibold text-white sm:mt-4">{item.title}</p>
                           <p className="mt-1 text-xs leading-5 text-zinc-400">{item.detail}</p>
                         </div>
                       )
                     })}
                   </div>
 
-                  <div className="mt-6 flex items-start gap-3 text-sm leading-6 text-zinc-500 sm:mt-7">
-                    <History className="mt-1 h-4 w-4 shrink-0 text-[#FE2C55]" aria-hidden="true" />
+                  <div className="mt-5 flex items-start gap-3 text-xs leading-5 text-zinc-500 sm:mt-7 sm:text-sm sm:leading-6">
+                    <History className="mt-0.5 h-4 w-4 shrink-0 text-[#FE2C55] sm:mt-1" aria-hidden="true" />
                     <p>{hero.trustPills.join(" · ")}</p>
                   </div>
 
