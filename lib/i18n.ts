@@ -20,13 +20,6 @@ interface LandingContent {
     socialDescription: string
     ogLocale: string
   }
-  promo: {
-    label: string
-    mobileDescription: string
-    desktopDescription: string
-    action: string
-    ariaLabel: string
-  }
   nav: {
     homeAriaLabel: string
     navigationAriaLabel: string
@@ -163,13 +156,6 @@ export const landingContent: Record<Locale, LandingContent> = {
         "Import a Google Takeout ZIP or watch-history.json to analyze YouTube viewing stats, top channels, streaks, and trends—privately in your browser.",
       socialDescription: "Analyze your YouTube watch history from Google Takeout with private viewing stats, channel rankings, streaks, and trends.",
       ogLocale: "en_US",
-    },
-    promo: {
-      label: "New Year 2027 AI",
-      mobileDescription: "1 photo → 2027 fireworks video.",
-      desktopDescription: "Wrapping up 2026? Turn 1 photo into a 10s \"Goodbye 2026, Hello 2027\" fireworks video.",
-      action: "Create yours",
-      ariaLabel: "Create a New Year 2027 AI fireworks video from one photo",
     },
     nav: {
       homeAriaLabel: "Playback Stats home",
@@ -343,13 +329,6 @@ export const landingContent: Record<Locale, LandingContent> = {
       socialDescription: "Analysiere deinen YouTube-Wiedergabeverlauf aus Google Takeout mit privaten Statistiken, Kanal-Rankings, Serien und Trends.",
       ogLocale: "de_DE",
     },
-    promo: {
-      label: "Neujahr 2027 KI",
-      mobileDescription: "Mach aus 1 Foto ein 2027-Feuerwerksvideo.",
-      desktopDescription: "2026 im Rückblick? Verwandle 1 Foto in ein 10-Sek.-Feuerwerksvideo für 2027.",
-      action: "Jetzt erstellen",
-      ariaLabel: "Ein Neujahr-2027-KI-Feuerwerksvideo aus einem Foto erstellen",
-    },
     nav: {
       homeAriaLabel: "Playback Stats Startseite",
       navigationAriaLabel: "Playback Stats Navigation",
@@ -517,13 +496,6 @@ export const landingContent: Record<Locale, LandingContent> = {
       description: "Importez une archive Google Takeout ou watch-history.json pour analyser vos statistiques YouTube, chaînes favorites, séries et tendances en privé dans votre navigateur.",
       socialDescription: "Analysez votre historique YouTube depuis Google Takeout avec des statistiques privées, classements de chaînes, séries et tendances.",
       ogLocale: "fr_FR",
-    },
-    promo: {
-      label: "Nouvel An 2027 IA",
-      mobileDescription: "Transformez 1 photo en vidéo feux d’artifice 2027.",
-      desktopDescription: "Bilan 2026 terminé ? Transformez 1 photo en vidéo feux d’artifice 2027 de 10 s.",
-      action: "Créer la vôtre",
-      ariaLabel: "Créer une vidéo IA de feux d’artifice du Nouvel An 2027 à partir d’une photo",
     },
     nav: {
       homeAriaLabel: "Accueil Playback Stats",
@@ -694,13 +666,6 @@ export const landingContent: Record<Locale, LandingContent> = {
       socialDescription:
         "Analiza tu historial de reproducciones de YouTube desde Google Takeout con estadísticas privadas, ranking de canales, rachas y tendencias.",
       ogLocale: "es_ES",
-    },
-    promo: {
-      label: "Año Nuevo 2027 IA",
-      mobileDescription: "Convierte 1 foto en un video de fuegos artificiales 2027.",
-      desktopDescription: "¿Resumen de 2026 listo? Convierte 1 foto en un video vertical de 10 s con fuegos artificiales 2027.",
-      action: "Crear el tuyo",
-      ariaLabel: "Crear un video de fuegos artificiales de Año Nuevo 2027 con IA a partir de una foto",
     },
     nav: {
       homeAriaLabel: "Inicio de Playback Stats",
@@ -967,13 +932,6 @@ export const landingContent: Record<Locale, LandingContent> = {
       socialDescription:
         "Google Takeout の視聴履歴（ZIP / JSON）をブラウザ内で安全に分析。よく見るチャンネルランキング、繰り返し見た動画、視聴リズムや連続視聴記録をログイン不要で可視化します。",
       ogLocale: "ja_JP",
-    },
-    promo: {
-      label: "2027 新年 AI",
-      mobileDescription: "写真1枚で2027年カウントダウン花火動画を作成。",
-      desktopDescription: "2026年の振り返りに。写真1枚から10秒の「2027年花火動画」をAIで作成できます。",
-      action: "今すぐ作成",
-      ariaLabel: "写真1枚から2027年新年AI花火動画を作成する",
     },
     nav: {
       homeAriaLabel: "Playback Stats ホーム",

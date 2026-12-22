@@ -20,7 +20,7 @@ import DataExportCard from "@/components/dashboard/data-export-card"
 import DeepRankingsVault from "@/components/dashboard/deep-rankings-vault"
 import SocialShareBar from "@/components/dashboard/social-share-bar"
 import StoryVideoExportControls from "@/components/dashboard/story-video-export-controls"
-import NewYearPromoCard from "@/components/new-year-promo-card"
+import VideoPromoCard from "@/components/video-promo-card"
 import {
   MobileDashboardTabBar,
   MobileFilterDrawerBar,
@@ -1092,7 +1092,7 @@ export default function SpotifyDashboard({
             onRequestPlusUpgrade={(req) => openPlusModal("receipt_card", "upgrade", req)}
           />
 
-          <NewYearPromoCard surface="spotify" />
+          <VideoPromoCard surface="spotify" />
 
           <SocialShareBar
             platform="spotify"

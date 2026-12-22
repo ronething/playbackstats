@@ -419,7 +419,7 @@ test("Dashboard guards against async CLS and browser auto-translate DOM mutation
   assert.match(spotifyInsightsExplorer, /translate="no"/)
   assert.match(spotifyTrackRanking, /translate="no"/)
   assert.doesNotMatch(spotifyTrackRanking, /h-\[72px\]/)
-  assert.match(spotifyDashboard, /<NewYearPromoCard surface="spotify" \/>/)
+  assert.match(spotifyDashboard, /<VideoPromoCard surface="spotify" \/>/)
   assert.match(spotifyDashboard, /<SpotifyDnaCard[\s\S]*locale=\{locale\}/)
   assert.match(spotifyDashboard, /<SpotifyFilterBar/)
   assert.match(spotifyDashboard, /<SpotifyMonthlyChronicle/)

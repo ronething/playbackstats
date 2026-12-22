@@ -5,7 +5,7 @@ import { ArrowUpRight, CheckCircle2, Clock3, Play, Sparkles, X } from "lucide-re
 
 import CopyDesktopLinkButton from "@/components/copy-desktop-link-button"
 import type { Locale } from "@/lib/i18n"
-import { getActivePromoOffer, type PromoDestination } from "@/lib/promo-config"
+import { getActivePromoOffer } from "@/lib/promo-config"
 
 interface TakeoutWaitCopy {
   regionLabel: string
@@ -19,7 +19,7 @@ interface TakeoutWaitCopy {
   copyLinkLabel: string
   copiedLabel: string
   sampleCta: string
-  promoText: Record<PromoDestination, string>
+  promoText: string
 }
 
 const TAKEOUT_WAIT_COPY: Record<Locale, TakeoutWaitCopy> = {
@@ -35,10 +35,7 @@ const TAKEOUT_WAIT_COPY: Record<Locale, TakeoutWaitCopy> = {
     copyLinkLabel: "Copy link to come back",
     copiedLabel: "Link copied",
     sampleCta: "Preview sample dashboard",
-    promoText: {
-      newyear2027ai: "Waiting for Takeout? Turn 1 photo into a 10s Goodbye 2026 fireworks video",
-      videoeffectsai: "Waiting for Takeout? Turn 1 photo into a 9:16 AI video effect with synced audio",
-    },
+    promoText: "Waiting for Takeout? Turn 1 photo into a 9:16 AI video effect with synced audio",
   },
   de: {
     regionLabel: "Während Google dein Takeout-Archiv erstellt",
@@ -52,10 +49,7 @@ const TAKEOUT_WAIT_COPY: Record<Locale, TakeoutWaitCopy> = {
     copyLinkLabel: "Link zum Zurückkehren kopieren",
     copiedLabel: "Link kopiert",
     sampleCta: "Beispiel-Dashboard ansehen",
-    promoText: {
-      newyear2027ai: "Während Takeout lädt: Aus 1 Foto ein 10-Sek.-Feuerwerksvideo für 2027 erstellen",
-      videoeffectsai: "Während Takeout lädt: Aus 1 Foto einen 9:16-KI-Videoclip mit Ton erstellen",
-    },
+    promoText: "Während Takeout lädt: Aus 1 Foto einen 9:16-KI-Videoclip mit Ton erstellen",
   },
   fr: {
     regionLabel: "Pendant que Google prépare votre archive Takeout",
@@ -69,10 +63,7 @@ const TAKEOUT_WAIT_COPY: Record<Locale, TakeoutWaitCopy> = {
     copyLinkLabel: "Copier le lien pour revenir",
     copiedLabel: "Lien copié",
     sampleCta: "Explorer le tableau de bord démo",
-    promoText: {
-      newyear2027ai: "En attendant Takeout : créez une vidéo feux d’artifice 2027 de 10 s avec 1 photo",
-      videoeffectsai: "En attendant Takeout : transformez 1 photo en clip vidéo IA 9:16 avec audio",
-    },
+    promoText: "En attendant Takeout : transformez 1 photo en clip vidéo IA 9:16 avec audio",
   },
   es: {
     regionLabel: "Mientras Google prepara tu archivo de Takeout",
@@ -86,10 +77,7 @@ const TAKEOUT_WAIT_COPY: Record<Locale, TakeoutWaitCopy> = {
     copyLinkLabel: "Copiar enlace para volver",
     copiedLabel: "Enlace copiado",
     sampleCta: "Ver panel de ejemplo",
-    promoText: {
-      newyear2027ai: "¿Esperando Takeout? Convierte 1 foto en un video de fuegos artificiales 2027",
-      videoeffectsai: "¿Esperando Takeout? Crea un clip de video IA 9:16 con audio desde 1 foto",
-    },
+    promoText: "¿Esperando Takeout? Crea un clip de video IA 9:16 con audio desde 1 foto",
   },
   ja: {
     regionLabel: "Google Takeout の作成完了を待つ間のガイド",
@@ -103,10 +91,7 @@ const TAKEOUT_WAIT_COPY: Record<Locale, TakeoutWaitCopy> = {
     copyLinkLabel: "戻る用リンクをコピー",
     copiedLabel: "コピーしました",
     sampleCta: "サンプル画面を体験",
-    promoText: {
-      newyear2027ai: "待ち時間に：写真1枚から 2026→2027 花火ショート動画（10秒）を作成",
-      videoeffectsai: "待ち時間に：写真1枚から音ハメ 9:16 AI 動画エフェクトを作成",
-    },
+    promoText: "待ち時間に：写真1枚から音ハメ 9:16 AI 動画エフェクトを作成",
   },
 }
 
@@ -131,7 +116,6 @@ export default function TakeoutWaitPanel({
 
   const copy = TAKEOUT_WAIT_COPY[locale] ?? TAKEOUT_WAIT_COPY.en
   const promo = getActivePromoOffer("takeout_wait")
-  const isAmber = promo.accent === "amber"
   const sampleHref = locale === "en" ? "/dashboard?sample=1" : `/dashboard?sample=1&lang=${locale}`
 
   return (
@@ -203,11 +187,7 @@ export default function TakeoutWaitPanel({
         data-rybbit-prop-variant="wait_panel_strip"
         data-rybbit-prop-area="cta"
         data-rybbit-prop-destination={promo.destination}
-        className={`mt-3 flex items-center gap-3 rounded-xl border p-2.5 transition-colors ${
-          isAmber
-            ? "border-amber-400/25 bg-amber-400/[0.08] hover:border-amber-300/40 hover:bg-amber-400/[0.14]"
-            : "border-violet-400/25 bg-violet-400/[0.08] hover:border-violet-300/40 hover:bg-violet-400/[0.14]"
-        }`}
+        className="mt-3 flex items-center gap-3 rounded-xl border border-violet-400/25 bg-violet-400/[0.08] p-2.5 transition-colors hover:border-violet-300/40 hover:bg-violet-400/[0.14]"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
@@ -219,22 +199,13 @@ export default function TakeoutWaitPanel({
           className="h-12 w-7 shrink-0 rounded-md border border-white/15 object-cover"
         />
         <div className="min-w-0 flex-1">
-          <div
-            className={`flex items-center gap-1 text-[11px] font-semibold ${
-              isAmber ? "text-amber-200" : "text-violet-200"
-            }`}
-          >
+          <div className="flex items-center gap-1 text-[11px] font-semibold text-violet-200">
             <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
             <span className="truncate">{promo.badge}</span>
           </div>
-          <p className="mt-0.5 text-xs leading-4 text-zinc-200">
-            {copy.promoText[promo.destination] ?? promo.compactText}
-          </p>
+          <p className="mt-0.5 text-xs leading-4 text-zinc-200">{copy.promoText}</p>
         </div>
-        <ArrowUpRight
-          className={`h-4 w-4 shrink-0 ${isAmber ? "text-amber-200" : "text-violet-200"}`}
-          aria-hidden="true"
-        />
+        <ArrowUpRight className="h-4 w-4 shrink-0 text-violet-200" aria-hidden="true" />
       </a>
     </div>
   )
