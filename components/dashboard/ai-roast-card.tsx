@@ -45,9 +45,11 @@ interface AiRoastCardProps {
   locale?: Locale
   isPlus: boolean
   isSample?: boolean
+  autoTriggerSignal?: boolean
   receiptModel?: ShareCardModel | null
   onOpenPlusModal: (view?: "upgrade" | "restore", request?: PlusUpgradeRequest) => void
   onVerdictReady?: (verdict: string) => void
+  onPreviewChange?: (state: { preview: RoastPreviewResult | null; loading: boolean }) => void
   onApplyToReceipt?: (verdict: string) => void
   onJumpToVideo?: () => void
   onDownloadCsv?: () => void
@@ -154,9 +156,11 @@ export default function AiRoastCard({
   locale = "en",
   isPlus,
   isSample = false,
+  autoTriggerSignal = false,
   receiptModel,
   onOpenPlusModal,
   onVerdictReady,
+  onPreviewChange,
   onApplyToReceipt,
   onJumpToVideo,
   onDownloadCsv,
@@ -227,6 +231,10 @@ export default function AiRoastCard({
       onVerdictReady?.(preview.verdict)
     }
   }, [onVerdictReady, preview?.verdict])
+
+  useEffect(() => {
+    onPreviewChange?.({ preview: preview ?? null, loading: loadingPreview })
+  }, [loadingPreview, onPreviewChange, preview])
 
   const runPreview = useCallback(
     async (trigger: "auto" | "click") => {
@@ -302,6 +310,19 @@ export default function AiRoastCard({
     observer.observe(node)
     return () => observer.disconnect()
   }, [isPlus, isSample, loadingPreview, preview, resolvedDatasetKey, runPreview])
+
+  // Allow mobile Overview teaser / Roast tab switch to prefetch the free teaser
+  // even while the full card is hidden inside a non-active mobile tab.
+  useEffect(() => {
+    if (!autoTriggerSignal || isPlus || isSample) return
+    if (preview) {
+      autoTriggeredDatasetRef.current = resolvedDatasetKey
+      return
+    }
+    if (loadingPreview || autoTriggeredDatasetRef.current === resolvedDatasetKey) return
+    autoTriggeredDatasetRef.current = resolvedDatasetKey
+    void runPreview("auto")
+  }, [autoTriggerSignal, isPlus, isSample, loadingPreview, preview, resolvedDatasetKey, runPreview])
 
   const handleGenerateFull = useCallback(
     async (tone: RoastTone, force = false) => {

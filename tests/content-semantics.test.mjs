@@ -817,4 +817,25 @@ test("Cache-Control, deploymentId skew protection, header breakpoints, and multi
   assert.match(aiRoastCard, /summary\.platform === "apple-music"/)
   assert.match(aiRoastCard, /summary\.platform === "youtube-music"/)
   assert.match(ytmLanding, /<FreeVsPlusSection locale=\{locale\} platform="youtube-music" \/>/)
+
+  const mobileShell = readFileSync(
+    new URL("../components/mobile/mobile-dashboard-shell.tsx", import.meta.url),
+    "utf8",
+  )
+  const mobileHero = readFileSync(
+    new URL("../components/mobile/mobile-output-hero.tsx", import.meta.url),
+    "utf8",
+  )
+
+  assert.match(aiRoastCard, /autoTriggerSignal/)
+  assert.match(mobileShell, /export function MobileOverviewBridge/)
+  assert.match(mobileShell, /trackEvent\("mobile_overview_bridge_click"/)
+  assert.match(mobileShell, /trackEvent\("mobile_dashboard_tab_switch"/)
+  assert.match(mobileShell, /trackEvent\("mobile_filter_drawer_open"/)
+  assert.match(mobileNav, /trackEvent\("mobile_nav_drawer_open"/)
+  assert.match(mobileHero, /trackEvent\("mobile_hero_card_switch"/)
+  assert.match(mobileHero, /\/share-art\/mobile\//)
+  assert.match(mobileHero, /fetchPriority="low"/)
+  assert.doesNotMatch(mobileHero, /blur-2xl/)
+  assert.match(youtubeLanding, /rel="preload"[\s\S]*?\/share-art\/mobile\/yt-cinema-prism\.webp/)
 })

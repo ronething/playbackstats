@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { ReceiptText, Sparkles, Smartphone } from "lucide-react"
 
+import { trackEvent } from "@/lib/analytics"
 import type { Locale } from "@/lib/i18n"
 
 export type OutputHeroPlatform = "youtube" | "youtube-music" | "spotify" | "tiktok" | "apple-music"
@@ -13,10 +14,9 @@ interface MobileOutputHeroProps {
 }
 
 interface PlatformShowcaseSpec {
-  accentHex: string
   accentText: string
   accentBorder: string
-  accentGlow: string
+  accentRadial: string
   posterArt: string
   storyArt: string
   badge: string
@@ -30,14 +30,15 @@ interface PlatformShowcaseSpec {
   storyCaption: string
 }
 
+const CARD_KEYS = ["receipt", "poster", "story"] as const
+
 const SHOWCASE_BY_PLATFORM: Record<OutputHeroPlatform, PlatformShowcaseSpec> = {
   youtube: {
-    accentHex: "#ef4444",
     accentText: "text-red-300",
     accentBorder: "border-red-500/35",
-    accentGlow: "from-red-500/25 via-rose-500/10 to-transparent",
-    posterArt: "/share-art/yt-cinema-prism.webp",
-    storyArt: "/share-art/yt-night-owl.webp",
+    accentRadial: "radial-gradient(ellipse at center, rgba(239,68,68,0.22) 0%, rgba(244,63,94,0.08) 45%, transparent 72%)",
+    posterArt: "/share-art/mobile/yt-cinema-prism.webp",
+    storyArt: "/share-art/mobile/yt-night-owl.webp",
     badge: "SAMPLE · YOUTUBE",
     posterHeadline: "836",
     posterMetric: "videos · 16 channels",
@@ -53,12 +54,11 @@ const SHOWCASE_BY_PLATFORM: Record<OutputHeroPlatform, PlatformShowcaseSpec> = {
     storyCaption: "Active streak · Local 9:16",
   },
   "youtube-music": {
-    accentHex: "#f43f5e",
     accentText: "text-rose-300",
     accentBorder: "border-rose-500/35",
-    accentGlow: "from-rose-500/25 via-red-500/10 to-transparent",
-    posterArt: "/share-art/yt-night-owl.webp",
-    storyArt: "/share-art/sp-midnight-audio.webp",
+    accentRadial: "radial-gradient(ellipse at center, rgba(244,63,94,0.22) 0%, rgba(239,68,68,0.08) 45%, transparent 72%)",
+    posterArt: "/share-art/mobile/yt-night-owl.webp",
+    storyArt: "/share-art/mobile/sp-midnight-audio.webp",
     badge: "SAMPLE · YT MUSIC",
     posterHeadline: "1,527",
     posterMetric: "plays · 14 artists",
@@ -74,12 +74,11 @@ const SHOWCASE_BY_PLATFORM: Record<OutputHeroPlatform, PlatformShowcaseSpec> = {
     storyCaption: "Night owl peak · 9:16",
   },
   spotify: {
-    accentHex: "#1DB954",
     accentText: "text-[#4ade80]",
     accentBorder: "border-[#1DB954]/40",
-    accentGlow: "from-[#1DB954]/25 via-emerald-400/10 to-transparent",
-    posterArt: "/share-art/sp-evening-vinyl.webp",
-    storyArt: "/share-art/sp-midnight-audio.webp",
+    accentRadial: "radial-gradient(ellipse at center, rgba(29,185,84,0.22) 0%, rgba(52,211,153,0.08) 45%, transparent 72%)",
+    posterArt: "/share-art/mobile/sp-evening-vinyl.webp",
+    storyArt: "/share-art/mobile/sp-midnight-audio.webp",
     badge: "SAMPLE · SPOTIFY",
     posterHeadline: "128.9h",
     posterMetric: "exact listening · 16 artists",
@@ -95,12 +94,11 @@ const SHOWCASE_BY_PLATFORM: Record<OutputHeroPlatform, PlatformShowcaseSpec> = {
     storyCaption: "Natural completion · 9:16",
   },
   tiktok: {
-    accentHex: "#FE2C55",
     accentText: "text-[#FF859D]",
     accentBorder: "border-[#FE2C55]/40",
-    accentGlow: "from-[#FE2C55]/25 via-[#25F4EE]/10 to-transparent",
-    posterArt: "/share-art/yt-night-owl.webp",
-    storyArt: "/share-art/yt-cinema-prism.webp",
+    accentRadial: "radial-gradient(ellipse at center, rgba(254,44,85,0.22) 0%, rgba(37,244,238,0.08) 45%, transparent 72%)",
+    posterArt: "/share-art/mobile/yt-night-owl.webp",
+    storyArt: "/share-art/mobile/yt-cinema-prism.webp",
     badge: "SAMPLE · TIKTOK",
     posterHeadline: "15.6k",
     posterMetric: "clips · 13.0s median pace",
@@ -116,12 +114,11 @@ const SHOWCASE_BY_PLATFORM: Record<OutputHeroPlatform, PlatformShowcaseSpec> = {
     storyCaption: "Median swipe · 9:16",
   },
   "apple-music": {
-    accentHex: "#FA233B",
     accentText: "text-[#FDA4AF]",
     accentBorder: "border-[#FA233B]/40",
-    accentGlow: "from-[#FA233B]/25 via-[#FB5C74]/10 to-transparent",
-    posterArt: "/share-art/sp-evening-vinyl.webp",
-    storyArt: "/share-art/sp-midnight-audio.webp",
+    accentRadial: "radial-gradient(ellipse at center, rgba(250,35,59,0.22) 0%, rgba(251,92,116,0.08) 45%, transparent 72%)",
+    posterArt: "/share-art/mobile/sp-evening-vinyl.webp",
+    storyArt: "/share-art/mobile/sp-midnight-audio.webp",
     badge: "SAMPLE · REPLAY+",
     posterHeadline: "256.2h",
     posterMetric: "4,951 qualified plays",
@@ -152,6 +149,18 @@ export default function MobileOutputHero({ platform, locale = "en" }: MobileOutp
   // 0 = left receipt, 1 = center poster (default), 2 = right story
   const [activeIndex, setActiveIndex] = useState<0 | 1 | 2>(1)
 
+  const selectCard = (nextIndex: 0 | 1 | 2, trigger: "card" | "pill") => {
+    if (nextIndex !== activeIndex) {
+      trackEvent("mobile_hero_card_switch", {
+        platform,
+        card: CARD_KEYS[nextIndex],
+        trigger,
+        locale,
+      })
+    }
+    setActiveIndex(nextIndex)
+  }
+
   const getCardStyle = (index: 0 | 1 | 2) => {
     const rel = (index - activeIndex + 3) % 3
     if (rel === 0) {
@@ -163,20 +172,21 @@ export default function MobileOutputHero({ platform, locale = "en" }: MobileOutp
   }
 
   return (
-    <div className="sm:hidden">
+    <div className="sm:hidden" style={{ contain: "layout style paint" }}>
       <div className="relative mx-auto flex h-[196px] w-full max-w-[330px] items-center justify-center overflow-visible">
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute inset-x-6 inset-y-4 rounded-full bg-gradient-to-tr ${spec.accentGlow} blur-2xl`}
+          className="pointer-events-none absolute inset-0"
+          style={{ background: spec.accentRadial }}
         />
 
         {/* Card 0: Thermal Receipt preview */}
         <button
           type="button"
-          onClick={() => setActiveIndex(0)}
+          onClick={() => selectCard(0, "card")}
           aria-pressed={activeIndex === 0}
           aria-label={`Preview ${labels[0]}`}
-          className={`absolute h-[176px] w-[140px] overflow-hidden rounded-2xl border border-zinc-200/20 bg-[#f6f3ec] p-3 text-left text-zinc-900 transition-all duration-300 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${getCardStyle(0)}`}
+          className={`absolute h-[176px] w-[140px] overflow-hidden rounded-2xl border border-zinc-200/20 bg-[#f6f3ec] p-3 text-left text-zinc-900 transition-[transform,opacity] duration-300 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${getCardStyle(0)}`}
         >
           <div className="flex items-center justify-between border-b border-dashed border-zinc-400/70 pb-1.5 font-mono text-[8px] font-bold tracking-[0.14em] text-zinc-700">
             <span>{spec.receiptTitle}</span>
@@ -204,20 +214,21 @@ export default function MobileOutputHero({ platform, locale = "en" }: MobileOutp
           />
         </button>
 
-        {/* Card 1: Center Editorial DNA Poster (real WebP art) */}
+        {/* Card 1: Center Editorial DNA Poster (mobile-sized WebP art, LCP candidate) */}
         <button
           type="button"
-          onClick={() => setActiveIndex(1)}
+          onClick={() => selectCard(1, "card")}
           aria-pressed={activeIndex === 1}
           aria-label={`Preview ${labels[1]}`}
-          className={`absolute h-[184px] w-[154px] overflow-hidden rounded-2xl border ${spec.accentBorder} bg-zinc-950 text-left transition-all duration-300 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${getCardStyle(1)}`}
+          className={`absolute h-[184px] w-[154px] overflow-hidden rounded-2xl border ${spec.accentBorder} bg-zinc-950 text-left transition-[transform,opacity] duration-300 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${getCardStyle(1)}`}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={spec.posterArt}
             alt=""
-            width={308}
-            height={368}
+            width={320}
+            height={429}
+            loading="eager"
             decoding="async"
             fetchPriority="high"
             className="absolute inset-0 h-full w-full object-cover opacity-55"
@@ -225,7 +236,7 @@ export default function MobileOutputHero({ platform, locale = "en" }: MobileOutp
           <div className="absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/65 to-zinc-950/20" />
           <div className="relative flex h-full flex-col justify-between p-3">
             <div className="flex items-center justify-between gap-1">
-              <span className="whitespace-nowrap rounded-full bg-black/60 px-1.5 py-0.5 font-mono text-[7.5px] font-semibold uppercase tracking-[0.1em] text-zinc-200 backdrop-blur-sm">
+              <span className="whitespace-nowrap rounded-full bg-black/75 px-1.5 py-0.5 font-mono text-[7.5px] font-semibold uppercase tracking-[0.1em] text-zinc-200">
                 {spec.badge}
               </span>
               <Sparkles className={`h-3 w-3 shrink-0 ${spec.accentText}`} aria-hidden="true" />
@@ -242,21 +253,23 @@ export default function MobileOutputHero({ platform, locale = "en" }: MobileOutp
           </div>
         </button>
 
-        {/* Card 2: 9:16 Story Recap Preview */}
+        {/* Card 2: 9:16 Story Recap Preview (deprioritized secondary image) */}
         <button
           type="button"
-          onClick={() => setActiveIndex(2)}
+          onClick={() => selectCard(2, "card")}
           aria-pressed={activeIndex === 2}
           aria-label={`Preview ${labels[2]}`}
-          className={`absolute h-[176px] w-[134px] overflow-hidden rounded-2xl border border-white/15 bg-zinc-900 text-left transition-all duration-300 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${getCardStyle(2)}`}
+          className={`absolute h-[176px] w-[134px] overflow-hidden rounded-2xl border border-white/15 bg-zinc-900 text-left transition-[transform,opacity] duration-300 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${getCardStyle(2)}`}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={spec.storyArt}
             alt=""
-            width={268}
-            height={352}
+            width={320}
+            height={429}
+            loading="lazy"
             decoding="async"
+            fetchPriority="low"
             className="absolute inset-0 h-full w-full object-cover opacity-50"
           />
           <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/30 to-zinc-950/95" />
@@ -291,7 +304,7 @@ export default function MobileOutputHero({ platform, locale = "en" }: MobileOutp
             <button
               key={label}
               type="button"
-              onClick={() => setActiveIndex(cardIdx)}
+              onClick={() => selectCard(cardIdx, "pill")}
               aria-pressed={isActive}
               className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
                 isActive

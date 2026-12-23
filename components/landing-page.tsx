@@ -100,6 +100,14 @@ export default function LandingPage({ locale }: LandingPageProps) {
 
   return (
     <div className="dark min-h-screen bg-zinc-950 text-white">
+      <link
+        rel="preload"
+        as="image"
+        href="/share-art/mobile/yt-cinema-prism.webp"
+        type="image/webp"
+        media="(max-width: 639px)"
+        fetchPriority="high"
+      />
       <JsonLd data={structuredData} />
       <PlaybackHeader
         activePlatform="youtube"
@@ -111,8 +119,8 @@ export default function LandingPage({ locale }: LandingPageProps) {
       <main id="main-content">
         <section id="upload" className="relative overflow-hidden border-b border-white/[0.07]">
           <div className="pointer-events-none absolute inset-0">
-            <div className="absolute left-[-14rem] top-[-12rem] h-[32rem] w-[32rem] rounded-full bg-red-500/10 blur-[100px]" />
-            <div className="absolute right-[-12rem] top-[8rem] h-[28rem] w-[28rem] rounded-full bg-rose-400/[0.06] blur-[110px]" />
+            <div className="hidden sm:block absolute left-[-14rem] top-[-12rem] h-[32rem] w-[32rem] rounded-full bg-red-500/10 blur-[100px]" />
+            <div className="hidden sm:block absolute right-[-12rem] top-[8rem] h-[28rem] w-[28rem] rounded-full bg-rose-400/[0.06] blur-[110px]" />
             <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.025)_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:linear-gradient(to_bottom,black,transparent_82%)]" />
           </div>
 
@@ -142,8 +150,8 @@ export default function LandingPage({ locale }: LandingPageProps) {
             </div>
 
             <div className="relative lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:pl-4">
-              <div className="absolute -inset-6 rounded-[2rem] bg-red-500/[0.1] blur-2xl" />
-              <div className="relative rounded-[1.75rem] border border-white/10 bg-zinc-950/70 p-3.5 shadow-2xl shadow-black/30 backdrop-blur-xl sm:rounded-[2rem] sm:p-5">
+              <div className="hidden sm:block absolute -inset-6 rounded-[2rem] bg-red-500/[0.1] blur-2xl" />
+              <div className="relative rounded-[1.75rem] border border-white/10 bg-zinc-950/92 p-3.5 shadow-2xl shadow-black/30 sm:rounded-[2rem] sm:bg-zinc-950/70 sm:p-5 sm:backdrop-blur-xl">
                 <FileUploadForm locale={locale} />
               </div>
             </div>

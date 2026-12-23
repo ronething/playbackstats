@@ -20,8 +20,10 @@ import SocialShareBar from "@/components/dashboard/social-share-bar"
 import {
   MobileDashboardTabBar,
   MobileFilterDrawerBar,
+  MobileOverviewBridge,
   MobileTabSection,
   type MobileDashboardTab,
+  type MobileRoastPreviewState,
 } from "@/components/mobile/mobile-dashboard-shell"
 import PolarRhythmClock from "@/components/mobile/polar-rhythm-clock"
 import RecapPlusModal, { type RecapPlusModalView } from "@/components/recap-plus-modal"
@@ -153,6 +155,11 @@ export default function TikTokDashboard({
   const [hoveredClockSlot, setHoveredClockSlot] = useState<string | null>(null)
   const [mobileClockMode, setMobileClockMode] = useState<"dial" | "matrix">("dial")
   const [mobileTab, setMobileTab] = useState<MobileDashboardTab>("overview")
+  const [mobileRoastPrefetch, setMobileRoastPrefetch] = useState(false)
+  const [roastPreviewState, setRoastPreviewState] = useState<MobileRoastPreviewState>({
+    preview: null,
+    loading: false,
+  })
   const [blurSearches, setBlurSearches] = useState(false)
   const [blurComments, setBlurComments] = useState(true)
   const [hideCardTotals, setHideCardTotals] = useState(false)
@@ -558,6 +565,7 @@ export default function TikTokDashboard({
             platform="tiktok"
             periodLabel={periodLabel}
             summaryText={`${cutoffSeconds / 60}m gap`}
+            locale={locale}
           >
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.025] px-4 py-3">
             <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Time period filter">
@@ -1082,6 +1090,18 @@ export default function TikTokDashboard({
           intlLocale={intlLocale}
         />
 
+        <MobileOverviewBridge
+          platform="tiktok"
+          locale={locale}
+          isPlus={isPlus}
+          isSample={session.isSample}
+          preview={roastPreviewState.preview}
+          loading={roastPreviewState.loading}
+          onRoastVisible={() => setMobileRoastPrefetch(true)}
+          onOpenRoast={() => setMobileTab("roast")}
+          onOpenStudio={() => setMobileTab("studio")}
+        />
+
         {/* CHAPTER 04 + AI ROAST (Roast tab) */}
         </MobileTabSection>
         <MobileTabSection tab="roast" activeTab={mobileTab}>
@@ -1403,9 +1423,11 @@ export default function TikTokDashboard({
             locale={locale}
             isPlus={isPlus}
             isSample={session.isSample}
+            autoTriggerSignal={mobileTab === "roast" || mobileRoastPrefetch}
             receiptModel={shareCardModel}
             onOpenPlusModal={(view, req) => openPlusModal(view ?? "upgrade", "ai_roast", req)}
             onVerdictReady={(v) => setRoastVerdict(v)}
+            onPreviewChange={setRoastPreviewState}
             onApplyToReceipt={(v) => {
               setRoastVerdict(v)
               setRequestedCardTemplate("receipt")
@@ -1483,6 +1505,8 @@ export default function TikTokDashboard({
           platform="tiktok"
           activeTab={mobileTab}
           onTabChange={setMobileTab}
+          locale={locale}
+          isSample={session.isSample}
           chartsLabel="Pace"
         />
 

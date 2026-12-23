@@ -24,8 +24,10 @@ import VideoPromoCard from "@/components/video-promo-card"
 import {
   MobileDashboardTabBar,
   MobileFilterDrawerBar,
+  MobileOverviewBridge,
   MobileTabSection,
   type MobileDashboardTab,
+  type MobileRoastPreviewState,
 } from "@/components/mobile/mobile-dashboard-shell"
 import RecapPlusModal, { type RecapPlusModalView } from "@/components/recap-plus-modal"
 import SpotifyArtwork from "@/components/spotify/spotify-artwork"
@@ -209,6 +211,11 @@ export default function SpotifyDashboard({
   const [featuredCover, setFeaturedCover] = useState<{ uri: string; url: string | null } | null>(null)
   const [storyOpen, setStoryOpen] = useState(false)
   const [mobileTab, setMobileTab] = useState<MobileDashboardTab>("overview")
+  const [mobileRoastPrefetch, setMobileRoastPrefetch] = useState(false)
+  const [roastPreviewState, setRoastPreviewState] = useState<MobileRoastPreviewState>({
+    preview: null,
+    loading: false,
+  })
   const isPlus = useSyncExternalStore(subscribePlusStatus, getPlusStatusSnapshot, () => false)
   const [roastVerdict, setRoastVerdict] = useState<string | undefined>(undefined)
   const [requestedTemplate, setRequestedTemplate] = useState<ShareCardTemplate | null>(null)
@@ -582,6 +589,7 @@ export default function SpotifyDashboard({
               platform="spotify"
               periodLabel={analysis.range.label}
               summaryText={dateRangeLabel}
+              locale={locale}
             >
               <SpotifyFilterBar
                 availableYears={availableYears}
@@ -985,9 +993,11 @@ export default function SpotifyDashboard({
           locale={locale}
           isPlus={isPlus}
           isSample={Boolean(dataset.isSample)}
+          autoTriggerSignal={mobileTab === "roast" || mobileRoastPrefetch}
           receiptModel={spotifyShareCardModel}
           onOpenPlusModal={(view, req) => openPlusModal("ai_roast", view, req)}
           onVerdictReady={setRoastVerdict}
+          onPreviewChange={setRoastPreviewState}
           onApplyToReceipt={(verdict) => {
             setRoastVerdict(verdict)
             setRequestedTemplate("receipt")
@@ -1020,6 +1030,18 @@ export default function SpotifyDashboard({
         <div className="dashboard-section-deferred">
           <SpotifyInsightsExplorer analysis={analysis} />
         </div>
+
+        <MobileOverviewBridge
+          platform="spotify"
+          locale={locale}
+          isPlus={isPlus}
+          isSample={Boolean(dataset.isSample)}
+          preview={roastPreviewState.preview}
+          loading={roastPreviewState.loading}
+          onRoastVisible={() => setMobileRoastPrefetch(true)}
+          onOpenRoast={() => setMobileTab("roast")}
+          onOpenStudio={() => setMobileTab("studio")}
+        />
         </MobileTabSection>
 
         {/* Chapter 04: Signature Moments Bento */}
@@ -1121,6 +1143,8 @@ export default function SpotifyDashboard({
           platform="spotify"
           activeTab={mobileTab}
           onTabChange={setMobileTab}
+          locale={locale}
+          isSample={Boolean(dataset.isSample)}
         />
 
         <SpotifyStoryRecapDialog

@@ -20,8 +20,10 @@ import YoutubeFilterBar from "@/components/dashboard/youtube-filter-bar"
 import {
   MobileDashboardTabBar,
   MobileFilterDrawerBar,
+  MobileOverviewBridge,
   MobileTabSection,
   type MobileDashboardTab,
+  type MobileRoastPreviewState,
 } from "@/components/mobile/mobile-dashboard-shell"
 import PlaybackFooter from "@/components/playback-footer"
 import PlaybackHeader from "@/components/playback-header"
@@ -155,6 +157,11 @@ export default function DashboardPage() {
   const [error, setError] = useState<string | null>(null)
   const [storyOpen, setStoryOpen] = useState(false)
   const [mobileTab, setMobileTab] = useState<MobileDashboardTab>("overview")
+  const [mobileRoastPrefetch, setMobileRoastPrefetch] = useState(false)
+  const [roastPreviewState, setRoastPreviewState] = useState<MobileRoastPreviewState>({
+    preview: null,
+    loading: false,
+  })
   const isPlus = useSyncExternalStore(subscribePlusStatus, getPlusStatusSnapshot, () => false)
   const [roastVerdict, setRoastVerdict] = useState<string | undefined>(undefined)
   const [requestedCardTemplate, setRequestedCardTemplate] = useState<ShareCardTemplate | null>(null)
@@ -784,6 +791,7 @@ export default function DashboardPage() {
                       (filters.excludeShortsUrl ? 1 : 0)
                     }
                     summaryText={dateRangeLabel}
+                    locale={locale}
                   >
                     <YoutubeFilterBar
                       summary={session.dataset.summary}
@@ -882,9 +890,11 @@ export default function DashboardPage() {
                     locale={locale}
                     isPlus={isPlus}
                     isSample={Boolean(session?.isSample)}
+                    autoTriggerSignal={mobileTab === "roast" || mobileRoastPrefetch}
                     receiptModel={youtubeShareCardModel}
                     onOpenPlusModal={(view, req) => openPlusModal("ai_roast", view, req)}
                     onVerdictReady={setRoastVerdict}
+                    onPreviewChange={setRoastPreviewState}
                     onApplyToReceipt={(verdict) => {
                       setRoastVerdict(verdict)
                       setRequestedCardTemplate("receipt")
@@ -919,6 +929,20 @@ export default function DashboardPage() {
                     advancedStats={advancedStats}
                   />
                 </div>
+
+                {roastSummary && (
+                  <MobileOverviewBridge
+                    platform="youtube"
+                    locale={locale}
+                    isPlus={isPlus}
+                    isSample={Boolean(session?.isSample)}
+                    preview={roastPreviewState.preview}
+                    loading={roastPreviewState.loading}
+                    onRoastVisible={() => setMobileRoastPrefetch(true)}
+                    onOpenRoast={() => setMobileTab("roast")}
+                    onOpenStudio={() => setMobileTab("studio")}
+                  />
+                )}
               </MobileTabSection>
 
               {/* Chapter 04: Signature Moments Bento (Bookends with Thumbnails, Streak, Busiest Day, Habits) */}
@@ -1004,6 +1028,8 @@ export default function DashboardPage() {
                 platform="youtube"
                 activeTab={mobileTab}
                 onTabChange={setMobileTab}
+                locale={locale}
+                isSample={Boolean(session?.isSample)}
               />
 
               {/* Interactive 7-Slide Story Recap Modal */}
