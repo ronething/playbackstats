@@ -22,6 +22,7 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer"
+import { trackEvent } from "@/lib/analytics"
 import { cn } from "@/lib/utils"
 
 export type MobileNavPlatformId = "youtube" | "spotify" | "youtube-music" | "tiktok" | "apple-music"
@@ -83,11 +84,20 @@ export default function PlaybackMobileNav({
   const currentLabel = current?.label ?? neutralPlatformLabel
   const currentDotClass = current?.dotClass ?? "bg-zinc-400"
 
+  const openDrawer = (trigger: "platform_pill" | "locale_pill") => {
+    trackEvent("mobile_nav_drawer_open", {
+      active_platform: activePlatform ?? "none",
+      trigger,
+      locale,
+    })
+    setOpen(true)
+  }
+
   return (
     <div className="flex flex-1 items-center justify-between gap-2 lg:hidden">
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => openDrawer("platform_pill")}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={`Switch platform (${currentLabel})`}
@@ -103,7 +113,7 @@ export default function PlaybackMobileNav({
         {showLanguageSwitcher ? (
           <button
             type="button"
-            onClick={() => setOpen(true)}
+            onClick={() => openDrawer("locale_pill")}
             aria-label={`${localeLabel}: ${locale.toUpperCase()}`}
             className="inline-flex h-10 min-w-[44px] items-center justify-center gap-1.5 rounded-full border border-white/12 bg-white/[0.05] px-3 text-xs font-semibold uppercase text-zinc-200 transition-colors hover:bg-white/[0.1] active:scale-[0.97]"
           >
@@ -115,6 +125,13 @@ export default function PlaybackMobileNav({
             href={featuredGuide.href}
             aria-current={featuredGuide.isCurrent ? "page" : undefined}
             aria-label={featuredGuide.label}
+            onClick={() =>
+              trackEvent("mobile_nav_guide_click", {
+                active_platform: activePlatform ?? "none",
+                surface: "header_icon",
+                locale,
+              })
+            }
             className={cn(
               "inline-flex h-10 min-w-[44px] items-center justify-center gap-1.5 rounded-full border border-white/12 bg-white/[0.05] px-3 text-xs font-medium text-zinc-200 transition-colors active:scale-[0.97]",
               featuredGuide.isCurrent && "border-white/30 bg-white/[0.14] text-white",
@@ -146,7 +163,16 @@ export default function PlaybackMobileNav({
                   <Link
                     key={platform.id}
                     href={platform.href}
-                    onClick={() => setOpen(false)}
+                    onClick={() => {
+                      if (platform.id !== activePlatform) {
+                        trackEvent("mobile_nav_platform_click", {
+                          from_platform: activePlatform ?? "none",
+                          to_platform: platform.id,
+                          locale,
+                        })
+                      }
+                      setOpen(false)
+                    }}
                     aria-current={isActive ? "page" : undefined}
                     className={cn(
                       "flex min-h-[52px] items-center justify-between gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.03] px-3.5 py-2.5 transition-colors active:scale-[0.99]",
@@ -172,7 +198,14 @@ export default function PlaybackMobileNav({
 
             <Link
               href={featuredGuide.href}
-              onClick={() => setOpen(false)}
+              onClick={() => {
+                trackEvent("mobile_nav_guide_click", {
+                  active_platform: activePlatform ?? "none",
+                  surface: "drawer",
+                  locale,
+                })
+                setOpen(false)
+              }}
               className="flex min-h-[48px] items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.025] px-3.5 py-2.5 text-sm font-medium text-zinc-200 transition-colors hover:bg-white/[0.06]"
             >
               <span className="inline-flex min-w-0 items-center gap-2.5">
@@ -196,7 +229,16 @@ export default function PlaybackMobileNav({
                       hrefLang={item.code}
                       lang={item.code}
                       title={item.name}
-                      onClick={() => setOpen(false)}
+                      onClick={() => {
+                        if (item.code !== locale) {
+                          trackEvent("mobile_nav_locale_click", {
+                            active_platform: activePlatform ?? "none",
+                            from_locale: locale,
+                            to_locale: item.code,
+                          })
+                        }
+                        setOpen(false)
+                      }}
                       aria-current={item.isActive ? "page" : undefined}
                       className={cn(
                         "flex min-h-[44px] items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] text-xs font-semibold uppercase text-zinc-300 transition-colors active:scale-[0.97]",

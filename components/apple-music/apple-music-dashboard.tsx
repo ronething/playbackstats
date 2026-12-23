@@ -37,8 +37,10 @@ import SocialShareBar from "@/components/dashboard/social-share-bar"
 import {
   MobileDashboardTabBar,
   MobileFilterDrawerBar,
+  MobileOverviewBridge,
   MobileTabSection,
   type MobileDashboardTab,
+  type MobileRoastPreviewState,
 } from "@/components/mobile/mobile-dashboard-shell"
 import PolarRhythmClock from "@/components/mobile/polar-rhythm-clock"
 import RecapPlusModal, { type RecapPlusModalView } from "@/components/recap-plus-modal"
@@ -142,6 +144,11 @@ export default function AppleMusicDashboard({
   const [hoveredSlot, setHoveredSlot] = useState<{ day: number; hour: number; hours: number } | null>(null)
   const [mobileClockMode, setMobileClockMode] = useState<"dial" | "matrix">("dial")
   const [mobileTab, setMobileTab] = useState<MobileDashboardTab>("overview")
+  const [mobileRoastPrefetch, setMobileRoastPrefetch] = useState(false)
+  const [roastPreviewState, setRoastPreviewState] = useState<MobileRoastPreviewState>({
+    preview: null,
+    loading: false,
+  })
   const [storyOpen, setStoryOpen] = useState(false)
   const [roastVerdict, setRoastVerdict] = useState<string | undefined>(undefined)
   const [requestedCardTemplate, setRequestedCardTemplate] = useState<ShareCardTemplate | null>(null)
@@ -565,6 +572,7 @@ export default function AppleMusicDashboard({
               platform="apple-music"
               periodLabel={periodLabel}
               summaryText={`${analysis.totalHours.toFixed(1)} hr`}
+              locale={locale}
             >
               <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter listening period">
                 <button
@@ -1571,6 +1579,18 @@ export default function AppleMusicDashboard({
             )}
           </div>
         </section>
+
+        <MobileOverviewBridge
+          platform="apple-music"
+          locale={locale}
+          isPlus={isPlus}
+          isSample={session.isSample}
+          preview={roastPreviewState.preview}
+          loading={roastPreviewState.loading}
+          onRoastVisible={() => setMobileRoastPrefetch(true)}
+          onOpenRoast={() => setMobileTab("roast")}
+          onOpenStudio={() => setMobileTab("studio")}
+        />
         </MobileTabSection>
 
         {/* CHAPTER 05 + AI ROAST (Roast tab on mobile) */}
@@ -1710,9 +1730,11 @@ export default function AppleMusicDashboard({
             locale={locale}
             isPlus={isPlus}
             isSample={session.isSample}
+            autoTriggerSignal={mobileTab === "roast" || mobileRoastPrefetch}
             receiptModel={shareCardModel}
             onOpenPlusModal={(view, req) => openPlusModal(view ?? "upgrade", "ai_roast", req)}
             onVerdictReady={(v) => setRoastVerdict(v)}
+            onPreviewChange={setRoastPreviewState}
             onApplyToReceipt={(v) => {
               setRoastVerdict(v)
               setRequestedCardTemplate("receipt")
@@ -1792,6 +1814,8 @@ export default function AppleMusicDashboard({
           platform="apple-music"
           activeTab={mobileTab}
           onTabChange={setMobileTab}
+          locale={locale}
+          isSample={session.isSample}
         />
 
         <AppleMusicStoryDialog

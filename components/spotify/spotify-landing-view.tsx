@@ -77,6 +77,14 @@ export default function SpotifyLandingView({ locale = "en" }: SpotifyLandingView
 
   return (
     <div className="dark min-h-screen bg-zinc-950 text-white">
+      <link
+        rel="preload"
+        as="image"
+        href="/share-art/mobile/sp-evening-vinyl.webp"
+        type="image/webp"
+        media="(max-width: 639px)"
+        fetchPriority="high"
+      />
       <JsonLd data={structuredData} />
       <SpotifyAnalyzer
         locale={locale}

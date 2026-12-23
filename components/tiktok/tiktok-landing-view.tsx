@@ -64,6 +64,14 @@ export default function TikTokLandingView({ locale = "en" }: TikTokLandingViewPr
 
   return (
     <div className="dark min-h-screen bg-zinc-950 text-white">
+      <link
+        rel="preload"
+        as="image"
+        href="/share-art/mobile/yt-night-owl.webp"
+        type="image/webp"
+        media="(max-width: 639px)"
+        fetchPriority="high"
+      />
       <JsonLd data={structuredData} />
       <TikTokAnalyzer
         locale={locale}

@@ -340,8 +340,8 @@ export default function YoutubeMusicAnalyzer({
           <>
             <section id="youtube-music-upload" className="relative overflow-hidden border-b border-white/[0.07]">
               <div className="pointer-events-none absolute inset-0">
-                <div className="absolute left-[-14rem] top-[-12rem] h-[32rem] w-[32rem] rounded-full bg-rose-500/12 blur-[110px]" />
-                <div className="absolute right-[-12rem] top-[6rem] h-[30rem] w-[30rem] rounded-full bg-red-500/[0.07] blur-[110px]" />
+                <div className="hidden sm:block absolute left-[-14rem] top-[-12rem] h-[32rem] w-[32rem] rounded-full bg-rose-500/12 blur-[110px]" />
+                <div className="hidden sm:block absolute right-[-12rem] top-[6rem] h-[30rem] w-[30rem] rounded-full bg-red-500/[0.07] blur-[110px]" />
                 <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.025)_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:linear-gradient(to_bottom,black,transparent_80%)]" />
               </div>
 
@@ -390,8 +390,8 @@ export default function YoutubeMusicAnalyzer({
                 </div>
 
                 <div className="relative lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:pl-4">
-                  <div className="absolute -inset-6 rounded-[2rem] bg-rose-500/[0.1] blur-2xl" />
-                  <div className="relative rounded-[2rem] border border-white/10 bg-zinc-950/75 p-3 shadow-2xl shadow-black/40 backdrop-blur-xl sm:p-5">
+                  <div className="hidden sm:block absolute -inset-6 rounded-[2rem] bg-rose-500/[0.1] blur-2xl" />
+                  <div className="relative rounded-[2rem] border border-white/10 bg-zinc-950/92 p-3 shadow-2xl shadow-black/40 sm:bg-zinc-950/75 sm:p-5 sm:backdrop-blur-xl">
                     <YoutubeMusicUpload
                       locale={locale}
                       onComplete={(nextSession) => handleComplete(nextSession, "all")}

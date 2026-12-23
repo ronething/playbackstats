@@ -18,8 +18,10 @@ import ViewingClock from "@/components/dashboard/viewing-clock"
 import {
   MobileDashboardTabBar,
   MobileFilterDrawerBar,
+  MobileOverviewBridge,
   MobileTabSection,
   type MobileDashboardTab,
+  type MobileRoastPreviewState,
 } from "@/components/mobile/mobile-dashboard-shell"
 import RecapPlusModal, { type RecapPlusModalView } from "@/components/recap-plus-modal"
 import ShareCardStudio from "@/components/share-card-studio"
@@ -127,6 +129,11 @@ export default function YoutubeMusicDashboard({
   }
   const [storyOpen, setStoryOpen] = useState(false)
   const [mobileTab, setMobileTab] = useState<MobileDashboardTab>("overview")
+  const [mobileRoastPrefetch, setMobileRoastPrefetch] = useState(false)
+  const [roastPreviewState, setRoastPreviewState] = useState<MobileRoastPreviewState>({
+    preview: null,
+    loading: false,
+  })
   const [roastVerdict, setRoastVerdict] = useState<string | undefined>(undefined)
   const [requestedCardTemplate, setRequestedCardTemplate] = useState<ShareCardTemplate | null>(null)
   const isPlus = useSyncExternalStore(subscribePlusStatus, getPlusStatusSnapshot, () => false)
@@ -398,6 +405,7 @@ export default function YoutubeMusicDashboard({
           platform="youtube-music"
           periodLabel={periodLabel}
           summaryText={dateRangeLabel}
+          locale={locale}
         >
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Time period filter">
           <button
@@ -479,6 +487,18 @@ export default function YoutubeMusicDashboard({
           weekdayHours={data.weekdayHours}
           advancedStats={data.advancedStats}
         />
+
+        <MobileOverviewBridge
+          platform="youtube-music"
+          locale={locale}
+          isPlus={isPlus}
+          isSample={Boolean(session.isSample)}
+          preview={roastPreviewState.preview}
+          loading={roastPreviewState.loading}
+          onRoastVisible={() => setMobileRoastPrefetch(true)}
+          onOpenRoast={() => setMobileTab("roast")}
+          onOpenStudio={() => setMobileTab("studio")}
+        />
       </MobileTabSection>
 
       <MobileTabSection tab="roast" activeTab={mobileTab}>
@@ -497,9 +517,11 @@ export default function YoutubeMusicDashboard({
             locale={locale}
             isPlus={isPlus}
             isSample={Boolean(session.isSample)}
+            autoTriggerSignal={mobileTab === "roast" || mobileRoastPrefetch}
             receiptModel={shareCardModel}
             onOpenPlusModal={(view, request) => openPlusModal(view ?? "upgrade", "ai_roast", request)}
             onVerdictReady={(verdict) => setRoastVerdict(verdict)}
+            onPreviewChange={setRoastPreviewState}
             onApplyToReceipt={(verdict) => {
               setRoastVerdict(verdict)
               setRequestedCardTemplate("receipt")
@@ -596,6 +618,8 @@ export default function YoutubeMusicDashboard({
         platform="youtube-music"
         activeTab={mobileTab}
         onTabChange={setMobileTab}
+        locale={locale}
+        isSample={Boolean(session.isSample)}
       />
 
       <StoryRecapDialog
