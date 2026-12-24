@@ -492,7 +492,7 @@ export default function ShareCardStudio({
             disabled={!preview}
             aria-label="Open full-size share card preview"
             className={`group relative overflow-hidden rounded-2xl border border-white/15 bg-black/30 shadow-2xl shadow-black/40 transition-transform hover:scale-[1.01] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 disabled:cursor-default ${
-              options.aspect === "9:16" ? "w-36 sm:w-44 lg:w-60" : "w-48 sm:w-56 lg:w-72"
+              options.aspect === "9:16" ? "w-32 sm:w-40 lg:w-60" : "w-40 sm:w-48 lg:w-72"
             }`}
           >
             {preview ? (
@@ -539,6 +539,96 @@ export default function ShareCardStudio({
               </div>
             )}
           </button>
+
+          {/* Compact mobile quick-export strip directly under sticky preview */}
+          <div translate="no" className="notranslate flex w-full max-w-[300px] items-center gap-2 lg:hidden">
+            {requiresPlusExport ? (
+              <Button
+                key="mobile-sticky-plus-export"
+                type="button"
+                onClick={() => handleLockedExportClick("_mobile_sticky")}
+                className="h-auto min-h-[38px] w-full whitespace-normal bg-amber-300 px-3 py-2 text-center text-xs font-semibold leading-tight text-zinc-950 hover:bg-amber-200"
+              >
+                <span className="inline-flex items-center justify-center gap-1.5">
+                  <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{plusUnlockLabel}</span>
+                </span>
+              </Button>
+            ) : (
+              <>
+                <Button
+                  key="mobile-sticky-free-export"
+                  type="button"
+                  onClick={handleDownloadClick}
+                  disabled={!preview || actionState === "downloading"}
+                  className="h-9 flex-1 bg-white px-3 text-xs font-semibold text-zinc-950 hover:bg-zinc-200"
+                >
+                  {actionState === "downloading" || !preview ? (
+                    <span key="ms-dl-prep" className="inline-flex items-center">
+                      <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                      <span>Preparing…</span>
+                    </span>
+                  ) : actionState === "downloaded" ? (
+                    <span key="ms-dl-saved" className="inline-flex items-center">
+                      <Check className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Saved PNG</span>
+                    </span>
+                  ) : (
+                    <span key="ms-dl-ready" className="inline-flex items-center">
+                      <Download className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Download PNG</span>
+                    </span>
+                  )}
+                </Button>
+
+                {canNativeShare ? (
+                  <Button
+                    key="mobile-sticky-share"
+                    type="button"
+                    variant="outline"
+                    onClick={() => void handleShare()}
+                    disabled={!preview}
+                    aria-label="Share PNG"
+                    className="h-9 shrink-0 border-white/15 bg-white/[0.06] px-3 text-xs text-white hover:bg-white/12 hover:text-white"
+                  >
+                    {actionState === "shared" ? (
+                      <span key="ms-sh-done" className="inline-flex items-center">
+                        <Check className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Shared</span>
+                      </span>
+                    ) : (
+                      <span key="ms-sh-idle" className="inline-flex items-center">
+                        <Share2 className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Share</span>
+                      </span>
+                    )}
+                  </Button>
+                ) : canCopy ? (
+                  <Button
+                    key="mobile-sticky-copy"
+                    type="button"
+                    variant="outline"
+                    onClick={() => void handleCopy()}
+                    disabled={!preview}
+                    aria-label="Copy PNG"
+                    className="h-9 shrink-0 border-white/15 bg-white/[0.06] px-3 text-xs text-white hover:bg-white/12 hover:text-white"
+                  >
+                    {actionState === "copied" ? (
+                      <span key="ms-cp-done" className="inline-flex items-center">
+                        <Check className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Copied</span>
+                      </span>
+                    ) : (
+                      <span key="ms-cp-idle" className="inline-flex items-center">
+                        <Copy className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Copy</span>
+                      </span>
+                    )}
+                  </Button>
+                ) : null}
+              </>
+            )}
+          </div>
 
           <div translate="no" className="notranslate hidden w-full max-w-72 flex-col gap-2 lg:flex">
             {requiresPlusExport ? (
@@ -1179,29 +1269,79 @@ export default function ShareCardStudio({
               className={`max-h-[76vh] w-auto rounded-2xl border border-white/15 shadow-2xl ${!isPlus ? "select-none" : ""}`}
             />
           )}
-          {!isPlus && preview && (
-            <div className="flex flex-wrap items-center justify-center gap-2">
+          {preview && (
+            <div translate="no" className="notranslate flex flex-wrap items-center justify-center gap-2">
               <Button
+                key="zoom-free-export"
                 type="button"
-                onClick={() => {
-                  dialogRef.current?.close()
-                  trackEvent("recap_plus_gate_click", {
-                    platform: model.platform,
-                    feature: "zoom_dialog_clean_unlock",
-                    surface: "dna_studio",
-                    is_sample: Boolean(isSample),
-                  })
-                  onRequestPlusUpgrade?.({
-                    previewCardUrl: preview.previewUrl,
-                    contextHighlight: buildCardContextHighlight(),
-                    freeDownloadFallback: null,
-                  })
-                }}
-                className="h-9 bg-amber-300 px-4 text-xs font-semibold text-zinc-950 hover:bg-amber-200"
+                onClick={handleDownloadClick}
+                disabled={actionState === "downloading"}
+                className="h-10 bg-white px-4 text-xs font-semibold text-zinc-950 hover:bg-zinc-200"
               >
-                <Lock className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                {plusCardCopy.unlockToExport}
+                {actionState === "downloading" ? (
+                  <span key="z-dl-prep" className="inline-flex items-center">
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    <span>Preparing…</span>
+                  </span>
+                ) : actionState === "downloaded" ? (
+                  <span key="z-dl-saved" className="inline-flex items-center">
+                    <Check className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Saved PNG</span>
+                  </span>
+                ) : (
+                  <span key="z-dl-ready" className="inline-flex items-center">
+                    <Download className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Download PNG</span>
+                  </span>
+                )}
               </Button>
+
+              {canNativeShare && (
+                <Button
+                  key="zoom-native-share"
+                  type="button"
+                  variant="outline"
+                  onClick={() => void handleShare()}
+                  className="h-10 border-white/20 bg-zinc-900/90 px-3.5 text-xs font-medium text-white hover:bg-zinc-800 hover:text-white"
+                >
+                  {actionState === "shared" ? (
+                    <span key="z-sh-done" className="inline-flex items-center">
+                      <Check className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Shared</span>
+                    </span>
+                  ) : (
+                    <span key="z-sh-idle" className="inline-flex items-center">
+                      <Share2 className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Share</span>
+                    </span>
+                  )}
+                </Button>
+              )}
+
+              {!isPlus && (
+                <Button
+                  key="zoom-plus-unlock"
+                  type="button"
+                  onClick={() => {
+                    dialogRef.current?.close()
+                    trackEvent("recap_plus_gate_click", {
+                      platform: model.platform,
+                      feature: "zoom_dialog_clean_unlock",
+                      surface: "dna_studio",
+                      is_sample: Boolean(isSample),
+                    })
+                    onRequestPlusUpgrade?.({
+                      previewCardUrl: preview.previewUrl,
+                      contextHighlight: buildCardContextHighlight(),
+                      freeDownloadFallback: null,
+                    })
+                  }}
+                  className="h-10 border border-amber-300/40 bg-amber-400/15 px-3.5 text-xs font-semibold text-amber-200 hover:bg-amber-400/25"
+                >
+                  <Lock className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                  {plusCardCopy.unlockToExport}
+                </Button>
+              )}
             </div>
           )}
         </div>

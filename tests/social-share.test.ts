@@ -94,4 +94,6 @@ test("Dashboards use zero-dependency SocialShareBar without react-share and allo
   assert.match(ytSocial, /<SocialShareBar/)
   assert.match(spDashboard, /<SocialShareBar/)
   assert.match(studio, /!requiresPlusExport && \(canNativeShare \|\| canCopy\)/)
+  assert.match(studio, /key="mobile-sticky-free-export"/)
+  assert.match(studio, /key="zoom-free-export"/)
 })
