@@ -429,11 +429,11 @@ export default function FileUploadForm({
         return
       }
 
-      if (locale !== "en") {
-        // Crossing (localized) -> (en) root layouts triggers a full reload and clears module memory.
-        const handoff: PersistedYoutubeSession = { ...nextSession, restoreSource: "fresh_upload" }
-        await savePendingDataset("youtube", handoff)
-      }
+      // Persist a short-lived local IndexedDB handoff before navigating to /dashboard so
+      // cross-layout transitions (non-English -> /dashboard) or deploy-skew MPA reloads
+      // never drop the freshly parsed interactive dataset into read-only snapshot mode.
+      const handoff: PersistedYoutubeSession = { ...nextSession, restoreSource: "fresh_upload" }
+      await savePendingDataset("youtube", handoff)
 
       const dashboardParams = new URLSearchParams()
       if (locale !== "en") dashboardParams.set("lang", locale)

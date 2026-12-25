@@ -37,10 +37,13 @@ const nextConfig = {
       {
         // Prevent CDN/proxy/browser caches from serving stale HTML or RSC payloads across deploys
         // while leaving hashed /_next/static/* and public media cache headers untouched.
+        // Also emit x-nextjs-deployment-id on page/RSC responses so OpenNext Cloudflare's
+        // cacheInterceptor preserves same-deploy SPA soft navigation & prefetching with Next 16.
         source:
           "/((?!_next/static|_next/image|api/|promo/|share-art/|.*\\.(?:jpg|jpeg|png|webp|svg|ico|xml|txt|webmanifest|mp4|srt)$).*)",
         headers: [
           { key: "Cache-Control", value: "public, max-age=0, must-revalidate" },
+          ...(deploymentId ? [{ key: "x-nextjs-deployment-id", value: deploymentId }] : []),
         ],
       },
     ]
