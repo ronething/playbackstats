@@ -810,7 +810,13 @@ test("Cache-Control, deploymentId skew protection, header breakpoints, and multi
   )
 
   assert.match(nextConfig, /deploymentId/)
+  assert.match(nextConfig, /x-nextjs-deployment-id/)
   assert.match(nextConfig, /public, max-age=0, must-revalidate/)
+  const uploadFormSource = readFileSync(new URL("../components/file-upload-form.tsx", import.meta.url), "utf8")
+  const dashboardPageSource = readFileSync(new URL("../app/(en)/dashboard/page.tsx", import.meta.url), "utf8")
+  assert.doesNotMatch(uploadFormSource, /if\s*\(\s*locale\s*!==\s*"en"\s*\)\s*\{[\s\S]*?savePendingDataset/)
+  assert.match(uploadFormSource, /savePendingDataset\("youtube",\s*handoff\)/)
+  assert.match(dashboardPageSource, /clearPendingDataset\("youtube"\)/)
   assert.match(header, /hidden min-w-0 items-center gap-2 lg:flex/)
   assert.match(mobileNav, /lg:hidden/)
   assert.match(mobileNav, /neutralPlatformLabel/)

@@ -213,6 +213,9 @@ export default function DashboardPage() {
       try {
         const memorySession = getYoutubeDatasetSession()
         if (memorySession && Boolean(memorySession.isSample) === wantsSample) {
+          if (!memorySession.isSample) {
+            void clearPendingDataset("youtube")
+          }
           const resolvedLocale = resolveDashboardLocale(queryLang, memorySession.locale)
           if (cancelled) return
           activateMemorySession(memorySession, requestedPeriod, resolvedLocale)
