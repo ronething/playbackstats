@@ -1,3 +1,4 @@
+import type { OrderAttribution } from "@/lib/attribution"
 import type { RuntimeCloudflareContext } from "@/lib/cloudflare-env"
 import { notifyFeishuOrderEvent } from "@/lib/feishu-notify"
 import {
@@ -18,6 +19,7 @@ export interface FulfillPaidPassInput {
   platform?: string
   amountCents?: number
   currency?: string
+  attribution?: OrderAttribution | null
   source: "webhook" | "verify"
 }
 
@@ -41,6 +43,7 @@ export async function fulfillPaidPass(
     platform: input.platform,
     amountCents: input.amountCents,
     currency: input.currency,
+    attribution: input.attribution,
   })
 
   const fallbackOrderNo = input.orderNo || input.sessionId || input.anywayOrderId || "unknown"
@@ -85,6 +88,10 @@ export async function fulfillPaidPass(
             platform,
             amountCents: pass.amount_cents ?? input.amountCents,
             currency: pass.currency ?? input.currency,
+            firstSource: pass.utm_source ?? input.attribution?.first_source,
+            firstMedium: pass.utm_medium ?? input.attribution?.first_medium,
+            firstCampaign: pass.utm_campaign ?? input.attribution?.first_campaign,
+            firstEntryPath: pass.first_entry_path ?? input.attribution?.first_entry_path,
             source: input.source,
           }),
         )
@@ -100,6 +107,10 @@ export async function fulfillPaidPass(
         platform,
         amountCents: input.amountCents,
         currency: input.currency,
+        firstSource: input.attribution?.first_source,
+        firstMedium: input.attribution?.first_medium,
+        firstCampaign: input.attribution?.first_campaign,
+        firstEntryPath: input.attribution?.first_entry_path,
         source: input.source,
       }),
     )

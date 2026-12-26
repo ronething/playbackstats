@@ -5,6 +5,7 @@ import {
   type WebhookEventData,
 } from "@waffo/pancake-ts"
 
+import { buildGatewayAttributionMetadata, type OrderAttribution } from "./attribution.ts"
 import { RECAP_PLUS_AMOUNT_CENTS, RECAP_PLUS_CURRENCY } from "./recap-plus-config.ts"
 
 export const DEFAULT_WAFFO_MERCHANT_ID = "MER_2zlUgTeeN4UmDmuLzkkaD0"
@@ -129,6 +130,7 @@ export async function createWaffoRecapPlusCheckoutSession(
     platform: "youtube" | "spotify" | "youtube-music" | "tiktok" | "apple-music"
     locale?: string
     email?: string
+    attribution?: OrderAttribution | null
   },
   override?: WaffoRuntimeConfig,
 ): Promise<{
@@ -161,6 +163,7 @@ export async function createWaffoRecapPlusCheckoutSession(
     product: "recap_plus",
     platform: input.platform,
     locale: input.locale || "en",
+    ...buildGatewayAttributionMetadata(input.attribution),
   }
   if (normalizedEmail) {
     metadata.email = normalizedEmail

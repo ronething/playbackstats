@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server"
 import { WebhookEventType } from "@waffo/pancake-ts"
 
 import { isRecapPlusOrderTarget } from "@/lib/anyway-server"
+import { sanitizeOrderAttribution } from "@/lib/attribution"
 import { getRuntimeCloudflareContext } from "@/lib/cloudflare-env"
 import { notifyFeishuOrderEvent } from "@/lib/feishu-notify"
 import { getPassByLookup, markPassRefunded } from "@/lib/plus-db"
@@ -13,10 +14,25 @@ import {
   WaffoWebhookScopeError,
 } from "@/lib/waffo-server"
 
-function inferPlatformFromOrder(orderNo: string | undefined, metaPlatform: string | undefined): "youtube" | "spotify" {
-  if (metaPlatform === "spotify" || orderNo?.toLowerCase().startsWith("pbplus-spotify-")) {
-    return "spotify"
+function inferPlatformFromOrder(
+  orderNo: string | undefined,
+  metaPlatform: string | undefined,
+): "youtube" | "spotify" | "youtube-music" | "tiktok" | "apple-music" {
+  const candidate = metaPlatform?.trim().toLowerCase()
+  if (
+    candidate === "youtube" ||
+    candidate === "spotify" ||
+    candidate === "youtube-music" ||
+    candidate === "tiktok" ||
+    candidate === "apple-music"
+  ) {
+    return candidate
   }
+  const normalizedOrder = orderNo?.toLowerCase() || ""
+  if (normalizedOrder.startsWith("pbplus-youtube-music-")) return "youtube-music"
+  if (normalizedOrder.startsWith("pbplus-apple-music-")) return "apple-music"
+  if (normalizedOrder.startsWith("pbplus-tiktok-")) return "tiktok"
+  if (normalizedOrder.startsWith("pbplus-spotify-")) return "spotify"
   return "youtube"
 }
 
@@ -72,6 +88,7 @@ export async function POST(request: NextRequest) {
     }
 
     const platform = existingPass?.platform || inferPlatformFromOrder(orderNo, data?.orderMetadata?.platform)
+    const metaAttribution = sanitizeOrderAttribution(data?.orderMetadata)
 
     if (event.eventType === WebhookEventType.OrderCompleted) {
       const amountCents =
@@ -86,6 +103,7 @@ export async function POST(request: NextRequest) {
         platform,
         amountCents,
         currency: data?.currency,
+        attribution: metaAttribution,
         source: "webhook",
       })
     } else if (event.eventType === WebhookEventType.RefundSucceeded) {
@@ -101,6 +119,10 @@ export async function POST(request: NextRequest) {
             anywayOrderId: providerOrderId,
             email: refundedPass?.email || email || "",
             platform: refundedPass?.platform || platform,
+            firstSource: refundedPass?.utm_source ?? metaAttribution?.first_source,
+            firstMedium: refundedPass?.utm_medium ?? metaAttribution?.first_medium,
+            firstCampaign: refundedPass?.utm_campaign ?? metaAttribution?.first_campaign,
+            firstEntryPath: refundedPass?.first_entry_path ?? metaAttribution?.first_entry_path,
           }),
         )
       }
