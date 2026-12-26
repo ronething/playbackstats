@@ -1,3 +1,4 @@
+import type { OrderAttribution } from "./attribution.ts"
 import type { D1DatabaseLike } from "./cloudflare-env.ts"
 import {
   RECAP_PLUS_AMOUNT_CENTS,
@@ -22,6 +23,11 @@ export interface PlusPassRecord {
   expires_at: number | null
   receipt_email_sent_at: number | null
   feishu_paid_notified_at: number | null
+  utm_source?: string | null
+  utm_medium?: string | null
+  utm_campaign?: string | null
+  first_entry_path?: string | null
+  initial_referrer?: string | null
   created_at: number
   updated_at: number
 }
@@ -79,6 +85,43 @@ export function maskEmail(email: string): string {
   return `${visible}***@${domain}`
 }
 
+const ATTRIBUTION_COLUMN_NAMES = [
+  "utm_source",
+  "utm_medium",
+  "utm_campaign",
+  "first_entry_path",
+  "initial_referrer",
+] as const
+
+const ensuredAttributionDbs = new WeakSet<D1DatabaseLike>()
+
+function isMissingAttributionColumnError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error)
+  return /no such column|has no column named/i.test(message)
+}
+
+/**
+ * Ensures `plus_passes` has first-touch attribution columns once per Worker isolate
+ * so production checkouts never fail before manual `wrangler d1 migrations apply`.
+ */
+export async function ensurePlusPassAttributionColumns(db: D1DatabaseLike | null): Promise<void> {
+  if (!db || ensuredAttributionDbs.has(db)) return
+  let allReady = true
+  for (const col of ATTRIBUTION_COLUMN_NAMES) {
+    try {
+      await db.prepare(`ALTER TABLE plus_passes ADD COLUMN ${col} TEXT`).run()
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error)
+      if (!/duplicate column/i.test(msg)) {
+        allReady = false
+      }
+    }
+  }
+  if (allReady) {
+    ensuredAttributionDbs.add(db)
+  }
+}
+
 export async function createPendingPass(
   db: D1DatabaseLike | null,
   input: {
@@ -89,33 +132,71 @@ export async function createPendingPass(
     locale?: string
     amountCents?: number
     currency?: string
+    attribution?: OrderAttribution | null
   },
 ): Promise<void> {
   if (!db) return
   const now = Math.floor(Date.now() / 1000)
   const email = normalizeEmail(input.email)
-  await db
-    .prepare(
-      `INSERT INTO plus_passes (
-        order_no, session_id, email, platform, locale, status, amount_cents, currency, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)
-      ON CONFLICT(order_no) DO UPDATE SET
-        session_id = COALESCE(excluded.session_id, plus_passes.session_id),
-        email = excluded.email,
-        updated_at = excluded.updated_at`,
-    )
-    .bind(
-      input.orderNo,
-      input.sessionId,
-      email,
-      input.platform,
-      input.locale || "en",
-      input.amountCents ?? RECAP_PLUS_AMOUNT_CENTS,
-      input.currency ?? RECAP_PLUS_CURRENCY,
-      now,
-      now,
-    )
-    .run()
+  const locale = input.locale || "en"
+  const amountCents = input.amountCents ?? RECAP_PLUS_AMOUNT_CENTS
+  const currency = input.currency ?? RECAP_PLUS_CURRENCY
+  const attr = input.attribution
+
+  await ensurePlusPassAttributionColumns(db)
+
+  try {
+    await db
+      .prepare(
+        `INSERT INTO plus_passes (
+          order_no, session_id, email, platform, locale, status, amount_cents, currency,
+          utm_source, utm_medium, utm_campaign, first_entry_path, initial_referrer,
+          created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(order_no) DO UPDATE SET
+          session_id = COALESCE(excluded.session_id, plus_passes.session_id),
+          email = excluded.email,
+          utm_source = COALESCE(plus_passes.utm_source, excluded.utm_source),
+          utm_medium = COALESCE(plus_passes.utm_medium, excluded.utm_medium),
+          utm_campaign = COALESCE(plus_passes.utm_campaign, excluded.utm_campaign),
+          first_entry_path = COALESCE(plus_passes.first_entry_path, excluded.first_entry_path),
+          initial_referrer = COALESCE(plus_passes.initial_referrer, excluded.initial_referrer),
+          updated_at = excluded.updated_at`,
+      )
+      .bind(
+        input.orderNo,
+        input.sessionId,
+        email,
+        input.platform,
+        locale,
+        amountCents,
+        currency,
+        attr?.first_source ?? null,
+        attr?.first_medium ?? null,
+        attr?.first_campaign ?? null,
+        attr?.first_entry_path ?? null,
+        attr?.first_referrer ?? null,
+        now,
+        now,
+      )
+      .run()
+  } catch (error) {
+    if (!isMissingAttributionColumnError(error)) {
+      throw error
+    }
+    await db
+      .prepare(
+        `INSERT INTO plus_passes (
+          order_no, session_id, email, platform, locale, status, amount_cents, currency, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)
+        ON CONFLICT(order_no) DO UPDATE SET
+          session_id = COALESCE(excluded.session_id, plus_passes.session_id),
+          email = excluded.email,
+          updated_at = excluded.updated_at`,
+      )
+      .bind(input.orderNo, input.sessionId, email, input.platform, locale, amountCents, currency, now, now)
+      .run()
+  }
 }
 
 export async function getPassByLookup(
@@ -157,10 +238,13 @@ export async function markPassPaid(
     platform?: string
     amountCents?: number
     currency?: string
+    attribution?: OrderAttribution | null
   },
 ): Promise<PlusPassRecord | null> {
   if (!db) return null
+  await ensurePlusPassAttributionColumns(db)
   const now = Math.floor(Date.now() / 1000)
+  const attr = input.attribution
   const existing = await getPassByLookup(db, {
     orderNo: input.orderNo,
     sessionId: input.sessionId,
@@ -174,28 +258,66 @@ export async function markPassPaid(
     const paidAt = existing.paid_at ?? now
     const expiresAt = existing.expires_at ?? paidAt + RECAP_PLUS_DURATION_SECONDS
     const resolvedEmail = existing.email || (input.email ? normalizeEmail(input.email) : "")
-    await db
-      .prepare(
-        `UPDATE plus_passes
-         SET status = 'paid',
-             session_id = COALESCE(session_id, ?),
-             anyway_order_id = COALESCE(?, anyway_order_id),
-             email = CASE WHEN email = '' THEN ? ELSE email END,
-             paid_at = ?,
-             expires_at = ?,
-             updated_at = ?
-         WHERE order_no = ?`,
-      )
-      .bind(
-        input.sessionId ?? null,
-        input.anywayOrderId ?? null,
-        resolvedEmail,
-        paidAt,
-        expiresAt,
-        now,
-        existing.order_no,
-      )
-      .run()
+    try {
+      await db
+        .prepare(
+          `UPDATE plus_passes
+           SET status = 'paid',
+               session_id = COALESCE(session_id, ?),
+               anyway_order_id = COALESCE(?, anyway_order_id),
+               email = CASE WHEN email = '' THEN ? ELSE email END,
+               utm_source = COALESCE(utm_source, ?),
+               utm_medium = COALESCE(utm_medium, ?),
+               utm_campaign = COALESCE(utm_campaign, ?),
+               first_entry_path = COALESCE(first_entry_path, ?),
+               initial_referrer = COALESCE(initial_referrer, ?),
+               paid_at = ?,
+               expires_at = ?,
+               updated_at = ?
+           WHERE order_no = ?`,
+        )
+        .bind(
+          input.sessionId ?? null,
+          input.anywayOrderId ?? null,
+          resolvedEmail,
+          attr?.first_source ?? null,
+          attr?.first_medium ?? null,
+          attr?.first_campaign ?? null,
+          attr?.first_entry_path ?? null,
+          attr?.first_referrer ?? null,
+          paidAt,
+          expiresAt,
+          now,
+          existing.order_no,
+        )
+        .run()
+    } catch (error) {
+      if (!isMissingAttributionColumnError(error)) {
+        throw error
+      }
+      await db
+        .prepare(
+          `UPDATE plus_passes
+           SET status = 'paid',
+               session_id = COALESCE(session_id, ?),
+               anyway_order_id = COALESCE(?, anyway_order_id),
+               email = CASE WHEN email = '' THEN ? ELSE email END,
+               paid_at = ?,
+               expires_at = ?,
+               updated_at = ?
+           WHERE order_no = ?`,
+        )
+        .bind(
+          input.sessionId ?? null,
+          input.anywayOrderId ?? null,
+          resolvedEmail,
+          paidAt,
+          expiresAt,
+          now,
+          existing.order_no,
+        )
+        .run()
+    }
 
     return getPassByLookup(db, { orderNo: existing.order_no })
   }
@@ -204,27 +326,65 @@ export async function markPassPaid(
   if (!orderNo) return null
   const expiresAt = now + RECAP_PLUS_DURATION_SECONDS
   const email = input.email ? normalizeEmail(input.email) : ""
-  await db
-    .prepare(
-      `INSERT INTO plus_passes (
-        order_no, session_id, anyway_order_id, email, platform, locale, status,
-        amount_cents, currency, paid_at, expires_at, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, 'en', 'paid', ?, ?, ?, ?, ?, ?)`,
-    )
-    .bind(
-      orderNo,
-      input.sessionId ?? null,
-      input.anywayOrderId ?? null,
-      email,
-      input.platform || "youtube",
-      input.amountCents ?? RECAP_PLUS_AMOUNT_CENTS,
-      input.currency ?? RECAP_PLUS_CURRENCY,
-      now,
-      expiresAt,
-      now,
-      now,
-    )
-    .run()
+  const platform = input.platform || "youtube"
+  const amountCents = input.amountCents ?? RECAP_PLUS_AMOUNT_CENTS
+  const currency = input.currency ?? RECAP_PLUS_CURRENCY
+
+  try {
+    await db
+      .prepare(
+        `INSERT INTO plus_passes (
+          order_no, session_id, anyway_order_id, email, platform, locale, status,
+          amount_cents, currency,
+          utm_source, utm_medium, utm_campaign, first_entry_path, initial_referrer,
+          paid_at, expires_at, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, 'en', 'paid', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        orderNo,
+        input.sessionId ?? null,
+        input.anywayOrderId ?? null,
+        email,
+        platform,
+        amountCents,
+        currency,
+        attr?.first_source ?? null,
+        attr?.first_medium ?? null,
+        attr?.first_campaign ?? null,
+        attr?.first_entry_path ?? null,
+        attr?.first_referrer ?? null,
+        now,
+        expiresAt,
+        now,
+        now,
+      )
+      .run()
+  } catch (error) {
+    if (!isMissingAttributionColumnError(error)) {
+      throw error
+    }
+    await db
+      .prepare(
+        `INSERT INTO plus_passes (
+          order_no, session_id, anyway_order_id, email, platform, locale, status,
+          amount_cents, currency, paid_at, expires_at, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, 'en', 'paid', ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        orderNo,
+        input.sessionId ?? null,
+        input.anywayOrderId ?? null,
+        email,
+        platform,
+        amountCents,
+        currency,
+        now,
+        expiresAt,
+        now,
+        now,
+      )
+      .run()
+  }
 
   return getPassByLookup(db, { orderNo })
 }

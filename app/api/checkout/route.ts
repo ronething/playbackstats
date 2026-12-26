@@ -2,6 +2,14 @@ import type { NextRequest } from "next/server"
 import { z } from "zod"
 
 import { createRecapPlusCheckoutSession, RECAP_PLUS_AMOUNT_CENTS } from "@/lib/anyway-server"
+import {
+  mergeOrderAttribution,
+  normalizeEntryPath,
+  ORDER_ATTR_COOKIE_NAME,
+  parseOrderAttrCookie,
+  sanitizeOrderAttribution,
+  type OrderAttribution,
+} from "@/lib/attribution"
 import { getRuntimeCloudflareContext } from "@/lib/cloudflare-env"
 import { notifyFeishuOrderEvent } from "@/lib/feishu-notify"
 import { consumeRateLimit, createPendingPass, getClientIp, normalizeEmail } from "@/lib/plus-db"
@@ -22,6 +30,7 @@ const checkoutBodySchema = z.object({
     .optional()
     .default(""),
   locale: z.string().max(10).default("en"),
+  attribution: z.unknown().optional(),
 })
 
 export async function POST(request: NextRequest) {
@@ -61,6 +70,13 @@ export async function POST(request: NextRequest) {
 
     const email = parsed.data.email ? normalizeEmail(parsed.data.email) : ""
     const origin = request.nextUrl.origin
+    const cookieAttr = parseOrderAttrCookie(request.cookies.get(ORDER_ATTR_COOKIE_NAME)?.value)
+    const bodyAttr = sanitizeOrderAttribution(parsed.data.attribution)
+    const attribution: OrderAttribution = mergeOrderAttribution(cookieAttr, bodyAttr) ?? {
+      first_source: "direct",
+      first_medium: "direct",
+      first_entry_path: normalizeEntryPath(parsed.data.returnPath),
+    }
 
     let sessionId: string
     let checkoutUrl: string
@@ -77,6 +93,7 @@ export async function POST(request: NextRequest) {
           platform: parsed.data.platform,
           locale: parsed.data.locale,
           email: email || undefined,
+          attribution,
         },
         {
           merchantId: cf.waffoMerchantId,
@@ -100,6 +117,7 @@ export async function POST(request: NextRequest) {
           returnPath: parsed.data.returnPath,
           platform: parsed.data.platform,
           email: email || undefined,
+          attribution,
         },
         {
           apiKey: cf.anywayApiKey,
@@ -122,6 +140,7 @@ export async function POST(request: NextRequest) {
       locale: parsed.data.locale,
       amountCents: amount,
       currency,
+      attribution,
     })
 
     if (cf.feishuWebhookUrl) {
@@ -134,6 +153,10 @@ export async function POST(request: NextRequest) {
           platform: parsed.data.platform,
           amountCents: amount,
           currency,
+          firstSource: attribution.first_source,
+          firstMedium: attribution.first_medium,
+          firstCampaign: attribution.first_campaign,
+          firstEntryPath: attribution.first_entry_path,
         }),
       )
     }

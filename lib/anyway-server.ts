@@ -1,3 +1,4 @@
+import { buildGatewayAttributionMetadata, type OrderAttribution } from "./attribution.ts"
 import {
   RECAP_PLUS_AMOUNT_CENTS,
   RECAP_PLUS_CURRENCY,
@@ -150,6 +151,7 @@ export async function createRecapPlusCheckoutSession(
     returnPath: string
     platform: "youtube" | "spotify" | "youtube-music" | "tiktok" | "apple-music"
     email?: string
+    attribution?: OrderAttribution | null
   },
   override?: AnywayRuntimeConfig,
 ): Promise<{ session: AnywayCheckoutSession; orderNo: string; usesHttpsRedirect: boolean }> {
@@ -160,6 +162,7 @@ export async function createRecapPlusCheckoutSession(
       : "/dashboard"
   const isHttps = input.origin.startsWith("https://")
   const normalizedEmail = input.email?.trim().toLowerCase()
+  const attributionMeta = buildGatewayAttributionMetadata(input.attribution)
 
   const payload: Record<string, unknown> = {
     pricingData: {
@@ -179,6 +182,7 @@ export async function createRecapPlusCheckoutSession(
       product: "recap_plus",
       platform: input.platform,
       ...(normalizedEmail ? { email: normalizedEmail } : {}),
+      ...attributionMeta,
     },
   }
 

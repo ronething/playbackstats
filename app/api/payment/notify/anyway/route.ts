@@ -6,6 +6,7 @@ import {
   isRecapPlusOrderTarget,
   verifyAnywayWebhookSignature,
 } from "@/lib/anyway-server"
+import { mergeOrderAttribution, sanitizeOrderAttribution } from "@/lib/attribution"
 import { getRuntimeCloudflareContext } from "@/lib/cloudflare-env"
 import { notifyFeishuOrderEvent } from "@/lib/feishu-notify"
 import { getPassByLookup, markPassRefunded } from "@/lib/plus-db"
@@ -129,6 +130,11 @@ export async function POST(request: NextRequest) {
         normalizedType.includes("succeeded") ||
         (order ? isOrderPaid(order) : false))
 
+    const metaAttribution = mergeOrderAttribution(
+      sanitizeOrderAttribution(order?.metadata),
+      sanitizeOrderAttribution(session?.metadata),
+    )
+
     if (isRefundEvent) {
       const refundedPass = await markPassRefunded(cf.db, {
         orderNo,
@@ -143,6 +149,10 @@ export async function POST(request: NextRequest) {
             anywayOrderId,
             email: refundedPass?.email || email || "",
             platform: refundedPass?.platform || platform,
+            firstSource: refundedPass?.utm_source ?? metaAttribution?.first_source,
+            firstMedium: refundedPass?.utm_medium ?? metaAttribution?.first_medium,
+            firstCampaign: refundedPass?.utm_campaign ?? metaAttribution?.first_campaign,
+            firstEntryPath: refundedPass?.first_entry_path ?? metaAttribution?.first_entry_path,
           }),
         )
       }
@@ -155,6 +165,7 @@ export async function POST(request: NextRequest) {
         platform,
         amountCents: order?.amountCents ?? order?.amount ?? session?.amount,
         currency: order?.currency ?? session?.currency,
+        attribution: metaAttribution,
         source: "webhook",
       })
     }

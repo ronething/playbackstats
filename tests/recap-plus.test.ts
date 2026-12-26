@@ -4,24 +4,52 @@ import { readFileSync } from "node:fs"
 import test from "node:test"
 
 import {
+  flushAnalyticsQueue,
+  getQueuedAnalyticsCount,
+  resetAnalyticsQueue,
+  trackEvent,
+} from "../lib/analytics.ts"
+import {
   extractAnywayCustomerEmail,
   isCheckoutSessionPaid,
   isRecapPlusOrderNo,
   isRecapPlusOrderTarget,
 } from "../lib/anyway-server.ts"
+import {
+  buildGatewayAttributionMetadata,
+  ORDER_ATTR_STORAGE_KEY,
+  parseOrderAttrCookie,
+  resolveOrderAttribution,
+  sanitizeUtmCampaign,
+  sanitizeUtmSource,
+  serializeOrderAttrCookie,
+} from "../lib/attribution.ts"
+import type { D1DatabaseLike } from "../lib/cloudflare-env.ts"
+import { buildFeishuOrderLines } from "../lib/feishu-notify.ts"
 import { locales } from "../lib/i18n.ts"
-import { consumeRateLimit, maskEmail, normalizeClientIp, normalizeEmail, releaseRateLimit } from "../lib/plus-db.ts"
+import {
+  consumeRateLimit,
+  createPendingPass,
+  markPassPaid,
+  maskEmail,
+  normalizeClientIp,
+  normalizeEmail,
+  type PlusPassRecord,
+  releaseRateLimit,
+} from "../lib/plus-db.ts"
 import { signPlusToken, verifyPlusToken } from "../lib/plus-token.ts"
 import {
   buildRoastPreviewCacheKey,
   classifyHttpRoastError,
   classifyRoastError,
   decodePlusTokenMeta,
+  PAID_ORDER_DEDUPE_PREFIX,
   requestPassRestoreCode,
   requestRoastFull,
   RoastRequestError,
   stripCheckoutCallbackParams,
   verifyPassRestoreCode,
+  verifyRecapPlusCheckout,
 } from "../lib/recap-plus-client.ts"
 import { RECAP_PLUS_AMOUNT_CENTS, RECAP_PLUS_PRICE_LABEL } from "../lib/recap-plus-config.ts"
 import { getRecapPlusCopy } from "../lib/recap-plus-i18n.ts"
@@ -467,4 +495,394 @@ test("verifyWaffoWebhookEvent validates RSA-SHA256 signature and enforces storeI
       }),
     WaffoWebhookScopeError,
   )
+})
+
+test("Dirty UTM sanitizer strips Markdown tails, quotes, and trailing slashes", () => {
+  assert.equal(sanitizeUtmSource("chatgpt.com)Playback"), "chatgpt.com")
+  assert.equal(sanitizeUtmSource("chatgpt.com)"), "chatgpt.com")
+  assert.equal(sanitizeUtmSource("chatgpt.com](https://playbackstats.com)"), "chatgpt.com")
+  assert.equal(sanitizeUtmSource("ainews247.org/"), "ainews247.org")
+  assert.equal(sanitizeUtmSource("https://ainews247.org///"), "ainews247.org")
+  assert.equal(sanitizeUtmSource('"Reddit.com"'), "reddit.com")
+  assert.equal(sanitizeUtmCampaign("Spring_(2026))Extra"), "Spring_(2026)")
+})
+
+test("First-touch attribution captures SEO guide entry paths, upgrades direct visits on UTM/click_id, and ignores gateways", () => {
+  // 1. Direct landing on a localized SEO guide records first_entry_path
+  const directLanding = resolveOrderAttribution(null, {
+    url: "https://playbackstats.com/es/guides/spotify-extended-streaming-history",
+    referrer: "",
+  })
+  assert.deepEqual(directLanding, {
+    first_source: "direct",
+    first_medium: "direct",
+    first_entry_path: "/es/guides/spotify-extended-streaming-history",
+  })
+
+  // 2. Internal navigation and payment/OAuth returns never overwrite first-touch
+  const afterInternalNav = resolveOrderAttribution(directLanding, {
+    url: "https://playbackstats.com/es/spotify",
+    referrer: "https://playbackstats.com/es/guides/spotify-extended-streaming-history",
+  })
+  assert.deepEqual(afterInternalNav, directLanding)
+
+  for (const ignoredRef of [
+    "https://checkout.waffo.ai/pay/cs_123",
+    "https://checkout.anyway.sh/s/123",
+    "https://checkout.stripe.com/c/pay/123",
+    "https://checkout.dodopayments.com/session/123",
+    "https://www.paypal.com/checkoutnow",
+    "https://accounts.google.com/ServiceLogin",
+  ]) {
+    const afterGateway = resolveOrderAttribution(directLanding, {
+      url: "https://playbackstats.com/dashboard?checkout=success",
+      referrer: ignoredRef,
+    })
+    assert.deepEqual(afterGateway, directLanding)
+  }
+
+  // 3. Direct snapshot upgrades source/medium/campaign/click_id when explicit UTM or ad click_id arrives, preserving first_entry_path
+  const upgraded = resolveOrderAttribution(directLanding, {
+    url: "https://playbackstats.com/spotify?utm_source=chatgpt.com)Playback&utm_medium=referral&utm_campaign=wrapped_2026&gclid=EAIaIQobChMI",
+    referrer: "https://chatgpt.com/",
+  })
+  assert.deepEqual(upgraded, {
+    first_source: "chatgpt.com",
+    first_medium: "referral",
+    first_campaign: "wrapped_2026",
+    first_entry_path: "/es/guides/spotify-extended-streaming-history",
+    first_referrer: "https://chatgpt.com/",
+    click_id: "EAIaIQobChMI",
+  })
+
+  // 4. Subsequent ad/UTM clicks do not overwrite an already-attributed first-touch snapshot
+  const secondCampaign = resolveOrderAttribution(upgraded, {
+    url: "https://playbackstats.com/tiktok?utm_source=reddit&utm_medium=cpc&msclkid=MSFT123",
+  })
+  assert.deepEqual(secondCampaign, upgraded)
+
+  // 5. Organic Google search landing + cookie roundtrip + gateway metadata shaping
+  const organic = resolveOrderAttribution(null, {
+    url: "https://playbackstats.com/guides/how-to-get-tiktok-wrapped",
+    referrer: "https://www.google.co.jp/search?q=tiktok+wrapped",
+  })
+  assert.equal(organic.first_source, "google")
+  assert.equal(organic.first_medium, "organic")
+  assert.equal(organic.first_entry_path, "/guides/how-to-get-tiktok-wrapped")
+
+  const serialized = serializeOrderAttrCookie(upgraded, true)
+  assert.match(serialized, /^order_attr=.*Max-Age=2592000; SameSite=Lax; Secure$/)
+  const rawCookieVal = serialized.split(";")[0]!.slice("order_attr=".length)
+  assert.deepEqual(parseOrderAttrCookie(rawCookieVal), upgraded)
+
+  assert.deepEqual(buildGatewayAttributionMetadata(upgraded), {
+    utm_source: "chatgpt.com",
+    utm_medium: "referral",
+    utm_campaign: "wrapped_2026",
+    entry_path: "/es/guides/spotify-extended-streaming-history",
+    referrer: "https://chatgpt.com/",
+  })
+
+  const feishuLines = buildFeishuOrderLines(
+    {
+      type: "order_paid",
+      orderNo: "pbplus-spotify-abc12345",
+      anywayOrderId: "ORD_999",
+      email: "user@example.com",
+      platform: "spotify",
+      amountCents: 399,
+      currency: "USD",
+      firstSource: upgraded.first_source,
+      firstMedium: upgraded.first_medium,
+      firstCampaign: upgraded.first_campaign,
+      firstEntryPath: upgraded.first_entry_path,
+      source: "verify",
+    },
+    "2026-12-26 06:00:00 UTC",
+  ).join("\n")
+  assert.match(feishuLines, /\*\*首次来源\*\*：`chatgpt\.com` \(referral\) · campaign: `wrapped_2026`/)
+  assert.match(feishuLines, /\*\*着陆页\*\*：`\/es\/guides\/spotify-extended-streaming-history`/)
+})
+
+test("D1 plus_passes persists attribution columns and falls back safely when columns are absent", async () => {
+  const rows = new Map<string, PlusPassRecord>()
+  const alterQueries: string[] = []
+
+  const modernMockDb: D1DatabaseLike = {
+    prepare(query: string) {
+      let bound: unknown[] = []
+      return {
+        bind(...values: unknown[]) {
+          bound = values
+          return this
+        },
+        async run() {
+          if (query.startsWith("ALTER TABLE plus_passes ADD COLUMN")) {
+            alterQueries.push(query)
+            return { success: true }
+          }
+          if (query.includes("INSERT INTO plus_passes") && query.includes("utm_source")) {
+            const [
+              orderNo,
+              sessionId,
+              email,
+              platform,
+              locale,
+              amountCents,
+              currency,
+              utmSource,
+              utmMedium,
+              utmCampaign,
+              firstEntryPath,
+              initialReferrer,
+              createdAt,
+              updatedAt,
+            ] = bound as [
+              string,
+              string,
+              string,
+              string,
+              string,
+              number,
+              string,
+              string | null,
+              string | null,
+              string | null,
+              string | null,
+              string | null,
+              number,
+              number,
+            ]
+            rows.set(orderNo, {
+              order_no: orderNo,
+              session_id: sessionId,
+              anyway_order_id: null,
+              email,
+              platform,
+              locale,
+              status: "pending",
+              amount_cents: amountCents,
+              currency,
+              utm_source: utmSource,
+              utm_medium: utmMedium,
+              utm_campaign: utmCampaign,
+              first_entry_path: firstEntryPath,
+              initial_referrer: initialReferrer,
+              paid_at: null,
+              expires_at: null,
+              receipt_email_sent_at: null,
+              feishu_paid_notified_at: null,
+              created_at: createdAt,
+              updated_at: updatedAt,
+            })
+            return { success: true, meta: { changes: 1 } }
+          }
+          if (query.includes("UPDATE plus_passes") && query.includes("utm_source")) {
+            const orderNo = bound[bound.length - 1] as string
+            const existing = rows.get(orderNo)
+            if (existing) {
+              existing.status = "paid"
+              existing.anyway_order_id = (bound[1] as string | null) ?? existing.anyway_order_id
+              existing.email = existing.email || (bound[2] as string)
+              existing.utm_source = existing.utm_source ?? (bound[3] as string | null)
+              existing.utm_medium = existing.utm_medium ?? (bound[4] as string | null)
+              existing.utm_campaign = existing.utm_campaign ?? (bound[5] as string | null)
+              existing.first_entry_path = existing.first_entry_path ?? (bound[6] as string | null)
+              existing.initial_referrer = existing.initial_referrer ?? (bound[7] as string | null)
+              existing.paid_at = bound[8] as number
+              existing.expires_at = bound[9] as number
+            }
+            return { success: true, meta: { changes: 1 } }
+          }
+          return { success: true }
+        },
+        async first<T>() {
+          const lookupKey = bound[0] as string
+          const found = rows.get(lookupKey) ?? null
+          return found as T | null
+        },
+        async all() {
+          return { results: [] }
+        },
+      }
+    },
+  }
+
+  await createPendingPass(modernMockDb, {
+    orderNo: "pbplus-tiktok-attr001",
+    sessionId: "cs_attr_001",
+    email: "buyer@example.com",
+    platform: "tiktok",
+    locale: "es",
+    attribution: {
+      first_source: "chatgpt.com",
+      first_medium: "referral",
+      first_campaign: "geo_guides",
+      first_entry_path: "/es/guides/how-to-get-tiktok-wrapped",
+      first_referrer: "https://chatgpt.com/",
+    },
+  })
+  assert.equal(alterQueries.length, 5, "ensures 5 attribution columns once per DB isolate")
+
+  const paid = await markPassPaid(modernMockDb, {
+    orderNo: "pbplus-tiktok-attr001",
+    anywayOrderId: "ORD_waffo_1",
+  })
+  assert.equal(alterQueries.length, 5, "does not re-run ALTER TABLE on subsequent queries")
+  assert.equal(paid?.status, "paid")
+  assert.equal(paid?.utm_source, "chatgpt.com")
+  assert.equal(paid?.first_entry_path, "/es/guides/how-to-get-tiktok-wrapped")
+
+  // Legacy D1 fallback: rejects ALTER TABLE and new columns, must cleanly fall back to base INSERT
+  let baseInsertCalled = false
+  const legacyMockDb: D1DatabaseLike = {
+    prepare(query: string) {
+      return {
+        bind() {
+          return this
+        },
+        async run() {
+          if (query.startsWith("ALTER TABLE")) {
+            throw new Error("D1_ERROR: not authorized to alter schema")
+          }
+          if (query.includes("utm_source")) {
+            throw new Error("D1_ERROR: table plus_passes has no column named utm_source")
+          }
+          if (query.includes("INSERT INTO plus_passes")) {
+            baseInsertCalled = true
+          }
+          return { success: true, meta: { changes: 1 } }
+        },
+        async first() {
+          return null
+        },
+        async all() {
+          return { results: [] }
+        },
+      }
+    },
+  }
+
+  await createPendingPass(legacyMockDb, {
+    orderNo: "pbplus-youtube-legacy001",
+    sessionId: "cs_legacy_001",
+    email: "",
+    platform: "youtube",
+    attribution: {
+      first_source: "google",
+      first_medium: "organic",
+      first_entry_path: "/",
+    },
+  })
+  assert.equal(baseInsertCalled, true)
+})
+
+test("Rybbit pre-load queue caps at 32 events, flushes with __RYBBIT_DEBUG__, and verifyRecapPlusCheckout emits idempotent purchase_completed", async () => {
+  const originalWindow = (globalThis as Record<string, unknown>).window
+  const originalFetch = globalThis.fetch
+  const storage = new Map<string, string>()
+  const receivedEvents: Array<{ name: string; props?: Record<string, unknown> }> = []
+
+  const mockWindow = {
+    location: {
+      hostname: "localhost",
+      pathname: "/dashboard",
+      href: "http://localhost:3000/dashboard",
+      protocol: "http:",
+    },
+    __RYBBIT_DEBUG__: true,
+    localStorage: {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, val: string) => {
+        storage.set(key, val)
+      },
+      removeItem: (key: string) => {
+        storage.delete(key)
+      },
+    },
+    dispatchEvent: () => true,
+    rybbit: undefined as
+      | { event: (name: string, props?: Record<string, unknown>) => void }
+      | undefined,
+  }
+
+  try {
+    ;(globalThis as Record<string, unknown>).window = mockWindow
+    resetAnalyticsQueue()
+
+    for (let i = 0; i < 35; i += 1) {
+      trackEvent(`early_event_${i}`, { idx: i, dropped: undefined })
+    }
+    assert.equal(getQueuedAnalyticsCount(), 32)
+
+    mockWindow.rybbit = {
+      event: (name, props) => {
+        receivedEvents.push({ name, props })
+      },
+    }
+    assert.equal(flushAnalyticsQueue(), 32)
+    assert.equal(getQueuedAnalyticsCount(), 0)
+    assert.equal(receivedEvents[0]?.name, "early_event_3")
+    assert.deepEqual(receivedEvents[0]?.props, { idx: 3 })
+    assert.equal(receivedEvents[31]?.name, "early_event_34")
+
+    receivedEvents.length = 0
+    storage.set(
+      ORDER_ATTR_STORAGE_KEY,
+      JSON.stringify({
+        first_source: "chatgpt.com",
+        first_medium: "referral",
+        first_entry_path: "/guides/youtube-watch-history-json",
+      }),
+    )
+
+    const token = await signPlusToken({
+      sid: "pbplus-spotify-paid999",
+      email: "paid@example.com",
+      expiresAt: Math.floor(Date.now() / 1000) + 3600,
+    })
+
+    globalThis.fetch = async () =>
+      Response.json({
+        unlocked: true,
+        orderNo: "pbplus-spotify-paid999",
+        sessionId: "cs_paid_999",
+        status: "completed",
+        platform: "spotify",
+        paymentProvider: "waffo",
+        amountCents: 399,
+        currency: "USD",
+        firstSource: "chatgpt.com",
+        firstEntryPath: "/es/guides/spotify-extended-streaming-history",
+        token,
+      })
+
+    const firstVerify = await verifyRecapPlusCheckout({ orderNo: "pbplus-spotify-paid999" })
+    assert.equal(firstVerify.unlocked, true)
+    assert.ok(storage.get(`${PAID_ORDER_DEDUPE_PREFIX}pbplus-spotify-paid999`))
+
+    // Second verification for the same order_no must NOT emit a duplicate purchase_completed
+    const secondVerify = await verifyRecapPlusCheckout({ orderNo: "pbplus-spotify-paid999" })
+    assert.equal(secondVerify.unlocked, true)
+
+    const purchaseEvents = receivedEvents.filter((e) => e.name === "purchase_completed")
+    assert.equal(purchaseEvents.length, 1)
+    assert.deepEqual(purchaseEvents[0]?.props, {
+      order_no: "pbplus-spotify-paid999",
+      platform: "spotify",
+      payment_provider: "waffo",
+      revenue_usd: 3.99,
+      currency: "USD",
+      first_source: "chatgpt.com",
+      first_entry_path: "/es/guides/spotify-extended-streaming-history",
+    })
+  } finally {
+    resetAnalyticsQueue()
+    globalThis.fetch = originalFetch
+    if (originalWindow === undefined) {
+      delete (globalThis as Record<string, unknown>).window
+    } else {
+      ;(globalThis as Record<string, unknown>).window = originalWindow
+    }
+  }
 })

@@ -9,11 +9,24 @@ import {
   isRecapPlusOrderNo,
   isRecapPlusOrderTarget,
 } from "@/lib/anyway-server"
-import { getRuntimeCloudflareContext } from "@/lib/cloudflare-env"
-import { consumeRateLimit, getClientIp, getPassByLookup, markPassRefunded, maskEmail } from "@/lib/plus-db"
+import { sanitizeOrderAttribution } from "@/lib/attribution"
+import { getRuntimeCloudflareContext, type PaymentProvider } from "@/lib/cloudflare-env"
+import {
+  consumeRateLimit,
+  getClientIp,
+  getPassByLookup,
+  markPassRefunded,
+  maskEmail,
+  type PlusPassRecord,
+} from "@/lib/plus-db"
 import { fulfillPaidPass } from "@/lib/plus-fulfillment"
 import { sha256Hex, signPlusToken } from "@/lib/plus-token"
-import { CHECKOUT_VERIFY_WINDOW_LIMIT, RECAP_PLUS_DURATION_SECONDS } from "@/lib/recap-plus-config"
+import {
+  CHECKOUT_VERIFY_WINDOW_LIMIT,
+  RECAP_PLUS_AMOUNT_CENTS,
+  RECAP_PLUS_CURRENCY,
+  RECAP_PLUS_DURATION_SECONDS,
+} from "@/lib/recap-plus-config"
 import {
   extractWaffoCustomerEmail,
   findWaffoOrderByExternalId,
@@ -30,11 +43,32 @@ function readMetadataString(metadata: Record<string, unknown> | null | undefined
   return typeof value === "string" && value.trim() ? value.trim() : undefined
 }
 
-function inferPlatformFromOrder(orderNo: string | undefined, metaPlatform: string | undefined): "youtube" | "spotify" {
-  if (metaPlatform === "spotify" || orderNo?.toLowerCase().startsWith("pbplus-spotify-")) {
-    return "spotify"
+function inferPlatformFromOrder(
+  orderNo: string | undefined,
+  metaPlatform: string | undefined,
+): "youtube" | "spotify" | "youtube-music" | "tiktok" | "apple-music" {
+  const candidate = metaPlatform?.trim().toLowerCase()
+  if (
+    candidate === "youtube" ||
+    candidate === "spotify" ||
+    candidate === "youtube-music" ||
+    candidate === "tiktok" ||
+    candidate === "apple-music"
+  ) {
+    return candidate
   }
+  const normalizedOrder = orderNo?.toLowerCase() || ""
+  if (normalizedOrder.startsWith("pbplus-youtube-music-")) return "youtube-music"
+  if (normalizedOrder.startsWith("pbplus-apple-music-")) return "apple-music"
+  if (normalizedOrder.startsWith("pbplus-tiktok-")) return "tiktok"
+  if (normalizedOrder.startsWith("pbplus-spotify-")) return "spotify"
   return "youtube"
+}
+
+function inferPaymentProvider(pass: PlusPassRecord | null, fallback: PaymentProvider): PaymentProvider {
+  if (pass?.anyway_order_id?.startsWith("ORD_")) return "waffo"
+  if (pass?.anyway_order_id) return "anyway"
+  return fallback
 }
 
 export async function GET(request: NextRequest) {
@@ -96,6 +130,12 @@ export async function GET(request: NextRequest) {
             orderNo: existingPass.order_no,
             status: "paid",
             orderId: existingPass.anyway_order_id ?? null,
+            platform: inferPlatformFromOrder(existingPass.order_no, existingPass.platform),
+            paymentProvider: inferPaymentProvider(existingPass, cf.paymentProvider),
+            amountCents: existingPass.amount_cents ?? RECAP_PLUS_AMOUNT_CENTS,
+            currency: (existingPass.currency || RECAP_PLUS_CURRENCY).toUpperCase(),
+            firstSource: existingPass.utm_source ?? null,
+            firstEntryPath: existingPass.first_entry_path ?? null,
             email: existingPass.email ? maskEmail(existingPass.email) : null,
             expiresAt,
             token,
@@ -146,9 +186,11 @@ export async function GET(request: NextRequest) {
       }
 
       const parsedOrderMeta = parseWaffoMetadata(order.metadata)
-      const platform =
-        existingPass?.platform ||
-        inferPlatformFromOrder(resolvedOrderNo, readMetadataString(parsedOrderMeta, "platform"))
+      const metaAttribution = sanitizeOrderAttribution(parsedOrderMeta)
+      const platform = inferPlatformFromOrder(
+        resolvedOrderNo,
+        existingPass?.platform || readMetadataString(parsedOrderMeta, "platform"),
+      )
       const amountCents =
         parseDisplayAmountToCents(payment?.snapshotAmountDetails?.total) ??
         parseDisplayAmountToCents(order.priceSnapshot?.total)
@@ -166,6 +208,7 @@ export async function GET(request: NextRequest) {
         platform,
         amountCents,
         currency,
+        attribution: metaAttribution,
         source: "verify",
       })
 
@@ -188,6 +231,12 @@ export async function GET(request: NextRequest) {
           orderNo: fulfilled.orderNo,
           status: order.status ?? "completed",
           orderId: order.id,
+          platform: inferPlatformFromOrder(fulfilled.orderNo, fulfilled.pass?.platform ?? platform),
+          paymentProvider: "waffo",
+          amountCents: fulfilled.pass?.amount_cents ?? amountCents ?? RECAP_PLUS_AMOUNT_CENTS,
+          currency: (fulfilled.pass?.currency || currency || RECAP_PLUS_CURRENCY).toUpperCase(),
+          firstSource: fulfilled.pass?.utm_source ?? metaAttribution?.first_source ?? null,
+          firstEntryPath: fulfilled.pass?.first_entry_path ?? metaAttribution?.first_entry_path ?? null,
           email: fulfilled.email ? maskEmail(fulfilled.email) : null,
           expiresAt: fulfilled.expiresAt,
           token,
@@ -245,14 +294,21 @@ export async function GET(request: NextRequest) {
         resolvedEmail = extractAnywayCustomerEmail(matchedOrder)
       }
 
+      const sessionMetaAttribution = sanitizeOrderAttribution(session.metadata)
+      const sessionPlatform = inferPlatformFromOrder(
+        resolvedOrderNo,
+        matchedPass?.platform ?? readMetadataString(session.metadata, "platform"),
+      )
+
       const fulfilled = await fulfillPaidPass(cf, {
         orderNo: resolvedOrderNo,
         sessionId: session.id,
         anywayOrderId: session.orderId,
         email: resolvedEmail,
-        platform: readMetadataString(session.metadata, "platform"),
+        platform: sessionPlatform,
         amountCents: session.amount,
         currency: session.currency,
+        attribution: sessionMetaAttribution,
         source: "verify",
       })
 
@@ -279,6 +335,13 @@ export async function GET(request: NextRequest) {
           orderNo: fulfilled.orderNo,
           status: session.status,
           orderId: session.orderId ?? null,
+          platform: inferPlatformFromOrder(fulfilled.orderNo, fulfilled.pass?.platform ?? sessionPlatform),
+          paymentProvider: "anyway",
+          amountCents: fulfilled.pass?.amount_cents ?? session.amount ?? RECAP_PLUS_AMOUNT_CENTS,
+          currency: (fulfilled.pass?.currency || session.currency || RECAP_PLUS_CURRENCY).toUpperCase(),
+          firstSource: fulfilled.pass?.utm_source ?? sessionMetaAttribution?.first_source ?? null,
+          firstEntryPath:
+            fulfilled.pass?.first_entry_path ?? sessionMetaAttribution?.first_entry_path ?? null,
           email: fulfilled.email ? maskEmail(fulfilled.email) : null,
           expiresAt: fulfilled.expiresAt,
           token,
@@ -299,13 +362,20 @@ export async function GET(request: NextRequest) {
       )
     }
 
+    const orderMetaAttribution = sanitizeOrderAttribution(order.metadata)
+    const orderPlatform = inferPlatformFromOrder(
+      order.merchantReference || orderNo!,
+      existingPass?.platform ?? readMetadataString(order.metadata, "platform"),
+    )
+
     const fulfilled = await fulfillPaidPass(cf, {
       orderNo: order.merchantReference || orderNo!,
       anywayOrderId: order.orderId ?? order.id ?? null,
       email: extractAnywayCustomerEmail(order),
-      platform: readMetadataString(order.metadata, "platform"),
+      platform: orderPlatform,
       amountCents: order.amountCents,
       currency: order.currency,
+      attribution: orderMetaAttribution,
       source: "verify",
     })
 
@@ -332,6 +402,12 @@ export async function GET(request: NextRequest) {
         orderNo: fulfilled.orderNo,
         status: order.status ?? "PAID",
         orderId: order.orderId ?? order.id ?? null,
+        platform: inferPlatformFromOrder(fulfilled.orderNo, fulfilled.pass?.platform ?? orderPlatform),
+        paymentProvider: "anyway",
+        amountCents: fulfilled.pass?.amount_cents ?? order.amountCents ?? RECAP_PLUS_AMOUNT_CENTS,
+        currency: (fulfilled.pass?.currency || order.currency || RECAP_PLUS_CURRENCY).toUpperCase(),
+        firstSource: fulfilled.pass?.utm_source ?? orderMetaAttribution?.first_source ?? null,
+        firstEntryPath: fulfilled.pass?.first_entry_path ?? orderMetaAttribution?.first_entry_path ?? null,
         email: fulfilled.email ? maskEmail(fulfilled.email) : null,
         expiresAt: fulfilled.expiresAt,
         token,

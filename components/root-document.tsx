@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next"
 import Script from "next/script"
 
+import AttributionCapture from "@/components/attribution-capture"
 import { getLandingContent, type Locale } from "@/lib/i18n"
 
 export const ROOT_VIEWPORT: Viewport = {
@@ -62,6 +63,7 @@ export default function RootDocument({ locale, children }: RootDocumentProps) {
         )}
       </head>
       <body>
+        <AttributionCapture />
         <a
           href="#main-content"
           className="fixed left-4 top-4 z-[60] -translate-y-24 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-zinc-950 shadow-xl transition-transform focus:translate-y-0"

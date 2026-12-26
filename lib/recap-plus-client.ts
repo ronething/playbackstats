@@ -1,8 +1,12 @@
+import { trackEvent } from "./analytics.ts"
+import { getStoredOrderAttribution, normalizeEntryPath, sanitizeUtmSource } from "./attribution.ts"
+import { RECAP_PLUS_AMOUNT_CENTS, RECAP_PLUS_CURRENCY } from "./recap-plus-config.ts"
 import type { RoastFullResult, RoastPreviewResult, RoastSummaryInput, RoastTone } from "@/lib/roast-schema"
 
 const PLUS_TOKEN_KEY = "playbackstats:plus_token:v1"
 const PENDING_CHECKOUT_KEY = "playbackstats:pending_checkout:v1"
 const ROAST_PREVIEW_CACHE_KEY = "playbackstats:roast_preview_cache:v1"
+export const PAID_ORDER_DEDUPE_PREFIX = "rybbit_paid_order_"
 const MAX_CACHED_ROAST_PREVIEWS = 12
 const IDB_NAME = "playbackstats-local-checkout"
 const IDB_STORE = "pending_datasets"
@@ -480,16 +484,90 @@ export async function requestRoastFull(
   return data as RoastFullResult
 }
 
+export function inferRecapPlusPlatform(
+  orderNo: string | null | undefined,
+  explicitPlatform?: string | null,
+): RecapPlusPlatform {
+  const candidate = explicitPlatform?.trim().toLowerCase()
+  if (
+    candidate === "youtube" ||
+    candidate === "spotify" ||
+    candidate === "youtube-music" ||
+    candidate === "tiktok" ||
+    candidate === "apple-music"
+  ) {
+    return candidate
+  }
+  const normalizedOrder = orderNo?.trim().toLowerCase() || ""
+  if (normalizedOrder.startsWith("pbplus-youtube-music-")) return "youtube-music"
+  if (normalizedOrder.startsWith("pbplus-apple-music-")) return "apple-music"
+  if (normalizedOrder.startsWith("pbplus-tiktok-")) return "tiktok"
+  if (normalizedOrder.startsWith("pbplus-spotify-")) return "spotify"
+  return "youtube"
+}
+
+export function emitPurchaseCompletedOnce(input: {
+  orderNo: string
+  platform?: string | null
+  paymentProvider?: string | null
+  amountCents?: number | null
+  currency?: string | null
+  firstSource?: string | null
+  firstEntryPath?: string | null
+}): boolean {
+  const orderNo = input.orderNo.trim()
+  if (!orderNo || typeof window === "undefined") return false
+
+  const dedupeKey = `${PAID_ORDER_DEDUPE_PREFIX}${orderNo}`
+  try {
+    if (window.localStorage.getItem(dedupeKey)) {
+      return false
+    }
+    window.localStorage.setItem(dedupeKey, String(Date.now()))
+  } catch {
+    // Still emit once for this session if storage writes are blocked
+  }
+
+  const localAttr = getStoredOrderAttribution()
+  const cents =
+    typeof input.amountCents === "number" && Number.isFinite(input.amountCents) && input.amountCents >= 0
+      ? input.amountCents
+      : RECAP_PLUS_AMOUNT_CENTS
+  const revenueUsd = Number((cents / 100).toFixed(2))
+  const currency = (input.currency?.trim() || RECAP_PLUS_CURRENCY).toUpperCase()
+  const platform = inferRecapPlusPlatform(orderNo, input.platform)
+  const paymentProvider = input.paymentProvider?.trim().toLowerCase() || "waffo"
+  const firstSource = sanitizeUtmSource(input.firstSource) || localAttr?.first_source || "direct"
+  const firstEntryPath = normalizeEntryPath(
+    input.firstEntryPath || localAttr?.first_entry_path || window.location.pathname || "/",
+  )
+
+  trackEvent("purchase_completed", {
+    order_no: orderNo,
+    platform,
+    payment_provider: paymentProvider,
+    revenue_usd: revenueUsd,
+    currency,
+    first_source: firstSource,
+    first_entry_path: firstEntryPath,
+  })
+  return true
+}
+
 export async function startRecapPlusCheckout(input: {
   platform: RecapPlusPlatform
   returnPath: string
   email?: string
   locale?: string
 }): Promise<{ sessionId: string; orderNo?: string; checkoutUrl: string; mode: "redirect" | "popup" }> {
+  const attribution = getStoredOrderAttribution()
   const res = await fetch("/api/checkout", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
+    body: JSON.stringify({
+      ...input,
+      ...(attribution ? { attribution } : {}),
+    }),
   })
   const data = (await res.json()) as {
     sessionId?: string
@@ -509,48 +587,116 @@ export async function startRecapPlusCheckout(input: {
   }
 }
 
-export async function verifyRecapPlusCheckout(
-  target: string | { sessionId?: string; orderNo?: string },
-): Promise<{
+export interface VerifyRecapPlusCheckoutResult {
   unlocked: boolean
   status?: string
   token?: string
+  orderNo?: string
+  platform?: RecapPlusPlatform
+  paymentProvider?: "waffo" | "anyway"
+  amountCents?: number
+  currency?: string
+  firstSource?: string | null
+  firstEntryPath?: string | null
   email?: string | null
   expiresAt?: number
-}> {
+}
+
+const inFlightVerifications = new Map<string, Promise<VerifyRecapPlusCheckoutResult>>()
+
+export function isCheckoutVerificationInFlight(): boolean {
+  return inFlightVerifications.size > 0
+}
+
+export async function verifyRecapPlusCheckout(
+  target: string | { sessionId?: string; orderNo?: string },
+): Promise<VerifyRecapPlusCheckoutResult> {
   const params = new URLSearchParams()
+  const targetOrderNo = typeof target === "string" ? undefined : target.orderNo
   if (typeof target === "string") {
     params.set("session_id", target)
   } else {
     if (target.sessionId) params.set("session_id", target.sessionId)
     if (target.orderNo) params.set("order_no", target.orderNo)
   }
-  const res = await fetch(`/api/checkout/verify?${params.toString()}`, {
-    method: "GET",
-    cache: "no-store",
+  const queryKey = params.toString()
+  const existingInFlight = inFlightVerifications.get(queryKey)
+  if (existingInFlight) {
+    return existingInFlight
+  }
+
+  const runVerify = async (): Promise<VerifyRecapPlusCheckoutResult> => {
+    const res = await fetch(`/api/checkout/verify?${queryKey}`, {
+      method: "GET",
+      cache: "no-store",
+    })
+    const data = (await res.json()) as {
+      unlocked?: boolean
+      status?: string
+      token?: string
+      orderNo?: string
+      platform?: string
+      paymentProvider?: "waffo" | "anyway"
+      amountCents?: number
+      currency?: string
+      firstSource?: string | null
+      firstEntryPath?: string | null
+      email?: string | null
+      expiresAt?: number
+      error?: string
+    }
+    if (!res.ok) {
+      throw new Error(data.error || "Could not verify payment status")
+    }
+
+    const pending = getPendingCheckout()
+    const resolvedOrderNo =
+      data.orderNo ||
+      targetOrderNo ||
+      pending?.orderNo ||
+      (data.token ? decodePlusTokenMeta(data.token)?.sid : undefined)
+    const resolvedPlatform = inferRecapPlusPlatform(
+      resolvedOrderNo,
+      data.platform ?? pending?.platform,
+    )
+
+    if (data.unlocked && data.token) {
+      savePlusToken(data.token)
+      clearPendingCheckout()
+      if (resolvedOrderNo) {
+        emitPurchaseCompletedOnce({
+          orderNo: resolvedOrderNo,
+          platform: resolvedPlatform,
+          paymentProvider: data.paymentProvider,
+          amountCents: data.amountCents,
+          currency: data.currency,
+          firstSource: data.firstSource,
+          firstEntryPath: data.firstEntryPath,
+        })
+      }
+    }
+
+    return {
+      unlocked: Boolean(data.unlocked),
+      status: data.status,
+      token: data.token,
+      orderNo: resolvedOrderNo,
+      platform: resolvedPlatform,
+      paymentProvider: data.paymentProvider,
+      amountCents: data.amountCents,
+      currency: data.currency,
+      firstSource: data.firstSource,
+      firstEntryPath: data.firstEntryPath,
+      email: data.email,
+      expiresAt: data.expiresAt,
+    }
+  }
+
+  const promise = runVerify().finally(() => {
+    inFlightVerifications.delete(queryKey)
   })
-  const data = (await res.json()) as {
-    unlocked?: boolean
-    status?: string
-    token?: string
-    email?: string | null
-    expiresAt?: number
-    error?: string
-  }
-  if (!res.ok) {
-    throw new Error(data.error || "Could not verify payment status")
-  }
-  if (data.unlocked && data.token) {
-    savePlusToken(data.token)
-    clearPendingCheckout()
-  }
-  return {
-    unlocked: Boolean(data.unlocked),
-    status: data.status,
-    token: data.token,
-    email: data.email,
-    expiresAt: data.expiresAt,
-  }
+  inFlightVerifications.set(queryKey, promise)
+  return promise
 }
 
 export async function requestPassRestoreCode(email: string): Promise<{ sent: boolean }> {

@@ -2,45 +2,141 @@ export type AnalyticsPropertyValue = string | number | boolean
 
 export type AnalyticsProperties = Record<string, AnalyticsPropertyValue | undefined>
 
+export interface QueuedAnalyticsEvent {
+  name: string
+  properties?: Record<string, AnalyticsPropertyValue>
+}
+
+const MAX_QUEUED_EVENTS = 32
+const FLUSH_POLL_INTERVAL_MS = 250
+const MAX_FLUSH_POLL_ATTEMPTS = 60
+
 declare global {
   interface Window {
     __RYBBIT_OPTOUT__?: boolean
+    __RYBBIT_DEBUG__?: boolean
     rybbit?: {
       event?: (name: string, data?: Record<string, AnalyticsPropertyValue>) => void
     }
   }
 }
 
-function isProductionAnalyticsHost(): boolean {
+const preLoadQueue: QueuedAnalyticsEvent[] = []
+let flushTimer: ReturnType<typeof setInterval> | null = null
+let flushAttempts = 0
+
+export function isProductionAnalyticsHost(): boolean {
   if (typeof window === "undefined") return false
   if (window.__RYBBIT_OPTOUT__) return false
   const host = window.location.hostname
   return host === "playbackstats.com" || host.endsWith(".playbackstats.com")
 }
 
+function canTrackAnalytics(): boolean {
+  if (typeof window === "undefined") return false
+  return isProductionAnalyticsHost() || Boolean(window.__RYBBIT_DEBUG__)
+}
+
+function sanitizeProperties(
+  properties?: AnalyticsProperties,
+): Record<string, AnalyticsPropertyValue> | undefined {
+  if (!properties) return undefined
+  const cleanProps: Record<string, AnalyticsPropertyValue> = {}
+  for (const [key, value] of Object.entries(properties)) {
+    if (value !== undefined) cleanProps[key] = value
+  }
+  return cleanProps
+}
+
+function dispatchToRybbit(
+  rybbitEvent: (name: string, data?: Record<string, AnalyticsPropertyValue>) => void,
+  item: QueuedAnalyticsEvent,
+): void {
+  try {
+    if (!item.properties) {
+      rybbitEvent(item.name)
+    } else {
+      rybbitEvent(item.name, item.properties)
+    }
+  } catch {
+    // Ignore third-party tracker errors so UI actions are never blocked.
+  }
+}
+
+function stopFlushWatcher(): void {
+  if (flushTimer !== null) {
+    clearInterval(flushTimer)
+    flushTimer = null
+  }
+  flushAttempts = 0
+}
+
+export function flushAnalyticsQueue(): number {
+  if (!canTrackAnalytics()) return 0
+  const rybbitEvent = window.rybbit?.event
+  if (typeof rybbitEvent !== "function") return 0
+
+  stopFlushWatcher()
+  let flushed = 0
+  while (preLoadQueue.length > 0) {
+    const next = preLoadQueue.shift()
+    if (!next) break
+    dispatchToRybbit(rybbitEvent, next)
+    flushed += 1
+  }
+  return flushed
+}
+
+function ensureFlushWatcher(): void {
+  if (flushTimer !== null || typeof window === "undefined") return
+  flushAttempts = 0
+  flushTimer = setInterval(() => {
+    flushAttempts += 1
+    if (
+      flushAnalyticsQueue() > 0 ||
+      preLoadQueue.length === 0 ||
+      flushAttempts >= MAX_FLUSH_POLL_ATTEMPTS
+    ) {
+      stopFlushWatcher()
+    }
+  }, FLUSH_POLL_INTERVAL_MS)
+  const maybeNodeTimer = flushTimer as unknown as { unref?: () => void }
+  if (typeof maybeNodeTimer?.unref === "function") {
+    maybeNodeTimer.unref()
+  }
+}
+
+export function getQueuedAnalyticsCount(): number {
+  return preLoadQueue.length
+}
+
+export function resetAnalyticsQueue(): void {
+  stopFlushWatcher()
+  preLoadQueue.length = 0
+}
+
 /**
- * Sends an aggregate UI telemetry event to Rybbit when available.
+ * Sends an aggregate UI telemetry event to Rybbit when available, queueing up to
+ * 32 early pre-load events until `window.rybbit?.event` finishes loading.
  * Callers must only pass non-sensitive UI metadata (never history contents,
  * video/track titles, channel/artist names, or user-entered signature text).
  */
 export function trackEvent(name: string, properties?: AnalyticsProperties): void {
-  if (!isProductionAnalyticsHost()) return
+  if (!canTrackAnalytics()) return
+  const cleanProps = sanitizeProperties(properties)
   const rybbitEvent = window.rybbit?.event
-  if (typeof rybbitEvent !== "function") return
 
-  try {
-    if (!properties) {
-      rybbitEvent(name)
-      return
-    }
-    const cleanProps: Record<string, AnalyticsPropertyValue> = {}
-    for (const [key, value] of Object.entries(properties)) {
-      if (value !== undefined) cleanProps[key] = value
-    }
-    rybbitEvent(name, cleanProps)
-  } catch {
-    // Ignore third-party tracker errors so UI actions are never blocked.
+  if (typeof rybbitEvent === "function") {
+    flushAnalyticsQueue()
+    dispatchToRybbit(rybbitEvent, { name, properties: cleanProps })
+    return
   }
+
+  if (preLoadQueue.length >= MAX_QUEUED_EVENTS) {
+    preLoadQueue.shift()
+  }
+  preLoadQueue.push({ name, properties: cleanProps })
+  ensureFlushWatcher()
 }
 
 export function bucketFileSize(bytes: number): string {
