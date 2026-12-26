@@ -20,8 +20,12 @@ import GuideTakeoutAction from "@/components/guides/guide-takeout-action"
 import JsonLd, { buildGuideStructuredData } from "@/components/json-ld"
 import PlaybackFooter from "@/components/playback-footer"
 import PlaybackHeader from "@/components/playback-header"
+import PromoVideoShowcase from "@/components/promo-video-showcase"
 import { Button } from "@/components/ui/button"
+import { getLandingContent } from "@/lib/i18n"
+import { PLAYBACK_STATS_SITE_URL } from "@/lib/json-ld"
 import { getGuideAlternateLinks, getGuideLanguageAlternates } from "@/lib/localized-guides"
+import { PROMO_VIDEO_EMBED_BASE_URL, PROMO_VIDEO_POSTER } from "@/lib/promo-video"
 
 export const metadata: Metadata = {
   title: "How to See Your Most-Watched YouTube Channels (2026) | Playback Stats",
@@ -143,6 +147,7 @@ const faqs = [
 ]
 
 export default function MostWatchedYouTubeChannelsGuide() {
+  const videoContent = getLandingContent("en").video
   const structuredData = buildGuideStructuredData({
     url: "https://playbackstats.com/guides/how-to-see-most-watched-youtube-channels",
     headline: "How to See Your Most-Watched YouTube Channels (2026)",
@@ -153,6 +158,14 @@ export default function MostWatchedYouTubeChannelsGuide() {
       { name: "Most-Watched YouTube Channels", url: "https://playbackstats.com/guides/how-to-see-most-watched-youtube-channels" },
     ],
     faqs,
+    video: {
+      name: videoContent.iframeTitle,
+      description: videoContent.description,
+      thumbnailUrl: [`${PLAYBACK_STATS_SITE_URL}${PROMO_VIDEO_POSTER}`],
+      uploadDate: "2026-12-02T00:00:00Z",
+      duration: "PT1M19S",
+      embedUrl: PROMO_VIDEO_EMBED_BASE_URL,
+    },
   })
 
   return (
@@ -339,6 +352,8 @@ export default function MostWatchedYouTubeChannelsGuide() {
             locale="en"
             className="mt-20 sm:mt-24"
           />
+
+          <PromoVideoShowcase locale="en" variant="guide" />
 
           <section aria-labelledby="ranking-title" className="mt-20 sm:mt-24">
             <div className="max-w-3xl">

@@ -14,23 +14,29 @@ import {
 
 interface PromoVideoShowcaseProps {
   locale: Locale
+  variant?: "landing" | "guide"
 }
 
-export default function PromoVideoShowcase({ locale }: PromoVideoShowcaseProps) {
+export default function PromoVideoShowcase({ locale, variant = "landing" }: PromoVideoShowcaseProps) {
   const [isPlaying, setIsPlaying] = useState(false)
   const content = getLandingContent(locale).video
+  const isGuide = variant === "guide"
 
   const handlePlay = () => {
-    trackEvent("promo_video_play", { locale, video_id: PROMO_VIDEO_ID })
+    trackEvent("promo_video_play", { locale, video_id: PROMO_VIDEO_ID, surface: variant })
     setIsPlaying(true)
   }
 
   return (
     <section
       aria-labelledby="demo-video-title"
-      className="border-b border-white/[0.07] py-16 sm:py-20"
+      className={
+        isGuide
+          ? "mt-20 rounded-3xl border border-white/[0.08] bg-white/[0.02] p-6 sm:mt-24 sm:p-8"
+          : "border-b border-white/[0.07] py-16 sm:py-20"
+      }
     >
-      <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div className={isGuide ? "w-full" : "mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8"}>
         <div className="grid gap-8 lg:grid-cols-[0.78fr_1.22fr] lg:items-center lg:gap-12">
           <div className="max-w-xl">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-red-300">

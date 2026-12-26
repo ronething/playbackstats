@@ -19,14 +19,17 @@ import GuideTakeoutAction from "@/components/guides/guide-takeout-action"
 import JsonLd, { buildGuideStructuredData } from "@/components/json-ld"
 import PlaybackFooter from "@/components/playback-footer"
 import PlaybackHeader from "@/components/playback-header"
+import PromoVideoShowcase from "@/components/promo-video-showcase"
 import { Button } from "@/components/ui/button"
-import { localizeHome } from "@/lib/i18n"
+import { getLandingContent, localizeHome } from "@/lib/i18n"
+import { PLAYBACK_STATS_SITE_URL } from "@/lib/json-ld"
 import {
   getGuideAlternateLinks,
   localizeGuidePath,
   recapNotShowingGuides,
   type LocalizedGuideLocale,
 } from "@/lib/localized-guides"
+import { PROMO_VIDEO_EMBED_BASE_URL, PROMO_VIDEO_POSTER } from "@/lib/promo-video"
 import { localizeSpotifyPath } from "@/lib/spotify-i18n"
 
 const checkIcons = [CalendarClock, Smartphone, History, UserCheck]
@@ -43,6 +46,7 @@ export default function RecapNotShowingGuideView({ locale }: RecapNotShowingGuid
   const channelsGuidePath = localizeGuidePath(locale, "how-to-see-most-watched-youtube-channels")
   const alternateLinks = getGuideAlternateLinks("youtube-recap-not-showing", locale)
 
+  const videoContent = getLandingContent(locale).video
   const structuredData = buildGuideStructuredData({
     url: canonicalUrl,
     headline: content.structuredData.headline,
@@ -53,6 +57,14 @@ export default function RecapNotShowingGuideView({ locale }: RecapNotShowingGuid
       { name: content.structuredData.pageBreadcrumbName, url: canonicalUrl },
     ],
     faqs: content.faqSection.items,
+    video: {
+      name: videoContent.iframeTitle,
+      description: videoContent.description,
+      thumbnailUrl: [`${PLAYBACK_STATS_SITE_URL}${PROMO_VIDEO_POSTER}`],
+      uploadDate: "2026-12-02T00:00:00Z",
+      duration: "PT1M19S",
+      embedUrl: PROMO_VIDEO_EMBED_BASE_URL,
+    },
   })
 
   return (
@@ -246,6 +258,8 @@ export default function RecapNotShowingGuideView({ locale }: RecapNotShowingGuid
             locale={locale}
             className="mt-20 sm:mt-24"
           />
+
+          <PromoVideoShowcase locale={locale} variant="guide" />
 
           <section
             aria-labelledby="limits-title"

@@ -17,6 +17,15 @@ export interface WebApplicationSchemaInput {
   featureList: string[]
 }
 
+export interface GuideVideoSchemaInput {
+  name: string
+  description: string
+  thumbnailUrl: string[]
+  uploadDate: string
+  duration: string
+  embedUrl: string
+}
+
 export interface GuideStructuredDataInput {
   url: string
   headline: string
@@ -25,6 +34,7 @@ export interface GuideStructuredDataInput {
   imagePath?: string
   breadcrumbs: BreadcrumbItem[]
   faqs?: Array<{ question: string; answer: string }>
+  video?: GuideVideoSchemaInput
 }
 
 export function buildOrganizationSchema(): JsonLdEntry {
@@ -116,6 +126,7 @@ export function buildGuideStructuredData({
   imagePath = "/og-youtube.jpg",
   breadcrumbs,
   faqs,
+  video,
 }: GuideStructuredDataInput): JsonLdEntry[] {
   const organizationRef = {
     "@type": "Organization",
@@ -147,6 +158,19 @@ export function buildGuideStructuredData({
         name: item.question,
         acceptedAnswer: { "@type": "Answer", text: item.answer },
       })),
+    })
+  }
+
+  if (video) {
+    entries.push({
+      "@context": "https://schema.org",
+      "@type": "VideoObject",
+      name: video.name,
+      description: video.description,
+      thumbnailUrl: video.thumbnailUrl,
+      uploadDate: video.uploadDate,
+      duration: video.duration,
+      embedUrl: video.embedUrl,
     })
   }
 

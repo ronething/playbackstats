@@ -20,8 +20,12 @@ import GuideTakeoutAction from "@/components/guides/guide-takeout-action"
 import JsonLd, { buildGuideStructuredData } from "@/components/json-ld"
 import PlaybackFooter from "@/components/playback-footer"
 import PlaybackHeader from "@/components/playback-header"
+import PromoVideoShowcase from "@/components/promo-video-showcase"
 import { Button } from "@/components/ui/button"
+import { getLandingContent } from "@/lib/i18n"
+import { PLAYBACK_STATS_SITE_URL } from "@/lib/json-ld"
 import { getGuideAlternateLinks, getGuideLanguageAlternates } from "@/lib/localized-guides"
+import { PROMO_VIDEO_EMBED_BASE_URL, PROMO_VIDEO_POSTER } from "@/lib/promo-video"
 
 export const metadata: Metadata = {
   title: "YouTube Recap Not Showing Up (2026)? Fixes & Full-History Alternative | Playback Stats",
@@ -160,6 +164,7 @@ const faqs = [
 ]
 
 export default function YouTubeRecapNotShowingGuide() {
+  const videoContent = getLandingContent("en").video
   const structuredData = buildGuideStructuredData({
     url: "https://playbackstats.com/guides/youtube-recap-not-showing",
     headline: "YouTube Recap Not Showing Up (2026)? Fixes & Full-History Alternative",
@@ -170,6 +175,14 @@ export default function YouTubeRecapNotShowingGuide() {
       { name: "YouTube Recap Not Showing", url: "https://playbackstats.com/guides/youtube-recap-not-showing" },
     ],
     faqs,
+    video: {
+      name: videoContent.iframeTitle,
+      description: videoContent.description,
+      thumbnailUrl: [`${PLAYBACK_STATS_SITE_URL}${PROMO_VIDEO_POSTER}`],
+      uploadDate: "2026-12-02T00:00:00Z",
+      duration: "PT1M19S",
+      embedUrl: PROMO_VIDEO_EMBED_BASE_URL,
+    },
   })
 
   return (
@@ -353,6 +366,8 @@ export default function YouTubeRecapNotShowingGuide() {
             locale="en"
             className="mt-20 sm:mt-24"
           />
+
+          <PromoVideoShowcase locale="en" variant="guide" />
 
           <section aria-labelledby="limits-title" className="mt-20 overflow-hidden rounded-3xl border border-amber-300/15 bg-amber-300/[0.05] sm:mt-24">
             <div className="grid gap-px bg-amber-200/10 lg:grid-cols-[0.82fr_1.18fr]">
