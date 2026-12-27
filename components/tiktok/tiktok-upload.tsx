@@ -122,6 +122,15 @@ export default function TikTokUpload({
       const startedAt = performance.now()
       const totalBytes = files.reduce((sum, f) => sum + f.size, 0)
       const primaryExt = getSafeFileExt(files[0].name)
+      const sizeBucket = bucketFileSize(totalBytes)
+      const tiktokFormat =
+        primaryExt === ".zip"
+          ? "tiktok_zip"
+          : primaryExt === ".json"
+            ? "tiktok_json"
+            : primaryExt === ".txt"
+              ? "tiktok_txt"
+              : "tiktok_other"
 
       setErrorState(null)
       setIsProcessing(true)
@@ -131,8 +140,16 @@ export default function TikTokUpload({
         surface,
         locale,
         file_count: files.length,
-        size_bucket: bucketFileSize(totalBytes),
+        size_bucket: sizeBucket,
         ext: primaryExt,
+      })
+      trackEvent("upload_file_selected", {
+        platform: "tiktok",
+        surface,
+        locale,
+        format: tiktokFormat,
+        file_count: files.length,
+        size_bucket: sizeBucket,
       })
 
       try {
@@ -150,13 +167,23 @@ export default function TikTokUpload({
           },
         )
 
+        const watchBucket = bucketRecordCount(dataset.watchHistory.length)
+        const durationBucket = bucketDurationMs(performance.now() - startedAt)
         trackEvent("tiktok_upload_success", {
           surface,
           locale,
-          watch_bucket: bucketRecordCount(dataset.watchHistory.length),
+          watch_bucket: watchBucket,
           merged_exports: dataset.mergedExportCount,
           schema: dataset.schemaVariant,
-          duration_bucket: bucketDurationMs(performance.now() - startedAt),
+          duration_bucket: durationBucket,
+        })
+        trackEvent("upload_analysis_complete", {
+          platform: "tiktok",
+          surface,
+          locale,
+          format: tiktokFormat,
+          record_count_bucket: watchBucket,
+          duration_bucket: durationBucket,
         })
 
         setIsProcessing(false)
@@ -173,11 +200,29 @@ export default function TikTokUpload({
             code: err.code,
             reason: err.reason,
           })
+          trackEvent("upload_error", {
+            platform: "tiktok",
+            surface,
+            locale,
+            error_code: err.code,
+            error_reason: err.reason,
+            file_ext: primaryExt,
+            size_bucket: sizeBucket,
+          })
           return
         }
         const message = err instanceof Error ? err.message : "Could not process the selected TikTok file(s)."
         setErrorState({ code: "browser_failure", reason: "read_failed", message })
         trackEvent("tiktok_upload_error", { surface, locale, code: "browser_failure", reason: "read_failed" })
+        trackEvent("upload_error", {
+          platform: "tiktok",
+          surface,
+          locale,
+          error_code: "browser_failure",
+          error_reason: "read_failed",
+          file_ext: primaryExt,
+          size_bucket: sizeBucket,
+        })
       } finally {
         if (fileInputRef.current) fileInputRef.current.value = ""
       }

@@ -150,7 +150,7 @@ export default function SignatureMoments({
         </h2>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-12">
+      <div translate="no" className="notranslate grid gap-4 lg:grid-cols-12">
         {/* Tile 1: First & Latest Watch Bookends with Real Thumbnails */}
         <article className="flex flex-col justify-between rounded-2xl border border-white/[0.08] bg-[#111114] p-6 lg:col-span-7">
           <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-zinc-500">
@@ -165,7 +165,7 @@ export default function SignatureMoments({
             {/* First Watch */}
             <div className="group flex flex-col">
               <span className="font-mono text-xs text-red-400">
-                OPENED · {formatTimestamp(firstVideo.date)}
+                {`OPENED · ${formatTimestamp(firstVideo.date)}`}
               </span>
               <YoutubeThumbnail
                 url={firstVideo.url}
@@ -197,7 +197,7 @@ export default function SignatureMoments({
             {latestVideo && (
               <div className="group flex flex-col pt-5 sm:pl-6 sm:pt-0">
                 <span className="font-mono text-xs text-zinc-400">
-                  LATEST · {formatTimestamp(latestVideo.date)}
+                  {`LATEST · ${formatTimestamp(latestVideo.date)}`}
                 </span>
                 <YoutubeThumbnail
                   url={latestVideo.url}
@@ -235,7 +235,7 @@ export default function SignatureMoments({
             {streakSpanLabel && <span className="text-zinc-400">{streakSpanLabel}</span>}
           </div>
 
-          <div translate="no" className="notranslate my-5 flex items-baseline gap-2.5">
+          <div className="my-5 flex items-baseline gap-2.5">
             <span className="font-mono text-5xl font-semibold tracking-[-0.04em] tabular-nums text-white">
               {advancedStats.longestStreak.toLocaleString("en-US")}
             </span>
@@ -280,8 +280,13 @@ export default function SignatureMoments({
           </div>
 
           <p className="text-xs leading-5 text-zinc-400">
-            {peakMultiple && Number(peakMultiple) >= 1.5 ? `${peakMultiple}× your daily average` : "Your peak single-day count"}
-            {advancedStats.maxDailyTopChannel ? ` — led by ${advancedStats.maxDailyTopChannel}.` : "."}
+            <span>
+              {`${
+                peakMultiple && Number(peakMultiple) >= 1.5
+                  ? `${peakMultiple}× your daily average`
+                  : "Your peak single-day count"
+              }${advancedStats.maxDailyTopChannel ? ` — led by ${advancedStats.maxDailyTopChannel}.` : "."}`}
+            </span>
           </p>
         </article>
 

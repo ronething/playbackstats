@@ -887,39 +887,43 @@ export default function SpotifyUpload({
               <strong className="font-medium text-zinc-200">{copy.waitBodyStrong}</strong>{" "}
               {copy.waitBodyAfterStrong}
             </p>
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <a
-                href="https://www.spotify.com/account/privacy/"
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() =>
-                  trackEvent("spotify_privacy_outbound_click", {
-                    platform: "spotify",
-                    surface: surface === "guide" ? "guide_upload" : "hero_upload",
-                    locale,
-                  })
-                }
-                className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[#1DB954]/35 bg-[#1DB954]/12 px-3 py-1 text-xs font-semibold text-emerald-200 transition-colors hover:border-[#1DB954]/60 hover:bg-[#1DB954]/20"
-              >
-                <span>{copy.openPrivacy}</span>
-                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </a>
-              <button
-                type="button"
-                disabled={isOpeningSample}
-                onClick={() => triggerSampleOpen(surface)}
-                className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] px-3 py-1 text-xs font-medium text-zinc-200 transition-colors hover:border-white/25 hover:bg-white/[0.09] hover:text-white disabled:opacity-70"
-              >
-                <Play className="h-3 w-3 fill-current text-[#4ade80]" aria-hidden="true" />
-                <span>{isOpeningSample ? copy.openingSample : copy.trySample}</span>
-              </button>
-              <CopyDesktopLinkButton
-                url={desktopUrl}
-                label={copy.copyDesktopLabel}
-                copiedLabel={copy.copiedDesktopLabel}
-                surface={surface === "guide" ? "spotify_guide" : "spotify_landing"}
-                showNativeShare
-              />
+            <div className="mt-3 space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href="https://www.spotify.com/account/privacy/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() =>
+                    trackEvent("spotify_privacy_outbound_click", {
+                      platform: "spotify",
+                      surface: surface === "guide" ? "guide_upload" : "hero_upload",
+                      locale,
+                    })
+                  }
+                  className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[#1DB954]/35 bg-[#1DB954]/12 px-3 py-1 text-xs font-semibold text-emerald-200 transition-colors hover:border-[#1DB954]/60 hover:bg-[#1DB954]/20"
+                >
+                  <span>{copy.openPrivacy}</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+                <button
+                  type="button"
+                  disabled={isOpeningSample}
+                  onClick={() => triggerSampleOpen(surface)}
+                  className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] px-3 py-1 text-xs font-medium text-zinc-200 transition-colors hover:border-white/25 hover:bg-white/[0.09] hover:text-white disabled:opacity-70"
+                >
+                  <Play className="h-3 w-3 fill-current text-[#4ade80]" aria-hidden="true" />
+                  <span>{isOpeningSample ? copy.openingSample : copy.trySample}</span>
+                </button>
+              </div>
+              <div className="flex items-center">
+                <CopyDesktopLinkButton
+                  url={desktopUrl}
+                  label={copy.copyDesktopLabel}
+                  copiedLabel={copy.copiedDesktopLabel}
+                  surface={surface === "guide" ? "spotify_guide" : "spotify_landing"}
+                  showNativeShare
+                />
+              </div>
             </div>
           </div>
           </div>

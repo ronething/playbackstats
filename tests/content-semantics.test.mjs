@@ -399,6 +399,13 @@ test("Dashboard guards against async CLS and browser auto-translate DOM mutation
   const dataExportCard = readFileSync(new URL("../components/dashboard/data-export-card.tsx", import.meta.url), "utf8")
   const filterBar = readFileSync(new URL("../components/dashboard/youtube-filter-bar.tsx", import.meta.url), "utf8")
   const monthlyChronicle = readFileSync(new URL("../components/dashboard/monthly-chronicle.tsx", import.meta.url), "utf8")
+  const statsOverview = readFileSync(new URL("../components/dashboard/stats-overview.tsx", import.meta.url), "utf8")
+  const signatureMoments = readFileSync(new URL("../components/dashboard/signature-moments.tsx", import.meta.url), "utf8")
+  const creatorsAndReplays = readFileSync(new URL("../components/dashboard/creators-and-replays.tsx", import.meta.url), "utf8")
+  const mobileShell = readFileSync(new URL("../components/mobile/mobile-dashboard-shell.tsx", import.meta.url), "utf8")
+  const ytmUpload = readFileSync(new URL("../components/youtube-music/youtube-music-upload.tsx", import.meta.url), "utf8")
+  const tiktokUpload = readFileSync(new URL("../components/tiktok/tiktok-upload.tsx", import.meta.url), "utf8")
+  const appleUpload = readFileSync(new URL("../components/apple-music/apple-music-upload.tsx", import.meta.url), "utf8")
 
   assert.match(shareStudio, /translate="no"/)
   assert.match(shareStudio, /key="dl-prep"/)
@@ -406,6 +413,21 @@ test("Dashboard guards against async CLS and browser auto-translate DOM mutation
   assert.match(dataExportCard, /translate="no"/)
   assert.match(filterBar, /translate="no"/)
   assert.match(monthlyChronicle, /translate="no"/)
+  assert.match(statsOverview, /<section[\s\S]*translate="no"/)
+  assert.match(signatureMoments, /translate="no" className="notranslate grid gap-4 lg:grid-cols-12"/)
+  assert.match(creatorsAndReplays, /id="creators-replays-title"[\s\S]*translate="no"/)
+  assert.match(mobileShell, /key="bridge-preview"/)
+  assert.match(mobileShell, /key="bridge-loading"/)
+  assert.match(mobileShell, /key="bridge-fallback"/)
+
+  // Guard YouTube Music against throwing synchronously on unsupported dropped files
+  // and verify standardized upload funnel events across all 5 platforms.
+  assert.match(ytmUpload, /try\s*\{\s*inputFormat = getYoutubeInputFormat\(file\)/)
+  for (const uploadSource of [ytmUpload, tiktokUpload, appleUpload]) {
+    assert.match(uploadSource, /trackEvent\("upload_file_selected"/)
+    assert.match(uploadSource, /trackEvent\("upload_analysis_complete"/)
+    assert.match(uploadSource, /trackEvent\("upload_error"/)
+  }
 
   const spotifyDashboard = readFileSync(
     new URL("../components/spotify/spotify-dashboard.tsx", import.meta.url),
