@@ -61,7 +61,8 @@ export default function StatsOverview({ stats, activeDays, comparison, variant =
   return (
     <section
       aria-label={isMusic ? "Key listening metrics" : "Key viewing metrics"}
-      className="border-b border-white/[0.08] pb-10"
+      translate="no"
+      className="notranslate border-b border-white/[0.08] pb-10"
     >
       <div className="grid grid-cols-2 gap-x-6 gap-y-8 divide-white/[0.08] lg:grid-cols-4 lg:gap-x-0 lg:divide-x">
         {metrics.map((metric, index) => (
@@ -75,6 +76,7 @@ export default function StatsOverview({ stats, activeDays, comparison, variant =
               </span>
               {metric.delta && comparison && (
                 <span
+                  key="metric-delta"
                   title={`Compared with ${comparison.label}`}
                   className={`font-mono text-[11px] tabular-nums ${
                     metric.positive ? "text-red-300/90" : "text-zinc-400"
@@ -84,10 +86,10 @@ export default function StatsOverview({ stats, activeDays, comparison, variant =
                 </span>
               )}
             </div>
-            <div translate="no" className="notranslate mt-2.5 font-mono text-3xl font-semibold tracking-[-0.04em] tabular-nums text-white sm:text-4xl">
+            <div className="mt-2.5 font-mono text-3xl font-semibold tracking-[-0.04em] tabular-nums text-white sm:text-4xl">
               <span>{metric.value}</span>
             </div>
-            <div translate="no" className="notranslate mt-1.5 text-xs text-zinc-500">
+            <div className="mt-1.5 text-xs text-zinc-500">
               <span>{metric.subtext}</span>
               {metric.delta && comparison ? (
                 <span key="metric-vs">{` · vs ${comparison.label}`}</span>

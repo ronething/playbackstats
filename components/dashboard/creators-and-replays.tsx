@@ -61,7 +61,8 @@ export default function CreatorsAndReplays({
           </span>
           <h2
             id="creators-replays-title"
-            className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-white sm:text-3xl"
+            translate="no"
+            className="notranslate mt-2 text-2xl font-semibold tracking-[-0.03em] text-white sm:text-3xl"
           >
             {topCreator ? (
               <span key="has-top-creator">

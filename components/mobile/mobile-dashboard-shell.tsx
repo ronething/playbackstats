@@ -257,7 +257,8 @@ export function MobileOverviewBridge({
     <section
       ref={cardRef}
       aria-label="Continue to AI Roast or Share Studio"
-      className="py-8 lg:hidden"
+      translate="no"
+      className="notranslate py-8 lg:hidden"
     >
       <div
         className={cn(
@@ -291,25 +292,25 @@ export function MobileOverviewBridge({
 
         <div className="mt-3 rounded-2xl border border-white/[0.08] bg-black/30 px-3.5 py-3">
           {preview?.teaserLines?.[0] ? (
-            <>
+            <div key="bridge-preview">
               <p className="line-clamp-3 text-sm leading-relaxed text-zinc-100">
-                “{preview.teaserLines[0]}”
+                {`“${preview.teaserLines[0]}”`}
               </p>
               {preview.verdict ? (
-                <p className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-0.5 font-mono text-[11px] text-zinc-300">
+                <p key="bridge-verdict" className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-0.5 font-mono text-[11px] text-zinc-300">
                   <Sparkles className="h-3 w-3 shrink-0 text-amber-300" aria-hidden="true" />
                   <span className="truncate">{preview.verdict}</span>
                 </p>
               ) : null}
-            </>
+            </div>
           ) : loading ? (
-            <div className="space-y-2" aria-live="polite">
+            <div key="bridge-loading" className="space-y-2" aria-live="polite">
               <div className="h-3.5 w-11/12 animate-pulse rounded bg-white/10" />
               <div className="h-3.5 w-3/4 animate-pulse rounded bg-white/[0.07]" />
               <p className="pt-0.5 text-[11px] text-zinc-400">{copy.loadingLine}</p>
             </div>
           ) : (
-            <p className="text-xs leading-5 text-zinc-300">{copy.fallbackBody}</p>
+            <p key="bridge-fallback" className="text-xs leading-5 text-zinc-300">{copy.fallbackBody}</p>
           )}
         </div>
 

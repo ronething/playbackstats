@@ -15,7 +15,13 @@ import {
 
 import { Button } from "@/components/ui/button"
 import MobileOutputHero from "@/components/mobile/mobile-output-hero"
-import { trackEvent } from "@/lib/analytics"
+import {
+  bucketDurationMs,
+  bucketFileSize,
+  bucketRecordCount,
+  getSafeFileExt,
+  trackEvent,
+} from "@/lib/analytics"
 import type { AppleMusicDataset } from "@/lib/apple-music-analysis"
 import { getAppleMusicContent } from "@/lib/apple-music-i18n"
 import {
@@ -113,6 +119,27 @@ export default function AppleMusicUpload({
     setIsProcessing(true)
     setProgress({ progress: 4, stage: "unzipping", detail: "Reading local files…" })
 
+    const totalBytes = entries.reduce((sum, entry) => sum + entry.file.size, 0)
+    const primaryExt = getSafeFileExt(entries[0].file.name ?? entries[0].path ?? "")
+    const sizeBucket = bucketFileSize(totalBytes)
+    const inputFormat =
+      primaryExt === ".zip"
+        ? "apple_music_zip"
+        : primaryExt === ".csv"
+          ? "apple_music_csv"
+          : primaryExt === ".json"
+            ? "apple_music_json"
+            : "apple_music_other"
+
+    trackEvent("upload_file_selected", {
+      platform: "apple-music",
+      surface,
+      locale,
+      format: inputFormat,
+      file_count: entries.length,
+      size_bucket: sizeBucket,
+    })
+
     const startedAt = performance.now()
     try {
       const dataset = await processAppleMusicFilesLocally(
@@ -121,13 +148,23 @@ export default function AppleMusicUpload({
           onProgress: (ev) => setProgress(ev),
         },
       )
+      const durationMs = Math.round(performance.now() - startedAt)
       trackEvent("apple_music_import_success", {
         surface,
         locale,
         format: dataset.source.format,
         plays: dataset.plays.length,
         has_roi: dataset.source.hasSubscriptionRoi,
-        duration_ms: Math.round(performance.now() - startedAt),
+        duration_ms: durationMs,
+      })
+      trackEvent("upload_analysis_complete", {
+        platform: "apple-music",
+        surface,
+        locale,
+        format: inputFormat,
+        source_format: dataset.source.format,
+        record_count_bucket: bucketRecordCount(dataset.plays.length),
+        duration_bucket: bucketDurationMs(durationMs),
       })
       setIsProcessing(false)
       setProgress(null)
@@ -142,8 +179,26 @@ export default function AppleMusicUpload({
           code: err.code,
           reason: err.reason,
         })
+        trackEvent("upload_error", {
+          platform: "apple-music",
+          surface,
+          locale,
+          error_code: err.code,
+          error_reason: err.reason,
+          file_ext: primaryExt,
+          size_bucket: sizeBucket,
+        })
         setError({ code: err.code, message: err.message })
       } else {
+        trackEvent("upload_error", {
+          platform: "apple-music",
+          surface,
+          locale,
+          error_code: "corrupt_archive",
+          error_reason: "read_failed",
+          file_ext: primaryExt,
+          size_bucket: sizeBucket,
+        })
         setError({
           code: "corrupt_archive",
           message: err instanceof Error ? err.message : "Could not read this Apple Music export.",

@@ -78,6 +78,14 @@ export default function YoutubeMusicUpload({
       ? loadedSession
       : null
 
+  const tryGetYoutubeInputFormat = (file: File): YoutubeInputFormat | null => {
+    try {
+      return getYoutubeInputFormat(file)
+    } catch {
+      return null
+    }
+  }
+
   const pickBestFileFromList = (fileList: FileList | File[]): File | null => {
     const files = Array.from(fileList)
     if (files.length === 0) return null
@@ -95,7 +103,7 @@ export default function YoutubeMusicUpload({
     }
     if (bestFile && bestScore > 0) return bestFile
 
-    const firstSupported = files.find((candidate) => Boolean(getYoutubeInputFormat(candidate)))
+    const firstSupported = files.find((candidate) => Boolean(tryGetYoutubeInputFormat(candidate)))
     return firstSupported ?? files[0]
   }
 
@@ -105,12 +113,11 @@ export default function YoutubeMusicUpload({
     setRecovery(null)
     setZeroMusicSession(null)
 
-    const inputFormat = getYoutubeInputFormat(file)
-    if (!inputFormat) {
-      const importError = new YoutubeImportError(
-        "unsupported_format",
-        "Please upload a Google Takeout .zip, watch-history.json, or watch-history.html file.",
-      )
+    let inputFormat: YoutubeInputFormat
+    try {
+      inputFormat = getYoutubeInputFormat(file)
+    } catch (validationError) {
+      const importError = asYoutubeImportError(validationError)
       setErrorMessage(importError.message)
       setRecovery(
         resolveYoutubeUploadRecovery(
@@ -122,14 +129,35 @@ export default function YoutubeMusicUpload({
         ),
       )
       setSelected(null)
+      trackEvent("youtube_music_upload_error", {
+        code: importError.code,
+        reason: importError.reason,
+        locale,
+      })
+      trackEvent("upload_error", {
+        platform: "youtube-music",
+        locale,
+        surface: "landing",
+        error_code: importError.code,
+        error_reason: importError.reason,
+        file_ext: getSafeFileExt(file.name),
+        size_bucket: bucketFileSize(file.size),
+      })
       return
     }
 
     const sizeLimit = getYoutubeFileSizeLimit(inputFormat)
     if (file.size > sizeLimit) {
+      const sizeReason =
+        inputFormat === "takeout_zip"
+          ? "archive_too_large"
+          : inputFormat === "youtube_html"
+            ? "html_too_large"
+            : "json_too_large"
       const importError = new YoutubeImportError(
         "memory_exhaustion",
         `This file exceeds the ${(sizeLimit / (1024 * 1024)).toFixed(0)} MB browser memory limit.`,
+        { reason: sizeReason },
       )
       setErrorMessage(importError.message)
       setRecovery(
@@ -142,10 +170,31 @@ export default function YoutubeMusicUpload({
         ),
       )
       setSelected(null)
+      trackEvent("youtube_music_upload_error", {
+        code: importError.code,
+        reason: importError.reason,
+        locale,
+      })
+      trackEvent("upload_error", {
+        platform: "youtube-music",
+        locale,
+        surface: "landing",
+        error_code: importError.code,
+        error_reason: importError.reason,
+        file_ext: getSafeFileExt(file.name),
+        size_bucket: bucketFileSize(file.size),
+      })
       return
     }
 
     setSelected({ file, inputFormat })
+    trackEvent("upload_file_selected", {
+      platform: "youtube-music",
+      locale,
+      surface: "landing",
+      format: inputFormat,
+      size_bucket: bucketFileSize(file.size),
+    })
   }
 
   const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
@@ -198,11 +247,22 @@ export default function YoutubeMusicUpload({
       }
 
       setYoutubeDatasetSession(nextSession)
+      const durationBucket = bucketDurationMs(performance.now() - startedAt)
+      const musicCountBucket = bucketRecordCount(result.dataset.summary.youtubeMusicCount)
       trackEvent("youtube_music_upload_success", {
         input_format: result.inputFormat,
-        music_count_bucket: bucketRecordCount(result.dataset.summary.youtubeMusicCount),
-        duration_bucket: bucketDurationMs(performance.now() - startedAt),
+        music_count_bucket: musicCountBucket,
+        duration_bucket: durationBucket,
         locale,
+      })
+      trackEvent("upload_analysis_complete", {
+        platform: "youtube-music",
+        locale,
+        surface: "landing",
+        format: result.inputFormat,
+        source_format: result.sourceFormat,
+        record_count_bucket: musicCountBucket,
+        duration_bucket: durationBucket,
       })
       setProgress(100)
       onComplete(nextSession)
@@ -222,6 +282,15 @@ export default function YoutubeMusicUpload({
         code: importError.code,
         reason: importError.reason,
         locale,
+      })
+      trackEvent("upload_error", {
+        platform: "youtube-music",
+        locale,
+        surface: "landing",
+        error_code: importError.code,
+        error_reason: importError.reason,
+        file_ext: getSafeFileExt(selected.file.name),
+        size_bucket: bucketFileSize(selected.file.size),
       })
     } finally {
       setIsProcessing(false)
