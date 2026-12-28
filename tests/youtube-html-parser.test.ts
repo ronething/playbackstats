@@ -77,12 +77,37 @@ test("parses Google Takeout HTML timestamps across global locales and timezones"
     ["2. pro 2026 15:45:12 CET", "2026-12-02T14:45:12.000Z"],
     ["2 Des 2026 15.45.12 WIB", "2026-12-02T08:45:12.000Z"],
     ["2 thg 12, 2026 15:45:12 GMT+7", "2026-12-02T08:45:12.000Z"],
-    // Chinese, Japanese, Korean (including CST disambiguation)
+    // Chinese, Japanese, Korean (including CST disambiguation, 시/분/초, day periods, and mid-string TZ)
     ["2026年12月3日 02:06:38 JST", "2026-12-02T17:06:38.000Z"],
+    ["2026年12月27日(日) 15:45:12 JST", "2026-12-27T06:45:12.000Z"],
     ["2026年12月3日 下午3:45:12 CST", "2026-12-03T07:45:12.000Z"],
+    ["2026年12月27日 UTC 15:45:12", "2026-12-27T15:45:12.000Z"],
+    ["2026年12月27日 GMT+8 15:45:12", "2026-12-27T07:45:12.000Z"],
+    ["2026年1月15日 晚上10:35:20 [GMT+8]", "2026-01-15T14:35:20.000Z"],
     ["Dec 3, 2026, 3:45:12 PM CST", "2026-12-03T21:45:12.000Z"],
     ["2026. 12. 3. 오후 3:45:12 KST", "2026-12-03T06:45:12.000Z"],
+    ["2026. 12. 27. 오후 3시 45분 12초 KST", "2026-12-27T06:45:12.000Z"],
+    ["2026년 12월 27일 (일) 오후 3시 45분 12초 GMT+09:00", "2026-12-27T06:45:12.000Z"],
     ["2026/12/03 15:45:12 JST", "2026-12-03T06:45:12.000Z"],
+    // Thai (Gregorian & Buddhist Era พ.ศ., dotted month abbreviations, นาฬิกา/นาที/วินาที, น.)
+    ["27 ธ.ค. 2569 15 นาฬิกา 45 นาที 12 วินาที ICT", "2026-12-27T08:45:12.000Z"],
+    ["28 ธ.ค. 2569, 15:45:12 GMT+07:00", "2026-12-28T08:45:12.000Z"],
+    ["28 ธ.ค. พ.ศ. 2569 15:45:12 น. ICT", "2026-12-28T08:45:12.000Z"],
+    ["28 ธันวาคม 2026 เวลา 15:45:12 GMT+07:00", "2026-12-28T08:45:12.000Z"],
+    // Vietnamese (time + TZ before date), Malay (PG/PTG), Arabic, Hebrew, Hindi, Bengali, Baltic/Slavic
+    ["15:45:12 UTC 27 thg 12, 2026", "2026-12-27T15:45:12.000Z"],
+    ["lúc 15:45:12 GMT+7 27 tháng 12, 2026", "2026-12-27T08:45:12.000Z"],
+    ["15 Ogo 2026, 10:35:20 PTG MYT", "2026-08-15T14:35:20.000Z"],
+    ["27 Dis 2026, 12:05:00 PG MYT", "2026-12-26T16:05:00.000Z"],
+    ["٢٧\u200f/١٢\u200f/٢٠٢٦، ٣:٤٥:١٢ م غرينتش+٣", "2026-12-27T12:45:12.000Z"],
+    ["27 ديسمبر 2026 في 3:45:12 م GMT+03:00", "2026-12-27T12:45:12.000Z"],
+    ["27 בדצמ׳ 2026, 15:45:12 GMT+2", "2026-12-27T13:45:12.000Z"],
+    ["27 दिस॰ 2026, 3:45:12 pm IST", "2026-12-27T10:15:12.000Z"],
+    ["১৫ সেপ, ২০২৬, ৮:৩৫:২০ PM GMT+6", "2026-09-15T14:35:20.000Z"],
+    ["27. pro 2026. 15:45:12 CET", "2026-12-27T14:45:12.000Z"],
+    ["2026. gada 27. dec. 15:45:12 EET", "2026-12-27T13:45:12.000Z"],
+    ["2026 m. gruodžio 27 d. 15:45:12 EET", "2026-12-27T13:45:12.000Z"],
+    ["15.01.2026 г., 16:35:20 ч. Гринуич+2", "2026-01-15T14:35:20.000Z"],
   ]
 
   for (const [input, expected] of cases) {
@@ -92,6 +117,32 @@ test("parses Google Takeout HTML timestamps across global locales and timezones"
   // Unknown timezone token gracefully falls back to local wall-clock time (UTC in test script)
   assert.equal(parseTakeoutHtmlTimestamp("2 Dec 2026, 15:45:12 XYZT"), "2026-12-02T15:45:12.000Z")
   assert.equal(parseTakeoutHtmlTimestamp("not a timestamp"), null)
+  // Do not convert out-of-range Buddhist-era-like years when Thai script is absent
+  assert.equal(parseTakeoutHtmlTimestamp("28 Dec 2569, 15:45:12 UTC"), null)
+})
+
+test("parses Korean and Thai localized Takeout HTML cards end-to-end", () => {
+  const html = [
+    "<html><body>",
+    buildCard({
+      body: '<a href="https://www.youtube.com/watch?v=kr-1">한국어 테스트</a>을(를) 시청했습니다.<br><a href="https://www.youtube.com/channel/UCkr">한국 채널</a><br>2026. 12. 27. 오후 3시 45분 12초 KST<br>',
+    }),
+    buildCard({
+      body: 'ดูแล้ว <a href="https://www.youtube.com/watch?v=th-1">วิดีโอทดสอบ</a><br><a href="https://www.youtube.com/channel/UCth">ช่องไทย</a><br>28 ธ.ค. 2569 15 นาฬิกา 45 นาที 12 วินาที ICT<br>',
+    }),
+    "</body></html>",
+  ].join("")
+
+  const parsed = parseYoutubeHtml(html)
+  assert.equal(parsed.totalCards, 2)
+  assert.equal(parsed.unparsedDateCards, 0)
+  assert.equal(parsed.records.length, 2)
+  assert.equal(parsed.records[0].time, "2026-12-27T06:45:12.000Z")
+  assert.equal(parsed.records[1].time, "2026-12-28T08:45:12.000Z")
+
+  const analyzed = analyzeYoutubeHistory(parsed.records, { excludeAdsAndNonVideo: true })
+  assert.equal(analyzed.stats.totalVideos, 2)
+  assert.equal(analyzed.stats.uniqueChannels, 2)
 })
 
 test("parses Takeout HTML cards with channels, YouTube Music, Google Ads, removed videos, and non-video entries", () => {

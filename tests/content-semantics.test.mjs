@@ -403,6 +403,8 @@ test("Dashboard guards against async CLS and browser auto-translate DOM mutation
   const signatureMoments = readFileSync(new URL("../components/dashboard/signature-moments.tsx", import.meta.url), "utf8")
   const creatorsAndReplays = readFileSync(new URL("../components/dashboard/creators-and-replays.tsx", import.meta.url), "utf8")
   const mobileShell = readFileSync(new URL("../components/mobile/mobile-dashboard-shell.tsx", import.meta.url), "utf8")
+  const rootDocument = readFileSync(new URL("../components/root-document.tsx", import.meta.url), "utf8")
+  const routeAnnouncerGuard = readFileSync(new URL("../components/route-announcer-guard.tsx", import.meta.url), "utf8")
   const ytmUpload = readFileSync(new URL("../components/youtube-music/youtube-music-upload.tsx", import.meta.url), "utf8")
   const tiktokUpload = readFileSync(new URL("../components/tiktok/tiktok-upload.tsx", import.meta.url), "utf8")
   const appleUpload = readFileSync(new URL("../components/apple-music/apple-music-upload.tsx", import.meta.url), "utf8")
@@ -419,6 +421,10 @@ test("Dashboard guards against async CLS and browser auto-translate DOM mutation
   assert.match(mobileShell, /key="bridge-preview"/)
   assert.match(mobileShell, /key="bridge-loading"/)
   assert.match(mobileShell, /key="bridge-fallback"/)
+  assert.match(rootDocument, /<RouteAnnouncerGuard\s*\/>/)
+  assert.match(routeAnnouncerGuard, /next-route-announcer/)
+  assert.match(routeAnnouncerGuard, /setAttribute\("translate",\s*"no"\)/)
+  assert.match(routeAnnouncerGuard, /classList\.add\("notranslate"\)/)
 
   // Guard YouTube Music against throwing synchronously on unsupported dropped files
   // and verify standardized upload funnel events across all 5 platforms.

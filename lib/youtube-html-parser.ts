@@ -24,13 +24,17 @@ const NAMED_ENTITIES: Record<string, string> = {
   thinsp: " ",
 }
 
-const DIGIT_MAP_RE = /[\u0660-\u0669\u06f0-\u06f9\uff10-\uff19]/g
+const DIGIT_MAP_RE = /[\u0660-\u0669\u06f0-\u06f9\uff10-\uff19\u0e50-\u0e59\u0966-\u096f\u09e6-\u09ef\u1040-\u1049]/g
 
 function normalizeDigits(value: string): string {
   return value.replace(DIGIT_MAP_RE, (char) => {
     const code = char.charCodeAt(0)
     if (code >= 0x0660 && code <= 0x0669) return String(code - 0x0660)
     if (code >= 0x06f0 && code <= 0x06f9) return String(code - 0x06f0)
+    if (code >= 0x0e50 && code <= 0x0e59) return String(code - 0x0e50)
+    if (code >= 0x0966 && code <= 0x096f) return String(code - 0x0966)
+    if (code >= 0x09e6 && code <= 0x09ef) return String(code - 0x09e6)
+    if (code >= 0x1040 && code <= 0x1049) return String(code - 0x1040)
     return String(code - 0xff10)
   })
 }
@@ -65,25 +69,25 @@ function normalizeText(value: string): string {
 function normalizeMonthToken(token: string): string {
   return token
     .trim()
-    .replace(/\.+$/, "")
+    .replace(/[.׳'॰,]+$/g, "")
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
 }
 
 const RAW_MONTHS: ReadonlyArray<readonly [number, readonly string[]]> = [
-  [1, ["jan", "january", "januar", "jän", "jänner", "janv", "janvier", "ene", "enero", "janeiro", "gen", "gennaio", "januari", "sty", "styczen", "stycznia", "янв", "января", "январь", "січ", "січня", "січень", "ιαν", "ιανουαρίου", "ιανουάριος", "január", "tammi", "tammik", "tammikuuta", "oca", "ocak", "ian", "ianuarie", "led", "ledna", "januára"]],
-  [2, ["feb", "february", "februar", "févr", "février", "febrero", "fev", "fevereiro", "febbraio", "februari", "lut", "luty", "lutego", "фев", "февр", "февраля", "февраль", "лют", "лютого", "лютий", "φεβ", "φεβρουαρίου", "φεβρουάριος", "febr", "február", "helmi", "helmik", "helmikuuta", "şub", "şubat", "februarie", "úno", "února", "februára"]],
-  [3, ["mar", "march", "mär", "märz", "mrz", "mars", "marzo", "março", "mrt", "maart", "marca", "marzec", "мар", "марта", "март", "бер", "берез", "березня", "березень", "μαρ", "μαρτίου", "μάρτιος", "márc", "március", "maalis", "maalisk", "maaliskuuta", "marts", "mart", "martie", "bře", "března", "maret", "mac"]],
-  [4, ["apr", "april", "avr", "avril", "abr", "abril", "aprile", "kwi", "kwiecien", "kwietnia", "апр", "апреля", "апрель", "квіт", "кві", "квітня", "квітень", "απρ", "απριλίου", "απρίλιος", "ápr", "április", "huhti", "huhtik", "huhtikuuta", "nis", "nisan", "aprilie", "dub", "dubna", "apríla"]],
-  [5, ["may", "mai", "mayo", "maio", "mag", "maggio", "mei", "maj", "maja", "май", "мая", "трав", "тра", "травня", "травень", "μαΐ", "μαΐου", "μάιος", "máj", "május", "touko", "toukok", "toukokuuta", "mayıs", "kvě", "května", "mája"]],
-  [6, ["jun", "june", "juni", "juin", "junio", "junho", "giu", "giugno", "cze", "czerwiec", "czerwca", "июн", "июня", "июнь", "черв", "чер", "червня", "червень", "ιουν", "ιουνίου", "ιούνιος", "jún", "június", "kesä", "kesäk", "kesäkuuta", "haz", "haziran", "iun", "iunie", "čvn", "června", "júna"]],
-  [7, ["jul", "july", "juli", "juil", "juill", "juillet", "julio", "julho", "lug", "luglio", "lip", "lipiec", "lipca", "июл", "июля", "июль", "лип", "липня", "липень", "ιουλ", "ιουλίου", "ιούλιος", "júl", "július", "heinä", "heinäk", "heinäkuuta", "tem", "temmuz", "iul", "iulie", "čvc", "července", "júla"]],
-  [8, ["aug", "august", "août", "aout", "ago", "agosto", "augustus", "sie", "sierpien", "sierpnia", "авг", "августа", "август", "серп", "сер", "серпня", "серпень", "αυγ", "αυγούστου", "αύγουστος", "augusztus", "elo", "elok", "elokuuta", "augusti", "ağu", "ağustos", "srp", "srpna", "augusta", "agu", "agt", "agustus", "ogos"]],
-  [9, ["sep", "sept", "september", "septembre", "set", "septiembre", "setiembre", "setembro", "sett", "settembre", "wrz", "wrzesien", "wrzesnia", "сен", "сент", "сентября", "сентябрь", "вер", "верес", "вересня", "вересень", "σεπ", "σεπτ", "σεπτεμβρίου", "σεπτέμβριος", "szept", "szeptember", "syys", "syysk", "syyskuuta", "eyl", "eylül", "septembrie", "zář", "září", "septembra"]],
-  [10, ["oct", "october", "okt", "oktober", "octobre", "octubre", "out", "outubro", "ott", "ottobre", "paz", "październik", "października", "окт", "октября", "октябрь", "жовт", "жов", "жовтня", "жовтень", "οκτ", "οκτωβρίου", "οκτώβριος", "október", "loka", "lokak", "lokakuuta", "eki", "ekim", "octombrie", "říj", "října", "októbra"]],
-  [11, ["nov", "november", "novembre", "noviembre", "novembro", "lis", "listopad", "listopada", "ноя", "нояб", "ноября", "ноябрь", "лист", "листопада", "листопад", "νοε", "νοεμ", "νοεμβρίου", "νοέμβριος", "marras", "marrask", "marraskuuta", "kas", "kasım", "noi", "noiem", "noiembrie", "listopadu", "novembra"]],
-  [12, ["dec", "december", "dez", "dezember", "déc", "décembre", "dic", "diciembre", "dezembro", "dicembre", "gru", "grudzien", "grudnia", "дек", "декабря", "декабрь", "груд", "гру", "грудня", "грудень", "δεκ", "δεκεμβρίου", "δεκέμβριος", "joulu", "jouluk", "joulukuuta", "des", "desember", "ara", "aralık", "decembrie", "pro", "prosince", "decembra", "dis", "desember", "disember"]],
+  [1, ["jan", "january", "januar", "jän", "jänner", "janv", "janvier", "ene", "enero", "janeiro", "gen", "gennaio", "januari", "sty", "styczen", "stycznia", "янв", "января", "январь", "яну", "януари", "січ", "січня", "січень", "ιαν", "ιανουαρίου", "ιανουάριος", "január", "tammi", "tammik", "tammikuuta", "oca", "ocak", "ian", "ianuarie", "led", "ledna", "januára", "sij", "siječnja", "siječanj", "jaan", "jaanuar", "janvāris", "saus", "sausio", "gener", "enero", "ม.ค", "มกราคม", "يناير", "جانفي", "ינו", "ינואר", "जन", "जनवरी", "জানু", "জানুয়ারী", "জানুয়ারি", "جنوری", "yan", "yanvar", "қаң", "қаңтар", "იან", "იანვარი", "հնվ", "հունվարի", "មករា", "ဇန်", "ဇန်နဝါရီ"]],
+  [2, ["feb", "february", "februar", "févr", "février", "febrero", "fev", "fevereiro", "febbraio", "februari", "lut", "luty", "lutego", "фев", "февр", "февраля", "февраль", "февруари", "лют", "лютого", "лютий", "φεβ", "φεβρουαρίου", "φεβρουάριος", "febr", "február", "helmi", "helmik", "helmikuuta", "şub", "şubat", "februarie", "úno", "února", "februára", "velj", "veljače", "veljača", "veebr", "veebruar", "februāris", "vas", "vasario", "febrer", "peb", "pebrero", "ก.พ", "กุมภาพันธ์", "فبراير", "فيفري", "פבר", "פברואר", "फ़र", "फर", "फ़रवरी", "फरवरी", "ফেব", "ফেব্রুয়ারী", "ফেব্রুয়ারি", "فروری", "fevral", "ақп", "ақпан", "თებ", "თებერვალი", "փտվ", "փետրվարի", "កុម្ភៈ", "ဖေ", "ဖေဖော်ဝါရီ"]],
+  [3, ["mar", "march", "mär", "märz", "mrz", "mars", "marzo", "março", "mrt", "maart", "marca", "marzec", "мар", "марта", "март", "март", "бер", "берез", "березня", "березень", "μαρ", "μαρτίου", "μάρτιος", "márc", "március", "maalis", "maalisk", "maaliskuuta", "marts", "mart", "martie", "bře", "března", "maret", "mac", "ožu", "ožujka", "ožujak", "märts", "kov", "kovo", "març", "marso", "มี.ค", "มีนาคม", "مارس", "מרץ", "מרס", "मार्च", "মার্চ", "مارچ", "нау", "наурыз", "მარ", "მარტი", "մրտ", "մարտի", "មីនា", "မတ်"]],
+  [4, ["apr", "april", "avr", "avril", "abr", "abril", "aprile", "kwi", "kwiecien", "kwietnia", "апр", "апреля", "апрель", "април", "квіт", "кві", "квітня", "квітень", "απρ", "απριλίου", "απρίλιος", "ápr", "április", "huhti", "huhtik", "huhtikuuta", "nis", "nisan", "aprilie", "dub", "dubna", "apríla", "tra", "travnja", "travanj", "aprill", "aprīlis", "bal", "balandžio", "เม.ย", "เมษายน", "أبريل", "ابريل", "أفريل", "אפר", "אפריל", "अप्रैल", "अप्रै", "এপ্রিল", "এপ্রি", "اپریل", "aprel", "сәу", "сәуір", "აპრ", "აპრილი", "ապր", "ապրիլի", "មេសា", "ဧ", "ဧပြီ"]],
+  [5, ["may", "mai", "mayo", "maio", "mag", "maggio", "mei", "maj", "maja", "май", "мая", "трав", "тра", "травня", "травень", "μαΐ", "μαΐου", "μάιος", "máj", "május", "touko", "toukok", "toukokuuta", "mayıs", "kvě", "května", "mája", "svi", "svibnja", "svibanj", "maijs", "geg", "gegužės", "maig", "พ.ค", "พฤษภาคม", "مايو", "ماي", "מאי", "मई", "মে", "مئی", "мам", "мамыр", "მაი", "მაისი", "մյս", "մայիսի", "ឧសភា", "မေ"]],
+  [6, ["jun", "june", "juni", "juin", "junio", "junho", "giu", "giugno", "cze", "czerwiec", "czerwca", "июн", "июня", "июнь", "юни", "черв", "чер", "червня", "червень", "ιουν", "ιουνίου", "ιούνιος", "jún", "június", "kesä", "kesäk", "kesäkuuta", "haz", "haziran", "iun", "iunie", "čvn", "června", "júna", "lipnja", "lipanj", "juuni", "jūnijs", "birž", "birželio", "juny", "hun", "hunyo", "มิ.ย", "มิถุนายน", "يونيو", "جوان", "יוני", "יונ", "जून", "জুন", "جون", "iyun", "мау", "маусым", "ივნ", "ივნისი", "հնս", "հունիսի", "មិថុនា", "ဇွန်"]],
+  [7, ["jul", "july", "juli", "juil", "juill", "juillet", "julio", "julho", "lug", "luglio", "lip", "lipiec", "lipca", "июл", "июля", "июль", "юли", "лип", "липня", "липень", "ιουλ", "ιουλίου", "ιούλιος", "júl", "július", "heinä", "heinäk", "heinäkuuta", "tem", "temmuz", "iul", "iulie", "čvc", "července", "júla", "srpnja", "srpanj", "juuli", "jūlijs", "liep", "liepos", "juliol", "hul", "hulyo", "ก.ค", "กรกฎาคม", "يوليو", "جويلية", "יולי", "יול", "जुल", "जुलाई", "জুলাই", "জুল", "جولائی", "iyul", "шіл", "шілде", "ივლ", "ივლისი", "հլս", "հուլիսի", "កក្កដា", "ဇူ", "ဇူလိုင်"]],
+  [8, ["aug", "august", "août", "aout", "ago", "agosto", "augustus", "sie", "sierpien", "sierpnia", "авг", "августа", "август", "серп", "сер", "серпня", "серпень", "αυγ", "αυγούστου", "αύγουστος", "augusztus", "elo", "elok", "elokuuta", "augusti", "ağu", "ağustos", "srp", "srpna", "augusta", "agu", "agt", "agustus", "ogo", "ogos", "kol", "kolovoza", "kolovoz", "avg", "avgust", "rugp", "rugpjūčio", "ag", "agost", "ส.ค", "สิงหาคม", "أغسطس", "اغسطس", "أوت", "אוג", "אוגוסט", "अग", "अगस्त", "আগস্ট", "আগ", "اگست", "avq", "avqust", "там", "тамыз", "აგვ", "აგვისტო", "օգս", "օգոստոսի", "សីហា", "ဩ", "ဩဂုတ်"]],
+  [9, ["sep", "sept", "september", "septembre", "set", "septiembre", "setiembre", "setembro", "sett", "settembre", "wrz", "wrzesien", "wrzesnia", "сен", "сент", "сентября", "сентябрь", "септ", "септември", "вер", "верес", "вересня", "вересень", "σεπ", "σεπτ", "σεπτεμβρίου", "σεπτέμβριος", "szept", "szeptember", "syys", "syysk", "syyskuuta", "eyl", "eylül", "septembrie", "zář", "září", "septembra", "ruj", "rujna", "rujan", "septembris", "rugs", "rugsėjo", "setembre", "setyembre", "ก.ย", "กันยายน", "سبتمبر", "ספט", "ספטמבר", "सित", "सितंबर", "सितम्बर", "সেপ", "সেপ্টে", "সেপ্টেম্বর", "ستمبر", "sentyabr", "қыр", "қыркүйек", "სექ", "სექტემბერი", "սպտ", "սեպտեմբերի", "កញ្ញា", "စက်", "စက်တင်ဘာ"]],
+  [10, ["oct", "october", "okt", "oktober", "octobre", "octubre", "out", "outubro", "ott", "ottobre", "paz", "październik", "października", "окт", "октября", "октябрь", "октомври", "жовт", "жов", "жовтня", "жовтень", "οκτ", "οκτωβρίου", "οκτώβριος", "október", "loka", "lokak", "lokakuuta", "eki", "ekim", "octombrie", "říj", "října", "októbra", "listopada", "oktoober", "oktobris", "spal", "spalio", "oktubre", "ต.ค", "ตุลาคม", "أكتوبر", "اكتوبر", "אוק", "אוקטובר", "अक्तू", "अक्तूबर", "अक्टू", "अक्टूबर", "অক্টো", "অক্টোবর", "اکتوبر", "oktyabr", "қаз", "қазан", "ოქტ", "ოქტომბერი", "հկտ", "հոկտեմբերի", "តុលា", "အောက်", "အောက်တိုဘာ"]],
+  [11, ["nov", "november", "novembre", "noviembre", "novembro", "lis", "listopad", "listopada", "ноя", "нояб", "ноября", "ноябрь", "ноем", "ноември", "лист", "листопада", "листопад", "νοε", "νοεμ", "νοεμβρίου", "νοέμβριος", "marras", "marrask", "marraskuuta", "kas", "kasım", "noi", "noiem", "noiembrie", "listopadu", "novembra", "stu", "studenoga", "studeni", "novembris", "lapkr", "lapkričio", "nob", "nobyembre", "พ.ย", "พฤศจิกายน", "نوفمبر", "נוב", "נובמבר", "नव", "नवंबर", "नवम्बर", "নভে", "নভেম্বর", "نومبر", "noy", "noyabr", "қар", "қараша", "ნოე", "ნოემბერი", "նյմ", "նոյեմբերի", "វិច្ឆិកា", "နို", "နိုဝင်ဘာ"]],
+  [12, ["dec", "december", "dez", "dezember", "déc", "décembre", "dic", "diciembre", "dezembro", "dicembre", "gru", "grudzien", "grudnia", "дек", "декабря", "декабрь", "декември", "груд", "гру", "грудня", "грудень", "δεκ", "δεκεμβρίου", "δεκέμβριος", "joulu", "jouluk", "joulukuuta", "des", "desember", "ara", "aralık", "decembrie", "pro", "prosince", "prosinca", "prosinac", "decembra", "dis", "disember", "dets", "detsember", "decembris", "gruod", "gruodžio", "desembre", "disyembre", "ธ.ค", "ธันวาคม", "ديسمبر", "דצמ", "דצמבר", "दिस", "दिसंबर", "दिसम्बर", "ডিসে", "ডিসেম্বর", "دسمبر", "dek", "dekabr", "жел", "желтоқсан", "დეკ", "დეკემბერი", "դեկ", "դեկտեմբերի", "ធ្នូ", "ဒီ", "ဒီဇင်ဘာ"]],
 ]
 
 const MONTH_MAP = new Map<string, number>()
@@ -91,6 +95,18 @@ for (const [month, names] of RAW_MONTHS) {
   for (const name of names) {
     MONTH_MAP.set(normalizeMonthToken(name), month)
   }
+}
+
+function lookupMonth(token: string): number | undefined {
+  const normalized = normalizeMonthToken(token)
+  if (!normalized) return undefined
+  const direct = MONTH_MAP.get(normalized)
+  if (direct !== undefined) return direct
+  // Hebrew ICU medium/long dates prefix the month token with "ב" (e.g. "בדצמ׳", "בדצמבר")
+  if (normalized.startsWith("ב") && normalized.length > 2) {
+    return MONTH_MAP.get(normalized.slice(1))
+  }
+  return undefined
 }
 
 const TIMEZONE_OFFSETS: Record<string, number> = {
@@ -176,33 +192,43 @@ const TIMEZONE_OFFSETS: Record<string, number> = {
 }
 
 const CJK_CHAR_PATTERN = /[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]/
-const AM_MARKER = /^(?:am|a\.?\s*m\.?|上午|午前|오전|v\.?m\.?|π\.?μ\.?|de\.?|ص)$/i
-const PM_MARKER = /^(?:pm|p\.?\s*m\.?|下午|午後|오후|n\.?m\.?|μ\.?μ\.?|du\.?|م)$/i
+const THAI_CHAR_PATTERN = /[\u0e00-\u0e7f]/
+const AM_MARKER = /^(?:am|a\.?\s*m\.?|凌晨|清晨|早上|上午|午前|오전|v\.?m\.?|π\.?μ\.?|de\.?|pg|ص)$/i
+const PM_MARKER = /^(?:pm|p\.?\s*m\.?|中午|下午|傍晚|晚上|午後|오후|n\.?m\.?|μ\.?μ\.?|du\.?|ptg|م)$/i
 
 // Matches time-of-day across global Google Takeout formats without regex lookbehind:
-// 1) Optional pre-meridiem (上午/下午/午前/午後/오전/오후/de./du.)
-// 2) HH:MM(:SS)? OR HH h MM (min SS s) (fr-CA) OR HH.MM.SS (fi/it/id, guarded against DD.MM.YYYY)
-// 3) Optional post-meridiem (AM/PM/a. m./p. m./v.m./n.m./π.μ./μ.μ./ص/م)
+// 1) Optional pre-meridiem (上午/下午/晚上/午前/午後/오전/오후/de./du.)
+// 2) HH:MM(:SS)? | HH h MM (fr-CA) | HH시 MM분 SS초 (ko-KR) | HH นาฬิกา MM นาที SS วินาที (th-TH) | HH.MM.SS (fi/it/id)
+// 3) Optional post-meridiem (AM/PM/a. m./p. m./v.m./n.m./π.μ./μ.μ./PG/PTG/ص/م) + optional unit suffix (น./ч./बजे)
 const TIME_OF_DAY_PATTERN =
-  /(?:^|[\s,])(?:(上午|下午|午前|午後|오전|오후|de\.|du\.)\s*)?(?:(\d{1,2}):(\d{2})(?::(\d{2}))?|(\d{1,2})\s*h\s*(\d{2})(?:\s*min\s*(\d{2})\s*s?)?|(\d{1,2})\.(\d{2})\.(\d{2})(?=$|[\s,]))(?:\s*(a\.?\s*m\.?|p\.?\s*m\.?|v\.?m\.?|n\.?m\.?|π\.?μ\.?|μ\.?μ\.?|ص|م)(?=$|[\s,]))?/i
+  /(?:^|[\s,])(?:(凌晨|清晨|早上|上午|中午|下午|傍晚|晚上|午前|午後|오전|오후|de\.|du\.)\s*)?(?:(\d{1,2}):(\d{2})(?::(\d{2}))?|(\d{1,2})\s*h\s*(\d{2})(?:\s*min\s*(\d{2})\s*s?)?|(\d{1,2})\s*시\s*(\d{1,2})\s*분(?:\s*(\d{1,2})\s*초)?|(\d{1,2})\s*นาฬิกา\s*(\d{1,2})\s*นาที(?:\s*(\d{1,2})\s*วินาที)?|(\d{1,2})\.(\d{2})\.(\d{2})(?=$|[\s,]))(?:\s*(a\.?\s*m\.?|p\.?\s*m\.?|v\.?m\.?|n\.?m\.?|π\.?μ\.?|μ\.?μ\.?|pg|ptg|ص|م)(?=$|[\s,]))?(?:\s*(?:น\.|ч\.|बजे)(?=$|[\s,]))?/i
 
-const EXPLICIT_TZ_PATTERN = /^(?:(?:UTC|GMT)\s*)?([+-−])\s*(\d{1,2})(?::?(\d{2}))?$/i
+const EXPLICIT_TZ_PATTERN = /^(?:(?:UTC|GMT|غرينتش|Гринуич)\s*)?([+\-\u2212])\s*(\d{1,2})(?::?(\d{2}))?$/i
+const TRAILING_TZ_TOKEN_PATTERN = /\s+((?:UTC|GMT|غرينتش|Гринуич)(?:\s*[+\-\u2212]\s*\d{1,2}(?::?\d{2})?)?|[A-Z]{2,5})$/i
+const LEADING_TZ_TOKEN_PATTERN = /^((?:UTC|GMT|غرينتش|Гринуич)(?:\s*[+\-\u2212]\s*\d{1,2}(?::?\d{2})?)?|[A-Z]{2,5})\s+(.+)$/i
+const LEADING_TIME_ONLY_CONNECTOR = /^(?:lúc|เวลา|at|um|à|в|о|o|la|v|u|ob|kell|pukul|pada|nang|في|בשעה|को|এ|کو|ساعت|នៅ\s*ម៉ោង)$/i
+
 const CJK_DATE_PATTERN = /^(\d{4})\s*[年년]\s*(\d{1,2})\s*[月월]\s*(\d{1,2})\s*[日일]?$/
 const NUMERIC_YMD_PATTERN = /^(\d{4})\s*[-/.]\s*(\d{1,2})\s*[-/.]\s*(\d{1,2})\.?$/
 const NUMERIC_DOT_DMY_PATTERN = /^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})\.?$/
-const NUMERIC_SLASH_PATTERN = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/
+const NUMERIC_SLASH_PATTERN = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})\.?$/
 const VIETNAMESE_DATE_PATTERN = /^(\d{1,2})\s+th(?:g|áng)\.?\s*(\d{1,2})(?:,|\s+năm)?\s*(\d{4})$/i
-const NAMED_YMD_PATTERN = /^(\d{4})\.?\s+([^\d\s,./-]+)\.?\s+(\d{1,2})\.?$/
-const NAMED_MDY_PATTERN = /^([^\d\s,./-]+)\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})$/i
+const BALTIC_YMD_PATTERN = /^(\d{4})\s*m\.\s+([^\d\s,/-]+)\s+(\d{1,2})\s*d\.?$/i
+const LATVIAN_KAZAKH_YMD_PATTERN = /^(\d{4})(?:\.?\s+gada|\s*ж\.)\s+(\d{1,2})\.?\s+([^\d\s,/-]+)$/i
+const NAMED_YMD_PATTERN = /^(\d{4})\.?\s+([^\d\s,/-]+)\s+(\d{1,2})\.?$/
+const NAMED_MDY_PATTERN = /^([^\d\s,/-]+)\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\.?$/i
 const NAMED_DMY_PATTERN =
-  /^(\d{1,2})\.?(?:st|nd|rd|th)?\s+(?:(?:de|of)\s+|d['’])?([^\d\s,./-]+)\.?(?:\s+(?:de|of))?,?\s+(\d{4})$/i
+  /^(\d{1,2})\.?(?:st|nd|rd|th)?(?:[\s-]+)(?:(?:de|of)\s+|d['’])?([^\d\s,/-]+),?(?:\s+(?:de|del|of|พ\.ศ\.))?,?\s+(\d{4})\.?$/i
 
+const TRAILING_PAREN_WEEKDAY_PATTERN = /\s*[(\uff08][^)\uff09]{1,8}[)\uff09]\s*$/
 const TRAILING_CONNECTOR_PATTERN =
-  /(?:[\s,]+|(?:^|[\s,])(?:at|um|à|a\s+las|alle|om|в|o|kl\.?|klo|às|г\.?|р\.?|r\.?))+$/gi
+  /(?:[\s,]+|(?:^|[\s,])(?:at|um|à|a\s+las|a\s+les|alle\s+ore|alle|om|в|о|o|kl\.?|klo|às|г\.?|р\.?|r\.?|թ\.?|στις|la|v|u|ob|kell|pukul|pada|เวลา|في|בשעה|को|এ|کو|nang|នៅ\s*ម៉ោង|ساعت))+$/gi
 const LEADING_WEEKDAY_PATTERN = /^[^\d\s,./-]+\.?\s*,\s*/
 
 function parseTimezoneOffsetMinutes(tzText: string, fullText: string): number | null {
-  const cleaned = tzText.replace(/^[\s,]+|[\s,.]+$/g, "")
+  const cleaned = tzText
+    .replace(/\s*(?:น\.|ч\.|बजे)\s*$/g, "")
+    .replace(/^[\s,(\[]+|[\s,.)\]]+$/g, "")
   if (!cleaned) return null
 
   const explicit = EXPLICIT_TZ_PATTERN.exec(cleaned)
@@ -226,8 +252,21 @@ function parseTimezoneOffsetMinutes(tzText: string, fullText: string): number | 
   return null
 }
 
-function parseDatePart(rawDate: string): { year: number; month: number; day: number } | null {
+function normalizeYearForLocale(year: number, fullText: string): number {
+  // Convert Thai Buddhist Era years (พ.ศ., Gregorian + 543) when Thai script is present
+  if (year >= 2548 && year <= 2643 && THAI_CHAR_PATTERN.test(fullText)) {
+    return year - 543
+  }
+  return year
+}
+
+function parseDatePart(
+  rawDate: string,
+  fullText: string,
+): { year: number; month: number; day: number } | null {
   let cleaned = rawDate
+    .replace(TRAILING_CONNECTOR_PATTERN, "")
+    .replace(TRAILING_PAREN_WEEKDAY_PATTERN, "")
     .replace(TRAILING_CONNECTOR_PATTERN, "")
     .replace(/^[\s,]+|[\s,]+$/g, "")
 
@@ -253,7 +292,7 @@ function parseDatePart(rawDate: string): { year: number; month: number; day: num
     if (match) {
       const first = Number(match[1])
       const second = Number(match[2])
-      const year = Number(match[3])
+      const year = normalizeYearForLocale(Number(match[3]), fullText)
       if (first > 12 && second <= 12) return { year, month: second, day: first }
       if (second > 12 && first <= 12) return { year, month: first, day: second }
       return { year, month: second, day: first }
@@ -264,22 +303,52 @@ function parseDatePart(rawDate: string): { year: number; month: number; day: num
       return { year: Number(match[3]), month: Number(match[2]), day: Number(match[1]) }
     }
 
+    match = BALTIC_YMD_PATTERN.exec(candidate)
+    if (match) {
+      const month = lookupMonth(match[2])
+      if (month) return { year: Number(match[1]), month, day: Number(match[3]) }
+    }
+
+    match = LATVIAN_KAZAKH_YMD_PATTERN.exec(candidate)
+    if (match) {
+      const month = lookupMonth(match[3])
+      if (month) return { year: Number(match[1]), month, day: Number(match[2]) }
+    }
+
     match = NAMED_YMD_PATTERN.exec(candidate)
     if (match) {
-      const month = MONTH_MAP.get(normalizeMonthToken(match[2]))
-      if (month) return { year: Number(match[1]), month, day: Number(match[3]) }
+      const month = lookupMonth(match[2])
+      if (month) {
+        return {
+          year: normalizeYearForLocale(Number(match[1]), fullText),
+          month,
+          day: Number(match[3]),
+        }
+      }
     }
 
     match = NAMED_MDY_PATTERN.exec(candidate)
     if (match) {
-      const month = MONTH_MAP.get(normalizeMonthToken(match[1]))
-      if (month) return { year: Number(match[3]), month, day: Number(match[2]) }
+      const month = lookupMonth(match[1])
+      if (month) {
+        return {
+          year: normalizeYearForLocale(Number(match[3]), fullText),
+          month,
+          day: Number(match[2]),
+        }
+      }
     }
 
     match = NAMED_DMY_PATTERN.exec(candidate)
     if (match) {
-      const month = MONTH_MAP.get(normalizeMonthToken(match[2]))
-      if (month) return { year: Number(match[3]), month, day: Number(match[1]) }
+      const month = lookupMonth(match[2])
+      if (month) {
+        return {
+          year: normalizeYearForLocale(Number(match[3]), fullText),
+          month,
+          day: Number(match[1]),
+        }
+      }
     }
 
     return null
@@ -312,15 +381,17 @@ function isValidCalendarDate(year: number, month: number, day: number): boolean 
 
 export function parseTakeoutHtmlTimestamp(raw: string): string | null {
   const normalized = normalizeDigits(normalizeText(raw))
+    .replace(/[\u060c\uff0c]/g, ",")
+    .replace(/\u200b/g, "")
   if (!normalized || normalized.length < 8) return null
 
   const timeMatch = TIME_OF_DAY_PATTERN.exec(normalized)
   if (timeMatch && timeMatch.index !== undefined) {
     const preMeridiem = timeMatch[1]
-    const postMeridiem = timeMatch[11]
-    let hour = Number(timeMatch[2] ?? timeMatch[5] ?? timeMatch[8])
-    const minute = Number(timeMatch[3] ?? timeMatch[6] ?? timeMatch[9])
-    const second = Number(timeMatch[4] ?? timeMatch[7] ?? timeMatch[10] ?? "0")
+    const postMeridiem = timeMatch[17]
+    let hour = Number(timeMatch[2] ?? timeMatch[5] ?? timeMatch[8] ?? timeMatch[11] ?? timeMatch[14])
+    const minute = Number(timeMatch[3] ?? timeMatch[6] ?? timeMatch[9] ?? timeMatch[12] ?? timeMatch[15])
+    const second = Number(timeMatch[4] ?? timeMatch[7] ?? timeMatch[10] ?? timeMatch[13] ?? timeMatch[16] ?? "0")
 
     const meridiem = preMeridiem || postMeridiem
     if (meridiem) {
@@ -335,19 +406,32 @@ export function parseTakeoutHtmlTimestamp(raw: string): string | null {
       let dateCandidate = beforeTime
       let tzCandidate = afterTime
 
-      // Handle locales that place time before date (e.g. "15:45:12 2 thg 12, 2026 GMT+7")
-      if (!dateCandidate && afterTime) {
-        const trailingTz = /\s+((?:UTC|GMT)(?:\s*[+-−]\s*\d{1,2}(?::?\d{2})?)?|[A-Z]{2,5})$/i.exec(afterTime)
-        if (trailingTz && trailingTz.index !== undefined) {
-          dateCandidate = afterTime.slice(0, trailingTz.index).trim()
-          tzCandidate = trailingTz[1]
+      // Handle locales that place time before date (e.g. "15:45:12 UTC 27 thg 12, 2026" or "15:45:12 2 thg 12, 2026 GMT+7")
+      if ((!dateCandidate || LEADING_TIME_ONLY_CONNECTOR.test(dateCandidate)) && afterTime) {
+        const leadingTz = LEADING_TZ_TOKEN_PATTERN.exec(afterTime)
+        if (leadingTz && parseTimezoneOffsetMinutes(leadingTz[1], normalized) !== null) {
+          tzCandidate = leadingTz[1]
+          dateCandidate = leadingTz[2].trim()
         } else {
-          dateCandidate = afterTime
-          tzCandidate = ""
+          const trailingTz = TRAILING_TZ_TOKEN_PATTERN.exec(afterTime)
+          if (trailingTz && trailingTz.index !== undefined) {
+            dateCandidate = afterTime.slice(0, trailingTz.index).trim()
+            tzCandidate = trailingTz[1]
+          } else {
+            dateCandidate = afterTime
+            tzCandidate = ""
+          }
+        }
+      } else if (dateCandidate && parseTimezoneOffsetMinutes(tzCandidate, normalized) === null) {
+        // Handle locales that place timezone between date and time (e.g. "2026年12月27日 UTC 15:45:12")
+        const midTz = TRAILING_TZ_TOKEN_PATTERN.exec(dateCandidate)
+        if (midTz && midTz.index !== undefined && parseTimezoneOffsetMinutes(midTz[1], normalized) !== null) {
+          tzCandidate = midTz[1]
+          dateCandidate = dateCandidate.slice(0, midTz.index).trim()
         }
       }
 
-      const parsedDate = parseDatePart(dateCandidate)
+      const parsedDate = parseDatePart(dateCandidate, normalized)
       if (parsedDate && isValidCalendarDate(parsedDate.year, parsedDate.month, parsedDate.day)) {
         const offsetMinutes = parseTimezoneOffsetMinutes(tzCandidate, normalized)
         const epochMs =
