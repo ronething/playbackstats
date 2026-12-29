@@ -7,6 +7,8 @@ import type {
 
 export type DiagnosticUploadReason =
   | "spotify_export_in_youtube"
+  | "tiktok_export_in_youtube"
+  | "apple_music_export_in_youtube"
   | "youtube_search_only"
   | "youtube_other_data_only"
   | "multi_part_or_other_google_takeout"
@@ -15,6 +17,8 @@ export type DiagnosticUploadReason =
 export interface UploadRecoveryActionLabels {
   chooseAnother: string
   openSpotify: string
+  openTikTok: string
+  openAppleMusic: string
   openTakeout: string
   trySample: string
 }
@@ -24,6 +28,8 @@ export interface ResolvedUploadRecovery {
   labels: UploadRecoveryActionLabels
   showChooseAnother: boolean
   showSpotifyLink: boolean
+  showTikTokLink: boolean
+  showAppleMusicLink: boolean
   showTakeoutLink: boolean
   showSampleLink: boolean
   tone: "emerald" | "red"
@@ -33,30 +39,40 @@ const ACTION_LABELS: Record<Locale, UploadRecoveryActionLabels> = {
   en: {
     chooseAnother: "Choose another file",
     openSpotify: "Open Spotify Analyzer",
+    openTikTok: "Open TikTok Analyzer",
+    openAppleMusic: "Open Apple Music Analyzer",
     openTakeout: "Open Google Takeout",
     trySample: "Try sample recap",
   },
   de: {
     chooseAnother: "Andere Datei wählen",
     openSpotify: "Spotify-Analyse öffnen",
+    openTikTok: "TikTok-Analyse öffnen",
+    openAppleMusic: "Apple-Music-Analyse öffnen",
     openTakeout: "Google Takeout öffnen",
     trySample: "Beispiel-Rückblick testen",
   },
   fr: {
     chooseAnother: "Choisir un autre fichier",
     openSpotify: "Ouvrir l’analyse Spotify",
+    openTikTok: "Ouvrir l’analyse TikTok",
+    openAppleMusic: "Ouvrir l’analyse Apple Music",
     openTakeout: "Ouvrir Google Takeout",
     trySample: "Essayer l’exemple",
   },
   es: {
     chooseAnother: "Elegir otro archivo",
     openSpotify: "Abrir analizador de Spotify",
+    openTikTok: "Abrir analizador de TikTok",
+    openAppleMusic: "Abrir analizador de Apple Music",
     openTakeout: "Abrir Google Takeout",
     trySample: "Probar resumen de ejemplo",
   },
   ja: {
     chooseAnother: "別のファイルを選択",
     openSpotify: "Spotify 分析を開く",
+    openTikTok: "TikTok 分析を開く",
+    openAppleMusic: "Apple Music 分析を開く",
     openTakeout: "Google Takeout を開く",
     trySample: "サンプル集計を試す",
   },
@@ -68,6 +84,16 @@ const REASON_GUIDANCE: Record<Locale, Record<DiagnosticUploadReason, ImportError
       title: "This looks like a Spotify export",
       message: "We spotted Spotify streaming history files instead of YouTube Takeout data.",
       action: "Open our Spotify Analyzer to process this exact file privately in your browser.",
+    },
+    tiktok_export_in_youtube: {
+      title: "This looks like a TikTok data export",
+      message: "We spotted TikTok watch history files instead of YouTube Google Takeout data.",
+      action: "Open our TikTok Wrapped Analyzer to process this exact export privately in your browser.",
+    },
+    apple_music_export_in_youtube: {
+      title: "This looks like an Apple Music export",
+      message: "We spotted Apple Media Services files instead of YouTube Google Takeout data.",
+      action: "Open our Apple Music Analyzer to process this exact ZIP privately in your browser.",
     },
     youtube_search_only: {
       title: "This is YouTube search history, not watch history",
@@ -96,6 +122,16 @@ const REASON_GUIDANCE: Record<Locale, Record<DiagnosticUploadReason, ImportError
       message: "Wir haben Spotify-Streaming-Dateien statt Google-Takeout-Daten für YouTube erkannt.",
       action: "Öffne unsere Spotify-Analyse, um genau diese Datei lokal im Browser auszuwerten.",
     },
+    tiktok_export_in_youtube: {
+      title: "Das sieht nach einem TikTok-Datenexport aus",
+      message: "Wir haben TikTok-Verlaufsdateien statt Google-Takeout-Daten für YouTube erkannt.",
+      action: "Öffne unsere TikTok-Analyse, um genau diesen Export lokal im Browser auszuwerten.",
+    },
+    apple_music_export_in_youtube: {
+      title: "Das sieht nach einem Apple-Music-Export aus",
+      message: "Wir haben Apple-Media-Services-Dateien statt Google-Takeout-Daten für YouTube erkannt.",
+      action: "Öffne unsere Apple-Music-Analyse, um genau dieses ZIP lokal im Browser auszuwerten.",
+    },
     youtube_search_only: {
       title: "Das ist dein YouTube-Suchverlauf, nicht der Wiedergabeverlauf",
       message: "Playback Stats benötigt deine angesehenen Videos statt deiner Suchanfragen.",
@@ -122,6 +158,16 @@ const REASON_GUIDANCE: Record<Locale, Record<DiagnosticUploadReason, ImportError
       title: "Ce fichier ressemble à un export Spotify",
       message: "Nous avons détecté un historique d’écoute Spotify plutôt qu’un export YouTube Google Takeout.",
       action: "Ouvrez notre analyse Spotify pour traiter ce fichier localement dans votre navigateur.",
+    },
+    tiktok_export_in_youtube: {
+      title: "Ce fichier ressemble à un export TikTok",
+      message: "Nous avons détecté un historique de visionnage TikTok plutôt qu’un export YouTube Google Takeout.",
+      action: "Ouvrez notre analyse TikTok pour traiter ce fichier localement dans votre navigateur.",
+    },
+    apple_music_export_in_youtube: {
+      title: "Ce fichier ressemble à un export Apple Music",
+      message: "Nous avons détecté une archive Apple Media Services plutôt qu’un export YouTube Google Takeout.",
+      action: "Ouvrez notre analyse Apple Music pour traiter ce ZIP localement dans votre navigateur.",
     },
     youtube_search_only: {
       title: "C’est votre historique de recherche, pas de visionnage",
@@ -150,6 +196,16 @@ const REASON_GUIDANCE: Record<Locale, Record<DiagnosticUploadReason, ImportError
       message: "Detectamos archivos de historial de Spotify en lugar de datos de YouTube de Google Takeout.",
       action: "Abre el analizador de Spotify para procesar este mismo archivo de forma privada en tu navegador.",
     },
+    tiktok_export_in_youtube: {
+      title: "Este archivo parece una exportación de TikTok",
+      message: "Detectamos archivos de historial de TikTok en lugar de datos de YouTube de Google Takeout.",
+      action: "Abre el analizador de TikTok para procesar este mismo archivo de forma privada en tu navegador.",
+    },
+    apple_music_export_in_youtube: {
+      title: "Este archivo parece una exportación de Apple Music",
+      message: "Detectamos archivos de Apple Media Services en lugar de datos de YouTube de Google Takeout.",
+      action: "Abre el analizador de Apple Music para procesar este mismo ZIP de forma privada en tu navegador.",
+    },
     youtube_search_only: {
       title: "Este es tu historial de búsquedas, no de reproducciones",
       message: "Playback Stats necesita los videos que viste, no tus búsquedas de YouTube.",
@@ -176,6 +232,16 @@ const REASON_GUIDANCE: Record<Locale, Record<DiagnosticUploadReason, ImportError
       title: "Spotify のエクスポートファイルのようです",
       message: "YouTube の Google Takeout ではなく、Spotify の再生履歴ファイルが検出されました。",
       action: "Spotify 分析ページを開くと、このファイルをそのままブラウザ内でローカル集計できます。",
+    },
+    tiktok_export_in_youtube: {
+      title: "TikTok のエクスポートファイルのようです",
+      message: "YouTube の Google Takeout ではなく、TikTok の視聴履歴ファイルが検出されました。",
+      action: "TikTok 分析ページを開くと、このファイルをそのままブラウザ内でローカル集計できます。",
+    },
+    apple_music_export_in_youtube: {
+      title: "Apple Music のエクスポートファイルのようです",
+      message: "YouTube の Google Takeout ではなく、Apple Media Services のファイルが検出されました。",
+      action: "Apple Music 分析ページを開くと、この ZIP をそのままブラウザ内でローカル集計できます。",
     },
     youtube_search_only: {
       title: "再生履歴ではなく検索履歴ファイルです",
@@ -270,6 +336,8 @@ const SIZE_SPECIFIC_GUIDANCE: Record<Locale, Record<SizeSpecificUploadReason, Im
 
 const DIAGNOSTIC_REASONS = new Set<string>([
   "spotify_export_in_youtube",
+  "tiktok_export_in_youtube",
+  "apple_music_export_in_youtube",
   "youtube_search_only",
   "youtube_other_data_only",
   "multi_part_or_other_google_takeout",
@@ -307,12 +375,18 @@ export function resolveYoutubeUploadRecovery(
       : null)
   const guidance = diagnosticCopy ?? fallbackGuidance
 
-  if (reason === "spotify_export_in_youtube") {
+  if (
+    reason === "spotify_export_in_youtube" ||
+    reason === "tiktok_export_in_youtube" ||
+    reason === "apple_music_export_in_youtube"
+  ) {
     return {
       guidance,
       labels,
       showChooseAnother: true,
-      showSpotifyLink: true,
+      showSpotifyLink: reason === "spotify_export_in_youtube",
+      showTikTokLink: reason === "tiktok_export_in_youtube",
+      showAppleMusicLink: reason === "apple_music_export_in_youtube",
       showTakeoutLink: false,
       showSampleLink: false,
       tone: "emerald",
@@ -332,6 +406,8 @@ export function resolveYoutubeUploadRecovery(
     labels,
     showChooseAnother: true,
     showSpotifyLink: false,
+    showTikTokLink: false,
+    showAppleMusicLink: false,
     showTakeoutLink,
     showSampleLink: true,
     tone: "red",

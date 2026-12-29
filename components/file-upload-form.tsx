@@ -43,7 +43,9 @@ import {
 } from "@/lib/youtube-upload-recovery"
 import { processYoutubeFileLocally } from "@/lib/youtube-worker-client"
 import { getLandingContent, localizeHome, type Locale } from "@/lib/i18n"
+import { localizeAppleMusicPath } from "@/lib/apple-music-i18n"
 import { localizeSpotifyPath } from "@/lib/spotify-i18n"
+import { localizeTikTokPath } from "@/lib/tiktok-i18n"
 
 const QUICK_ACTION_COPY: Record<
   Locale,
@@ -258,7 +260,9 @@ export default function FileUploadForm({
     router.push(`/dashboard?${params.toString()}`)
   }
 
-  const trackRecoveryAction = (action: "choose_another" | "open_spotify" | "open_takeout" | "try_sample") => {
+  const trackRecoveryAction = (
+    action: "choose_another" | "open_spotify" | "open_tiktok" | "open_apple_music" | "open_takeout" | "try_sample",
+  ) => {
     if (!errorState) return
     trackEvent("upload_error_recovery_click", {
       platform: "youtube",
@@ -513,6 +517,30 @@ export default function FileUploadForm({
                   >
                     <Music2 className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{errorState.recovery.labels.openSpotify}</span>
+                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                )}
+
+                {errorState.recovery.showTikTokLink && (
+                  <Link
+                    href={localizeTikTokPath(locale)}
+                    onClick={() => trackRecoveryAction("open_tiktok")}
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-[#FE2C55] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#EA284E]"
+                  >
+                    <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                    <span>{errorState.recovery.labels.openTikTok}</span>
+                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                )}
+
+                {errorState.recovery.showAppleMusicLink && (
+                  <Link
+                    href={localizeAppleMusicPath(locale)}
+                    onClick={() => trackRecoveryAction("open_apple_music")}
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-[#FA233B] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#e11d37]"
+                  >
+                    <Music2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{errorState.recovery.labels.openAppleMusic}</span>
                     <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </Link>
                 )}

@@ -518,3 +518,82 @@ test("unmatched uploads return privacy-safe diagnostic reasons and actionable lo
   )
   assert.match(largeYoutubeZipRecovery.guidance.title, /100 MB 超/)
 })
+
+test("YouTube importer detects TikTok and Apple Music exports and Google Takeout archive_browser.html", async () => {
+  const tiktokJsonZip = zipSync({
+    "user_data_tiktok.json": new TextEncoder().encode(
+      JSON.stringify({ "Your Activity": { "Watch History": { VideoList: [] } } }),
+    ),
+  })
+  await assert.rejects(extractWatchHistoryFromZip(tiktokJsonZip), (error: unknown) => {
+    assert.ok(error instanceof YoutubeImportError)
+    return error.code === "incorrect_takeout_path" && error.reason === "tiktok_export_in_youtube"
+  })
+
+  const tiktokTxtZip = zipSync({
+    "Your Activity/Watch History.txt": new TextEncoder().encode(
+      "Date: 2026-12-20 12:00:00\nLink: https://www.tiktokv.com/share/video/7679234095653670158/\n",
+    ),
+  })
+  await assert.rejects(extractWatchHistoryFromZip(tiktokTxtZip), (error: unknown) => {
+    assert.ok(error instanceof YoutubeImportError)
+    return error.code === "incorrect_takeout_path" && error.reason === "tiktok_export_in_youtube"
+  })
+
+  assert.throws(
+    () =>
+      parseYoutubeJson(
+        JSON.stringify({
+          "Your Activity": {
+            "Watch History": {
+              VideoList: [{ Date: "2026-12-20 12:00:00", Link: "https://www.tiktokv.com/share/video/7679234095653670158/" }],
+            },
+          },
+        }),
+      ),
+    (error: unknown) => error instanceof YoutubeImportError && error.reason === "tiktok_export_in_youtube",
+  )
+
+  const appleMusicZip = zipSync({
+    "Apple Media Services information/Apple_Media_Services.zip": new Uint8Array([80, 75, 5, 6]),
+  })
+  await assert.rejects(extractWatchHistoryFromZip(appleMusicZip), (error: unknown) => {
+    assert.ok(error instanceof YoutubeImportError)
+    return error.code === "incorrect_takeout_path" && error.reason === "apple_music_export_in_youtube"
+  })
+
+  const largeCss = "body{color:#000}".repeat(1500) // >24 KB inline CSS before body
+  const archiveBrowserHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Google Data Export Archive Contents</title><style type="text/css">${largeCss}</style></head><body><div class="service_name">YouTube</div></body></html>`
+  const archiveBrowserFile = new File([archiveBrowserHtml], "archive_browser.html", { type: "text/html" })
+  await assert.rejects(readYoutubeHistoryFile(archiveBrowserFile), (error: unknown) => {
+    assert.ok(error instanceof YoutubeImportError)
+    return error.code === "incorrect_takeout_path" && error.reason === "saved_webpage_html"
+  })
+
+  const renamedArchiveBrowser = new File([archiveBrowserHtml], "Takeout-index.html", { type: "text/html" })
+  await assert.rejects(readYoutubeHistoryFile(renamedArchiveBrowser), (error: unknown) => {
+    assert.ok(error instanceof YoutubeImportError)
+    return error.code === "incorrect_takeout_path" && error.reason === "saved_webpage_html"
+  })
+
+  const tiktokRecovery = resolveYoutubeUploadRecovery(
+    "es",
+    "incorrect_takeout_path",
+    "tiktok_export_in_youtube",
+    IMPORT_ERROR_GUIDANCE.incorrect_takeout_path,
+  )
+  assert.equal(tiktokRecovery.showTikTokLink, true)
+  assert.equal(tiktokRecovery.showSpotifyLink, false)
+  assert.equal(tiktokRecovery.tone, "emerald")
+  assert.match(tiktokRecovery.labels.openTikTok, /TikTok/)
+
+  const appleRecovery = resolveYoutubeUploadRecovery(
+    "ja",
+    "incorrect_takeout_path",
+    "apple_music_export_in_youtube",
+    IMPORT_ERROR_GUIDANCE.incorrect_takeout_path,
+  )
+  assert.equal(appleRecovery.showAppleMusicLink, true)
+  assert.equal(appleRecovery.tone, "emerald")
+  assert.match(appleRecovery.labels.openAppleMusic, /Apple Music/)
+})

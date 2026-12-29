@@ -147,7 +147,71 @@ function detectWrongPlatformJson(data: unknown): "youtube" | "spotify" | null {
   return null
 }
 
+type TikTokTxtEntryKind =
+  | "watch"
+  | "likes"
+  | "searches"
+  | "comments"
+  | "shares"
+  | "posts"
+  | "hashtags"
+  | "following"
+  | "combined"
+  | "pii_profile"
+  | "pii_login"
+  | "pii_status"
+  | "pii_dm"
+  | "pii_tako"
+  | "pii_ads"
+
+function normalizeTxtPath(name: string): string {
+  return name.replace(/\\/g, "/").replace(/^\/+/, "").toLowerCase()
+}
+
+function classifyTikTokTxtPath(name: string): TikTokTxtEntryKind | null {
+  const norm = normalizeTxtPath(name)
+  if (!norm.endsWith(".txt") || norm.startsWith("__macosx/")) return null
+  const base = norm.split("/").pop() ?? norm
+
+  // Strictly skip sensitive PII files without ever reading their contents
+  if (norm.includes("direct message") || base === "chat history.txt" || base === "direct messages.txt") {
+    return "pii_dm"
+  }
+  if (base.includes("tako") || norm.includes("tako chat")) {
+    return "pii_tako"
+  }
+  if (base === "profile info.txt" || base === "profile information.txt") {
+    return "pii_profile"
+  }
+  if (base === "login history.txt") {
+    return "pii_login"
+  }
+  if (base === "status list.txt" || base === "status.txt") {
+    return "pii_status"
+  }
+  if (norm.includes("ads and data/") || base.includes("off-tiktok") || base.includes("ad interests")) {
+    return "pii_ads"
+  }
+
+  // Allowlisted activity files
+  if (base === "user_data_tiktok.txt" || base === "user_data.txt") return "combined"
+  if (/^(?:watch[\s_-]*history|video[\s_-]*browsing[\s_-]*history|browsing[\s_-]*history)\.txt$/.test(base)) {
+    return "watch"
+  }
+  if (/^(?:like[\s_-]*list|liked[\s_-]*videos)\.txt$/.test(base)) return "likes"
+  if (/^(?:search[\s_-]*history|searches)\.txt$/.test(base)) return "searches"
+  if (/^comments?\.txt$/.test(base)) return "comments"
+  if (/^share[\s_-]*history\.txt$/.test(base)) return "shares"
+  if (/^(?:posts?|videos?)\.txt$/.test(base) && (norm.includes("post/") || norm.includes("video/") || norm === base)) {
+    return "posts"
+  }
+  if (/^hashtags?\.txt$/.test(base)) return "hashtags"
+  if (/^following(?:\s*list)?\.txt$/.test(base)) return "following"
+  return null
+}
+
 function looksLikeTikTokTxtPath(name: string): boolean {
+  if (classifyTikTokTxtPath(name) !== null) return true
   const lower = name.toLowerCase()
   return (
     lower.endsWith(".txt") &&
@@ -160,6 +224,286 @@ function looksLikeTikTokTxtPath(name: string): boolean {
   )
 }
 
+const TXT_TIMESTAMP_VALUE_RE =
+  /^\d{4}-\d{2}-\d{2}[T\s]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:\s*(?:UTC|GMT|Z|[+-]\d{2}:?\d{2}))?$/i
+const TXT_URL_VALUE_RE = /^https?:\/\/\S+$/i
+const TXT_TIKTOK_URL_RE = /^https?:\/\/(?:[\w-]+\.)?(?:tiktokv?\.com|vm\.tiktok\.com|vt\.tiktok\.com)\//i
+const TXT_KV_LINE_RE = /^([^:\n]{1,48}):\s*(.*)$/
+const TXT_SEARCH_KEY_RE = /^(?:search\s*term|term|query|keyword|suche|recherche|b[uú]squeda|検索)/i
+const TXT_COMMENT_KEY_RE = /^(?:comment|text|kommentar|commentaire|comentario|コメント)/i
+const TXT_HASHTAG_KEY_RE = /^(?:hashtag\s*name|hashtag|name)/i
+
+type TxtSectionKind = "watch" | "likes" | "searches" | "comments" | "shares" | "posts" | "hashtags" | "following" | "ignore"
+
+function detectCombinedTxtSectionHeading(line: string): TxtSectionKind | null {
+  const cleaned = line
+    .trim()
+    .replace(/^[-=#*\s]+|[-=#*:\s]+$/g, "")
+    .toLowerCase()
+  if (!cleaned || cleaned.length > 64) return null
+
+  if (cleaned === "watch history" || cleaned === "video browsing history" || cleaned === "browsing history") {
+    return "watch"
+  }
+  if (cleaned === "like list" || cleaned === "liked videos") return "likes"
+  if (cleaned === "search history" || cleaned === "searches") return "searches"
+  if (cleaned === "comments" || cleaned === "comment") return "comments"
+  if (cleaned === "share history") return "shares"
+  if (cleaned === "posts" || cleaned === "post" || cleaned === "videos") return "posts"
+  if (cleaned === "hashtag" || cleaned === "hashtags") return "hashtags"
+  if (cleaned === "following" || cleaned === "following list") return "following"
+  if (
+    cleaned.includes("direct message") ||
+    cleaned.includes("chat history") ||
+    cleaned.includes("profile info") ||
+    cleaned.includes("login history") ||
+    cleaned.includes("status list") ||
+    cleaned.includes("tako") ||
+    cleaned.includes("ads and data") ||
+    cleaned.includes("favorite") ||
+    cleaned.includes("follower") ||
+    cleaned.includes("block list")
+  ) {
+    return "ignore"
+  }
+  return null
+}
+
+function createEmptyParsedTikTokExport(
+  schemaVariant: "2026-modernized" | "legacy-activity" | "txt-export",
+): ParsedSingleTikTokJson {
+  return {
+    watchHistory: [],
+    searches: [],
+    likes: [],
+    comments: [],
+    shares: [],
+    postTimestamps: [],
+    hashtags: [],
+    followingCount: 0,
+    liveWatchCount: 0,
+    schemaVariant,
+    droppedPii: new Map(),
+  }
+}
+
+interface TxtBlockRecord {
+  timestamp: number | null
+  link: string
+  searchTerm: string
+  commentText: string
+  hashtagName: string
+  fallbackText: string
+  hasAnyField: boolean
+}
+
+function createEmptyTxtBlock(): TxtBlockRecord {
+  return {
+    timestamp: null,
+    link: "",
+    searchTerm: "",
+    commentText: "",
+    hashtagName: "",
+    fallbackText: "",
+    hasAnyField: false,
+  }
+}
+
+function commitTxtBlock(
+  target: ParsedSingleTikTokJson,
+  section: Exclude<TxtSectionKind, "ignore">,
+  block: TxtBlockRecord,
+  requireTikTokUrl: boolean,
+): void {
+  if (!block.hasAnyField) return
+
+  if (section === "watch") {
+    if (block.timestamp === null || !block.link) return
+    if (requireTikTokUrl && !TXT_TIKTOK_URL_RE.test(block.link) && !extractTikTokVideoId(block.link)) return
+    target.watchHistory.push({
+      timestamp: block.timestamp,
+      videoId: extractTikTokVideoId(block.link),
+      link: block.link,
+    })
+    return
+  }
+
+  if (section === "likes") {
+    if (block.timestamp === null || !block.link) return
+    target.likes.push({
+      timestamp: block.timestamp,
+      videoId: extractTikTokVideoId(block.link),
+      link: block.link,
+    })
+    return
+  }
+
+  if (section === "shares") {
+    if (block.timestamp === null) return
+    target.shares.push({
+      timestamp: block.timestamp,
+      link: block.link || undefined,
+    })
+    return
+  }
+
+  if (section === "searches") {
+    const term = block.searchTerm || block.fallbackText
+    if (block.timestamp !== null && term) {
+      target.searches.push({ timestamp: block.timestamp, term })
+    }
+    return
+  }
+
+  if (section === "comments") {
+    const text = block.commentText || block.fallbackText
+    if (block.timestamp !== null && text) {
+      target.comments.push({ timestamp: block.timestamp, text })
+    }
+    return
+  }
+
+  if (section === "posts") {
+    if (block.timestamp !== null) {
+      target.postTimestamps.push(block.timestamp)
+    }
+    if (block.link) {
+      addDropped(target.droppedPii, "post_signed_urls", "Signed Post CDN URLs", 1)
+    }
+    return
+  }
+
+  if (section === "hashtags") {
+    const tag = block.hashtagName || block.fallbackText
+    if (tag) {
+      target.hashtags.push(tag.startsWith("#") ? tag : `#${tag}`)
+    }
+    return
+  }
+
+  if (section === "following") {
+    if (block.timestamp !== null || block.fallbackText) {
+      target.followingCount += 1
+    }
+  }
+}
+
+/**
+ * Parses a TikTok plain-text export section (e.g. `Watch History.txt`, `Video Browsing History.txt`,
+ * `Like List.txt`, `Search History.txt`, `Comments.txt`, or combined `user_data_tiktok.txt`)
+ * 100% locally in the browser while honoring the same strict PII allowlist as JSON exports.
+ */
+export function parseTikTokTxtContent(
+  text: string,
+  kind: Exclude<TikTokTxtEntryKind, "pii_profile" | "pii_login" | "pii_status" | "pii_dm" | "pii_tako" | "pii_ads"> | "auto",
+  target: ParsedSingleTikTokJson = createEmptyParsedTikTokExport("txt-export"),
+): ParsedSingleTikTokJson {
+  const lines = text.replace(/\r\n?/g, "\n").split("\n")
+  let activeSection: TxtSectionKind =
+    kind === "combined" ? "ignore" : kind === "auto" ? "watch" : kind
+  const requireTikTokUrl = kind === "auto"
+  let block = createEmptyTxtBlock()
+
+  const flush = () => {
+    if (activeSection !== "ignore") {
+      commitTxtBlock(target, activeSection, block, requireTikTokUrl)
+    }
+    block = createEmptyTxtBlock()
+  }
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim()
+    if (!trimmed) {
+      flush()
+      continue
+    }
+
+    if (kind === "combined" || kind === "auto") {
+      const heading = detectCombinedTxtSectionHeading(trimmed)
+      if (heading !== null) {
+        flush()
+        activeSection = heading
+        continue
+      }
+    }
+
+    if (activeSection === "ignore") continue
+
+    const kv = TXT_KV_LINE_RE.exec(trimmed)
+    if (!kv) continue
+
+    const key = kv[1].trim()
+    const value = kv[2].trim()
+    if (!value) continue
+
+    if (TXT_TIMESTAMP_VALUE_RE.test(value)) {
+      const ts = parseTikTokUtcTimestamp(value)
+      if (ts !== null) {
+        if (block.timestamp !== null) {
+          flush()
+        }
+        block.timestamp = ts
+        block.hasAnyField = true
+        continue
+      }
+    }
+
+    if (TXT_URL_VALUE_RE.test(value)) {
+      if (block.link) {
+        flush()
+      }
+      block.link = value
+      block.hasAnyField = true
+      continue
+    }
+
+    if (TXT_SEARCH_KEY_RE.test(key)) {
+      block.searchTerm = value
+      block.hasAnyField = true
+      continue
+    }
+
+    if (TXT_COMMENT_KEY_RE.test(key)) {
+      block.commentText = value
+      block.hasAnyField = true
+      continue
+    }
+
+    if (TXT_HASHTAG_KEY_RE.test(key)) {
+      block.hashtagName = value
+      block.hasAnyField = true
+      continue
+    }
+
+    if (!block.fallbackText) {
+      block.fallbackText = value
+      block.hasAnyField = true
+    }
+  }
+
+  flush()
+  return target
+}
+
+function recordSkippedPiiTxtEntry(
+  target: ParsedSingleTikTokJson,
+  kind: "pii_profile" | "pii_login" | "pii_status" | "pii_dm" | "pii_tako" | "pii_ads",
+): void {
+  if (kind === "pii_profile") {
+    addDropped(target.droppedPii, "profile_info", "Profile Info (email, phone, DOB)", 1)
+  } else if (kind === "pii_login") {
+    addDropped(target.droppedPii, "login_history", "Login History & IP addresses", 1)
+  } else if (kind === "pii_status") {
+    addDropped(target.droppedPii, "device_status", "Device & Ad IDs (IDFA / GAID / UID)", 1)
+  } else if (kind === "pii_dm") {
+    addDropped(target.droppedPii, "direct_messages", "Direct Messages", 1)
+  } else if (kind === "pii_tako") {
+    addDropped(target.droppedPii, "tako_chat", "Tako AI Chat History", 1)
+  } else if (kind === "pii_ads") {
+    addDropped(target.droppedPii, "ads_activity", "Ads & Off-TikTok Activity", 1)
+  }
+}
+
 export interface ParsedSingleTikTokJson {
   watchHistory: TikTokWatchRecord[]
   searches: TikTokSearchRecord[]
@@ -170,7 +514,7 @@ export interface ParsedSingleTikTokJson {
   hashtags: string[]
   followingCount: number
   liveWatchCount: number
-  schemaVariant: "2026-modernized" | "legacy-activity"
+  schemaVariant: "2026-modernized" | "legacy-activity" | "txt-export"
   droppedPii: Map<TikTokDroppedPiiCategory["id"], { label: string; count: number }>
 }
 
@@ -510,7 +854,11 @@ export function mergeParsedTikTokExports(
 export async function extractTikTokJsonFromZip(
   source: ZipSource,
   fileName: string,
-): Promise<{ jsonTexts: Array<{ entryName: string; text: string }>; sawTxtExport: boolean }> {
+): Promise<{
+  jsonTexts: Array<{ entryName: string; text: string }>
+  txtExport: ParsedSingleTikTokJson | null
+  sawTxtExport: boolean
+}> {
   const inspected = await inspectZipArchive(source, {
     archiveBytes: TIKTOK_ZIP_LIMITS.archiveBytes,
     fileCount: TIKTOK_ZIP_LIMITS.fileCount,
@@ -524,9 +872,14 @@ export async function extractTikTokJsonFromZip(
       entry.name.toLowerCase().endsWith(".json"),
   )
 
-  const sawTxtExport = inspected.some(
-    (entry) => !entry.name.endsWith("/") && looksLikeTikTokTxtPath(entry.name),
+  const txtEntries = inspected.filter(
+    (entry) =>
+      !entry.name.endsWith("/") &&
+      !entry.name.startsWith("__MACOSX/") &&
+      entry.name.toLowerCase().endsWith(".txt"),
   )
+
+  const sawTxtExport = txtEntries.some((entry) => looksLikeTikTokTxtPath(entry.name))
 
   // Prefer user_data_tiktok.json if multiple JSONs exist
   jsonEntries.sort((a, b) => {
@@ -550,7 +903,61 @@ export async function extractTikTokJsonFromZip(
     jsonTexts.push({ entryName: entry.name, text })
   }
 
-  return { jsonTexts, sawTxtExport }
+  let txtExport: ParsedSingleTikTokJson | null = null
+  if (jsonTexts.length === 0 && txtEntries.length > 0) {
+    const parsedTxt = createEmptyParsedTikTokExport("txt-export")
+    let txtExtractedBytes = 0
+
+    for (const entry of txtEntries) {
+      const kind = classifyTikTokTxtPath(entry.name)
+      if (!kind) continue
+      if (
+        kind === "pii_profile" ||
+        kind === "pii_login" ||
+        kind === "pii_status" ||
+        kind === "pii_dm" ||
+        kind === "pii_tako" ||
+        kind === "pii_ads"
+      ) {
+        recordSkippedPiiTxtEntry(parsedTxt, kind)
+        continue
+      }
+
+      txtExtractedBytes += entry.uncompressedSize
+      if (txtExtractedBytes > TIKTOK_ZIP_LIMITS.totalExtractedBytes) {
+        throw new TikTokImportError(
+          "memory_exhaustion",
+          "out_of_memory",
+          `Extracted TXT data from ${fileName} exceeds safe browser memory limits.`,
+        )
+      }
+      const text = await readZipEntryUtf8(source, entry, TIKTOK_ZIP_LIMITS.entryBytes)
+      parseTikTokTxtContent(text, kind, parsedTxt)
+    }
+
+    if (parsedTxt.watchHistory.length === 0) {
+      const SENSITIVE_TXT_PATH_RE =
+        /(?:direct\s*message|chat|profile|login|status|tako|ads|billing|contact|block|device|phone|email|address|password|cookie|token)/i
+      const fallbackEntries = txtEntries
+        .filter((entry) => classifyTikTokTxtPath(entry.name) === null && !SENSITIVE_TXT_PATH_RE.test(entry.name))
+        .sort((a, b) => b.uncompressedSize - a.uncompressedSize)
+        .slice(0, 12)
+      for (const entry of fallbackEntries) {
+        if (entry.uncompressedSize > TIKTOK_ZIP_LIMITS.entryBytes) continue
+        txtExtractedBytes += entry.uncompressedSize
+        if (txtExtractedBytes > TIKTOK_ZIP_LIMITS.totalExtractedBytes) break
+        const text = await readZipEntryUtf8(source, entry, TIKTOK_ZIP_LIMITS.entryBytes)
+        parseTikTokTxtContent(text, "auto", parsedTxt)
+        if (parsedTxt.watchHistory.length > 0) break
+      }
+    }
+
+    if (parsedTxt.watchHistory.length > 0) {
+      txtExport = parsedTxt
+    }
+  }
+
+  return { jsonTexts, txtExport, sawTxtExport }
 }
 
 export async function processTikTokFileBatch(
@@ -571,6 +978,9 @@ export async function processTikTokFileBatch(
   let sawInvalidJson = false
   let sawZipWithoutJson = false
 
+  const standaloneTxtExports: ParsedSingleTikTokJson = createEmptyParsedTikTokExport("txt-export")
+  let hasStandaloneTxtData = false
+
   const total = batch.files.length
   for (let i = 0; i < total; i += 1) {
     const item = batch.files[i]
@@ -585,19 +995,75 @@ export async function processTikTokFileBatch(
 
     if (lowerName.endsWith(".txt")) {
       sawTxtFile = true
-      ignoredFiles += 1
+      const kind = classifyTikTokTxtPath(item.path || item.name)
+      if (
+        kind === "pii_profile" ||
+        kind === "pii_login" ||
+        kind === "pii_status" ||
+        kind === "pii_dm" ||
+        kind === "pii_tako" ||
+        kind === "pii_ads"
+      ) {
+        recordSkippedPiiTxtEntry(standaloneTxtExports, kind)
+        ignoredFiles += 1
+        continue
+      }
+
+      options.onProgress?.({
+        progress: Math.min(82, baseProgress + Math.round(35 / total)),
+        stage: "parsing_json",
+        fileName: item.name,
+      })
+      const beforeCount =
+        standaloneTxtExports.watchHistory.length +
+        standaloneTxtExports.likes.length +
+        standaloneTxtExports.searches.length +
+        standaloneTxtExports.comments.length +
+        standaloneTxtExports.shares.length +
+        standaloneTxtExports.postTimestamps.length +
+        standaloneTxtExports.hashtags.length +
+        standaloneTxtExports.followingCount
+      const text = await item.file.text()
+      parseTikTokTxtContent(text, kind ?? "auto", standaloneTxtExports)
+      const afterCount =
+        standaloneTxtExports.watchHistory.length +
+        standaloneTxtExports.likes.length +
+        standaloneTxtExports.searches.length +
+        standaloneTxtExports.comments.length +
+        standaloneTxtExports.shares.length +
+        standaloneTxtExports.postTimestamps.length +
+        standaloneTxtExports.hashtags.length +
+        standaloneTxtExports.followingCount
+      if (afterCount > beforeCount) {
+        hasStandaloneTxtData = true
+        sourceFiles.push(item.name)
+      } else {
+        ignoredFiles += 1
+      }
+      await options.yieldStep?.()
       continue
     }
 
     if (lowerName.endsWith(".zip")) {
       try {
         const extracted = await extractTikTokJsonFromZip(item.file, item.name)
-        if (extracted.sawTxtExport && extracted.jsonTexts.length === 0) {
-          sawTxtFile = true
-          ignoredFiles += 1
-          continue
-        }
         if (extracted.jsonTexts.length === 0) {
+          if (extracted.txtExport) {
+            options.onProgress?.({
+              progress: Math.min(82, baseProgress + Math.round(40 / total)),
+              stage: "parsing_json",
+              fileName: item.name,
+            })
+            await options.yieldStep?.()
+            parsedExports.push(extracted.txtExport)
+            sourceFiles.push(item.name)
+            continue
+          }
+          if (extracted.sawTxtExport) {
+            sawTxtFile = true
+            ignoredFiles += 1
+            continue
+          }
           sawZipWithoutJson = true
           ignoredFiles += 1
           continue
@@ -678,6 +1144,10 @@ export async function processTikTokFileBatch(
     ignoredFiles += 1
   }
 
+  if (hasStandaloneTxtData) {
+    parsedExports.push(standaloneTxtExports)
+  }
+
   if (parsedExports.length === 0) {
     if (sawTxtFile) {
       throw new TikTokImportError(
@@ -711,6 +1181,13 @@ export async function processTikTokFileBatch(
   const merged = mergeParsedTikTokExports(parsedExports, { sourceFiles, ignoredFiles })
 
   if (merged.watchHistory.length === 0) {
+    if (sawTxtFile && merged.schemaVariant === "txt-export") {
+      throw new TikTokImportError(
+        "txt_export_not_supported",
+        "txt_file_detected",
+        "No readable watch history entries were found in this TikTok TXT export. If your export used a different text layout or omitted Watch History, re-request your export in TikTok Settings → Account → Download your data using JSON format.",
+      )
+    }
     throw new TikTokImportError(
       "empty_history",
       "empty_watch_history",
