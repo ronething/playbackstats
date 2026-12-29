@@ -175,7 +175,9 @@ export async function POST(request: NextRequest) {
           ? "YouTube Music listening"
           : summary.platform === "tiktok"
             ? "TikTok scrolling and watch"
-            : "YouTube watch"
+            : summary.platform === "netflix"
+              ? "Netflix viewing"
+              : "YouTube watch"
   const langRule = buildLanguageInstruction(summary.locale)
 
   try {

@@ -80,7 +80,9 @@ export default function SocialShareBar({
           ? "Playback Stats — Apple Music Listening DNA"
           : platform === "tiktok"
             ? "Playback Stats — TikTok Scrolling DNA"
-            : "Playback Stats — YouTube Viewing DNA"
+            : platform === "netflix"
+              ? "Playback Stats — Netflix Viewing DNA"
+              : "Playback Stats — YouTube Viewing DNA"
 
   const announce = (message: string) => {
     let next = message
@@ -188,7 +190,9 @@ export default function SocialShareBar({
           ? "Shares the public Playback Stats link only — your Apple Music files stay private in this browser."
           : platform === "tiktok"
             ? "Shares the public Playback Stats link only — your TikTok export stays private in this browser."
-            : "Shares the public Playback Stats link only — your YouTube history stays private in this browser."
+            : platform === "netflix"
+              ? "Shares the public Playback Stats link only — your Netflix export stays private in this browser."
+              : "Shares the public Playback Stats link only — your YouTube history stays private in this browser."
 
   return (
     <div

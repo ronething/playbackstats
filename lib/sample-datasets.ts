@@ -777,13 +777,59 @@ const APPLE_MUSIC_SAMPLE_ROASTS: Record<Locale, RoastPreviewResult> = {
   },
 }
 
+const NETFLIX_SAMPLE_ROASTS: Record<Locale, RoastPreviewResult> = {
+  en: {
+    badge: "Midnight Cliffhanger Hostage",
+    teaserLines: [
+      "Rewatching Dark and stacking 5 episodes of Severance in one night proves your 'just one episode before bed' promise is pure fiction.",
+      "You also bailed on 7 movies and pilots inside 15 minutes — ruthless standards for someone who still keeps 6 unwatched epics rotting in My List.",
+    ],
+    verdict: "Zero sleep hygiene, elite thriller loyalty, ruthless pilot executioner.",
+  },
+  de: {
+    badge: "Mitternachts-Cliffhanger-Geisel",
+    teaserLines: [
+      "Dark erneut durchzubingen und 5 Folgen am Stück zu schauen beweist: Dein „nur noch eine Folge“-Versprechen ist reine Fiktion.",
+      "Gleichzeitig hast du 7 Filme und Serien unter 15 Minuten abgebrochen – gnadenlose Ansprüche bei voller Merkliste.",
+    ],
+    verdict: "Kein Schlafrhythmus, erstklassiger Seriengeschmack, eiskalter Pilot-Kritiker.",
+  },
+  fr: {
+    badge: "Otage des Cliffhangers Nocturnes",
+    teaserLines: [
+      "Enchaîner 5 épisodes de suite passé 22h prouve que votre « juste un dernier épisode » n’a jamais trompé personne.",
+      "Et abandonner 7 films ou pilotes avant 15 minutes pendant que Ma Liste prend la poussière : un niveau d’exigence implacable.",
+    ],
+    verdict: "Sommeil négociable, fidélité prestige, juge impitoyable des pilotes.",
+  },
+  es: {
+    badge: "Rehén de los Cliffhangers Nocturnos",
+    teaserLines: [
+      "Encadenar 5 episodios seguidos de madrugada demuestra que tu promesa de «solo uno más y a dormir» es pura ficción.",
+      "Además abandonaste 7 películas y pilotos antes de 15 minutos mientras Mi Lista acumula polvo.",
+    ],
+    verdict: "Cero sueño, lealtad absoluta a los maratones, verdugo de pilotos.",
+  },
+  ja: {
+    badge: "深夜クリフハンガーの虜",
+    teaserLines: [
+      "深夜に5話連続で一気見している履歴を見る限り、「あと1話だけ見て寝る」という宣言は完全にフィクションです。",
+      "一方で15分未満の途中離脱も7本。マイリストを肥やしながら第1話の審査だけは容赦ありません。",
+    ],
+    verdict: "睡眠時間は飾り、名作ループ常連、冷徹な1話切り審査員。",
+  },
+}
+
 export function getSampleRoastPreview(
-  platform: "youtube" | "spotify" | "youtube-music" | "tiktok" | "apple-music",
+  platform: "youtube" | "spotify" | "youtube-music" | "tiktok" | "apple-music" | "netflix",
   locale: Locale = "en",
 ): RoastPreviewResult {
   if (platform === "spotify") return SPOTIFY_SAMPLE_ROASTS[locale] ?? SPOTIFY_SAMPLE_ROASTS.en
   if (platform === "apple-music") {
     return APPLE_MUSIC_SAMPLE_ROASTS[locale] ?? APPLE_MUSIC_SAMPLE_ROASTS.en
+  }
+  if (platform === "netflix") {
+    return NETFLIX_SAMPLE_ROASTS[locale] ?? NETFLIX_SAMPLE_ROASTS.en
   }
   if (platform === "youtube-music") {
     return YOUTUBE_MUSIC_SAMPLE_ROASTS[locale] ?? YOUTUBE_MUSIC_SAMPLE_ROASTS.en

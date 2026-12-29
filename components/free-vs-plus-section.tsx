@@ -3,7 +3,7 @@ import { Check, ShieldCheck, Sparkles } from "lucide-react"
 import type { Locale } from "@/lib/i18n"
 import { getRecapPlusCopy } from "@/lib/recap-plus-i18n"
 
-type FreeVsPlusPlatform = "youtube" | "spotify" | "youtube-music" | "tiktok" | "apple-music"
+type FreeVsPlusPlatform = "youtube" | "spotify" | "youtube-music" | "tiktok" | "apple-music" | "netflix"
 
 interface FreeVsPlusSectionProps {
   locale?: Locale
@@ -16,6 +16,7 @@ const EYEBROW_ACCENT_CLASS: Record<FreeVsPlusPlatform, string> = {
   spotify: "text-[#4ade80]",
   tiktok: "text-[#FF859D]",
   "apple-music": "text-[#FB5C74]",
+  netflix: "text-[#F87171]",
 }
 
 const UPLOAD_ANCHOR_BY_PLATFORM: Record<FreeVsPlusPlatform, string> = {
@@ -24,6 +25,7 @@ const UPLOAD_ANCHOR_BY_PLATFORM: Record<FreeVsPlusPlatform, string> = {
   spotify: "#spotify-upload",
   tiktok: "#upload",
   "apple-music": "#upload",
+  netflix: "#upload",
 }
 
 export default function FreeVsPlusSection({ locale = "en", platform }: FreeVsPlusSectionProps) {

@@ -3,8 +3,10 @@ import { MetadataRoute } from "next"
 import { getAppleMusicLanguageAlternates } from "@/lib/apple-music-i18n"
 import { getAppleMusicGuideAlternates } from "@/lib/localized-apple-music-guides"
 import { getGuideLanguageAlternates } from "@/lib/localized-guides"
+import { getNetflixGuideLanguageAlternates } from "@/lib/localized-netflix-guides"
 import { getSpotifyGuideLanguageAlternates } from "@/lib/localized-spotify-guides"
 import { getTikTokGuideLanguageAlternates } from "@/lib/localized-tiktok-guides"
+import { getNetflixLanguageAlternates } from "@/lib/netflix-i18n"
 import { getSpotifyLanguageAlternates } from "@/lib/spotify-i18n"
 import { getTikTokLanguageAlternates } from "@/lib/tiktok-i18n"
 import { getYoutubeMusicLanguageAlternates } from "@/lib/youtube-music-i18n"
@@ -27,6 +29,8 @@ const tiktokLanguages = getTikTokLanguageAlternates()
 const tiktokGuideLanguages = getTikTokGuideLanguageAlternates()
 const appleMusicLanguages = getAppleMusicLanguageAlternates()
 const appleMusicGuideLanguages = getAppleMusicGuideAlternates()
+const netflixLanguages = getNetflixLanguageAlternates()
+const netflixGuideLanguages = getNetflixGuideLanguageAlternates()
 const spotifyExtendedGuideLanguages = getSpotifyGuideLanguageAlternates("spotify-extended-streaming-history")
 const spotifyOldWrappedGuideLanguages = getSpotifyGuideLanguageAlternates("how-to-see-old-spotify-wrapped")
 
@@ -206,6 +210,41 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "monthly",
       priority: 0.9,
       alternates: { languages: appleMusicLanguages },
+    },
+    {
+      url: `${baseUrl}/netflix`,
+      lastModified: "2026-12-30",
+      changeFrequency: "monthly",
+      priority: 0.9,
+      alternates: { languages: netflixLanguages },
+    },
+    {
+      url: `${baseUrl}/de/netflix`,
+      lastModified: "2026-12-30",
+      changeFrequency: "monthly",
+      priority: 0.9,
+      alternates: { languages: netflixLanguages },
+    },
+    {
+      url: `${baseUrl}/fr/netflix`,
+      lastModified: "2026-12-30",
+      changeFrequency: "monthly",
+      priority: 0.9,
+      alternates: { languages: netflixLanguages },
+    },
+    {
+      url: `${baseUrl}/es/netflix`,
+      lastModified: "2026-12-30",
+      changeFrequency: "monthly",
+      priority: 0.9,
+      alternates: { languages: netflixLanguages },
+    },
+    {
+      url: `${baseUrl}/ja/netflix`,
+      lastModified: "2026-12-30",
+      changeFrequency: "monthly",
+      priority: 0.9,
+      alternates: { languages: netflixLanguages },
     },
     {
       url: `${baseUrl}/guides/youtube-watch-history-json`,
@@ -434,6 +473,41 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "monthly",
       priority: 0.8,
       alternates: { languages: appleMusicGuideLanguages },
+    },
+    {
+      url: `${baseUrl}/guides/netflix-viewing-activity-csv`,
+      lastModified: "2026-12-30",
+      changeFrequency: "monthly",
+      priority: 0.8,
+      alternates: { languages: netflixGuideLanguages },
+    },
+    {
+      url: `${baseUrl}/de/guides/netflix-viewing-activity-csv`,
+      lastModified: "2026-12-30",
+      changeFrequency: "monthly",
+      priority: 0.8,
+      alternates: { languages: netflixGuideLanguages },
+    },
+    {
+      url: `${baseUrl}/fr/guides/netflix-viewing-activity-csv`,
+      lastModified: "2026-12-30",
+      changeFrequency: "monthly",
+      priority: 0.8,
+      alternates: { languages: netflixGuideLanguages },
+    },
+    {
+      url: `${baseUrl}/es/guides/netflix-viewing-activity-csv`,
+      lastModified: "2026-12-30",
+      changeFrequency: "monthly",
+      priority: 0.8,
+      alternates: { languages: netflixGuideLanguages },
+    },
+    {
+      url: `${baseUrl}/ja/guides/netflix-viewing-activity-csv`,
+      lastModified: "2026-12-30",
+      changeFrequency: "monthly",
+      priority: 0.8,
+      alternates: { languages: netflixGuideLanguages },
     },
     {
       url: `${baseUrl}/privacy`,

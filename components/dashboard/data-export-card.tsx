@@ -9,7 +9,7 @@ import type { CsvTablePreview } from "@/lib/csv-export"
 import type { Locale } from "@/lib/i18n"
 import { getRecapPlusCopy, type PlusUpgradeRequest } from "@/lib/recap-plus-i18n"
 
-type DataExportPlatform = "youtube" | "spotify" | "youtube-music" | "tiktok" | "apple-music"
+type DataExportPlatform = "youtube" | "spotify" | "youtube-music" | "tiktok" | "apple-music" | "netflix"
 
 const DATA_EXPORT_ACCENT_CLASS: Record<DataExportPlatform, string> = {
   youtube: "text-red-400",
@@ -17,6 +17,7 @@ const DATA_EXPORT_ACCENT_CLASS: Record<DataExportPlatform, string> = {
   spotify: "text-[#4ade80]",
   tiktok: "text-[#FF859D]",
   "apple-music": "text-[#FB5C74]",
+  netflix: "text-[#F87171]",
 }
 
 interface DataExportCardProps {

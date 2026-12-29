@@ -601,7 +601,9 @@ export default function RecapPlusModal({
                             ? "h-auto min-h-[48px] w-full whitespace-normal bg-[#FA233B] px-4 py-2.5 text-center text-sm font-semibold leading-snug text-white shadow-lg shadow-[#FA233B]/20 hover:bg-[#e11d37]"
                             : platform === "tiktok"
                               ? "h-auto min-h-[48px] w-full whitespace-normal bg-[#FE2C55] px-4 py-2.5 text-center text-sm font-semibold leading-snug text-white shadow-lg shadow-[#FE2C55]/20 hover:bg-[#ea284e]"
-                              : platform === "youtube-music"
+                              : platform === "netflix"
+                                ? "h-auto min-h-[48px] w-full whitespace-normal bg-[#E50914] px-4 py-2.5 text-center text-sm font-semibold leading-snug text-white shadow-lg shadow-[#E50914]/20 hover:bg-[#cc0812]"
+                                : platform === "youtube-music"
                                 ? "h-auto min-h-[48px] w-full whitespace-normal bg-rose-500 px-4 py-2.5 text-center text-sm font-semibold leading-snug text-white shadow-lg shadow-rose-500/20 hover:bg-rose-400"
                                 : "h-auto min-h-[48px] w-full whitespace-normal bg-red-500 px-4 py-2.5 text-center text-sm font-semibold leading-snug text-white shadow-lg shadow-red-500/20 hover:bg-red-400"
                       }

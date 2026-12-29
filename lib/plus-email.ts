@@ -52,7 +52,7 @@ export async function sendPassReceiptEmail(
     "- Dual cleaned CSV exports (Full History + Summary Rankings)",
     "",
     "Using another browser or device?",
-    "Open https://playbackstats.com (or /spotify, /youtube-music, /tiktok, /apple-music), click Recap Plus -> Restore Pass, enter this email address, and we will email you a 6-digit code to activate your pass immediately.",
+    "Open https://playbackstats.com (or /spotify, /youtube-music, /tiktok, /apple-music, /netflix), click Recap Plus -> Restore Pass, enter this email address, and we will email you a 6-digit code to activate your pass immediately.",
     "",
     "Questions? Reply to support@playbackstats.com.",
   ].join("\n")

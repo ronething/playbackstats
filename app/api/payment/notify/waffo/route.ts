@@ -17,20 +17,22 @@ import {
 function inferPlatformFromOrder(
   orderNo: string | undefined,
   metaPlatform: string | undefined,
-): "youtube" | "spotify" | "youtube-music" | "tiktok" | "apple-music" {
+): "youtube" | "spotify" | "youtube-music" | "tiktok" | "apple-music" | "netflix" {
   const candidate = metaPlatform?.trim().toLowerCase()
   if (
     candidate === "youtube" ||
     candidate === "spotify" ||
     candidate === "youtube-music" ||
     candidate === "tiktok" ||
-    candidate === "apple-music"
+    candidate === "apple-music" ||
+    candidate === "netflix"
   ) {
     return candidate
   }
   const normalizedOrder = orderNo?.toLowerCase() || ""
   if (normalizedOrder.startsWith("pbplus-youtube-music-")) return "youtube-music"
   if (normalizedOrder.startsWith("pbplus-apple-music-")) return "apple-music"
+  if (normalizedOrder.startsWith("pbplus-netflix-")) return "netflix"
   if (normalizedOrder.startsWith("pbplus-tiktok-")) return "tiktok"
   if (normalizedOrder.startsWith("pbplus-spotify-")) return "spotify"
   return "youtube"

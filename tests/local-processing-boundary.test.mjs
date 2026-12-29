@@ -43,6 +43,14 @@ const localImportFiles = [
   "../lib/apple-music-dataset-store.ts",
   "../lib/apple-music-sample-datasets.ts",
   "../lib/apple-music-share-card.ts",
+  "../components/netflix/netflix-upload.tsx",
+  "../lib/netflix-import.ts",
+  "../lib/netflix-import.worker.ts",
+  "../lib/netflix-worker-client.ts",
+  "../lib/netflix-analysis.ts",
+  "../lib/netflix-dataset-store.ts",
+  "../lib/netflix-sample-datasets.ts",
+  "../lib/netflix-share-card.ts",
 ]
 
 test("history import and analysis paths contain no network transmission primitive", () => {

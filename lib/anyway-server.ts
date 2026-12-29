@@ -149,7 +149,7 @@ export async function createRecapPlusCheckoutSession(
   input: {
     origin: string
     returnPath: string
-    platform: "youtube" | "spotify" | "youtube-music" | "tiktok" | "apple-music"
+    platform: "youtube" | "spotify" | "youtube-music" | "tiktok" | "apple-music" | "netflix"
     email?: string
     attribution?: OrderAttribution | null
   },

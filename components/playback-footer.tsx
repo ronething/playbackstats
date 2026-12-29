@@ -5,8 +5,10 @@ import { localizeAppleMusicPath } from "@/lib/apple-music-i18n"
 import { getLandingContent, localizeHome, type Locale } from "@/lib/i18n"
 import { localizeAppleMusicGuidePath } from "@/lib/localized-apple-music-guides"
 import { localizeGuidePath } from "@/lib/localized-guides"
+import { localizeNetflixGuidePath } from "@/lib/localized-netflix-guides"
 import { localizeSpotifyGuidePath } from "@/lib/localized-spotify-guides"
 import { localizeTikTokGuidePath } from "@/lib/localized-tiktok-guides"
+import { localizeNetflixPath } from "@/lib/netflix-i18n"
 import { localizeSpotifyPath } from "@/lib/spotify-i18n"
 import { localizeTikTokPath } from "@/lib/tiktok-i18n"
 import { localizeYoutubeMusicPath } from "@/lib/youtube-music-i18n"
@@ -17,6 +19,14 @@ const APPLE_MUSIC_GUIDE_FOOTER_LABEL: Record<Locale, string> = {
   fr: "Guide CSV Apple Music",
   es: "Guía CSV Apple Music",
   ja: "Apple Music CSV ガイド",
+}
+
+const NETFLIX_GUIDE_FOOTER_LABEL: Record<Locale, string> = {
+  en: "Netflix CSV & GDPR guide",
+  de: "Netflix Export-Anleitung",
+  fr: "Guide export Netflix",
+  es: "Guía CSV y RGPD Netflix",
+  ja: "Netflix 履歴取得ガイド",
 }
 
 const TIKTOK_GUIDE_FOOTER_LABEL: Record<Locale, string> = {
@@ -99,6 +109,12 @@ export default function PlaybackFooter({ locale = "en" }: PlaybackFooterProps) {
               >
                 Apple Music
               </Link>
+              <Link
+                href={localizeNetflixPath(locale)}
+                className="inline-flex min-h-[38px] items-center rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 text-xs font-medium text-zinc-200 transition-colors hover:border-white/20 hover:text-white md:min-h-0 md:rounded-none md:border-0 md:bg-transparent md:px-0 md:py-0.5 md:text-sm md:font-normal md:text-zinc-400"
+              >
+                Netflix
+              </Link>
             </div>
           </div>
 
@@ -164,6 +180,12 @@ export default function PlaybackFooter({ locale = "en" }: PlaybackFooterProps) {
                 className="inline-flex min-h-[38px] items-center text-zinc-400 transition-colors hover:text-white md:min-h-0 md:py-0.5"
               >
                 {APPLE_MUSIC_GUIDE_FOOTER_LABEL[locale]}
+              </Link>
+              <Link
+                href={localizeNetflixGuidePath(locale)}
+                className="inline-flex min-h-[38px] items-center text-zinc-400 transition-colors hover:text-white md:min-h-0 md:py-0.5"
+              >
+                {NETFLIX_GUIDE_FOOTER_LABEL[locale]}
               </Link>
             </div>
           </div>

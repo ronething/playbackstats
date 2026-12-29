@@ -4,6 +4,11 @@ import {
   type AppleMusicAnalysis,
 } from "@/lib/apple-music-analysis"
 import { loadAppleMusicArtworkBitmap } from "@/lib/apple-music-artwork"
+import {
+  formatNetflixHourLabel,
+  getNetflixWeekdayName,
+  type NetflixAnalysis,
+} from "@/lib/netflix-analysis"
 import type { SpotifyAnalysis } from "@/lib/spotify-analysis"
 import { collectDistinctSpotifyArtworkUris, loadSpotifyArtworkBitmap } from "@/lib/spotify-artwork"
 import type {
@@ -80,8 +85,16 @@ export interface AppleMusicStoryVideoInput {
   hideWatermark?: boolean
 }
 
+export interface NetflixStoryVideoInput {
+  analysis: NetflixAnalysis
+  roastVerdict?: string
+  template?: StoryVideoTemplate
+  includeThumbnails?: boolean
+  hideWatermark?: boolean
+}
+
 interface StoryVideoDeck {
-  platform: "youtube" | "spotify" | "apple-music"
+  platform: "youtube" | "spotify" | "apple-music" | "netflix"
   periodLabel: string
   dateRangeLabel: string
   accentHex: string
@@ -426,6 +439,88 @@ function buildAppleMusicDeck(input: AppleMusicStoryVideoInput): StoryVideoDeck {
       ["#1 ARTIST", (topArtist?.name || "—").slice(0, 22)],
       ["COMPLETION", `${analysis.endReasons.naturalEnd.pct}%`],
       ["PEAK HOUR", formatAppleMusicHourLabel(analysis.peakHour)],
+    ],
+    roastVerdict: input.roastVerdict,
+    hideWatermark: Boolean(input.hideWatermark),
+  }
+}
+
+function buildNetflixDeck(input: NetflixStoryVideoInput): StoryVideoDeck {
+  const { analysis } = input
+  const isDeep = analysis.hasExactDuration
+  const topShow = analysis.topShows[0]
+  const topRepeat = analysis.topRepeats[0]
+  const maxShowMetric = Math.max(1, ...analysis.topShows.slice(0, 5).map((s) => (isDeep ? s.hours : s.plays)))
+
+  const quickWeekday24 = Array.from({ length: 24 }, (_, idx) => {
+    const dayIdx = Math.min(6, Math.floor((idx * 7) / 24))
+    return analysis.weekdayValues[dayIdx] ?? 0
+  })
+
+  return {
+    platform: "netflix",
+    periodLabel: analysis.rangeLabel,
+    dateRangeLabel:
+      analysis.earliestDate && analysis.latestDate
+        ? `${analysis.earliestDate} – ${analysis.latestDate}`
+        : analysis.rangeLabel,
+    accentHex: "#E50914",
+    accentSoftHex: "#FCA5A5",
+    heroCount: isDeep ? Math.round(analysis.totalHours) : analysis.totalPlays,
+    heroUnit: isDeep ? "hours of Netflix" : "Netflix titles watched",
+    heroSubline: isDeep
+      ? `${analysis.totalPlays.toLocaleString("en-US")} plays · ${analysis.uniqueShows.toLocaleString("en-US")} shows & films`
+      : `${analysis.uniqueShows.toLocaleString("en-US")} shows & films · ${analysis.activeDays} active days`,
+    heroMetaLeft: isDeep
+      ? ["ABANDONED", `${analysis.dnfRadar.totalCount}`]
+      : ["SERIES", `${analysis.seriesSharePct}%`],
+    heroMetaRight: ["ACTIVE DAYS", analysis.activeDays.toLocaleString("en-US")],
+    topCreatorHeading: "NO. 01 OBSESSION",
+    topCreatorName: topShow?.title || "Your Top Title",
+    topCreatorMetric: topShow
+      ? isDeep
+        ? `${topShow.hours.toFixed(1)} hrs · ${topShow.plays} plays`
+        : `${topShow.plays} plays · ${topShow.sharePct}%`
+      : "Most watched title",
+    runnerUps: analysis.topShows.slice(1, 5).map((show) => ({
+      name: show.title,
+      metric: isDeep ? `${show.hours.toFixed(1)}h` : `${show.plays}×`,
+      ratio: Math.max(0.12, (isDeep ? show.hours : show.plays) / maxShowMetric),
+    })),
+    topItemHeading: topRepeat ? "MOST REWATCHED TITLE" : "TOP BINGE SESSION",
+    topItemCountLabel: topRepeat
+      ? `${topRepeat.plays}×`
+      : `${analysis.bingeStats.topSessions[0]?.episodes ?? 1} eps`,
+    topItemName: topRepeat?.title || analysis.bingeStats.topSessions[0]?.showTitle || topShow?.title || "Netflix Favorite",
+    topItemCreator: analysis.archetype.title,
+    topItemThumbnailUrl: undefined,
+    collageVideoUrls: [],
+    peakHour: analysis.hasTimeOfDay ? analysis.peakHour : 21,
+    peakHourLabel: analysis.hasTimeOfDay
+      ? formatNetflixHourLabel(analysis.peakHour)
+      : getNetflixWeekdayName(analysis.peakWeekdayIndex).slice(0, 3),
+    clockSubline: analysis.hasTimeOfDay
+      ? `Peak local hour · Top day: ${getNetflixWeekdayName(analysis.peakWeekdayIndex)}`
+      : `Top day: ${getNetflixWeekdayName(analysis.peakWeekdayIndex)} · ${analysis.weekendPct}% weekend`,
+    hourlyBars: (analysis.hasTimeOfDay ? analysis.hourlyValues : quickWeekday24).map((value, hour) => ({
+      hour,
+      value,
+    })),
+    streakValueLabel: `${analysis.longestStreak.days} DAYS`,
+    streakSubline: "Longest unbroken Netflix streak",
+    busiestHeading: "BIGGEST BINGE DAY",
+    busiestValue: analysis.busiestDay
+      ? isDeep
+        ? `${analysis.busiestDay.hours.toFixed(1)} hours`
+        : `${analysis.busiestDay.plays} plays`
+      : "—",
+    busiestSubline: analysis.busiestDay?.date || analysis.rangeLabel,
+    summaryHeading: "YOUR NETFLIX DNA",
+    summaryRows: [
+      [isDeep ? "EXACT HOURS" : "TITLES WATCHED", isDeep ? `${analysis.totalHours.toLocaleString("en-US")} hrs` : analysis.totalPlays.toLocaleString("en-US")],
+      ["#1 TITLE", (topShow?.title || "—").slice(0, 22)],
+      [isDeep ? "DNF RADAR" : "SERIES SHARE", isDeep ? `${analysis.dnfRadar.totalCount} dropped` : `${analysis.seriesSharePct}%`],
+      [analysis.hasTimeOfDay ? "PEAK HOUR" : "TOP DAY", analysis.hasTimeOfDay ? formatNetflixHourLabel(analysis.peakHour) : getNetflixWeekdayName(analysis.peakWeekdayIndex)],
     ],
     roastVerdict: input.roastVerdict,
     hideWatermark: Boolean(input.hideWatermark),
@@ -1662,10 +1757,11 @@ export const STORY_PREVIEW_SLIDE_COUNT = TOTAL_SLIDES
 export const STORY_PREVIEW_SLIDE_MS = SLIDE_SECONDS * 1000
 
 export function createStoryPreviewDeck(input: {
-  platform: "youtube" | "spotify" | "apple-music"
+  platform: "youtube" | "spotify" | "apple-music" | "netflix"
   youtubeInput?: StoryVideoInput
   spotifyInput?: SpotifyStoryVideoInput
   appleMusicInput?: AppleMusicStoryVideoInput
+  netflixInput?: NetflixStoryVideoInput
 }): StoryVideoDeck | null {
   if (input.platform === "youtube" && input.youtubeInput) {
     return buildYoutubeDeck(input.youtubeInput)
@@ -1675,6 +1771,9 @@ export function createStoryPreviewDeck(input: {
   }
   if (input.platform === "apple-music" && input.appleMusicInput) {
     return buildAppleMusicDeck(input.appleMusicInput)
+  }
+  if (input.platform === "netflix" && input.netflixInput) {
+    return buildNetflixDeck(input.netflixInput)
   }
   return null
 }
@@ -1723,5 +1822,13 @@ export async function exportAppleMusicStoryVideo(
   onProgress?: (percent: number, stage?: string) => void,
 ): Promise<{ blob: Blob; filename: string; mimeType: string; loadedThumbnails: number }> {
   const deck = buildAppleMusicDeck(input)
+  return recordStoryDeck(deck, input.template ?? "editorial", onProgress)
+}
+
+export async function exportNetflixStoryVideo(
+  input: NetflixStoryVideoInput,
+  onProgress?: (percent: number, stage?: string) => void,
+): Promise<{ blob: Blob; filename: string; mimeType: string; loadedThumbnails: number }> {
+  const deck = buildNetflixDeck(input)
   return recordStoryDeck(deck, input.template ?? "editorial", onProgress)
 }

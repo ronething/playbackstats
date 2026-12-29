@@ -162,7 +162,7 @@ export default function ShareCardStudio({
   const hasRepeatItem = Boolean(model.repeatItem)
   const isYoutube = model.platform === "youtube" || model.platform === "youtube-music"
   const effectiveArtPlatform =
-    model.platform === "tiktok" || model.platform === "youtube-music"
+    model.platform === "tiktok" || model.platform === "youtube-music" || model.platform === "netflix"
       ? "youtube"
       : model.platform === "apple-music"
         ? "spotify"
@@ -413,7 +413,9 @@ export default function ShareCardStudio({
               ? `https://playbackstats.com${locale === "en" ? "/apple-music" : `/${locale}/apple-music`}`
               : model.platform === "tiktok"
                 ? `https://playbackstats.com${locale === "en" ? "/tiktok" : `/${locale}/tiktok`}`
-                : `https://playbackstats.com${localizeHome(locale)}`
+                : model.platform === "netflix"
+                  ? `https://playbackstats.com${locale === "en" ? "/netflix" : `/${locale}/netflix`}`
+                  : `https://playbackstats.com${localizeHome(locale)}`
       const shareUrl = buildAttributedShareUrl(publicBaseUrl, "card")
       const shareText = `${buildShareMessage({
         platform: model.platform,
@@ -500,7 +502,7 @@ export default function ShareCardStudio({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={preview.previewUrl}
-                  alt={`Preview of your locally generated ${model.platform === "youtube" ? "YouTube" : model.platform === "youtube-music" ? "YouTube Music" : model.platform === "tiktok" ? "TikTok" : model.platform === "apple-music" ? "Apple Music" : "Spotify"} DNA card`}
+                  alt={`Preview of your locally generated ${model.platform === "youtube" ? "YouTube" : model.platform === "youtube-music" ? "YouTube Music" : model.platform === "tiktok" ? "TikTok" : model.platform === "apple-music" ? "Apple Music" : model.platform === "netflix" ? "Netflix" : "Spotify"} DNA card`}
                   width={preview.width}
                   height={preview.height}
                   draggable={isPlus}

@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { BookOpen, Clapperboard, Disc3, Globe2, Headphones, Music2, Youtube } from "lucide-react"
+import { BookOpen, Clapperboard, Disc3, Film, Globe2, Headphones, Music2, Youtube } from "lucide-react"
 
 import PlaybackMobileNav, {
   type MobileNavLocaleItem,
@@ -11,8 +11,10 @@ import { localizeAppleMusicPath } from "@/lib/apple-music-i18n"
 import { getLandingContent, localeNames, locales, localizeHome, type Locale } from "@/lib/i18n"
 import { localizeAppleMusicGuidePath } from "@/lib/localized-apple-music-guides"
 import { localizeGuidePath } from "@/lib/localized-guides"
+import { localizeNetflixGuidePath } from "@/lib/localized-netflix-guides"
 import { localizeSpotifyGuidePath } from "@/lib/localized-spotify-guides"
 import { localizeTikTokGuidePath } from "@/lib/localized-tiktok-guides"
+import { localizeNetflixPath } from "@/lib/netflix-i18n"
 import { localizeSpotifyPath } from "@/lib/spotify-i18n"
 import { localizeTikTokPath } from "@/lib/tiktok-i18n"
 import { localizeYoutubeMusicPath } from "@/lib/youtube-music-i18n"
@@ -35,6 +37,14 @@ const APPLE_MUSIC_GUIDE_HEADER_LABEL: Record<Locale, string> = {
   ja: "Apple Music手順",
 }
 
+const NETFLIX_GUIDE_HEADER_LABEL: Record<Locale, string> = {
+  en: "Netflix CSV guide",
+  de: "Netflix-Guide",
+  fr: "Guide Netflix",
+  es: "Guía Netflix",
+  ja: "Netflix手順",
+}
+
 const MOBILE_DRAWER_COPY: Record<
   Locale,
   {
@@ -52,6 +62,7 @@ const MOBILE_DRAWER_COPY: Record<
       spotify: "Exact listening hours · Past Wrapped",
       tiktok: "Swipe pace, binges & Ghost Mode",
       "apple-music": "Album gallery, 30s previews & ROI",
+      netflix: "Quick CSV + GDPR hours, DNF & ROI",
     },
   },
   de: {
@@ -63,6 +74,7 @@ const MOBILE_DRAWER_COPY: Record<
       spotify: "Exakte Hörstunden · Altes Wrapped",
       tiktok: "Swipe-Tempo, Binges & Ghost-Modus",
       "apple-music": "Album-Galerie, 30s-Hörproben & ROI",
+      netflix: "Sofort-CSV + DSGVO-Stunden, DNF & ROI",
     },
   },
   fr: {
@@ -74,6 +86,7 @@ const MOBILE_DRAWER_COPY: Record<
       spotify: "Heures exactes · Anciens Wrapped",
       tiktok: "Rythme de swipe, binges & Ghost Mode",
       "apple-music": "Galerie d’albums, extraits 30s & ROI",
+      netflix: "CSV rapide + heures RGPD, DNF & coût/h",
     },
   },
   es: {
@@ -85,6 +98,7 @@ const MOBILE_DRAWER_COPY: Record<
       spotify: "Horas exactas · Wrapped anteriores",
       tiktok: "Ritmo de swipe, maratones y Ghost Mode",
       "apple-music": "Galería de álbumes, avances 30s y ROI",
+      netflix: "CSV rápido + horas RGPD, DNF y coste/h",
     },
   },
   ja: {
@@ -96,6 +110,7 @@ const MOBILE_DRAWER_COPY: Record<
       spotify: "正確な再生時間・過去のまとめ",
       tiktok: "スワイプ速度・連続視聴・Ghostモード",
       "apple-music": "アルバム一覧・30秒試聴・月額コスパ",
+      netflix: "簡易CSV＋公式ZIPの視聴時間・離脱・コスパ",
     },
   },
 }
@@ -118,25 +133,29 @@ export default function PlaybackHeader({
   const content = getLandingContent(locale)
   const drawerCopy = MOBILE_DRAWER_COPY[locale] ?? MOBILE_DRAWER_COPY.en
   const featuredGuideHref =
-    activePlatform === "apple-music"
-      ? localizeAppleMusicGuidePath(locale)
-      : activePlatform === "tiktok"
-        ? localizeTikTokGuidePath(locale)
-        : activePlatform === "spotify"
-          ? localizeSpotifyGuidePath(locale, "spotify-extended-streaming-history")
-          : activePlatform === "youtube-music" || locale === "ja"
-            ? localizeGuidePath(locale, "youtube-recap-not-showing")
-            : localizeGuidePath(locale, "how-to-see-most-watched-youtube-channels")
+    activePlatform === "netflix"
+      ? localizeNetflixGuidePath(locale)
+      : activePlatform === "apple-music"
+        ? localizeAppleMusicGuidePath(locale)
+        : activePlatform === "tiktok"
+          ? localizeTikTokGuidePath(locale)
+          : activePlatform === "spotify"
+            ? localizeSpotifyGuidePath(locale, "spotify-extended-streaming-history")
+            : activePlatform === "youtube-music" || locale === "ja"
+              ? localizeGuidePath(locale, "youtube-recap-not-showing")
+              : localizeGuidePath(locale, "how-to-see-most-watched-youtube-channels")
   const featuredGuideLabel =
-    activePlatform === "apple-music"
-      ? APPLE_MUSIC_GUIDE_HEADER_LABEL[locale]
-      : activePlatform === "tiktok"
-        ? TIKTOK_GUIDE_HEADER_LABEL[locale]
-        : activePlatform === "spotify"
-          ? content.footer.spotifyGuide
-          : activePlatform === "youtube-music" || locale === "ja"
-            ? content.footer.recapFix
-            : content.footer.topChannels
+    activePlatform === "netflix"
+      ? NETFLIX_GUIDE_HEADER_LABEL[locale]
+      : activePlatform === "apple-music"
+        ? APPLE_MUSIC_GUIDE_HEADER_LABEL[locale]
+        : activePlatform === "tiktok"
+          ? TIKTOK_GUIDE_HEADER_LABEL[locale]
+          : activePlatform === "spotify"
+            ? content.footer.spotifyGuide
+            : activePlatform === "youtube-music" || locale === "ja"
+              ? content.footer.recapFix
+              : content.footer.topChannels
   const isFeaturedGuideCurrent = Boolean(currentPath && currentPath === featuredGuideHref)
   const showGuideLink = Boolean(guideHref && guideHref !== featuredGuideHref)
 
@@ -191,18 +210,30 @@ export default function PlaybackHeader({
       activeClass: "border-[#FA233B]/35 bg-[#FA233B]/[0.16] text-[#FECDD3]",
       activeCardClass: "border-[#FA233B]/40 bg-[#FA233B]/[0.14]",
     },
+    {
+      id: "netflix" as const,
+      href: localizeNetflixPath(locale),
+      label: "Netflix",
+      subtitle: drawerCopy.subtitles.netflix,
+      icon: Film,
+      dotClass: "bg-[#E50914] shadow-[0_0_8px_rgba(229,9,20,0.85)]",
+      activeClass: "border-[#E50914]/40 bg-[#E50914]/[0.18] text-[#FCA5A5]",
+      activeCardClass: "border-[#E50914]/45 bg-[#E50914]/[0.14]",
+    },
   ]
 
   const resolveLocaleHref = (candidate: Locale): string =>
-    activePlatform === "apple-music"
-      ? localizeAppleMusicPath(candidate)
-      : activePlatform === "tiktok"
-        ? localizeTikTokPath(candidate)
-        : activePlatform === "spotify"
-          ? localizeSpotifyPath(candidate)
-          : activePlatform === "youtube-music"
-            ? localizeYoutubeMusicPath(candidate)
-            : localizeHome(candidate)
+    activePlatform === "netflix"
+      ? localizeNetflixPath(candidate)
+      : activePlatform === "apple-music"
+        ? localizeAppleMusicPath(candidate)
+        : activePlatform === "tiktok"
+          ? localizeTikTokPath(candidate)
+          : activePlatform === "spotify"
+            ? localizeSpotifyPath(candidate)
+            : activePlatform === "youtube-music"
+              ? localizeYoutubeMusicPath(candidate)
+              : localizeHome(candidate)
 
   const mobilePlatforms: MobileNavPlatformItem[] = platformLinks.map(
     ({ id, href, label, subtitle, dotClass, activeCardClass }) => ({
@@ -273,7 +304,7 @@ export default function PlaybackHeader({
                   href={platform.href}
                   aria-current={isActive && !currentPath ? "page" : undefined}
                   className={cn(
-                    "flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-transparent px-2 text-xs font-medium text-zinc-400 transition-all duration-200 hover:bg-white/[0.06] hover:text-white active:scale-[0.98] xl:px-2.5",
+                    "flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-transparent px-1.5 text-xs font-medium text-zinc-400 transition-all duration-200 hover:bg-white/[0.06] hover:text-white active:scale-[0.98] xl:gap-1.5 xl:px-2.5",
                     isActive && platform.activeClass,
                   )}
                 >

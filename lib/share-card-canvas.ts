@@ -2,7 +2,7 @@ import { isTrustedAppleArtworkUrl, loadAppleMusicArtworkBitmap } from "./apple-m
 import { extractSpotifyTrackId, loadSpotifyArtworkBitmap } from "./spotify-artwork.ts"
 import { getYoutubeThumbnailUrl } from "./youtube-thumbnails.ts"
 
-export type ShareCardPlatform = "youtube" | "youtube-music" | "spotify" | "tiktok" | "apple-music"
+export type ShareCardPlatform = "youtube" | "youtube-music" | "spotify" | "tiktok" | "apple-music" | "netflix"
 export type ShareCardTemplate = "poster" | "ticket" | "editorial" | "receipt"
 export type ShareCardAspect = "4:5" | "9:16"
 export type ShareCardTopCount = 5 | 3 | 0
@@ -160,7 +160,7 @@ export function isFreeShareCardConfig(
   if (options.artworkId === "custom" || options.artworkId === "collage") return false
   const art = SHARE_CARD_ARTWORKS.find((item) => item.id === options.artworkId)
   if (!art) return false
-  if (platform === "tiktok" || platform === "youtube-music") return art.platform === "youtube"
+  if (platform === "tiktok" || platform === "youtube-music" || platform === "netflix") return art.platform === "youtube"
   if (platform === "apple-music") return art.platform === "spotify"
   return art.platform === platform
 }

@@ -128,7 +128,7 @@ export async function createPendingPass(
     orderNo: string
     sessionId: string
     email: string
-    platform: "youtube" | "spotify" | "youtube-music" | "tiktok" | "apple-music"
+    platform: "youtube" | "spotify" | "youtube-music" | "tiktok" | "apple-music" | "netflix"
     locale?: string
     amountCents?: number
     currency?: string

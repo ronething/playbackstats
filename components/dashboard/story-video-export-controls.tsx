@@ -9,6 +9,7 @@ import { getRecapPlusCopy, type PlusUpgradeRequest } from "@/lib/recap-plus-i18n
 import {
   createStoryPreviewDeck,
   exportAppleMusicStoryVideo,
+  exportNetflixStoryVideo,
   exportSpotifyStoryVideo,
   exportStoryRecapVideo,
   loadStoryPreviewThumbnails,
@@ -17,13 +18,14 @@ import {
   STORY_PREVIEW_SLIDE_MS,
   STORY_VIDEO_TEMPLATES,
   type AppleMusicStoryVideoInput,
+  type NetflixStoryVideoInput,
   type SpotifyStoryVideoInput,
   type StoryVideoInput,
   type StoryVideoTemplate,
 } from "@/lib/story-video-export"
 
 interface StoryVideoExportControlsProps {
-  platform: "youtube" | "spotify" | "apple-music"
+  platform: "youtube" | "spotify" | "apple-music" | "netflix"
   locale?: Locale
   isPlus: boolean
   isSample?: boolean
@@ -32,6 +34,7 @@ interface StoryVideoExportControlsProps {
   youtubeInput?: Omit<StoryVideoInput, "template" | "includeThumbnails" | "hideWatermark">
   spotifyInput?: Omit<SpotifyStoryVideoInput, "template" | "includeThumbnails" | "hideWatermark">
   appleMusicInput?: Omit<AppleMusicStoryVideoInput, "template" | "includeThumbnails" | "hideWatermark">
+  netflixInput?: Omit<NetflixStoryVideoInput, "template" | "includeThumbnails" | "hideWatermark">
   compact?: boolean
 }
 
@@ -45,6 +48,7 @@ export default function StoryVideoExportControls({
   youtubeInput,
   spotifyInput,
   appleMusicInput,
+  netflixInput,
   compact = false,
 }: StoryVideoExportControlsProps) {
   const copy = getRecapPlusCopy(locale).video
@@ -98,8 +102,16 @@ export default function StoryVideoExportControls({
               hideWatermark: isPlus && hideWatermark,
             }
           : undefined,
+        netflixInput: netflixInput
+          ? {
+              ...netflixInput,
+              template,
+              includeThumbnails,
+              hideWatermark: isPlus && hideWatermark,
+            }
+          : undefined,
       }),
-    [appleMusicInput, hideWatermark, includeThumbnails, isPlus, platform, spotifyInput, template, youtubeInput],
+    [appleMusicInput, hideWatermark, includeThumbnails, isPlus, netflixInput, platform, spotifyInput, template, youtubeInput],
   )
 
   // Respect prefers-reduced-motion on initial mount
@@ -306,7 +318,20 @@ export default function StoryVideoExportControls({
                     if (stage) setStageText(stage)
                   },
                 )
-              : null
+              : platform === "netflix" && netflixInput
+                ? await exportNetflixStoryVideo(
+                    {
+                      ...netflixInput,
+                      template,
+                      includeThumbnails,
+                      hideWatermark,
+                    },
+                    (pct, stage) => {
+                      setVideoProgress(pct)
+                      if (stage) setStageText(stage)
+                    },
+                  )
+                : null
 
       if (!result) {
         trackEvent("story_recap_video_error", { platform, template, surface })
