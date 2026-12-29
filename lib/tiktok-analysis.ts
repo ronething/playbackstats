@@ -1,6 +1,6 @@
 export type TikTokAnalysisRange = "all" | "last12Months" | `year:${number}`
 export type TikTokSessionCutoffSeconds = 180 | 300 | 600
-export type TikTokSchemaVariant = "2026-modernized" | "legacy-activity" | "merged"
+export type TikTokSchemaVariant = "2026-modernized" | "legacy-activity" | "txt-export" | "merged"
 
 export interface TikTokWatchRecord {
   timestamp: number // UTC epoch ms
@@ -289,10 +289,11 @@ export function parseTikTokUtcTimestamp(raw: unknown): number | null {
   const trimmed = raw.trim()
   if (!trimmed) return null
 
-  const normalized = /^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(trimmed)
-    ? `${trimmed.replace(/\s+/, "T")}Z`
-    : /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(trimmed)
-      ? `${trimmed}Z`
+  const utcSuffixStripped = trimmed.replace(/\s+(?:UTC|GMT)$/i, "")
+  const normalized = /^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(utcSuffixStripped)
+    ? `${utcSuffixStripped.replace(/\s+/, "T")}Z`
+    : /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(utcSuffixStripped)
+      ? `${utcSuffixStripped}Z`
       : trimmed
 
   const parsed = Date.parse(normalized)

@@ -381,7 +381,7 @@ export default function TikTokUpload({
             <>
               <div className="flex items-center gap-2 rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2 text-xs text-zinc-400">
                 <FileArchive className="h-3.5 w-3.5 shrink-0 text-[#FE2C55]" aria-hidden="true" />
-                <span>TikTok JSON .zip · user_data_tiktok.json · Multi-ZIP merge</span>
+                <span>TikTok .zip (JSON or TXT) · user_data_tiktok.json · Multi-ZIP merge</span>
               </div>
 
               <div className="flex items-center gap-2 text-xs text-zinc-500">
@@ -459,7 +459,7 @@ export default function TikTokUpload({
           </div>
 
           <p className="mt-2 rounded-xl border border-white/[0.07] bg-white/[0.02] px-3 py-2 text-center text-[11px] leading-5 text-zinc-400">
-            <span className="font-semibold text-zinc-200">JSON format required:</span>{" "}
+            <span className="font-semibold text-zinc-200">JSON &amp; TXT ZIPs supported:</span>{" "}
             <span>{copy.multiZipNote}</span>
           </p>
         </>

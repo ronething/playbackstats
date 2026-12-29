@@ -2,6 +2,7 @@
 
 import type React from "react"
 import { useRef, useState, useSyncExternalStore } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
   AlertCircle,
@@ -23,6 +24,9 @@ import { Button } from "@/components/ui/button"
 import MobileOutputHero from "@/components/mobile/mobile-output-hero"
 import { bucketDurationMs, bucketFileSize, bucketRecordCount, getSafeFileExt, trackEvent } from "@/lib/analytics"
 import { getLandingContent, type Locale } from "@/lib/i18n"
+import { localizeAppleMusicPath } from "@/lib/apple-music-i18n"
+import { localizeSpotifyPath } from "@/lib/spotify-i18n"
+import { localizeTikTokPath } from "@/lib/tiktok-i18n"
 import { getYoutubeMusicContent } from "@/lib/youtube-music-i18n"
 import { getYoutubeDatasetSession, setYoutubeDatasetSession, type InMemoryYoutubeSession } from "@/lib/youtube-dataset-store"
 import {
@@ -531,14 +535,61 @@ export default function YoutubeMusicUpload({
       )}
 
       {errorMessage && (
-        <div role="alert" className="rounded-2xl border border-red-400/30 bg-red-500/[0.08] p-4 text-left text-xs leading-5 text-red-100">
+        <div
+          role="alert"
+          className={`rounded-2xl border p-4 text-left text-xs leading-5 ${
+            recovery?.tone === "emerald"
+              ? "border-emerald-400/30 bg-emerald-500/[0.08] text-emerald-50"
+              : "border-red-400/30 bg-red-500/[0.08] text-red-100"
+          }`}
+        >
           <div className="flex items-start gap-2.5">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-300" aria-hidden="true" />
+            <AlertCircle
+              className={`mt-0.5 h-4 w-4 shrink-0 ${
+                recovery?.tone === "emerald" ? "text-emerald-300" : "text-red-300"
+              }`}
+              aria-hidden="true"
+            />
             <div className="space-y-1.5">
-              <p className="font-semibold">{recovery?.guidance.title ?? errorMessage}</p>
-              <p className="text-red-200/85">{recovery?.guidance.message ?? errorMessage}</p>
+              <p className="font-semibold text-white">{recovery?.guidance.title ?? errorMessage}</p>
+              <p className={recovery?.tone === "emerald" ? "text-emerald-100/85" : "text-red-200/85"}>
+                {recovery?.guidance.message ?? errorMessage}
+              </p>
               {recovery?.guidance.action && (
-                <p className="text-red-200/80">{recovery.guidance.action}</p>
+                <p className={recovery?.tone === "emerald" ? "text-zinc-300" : "text-red-200/80"}>
+                  {recovery.guidance.action}
+                </p>
+              )}
+              {(recovery?.showSpotifyLink || recovery?.showTikTokLink || recovery?.showAppleMusicLink) && (
+                <div className="flex flex-wrap gap-2 pt-1.5">
+                  {recovery.showSpotifyLink && (
+                    <Link
+                      href={localizeSpotifyPath(locale)}
+                      className="inline-flex h-8 items-center gap-1 rounded-lg bg-emerald-400 px-3 text-xs font-semibold text-zinc-950 hover:bg-emerald-300"
+                    >
+                      <span>{recovery.labels.openSpotify}</span>
+                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  )}
+                  {recovery.showTikTokLink && (
+                    <Link
+                      href={localizeTikTokPath(locale)}
+                      className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#FE2C55] px-3 text-xs font-semibold text-white hover:bg-[#EA284E]"
+                    >
+                      <span>{recovery.labels.openTikTok}</span>
+                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  )}
+                  {recovery.showAppleMusicLink && (
+                    <Link
+                      href={localizeAppleMusicPath(locale)}
+                      className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#FA233B] px-3 text-xs font-semibold text-white hover:bg-[#e11d37]"
+                    >
+                      <span>{recovery.labels.openAppleMusic}</span>
+                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  )}
+                </div>
               )}
             </div>
           </div>

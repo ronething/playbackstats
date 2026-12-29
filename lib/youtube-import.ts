@@ -47,6 +47,8 @@ export type YoutubeImportErrorReason =
   | "no_history_collection"
   | "no_match_in_zip"
   | "spotify_export_in_youtube"
+  | "tiktok_export_in_youtube"
+  | "apple_music_export_in_youtube"
   | "youtube_search_only"
   | "youtube_other_data_only"
   | "multi_part_or_other_google_takeout"
@@ -76,6 +78,10 @@ const MEDIA_SIDECAR_JSON =
   /(?:\.(?:jpe?g|png|gif|webp|heic|heif|bmp|tiff?|mp4|mov|m4v|avi|mkv|webm|3gp|mp3|wav|m4a|pdf)|\.supplemental-metadata)\.json$/i
 const SPOTIFY_EXPORT_PATH =
   /(^|\/)(?:StreamingHistory(?:_music|_podcast)?\d*|Streaming_History_(?:Audio|Video)[^/]*|endsong_\d+)\.json$|(^|\/)(?:MyData|Spotify Extended Streaming History|Spotify Account Data)\//i
+const TIKTOK_EXPORT_PATH =
+  /(^|\/)user_data_tiktok\.(?:json|txt)$|(^|\/)(?:your activity|activity|likes and favorites)\/(?:watch history|video browsing history|like list|search history|searches)\.(?:txt|json)$|(^|\/)(?:video browsing history|watch history)\.txt$/i
+const APPLE_MUSIC_EXPORT_PATH =
+  /(^|\/)apple[\s_-]+media[\s_-]+services(?:\.zip$|[^/]*\/)|(^|\/)apple music(?:\s*-\s*|\s+)(?:play activity|play history daily tracks|track play history|library tracks|favorites)\.(?:csv|json(?:\.zip)?)$/i
 const TAKEOUT_ROOT_PATH = /(^|\/)takeout\//i
 const FALLBACK_ENTRY_SCAN_LIMIT = 120
 const MIXED_ACTIVITY_MIN_WATCH_RECORDS = 5
@@ -187,6 +193,33 @@ function isSpotifyStreamRecord(record: Record<string, unknown>): boolean {
   )
 }
 
+function isTikTokExportObject(record: Record<string, unknown>): boolean {
+  if ("Your Activity" in record || "Likes and Favorites" in record || "Profile And Settings" in record) {
+    const yourActivity = record["Your Activity"]
+    const likes = record["Likes and Favorites"]
+    const profile = record["Profile And Settings"]
+    if (
+      (isRecord(yourActivity) && ("Watch History" in yourActivity || "Searches" in yourActivity || "Login History" in yourActivity)) ||
+      (isRecord(likes) && "Like List" in likes) ||
+      (isRecord(profile) && "Profile Info" in profile)
+    ) {
+      return true
+    }
+  }
+  const activity = record.Activity
+  if (
+    isRecord(activity) &&
+    ("Video Browsing History" in activity || "Watch History" in activity || "Like List" in activity || "Search History" in activity)
+  ) {
+    return true
+  }
+  const directWatch = record["Video Browsing History"] ?? record["Watch History"]
+  if (isRecord(directWatch) && Array.isArray(directWatch.VideoList)) {
+    return true
+  }
+  return false
+}
+
 export function parseYoutubeJson(text: string): ParsedYoutubeImport {
   let data: unknown
   try {
@@ -206,6 +239,13 @@ export function parseYoutubeJson(text: string): ParsedYoutubeImport {
   if (Array.isArray(data)) {
     candidate = data
   } else if (isRecord(data)) {
+    if (isTikTokExportObject(data)) {
+      throw new YoutubeImportError(
+        "incorrect_takeout_path",
+        "This looks like a TikTok data export JSON file.",
+        { reason: "tiktok_export_in_youtube" },
+      )
+    }
     const possibleCollections = [data.items, data.watchHistory, data.videos]
     candidate = possibleCollections.find(Array.isArray)
     if (!candidate) {
@@ -376,7 +416,11 @@ function resolveWatchRecordsFromCollection(
 
 function resolveWatchRecordsFromJsonText(
   text: string,
-): { kind: "matched"; records: Record<string, unknown>[] } | { kind: "search_only" } | { kind: "none" } {
+):
+  | { kind: "matched"; records: Record<string, unknown>[] }
+  | { kind: "search_only" }
+  | { kind: "tiktok_export" }
+  | { kind: "none" } {
   try {
     const parsed = parseYoutubeJson(text)
     return resolveWatchRecordsFromCollection(parsed.records)
@@ -384,28 +428,40 @@ function resolveWatchRecordsFromJsonText(
     if (error instanceof YoutubeImportError && error.reason === "youtube_search_only") {
       return { kind: "search_only" }
     }
+    if (error instanceof YoutubeImportError && error.reason === "tiktok_export_in_youtube") {
+      return { kind: "tiktok_export" }
+    }
     return { kind: "none" }
   }
 }
 
-function looksLikeSavedWebpageHtml(headSnippet: string): boolean {
+function looksLikeSavedWebpageHtml(headSnippet: string, fileName?: string): boolean {
+  if (fileName && ARCHIVE_BROWSER_HTML.test(normalizeEntryPath(fileName))) {
+    return true
+  }
   if (!headSnippet) return false
   const lower = headSnippet.toLowerCase()
+  const withoutStyle = lower.replace(/<style\b[^>]*>[\s\S]*?<\/style>/g, " ")
   return (
-    lower.includes("archive_browser") ||
-    lower.includes("saved from url=") ||
-    lower.includes("<ytd-app") ||
-    lower.includes("youtube.com/feed/history") ||
-    (lower.includes("<html") && (lower.includes("ytinitialdata") || lower.includes("google takeout")))
+    withoutStyle.includes("archive_browser") ||
+    withoutStyle.includes("saved from url=") ||
+    withoutStyle.includes("<ytd-app") ||
+    withoutStyle.includes("youtube.com/feed/history") ||
+    withoutStyle.includes("google data export archive") ||
+    withoutStyle.includes("takeout.google.com") ||
+    (withoutStyle.includes("service_name") && (withoutStyle.includes("extracted") || withoutStyle.includes("archive"))) ||
+    (withoutStyle.includes("<html") && (withoutStyle.includes("ytinitialdata") || withoutStyle.includes("google takeout")))
   )
 }
 
 function classifyUnmatchedZipReason(
   entries: ZipEntry[],
-  sawSearchOnlyContent: boolean,
+  signals: { sawSearchOnlyContent: boolean; sawTikTokExport: boolean },
 ): YoutubeImportErrorReason {
   let hasSpotify = false
-  let hasYoutubeSearch = sawSearchOnlyContent
+  let hasTikTok = signals.sawTikTokExport
+  let hasAppleMusic = false
+  let hasYoutubeSearch = signals.sawSearchOnlyContent
   let hasYoutubePath = false
   let hasTakeoutRoot = false
 
@@ -413,12 +469,16 @@ function classifyUnmatchedZipReason(
     const normalized = normalizeEntryPath(entry.name)
     if (normalized.startsWith("__MACOSX/")) continue
     if (SPOTIFY_EXPORT_PATH.test(normalized)) hasSpotify = true
+    if (TIKTOK_EXPORT_PATH.test(normalized)) hasTikTok = true
+    if (APPLE_MUSIC_EXPORT_PATH.test(normalized)) hasAppleMusic = true
     if (SEARCH_HISTORY_FILENAME.test(normalized)) hasYoutubeSearch = true
     if (YOUTUBE_PATH.test(normalized)) hasYoutubePath = true
     if (TAKEOUT_ROOT_PATH.test(normalized) || ARCHIVE_BROWSER_HTML.test(normalized)) hasTakeoutRoot = true
   }
 
   if (hasSpotify) return "spotify_export_in_youtube"
+  if (hasTikTok) return "tiktok_export_in_youtube"
+  if (hasAppleMusic) return "apple_music_export_in_youtube"
   if (hasYoutubeSearch) return "youtube_search_only"
   if (hasYoutubePath) return "youtube_other_data_only"
   if (hasTakeoutRoot) return "multi_part_or_other_google_takeout"
@@ -427,7 +487,7 @@ function classifyUnmatchedZipReason(
 
 function validateParsedHtml(
   result: YoutubeHtmlParseResult,
-  options: { inputFormat: YoutubeInputFormat; hasHtmlInZip: boolean; headSnippet?: string },
+  options: { inputFormat: YoutubeInputFormat; hasHtmlInZip: boolean; headSnippet?: string; fileName?: string },
 ): ParsedYoutubeImport {
   if (result.records.length > 0) {
     const resolved = resolveWatchRecordsFromCollection(result.records)
@@ -460,7 +520,7 @@ function validateParsedHtml(
     )
   }
 
-  if (looksLikeSavedWebpageHtml(options.headSnippet ?? "")) {
+  if (looksLikeSavedWebpageHtml(options.headSnippet ?? "", options.fileName)) {
     throw new YoutubeImportError(
       "incorrect_takeout_path",
       "This looks like a saved webpage or Takeout index page rather than watch-history.html.",
@@ -475,11 +535,12 @@ function validateParsedHtml(
   )
 }
 
-export function parseYoutubeHtmlExport(text: string): ParsedYoutubeImport {
+export function parseYoutubeHtmlExport(text: string, fileName?: string): ParsedYoutubeImport {
   return validateParsedHtml(parseYoutubeHtml(text), {
     inputFormat: "youtube_html",
     hasHtmlInZip: false,
-    headSnippet: text.slice(0, 16_384),
+    headSnippet: text.slice(0, 65_536),
+    fileName,
   })
 }
 
@@ -596,7 +657,7 @@ export async function extractWatchHistoryFromZip(source: ZipSource): Promise<Par
     .filter((entry) => {
       if (exactJsonNames.has(entry.name) || youtubeJsonNames.has(entry.name)) return false
       const normalized = getNormalizedName(entry)
-      return !MEDIA_SIDECAR_JSON.test(normalized) && !SPOTIFY_EXPORT_PATH.test(normalized)
+      return !MEDIA_SIDECAR_JSON.test(normalized) && !SPOTIFY_EXPORT_PATH.test(normalized) && !TIKTOK_EXPORT_PATH.test(normalized)
     })
     .sort((left, right) => {
       const leftHint = HISTORY_HINT_PATH.test(getNormalizedName(left)) ? 1 : 0
@@ -616,6 +677,7 @@ export async function extractWatchHistoryFromZip(source: ZipSource): Promise<Par
 
   let sawOversizedCandidate = false
   let sawSearchOnlyContent = false
+  let sawTikTokExport = false
 
   const tryJsonEntries = async (tier: ZipEntry[]): Promise<ParsedYoutubeImport | null> => {
     for (const entry of tier) {
@@ -631,6 +693,8 @@ export async function extractWatchHistoryFromZip(source: ZipSource): Promise<Par
         }
         if (resolved.kind === "search_only") {
           sawSearchOnlyContent = true
+        } else if (resolved.kind === "tiktok_export") {
+          sawTikTokExport = true
         }
       } catch (error) {
         const mapped = mapZipReaderError(error)
@@ -704,7 +768,10 @@ export async function extractWatchHistoryFromZip(source: ZipSource): Promise<Par
     throw firstReadError
   }
 
-  const diagnosticReason = classifyUnmatchedZipReason(entries, sawSearchOnlyContent)
+  const diagnosticReason = classifyUnmatchedZipReason(entries, {
+    sawSearchOnlyContent,
+    sawTikTokExport,
+  })
   throw new YoutubeImportError(
     "incorrect_takeout_path",
     "The archive does not contain recognizable YouTube viewing history.",
@@ -829,7 +896,9 @@ export function rankYoutubeHistoryPath(path: string): number {
   return 0
 }
 
-async function readYoutubeHtmlFileStreaming(file: Blob): Promise<ParsedYoutubeImport> {
+const HTML_HEAD_SNIPPET_LIMIT = 65_536
+
+async function readYoutubeHtmlFileStreaming(file: Blob, fileName?: string): Promise<ParsedYoutubeImport> {
   const parser = new YoutubeHtmlStreamParser()
   const decoder = new TextDecoder("utf-8", { fatal: false })
   let headSnippet = ""
@@ -839,8 +908,8 @@ async function readYoutubeHtmlFileStreaming(file: Blob): Promise<ParsedYoutubeIm
     const buffer = await slice.arrayBuffer()
     const text = decoder.decode(new Uint8Array(buffer), { stream: true })
     if (text) {
-      if (headSnippet.length < 16_384) {
-        headSnippet += text.slice(0, 16_384 - headSnippet.length)
+      if (headSnippet.length < HTML_HEAD_SNIPPET_LIMIT) {
+        headSnippet += text.slice(0, HTML_HEAD_SNIPPET_LIMIT - headSnippet.length)
       }
       parser.push(text)
     }
@@ -848,8 +917,8 @@ async function readYoutubeHtmlFileStreaming(file: Blob): Promise<ParsedYoutubeIm
 
   const trailing = decoder.decode()
   if (trailing) {
-    if (headSnippet.length < 16_384) {
-      headSnippet += trailing.slice(0, 16_384 - headSnippet.length)
+    if (headSnippet.length < HTML_HEAD_SNIPPET_LIMIT) {
+      headSnippet += trailing.slice(0, HTML_HEAD_SNIPPET_LIMIT - headSnippet.length)
     }
     parser.push(trailing)
   }
@@ -858,6 +927,7 @@ async function readYoutubeHtmlFileStreaming(file: Blob): Promise<ParsedYoutubeIm
     inputFormat: "youtube_html",
     hasHtmlInZip: false,
     headSnippet,
+    fileName,
   })
 }
 
@@ -885,7 +955,7 @@ export async function readYoutubeHistoryFile(file: File): Promise<ParsedYoutubeI
       return await extractWatchHistoryFromZip(file)
     }
     if (inputFormat === "youtube_html") {
-      return await readYoutubeHtmlFileStreaming(file)
+      return await readYoutubeHtmlFileStreaming(file, file.name)
     }
     return parseYoutubeJson(await file.text())
   } catch (error) {

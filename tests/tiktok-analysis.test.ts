@@ -198,3 +198,92 @@ test("processTikTokFileBatch extracts JSON from real ZIP archives and rejects TX
     (err: unknown) => err instanceof TikTokImportError && err.code === "txt_export_not_supported",
   )
 })
+
+test("processTikTokFileBatch parses multi-file TikTok TXT ZIPs locally while dropping PII files", async () => {
+  const txtArchive = zipSync({
+    "Your Activity/Watch History.txt": strToU8(
+      [
+        "Date: 2026-12-20 21:00:00 UTC",
+        "Link: https://www.tiktokv.com/share/video/7679234095653670158/",
+        "",
+        "Date: 2026-12-20 21:00:14",
+        "Video Link: https://www.tiktokv.com/share/video/7695707244322639112/",
+      ].join("\n"),
+    ),
+    "Likes and Favorites/Like List.txt": strToU8(
+      "Date: 2026-12-20 21:00:18\nLink: https://www.tiktokv.com/share/video/7695707244322639112/\n",
+    ),
+    "Your Activity/Searches.txt": strToU8("Date: 2026-12-20 21:01:00\nSearch Term: coffee recipe\n"),
+    "Comment/Comments.txt": strToU8("Date: 2026-12-20 21:02:00\nComment: Love this transition 🔥\n"),
+    "Your Activity/Share History.txt": strToU8(
+      "Date: 2026-12-20 21:03:00\nLink: https://www.tiktokv.com/share/video/7695707244322639112/\n",
+    ),
+    "Post/Posts.txt": strToU8(
+      "Date: 2026-08-28 00:00:00\nLink: https://v16m-default.tiktokcdn.com/secret-signed-cdn-link\n",
+    ),
+    "Your Activity/Hashtag.txt": strToU8("Hashtag Name: playbackstats\n"),
+    "Profile And Settings/Following.txt": strToU8("Date: 2026-01-01 00:00:00\nUsername: private_creator_handle\n"),
+    "Direct Message/Chat History.txt": strToU8("2026-12-20 21:05:00 secret-dm-message-must-never-leak\n"),
+    "Profile And Settings/Profile Info.txt": strToU8("Email: private-user@example.com\nPhone: +15550001111\n"),
+    "Your Activity/Login History.txt": strToU8("IP: 198.51.100.77\n"),
+  })
+
+  const blob = new Blob([txtArchive.buffer as ArrayBuffer], { type: "application/zip" })
+  const dataset = await processTikTokFileBatch({
+    files: [{ name: "TikTok_Data_TXT.zip", size: blob.size, file: blob }],
+  })
+
+  assert.equal(dataset.schemaVariant, "txt-export")
+  assert.equal(dataset.watchHistory.length, 2)
+  assert.equal(dataset.likes.length, 1)
+  assert.equal(dataset.searches.length, 1)
+  assert.equal(dataset.searches[0].term, "coffee recipe")
+  assert.equal(dataset.comments.length, 1)
+  assert.equal(dataset.shares.length, 1)
+  assert.equal(dataset.postTimestamps.length, 1)
+  assert.equal(dataset.hashtags[0], "#playbackstats")
+  assert.equal(dataset.followingCount, 1)
+  assert.ok(dataset.droppedPii.some((item) => item.id === "direct_messages"))
+  assert.ok(dataset.droppedPii.some((item) => item.id === "profile_info"))
+  assert.ok(dataset.droppedPii.some((item) => item.id === "post_signed_urls"))
+
+  const serialized = JSON.stringify(dataset)
+  assert.doesNotMatch(
+    serialized,
+    /secret-dm-message-must-never-leak|private-user@example\.com|15550001111|198\.51\.100\.77|secret-signed-cdn-link|private_creator_handle/,
+  )
+
+  const analyzed = analyzeTikTokDataset(dataset, { timezoneOffsetMinutes: 0, cutoffSeconds: 300 })
+  assert.ok(analyzed.data)
+  assert.equal(analyzed.data.totalWatches, 2)
+  assert.equal(analyzed.data.engagementMode, "social")
+})
+
+test("processTikTokFileBatch parses standalone and combined user_data_tiktok.txt with localized labels", async () => {
+  const combinedTxt = [
+    "Profile Info:",
+    "Email: ignored@example.com",
+    "",
+    "Video Browsing History:",
+    "Datum: 2026-12-21 10:15:00",
+    "Lien: https://www.tiktokv.com/share/video/7679234095653670158/",
+    "",
+    "Datum: 2026-12-21 10:15:10",
+    "Enlace: https://www.tiktokv.com/share/video/7695707244322639112/",
+    "",
+    "Search History:",
+    "Date: 2026-12-21 10:16:00",
+    "Search Term: ramen tokyo",
+  ].join("\n")
+
+  const combinedBlob = new Blob([combinedTxt], { type: "text/plain" })
+  const dataset = await processTikTokFileBatch({
+    files: [{ name: "user_data_tiktok.txt", size: combinedBlob.size, file: combinedBlob }],
+  })
+
+  assert.equal(dataset.schemaVariant, "txt-export")
+  assert.equal(dataset.watchHistory.length, 2)
+  assert.equal(dataset.searches.length, 1)
+  assert.equal(dataset.searches[0].term, "ramen tokyo")
+  assert.doesNotMatch(JSON.stringify(dataset), /ignored@example\.com/)
+})
