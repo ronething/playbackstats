@@ -44,6 +44,7 @@ import {
 } from "@/components/mobile/mobile-dashboard-shell"
 import PolarRhythmClock from "@/components/mobile/polar-rhythm-clock"
 import RecapPlusModal, { type RecapPlusModalView } from "@/components/recap-plus-modal"
+import OrbitCircleStudio from "@/components/orbit-circle-studio"
 import ShareCardStudio from "@/components/share-card-studio"
 import { Button } from "@/components/ui/button"
 import { trackEvent } from "@/lib/analytics"
@@ -196,6 +197,26 @@ export default function AppleMusicDashboard({
     [session.dataset, range],
   )
   const periodLabel = formatAppleMusicRangeLabel(range)
+
+  const appleOrbitCandidates = useMemo(
+    () =>
+      analysis.topArtists.slice(0, 50).map((artist) => ({
+        key: artist.name,
+        name: artist.name,
+        metricLabel: `${artist.hours.toFixed(1)} hr`,
+        avatarUrl: artist.sampleTrackId ? artworkMap[artist.sampleTrackId] : undefined,
+      })),
+    [analysis.topArtists, artworkMap],
+  )
+
+  const appleOrbitBenchmarks = useMemo(
+    () => ({
+      totalHours: analysis.totalHours,
+      completionPct: analysis.endReasons.naturalEnd.pct,
+      longestStreak: analysis.longestStreak.days,
+    }),
+    [analysis.totalHours, analysis.endReasons.naturalEnd.pct, analysis.longestStreak.days],
+  )
 
   // Batch-resolve visible Apple Music album artwork URLs via iTunes Lookup API (40 IDs/request)
   useEffect(() => {
@@ -677,6 +698,29 @@ export default function AppleMusicDashboard({
             </div>
           </div>
         </section>
+
+        {appleOrbitCandidates.length > 0 && (
+          <section
+            aria-label="Apple Music Artist Circle"
+            className="border-b border-white/[0.08] py-10 sm:py-12"
+          >
+            <OrbitCircleStudio
+              id="apple-music-circle"
+              platform="apple-music"
+              periodLabel={periodLabel}
+              heroMetric={`${analysis.totalHours.toLocaleString("en-US", { maximumFractionDigits: 1 })} hr`}
+              heroLabel="listening time"
+              archetypeTitle={analysis.archetype.title}
+              roastLine={roastVerdict}
+              candidates={appleOrbitCandidates}
+              benchmarkMetrics={appleOrbitBenchmarks}
+              locale={locale}
+              isPlus={isPlus}
+              isSample={Boolean(session.isSample)}
+              onRequestPlusUpgrade={(req) => openPlusModal("upgrade", "receipt_card", req)}
+            />
+          </section>
+        )}
 
         {/* CHAPTER 01: YEARLY HARDWARE-STACKED CHRONICLE */}
         {analysis.yearlyChronicle.length > 0 && (

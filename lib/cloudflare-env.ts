@@ -47,6 +47,7 @@ export interface RuntimeCloudflareContext {
   waffoApiBaseUrl: string | null
   anywayApiKey: string | null
   anywayApiBaseUrl: string | null
+  youtubeApiKey: string | null
   waitUntil: (promise: Promise<unknown>) => void
 }
 
@@ -64,6 +65,7 @@ interface RawCloudflareEnv {
   WAFFO_API_BASE_URL?: string
   ANYWAY_API_KEY?: string
   ANYWAY_API_BASE_URL?: string
+  YOUTUBE_API_KEY?: string
 }
 
 function readEnvValue(env: RawCloudflareEnv, key: keyof RawCloudflareEnv): string | null {
@@ -111,6 +113,7 @@ function buildContext(
     waffoApiBaseUrl: readEnvValue(env, "WAFFO_API_BASE_URL"),
     anywayApiKey: readEnvValue(env, "ANYWAY_API_KEY"),
     anywayApiBaseUrl: readEnvValue(env, "ANYWAY_API_BASE_URL"),
+    youtubeApiKey: readEnvValue(env, "YOUTUBE_API_KEY"),
     waitUntil,
   }
 }

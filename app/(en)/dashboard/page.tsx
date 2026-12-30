@@ -12,6 +12,7 @@ import DataExportCard from "@/components/dashboard/data-export-card"
 import MonthlyChronicle from "@/components/dashboard/monthly-chronicle"
 import SignatureMoments from "@/components/dashboard/signature-moments"
 import SocialShare from "@/components/dashboard/social-share"
+import OrbitCircleStudio from "@/components/orbit-circle-studio"
 import StatsOverview from "@/components/dashboard/stats-overview"
 import StoryRecapDialog from "@/components/dashboard/story-recap-dialog"
 import StoryVideoExportControls from "@/components/dashboard/story-video-export-controls"
@@ -504,6 +505,34 @@ export default function DashboardPage() {
     [activeData, filters.range, session],
   )
 
+  const youtubeOrbitCandidates = useMemo(
+    () =>
+      (activeData?.channelCounts ?? [])
+        .filter((channel) => channel.name.trim() && channel.count > 0)
+        .slice(0, 50)
+        .map((channel) => ({
+          key: channel.channelId || channel.name,
+          name: channel.name.trim(),
+          metricLabel: `${channel.count.toLocaleString("en-US")} views`,
+          channelId: channel.channelId,
+          externalUrl: channel.channelUrl,
+        })),
+    [activeData?.channelCounts],
+  )
+
+  const youtubeOrbitBenchmarks = useMemo(
+    () => ({
+      nightOwlPct: activeData?.advancedStats?.nightOwlScore,
+      dailyAverage: activeData?.advancedStats?.dailyAverage,
+      longestStreak: activeData?.advancedStats?.longestStreak,
+    }),
+    [
+      activeData?.advancedStats?.nightOwlScore,
+      activeData?.advancedStats?.dailyAverage,
+      activeData?.advancedStats?.longestStreak,
+    ],
+  )
+
   const retainedRecords = useMemo(
     () => filteredAnalysis?.retainedRecords ?? [],
     [filteredAnalysis],
@@ -733,17 +762,24 @@ export default function DashboardPage() {
                   </button>
 
                   <a
-                    href="#dna-studio"
+                    href="#creator-circle"
                     onClick={(event) => {
+                      trackEvent("hero_circle_jump", {
+                        platform: "youtube",
+                        is_sample: Boolean(session?.isSample),
+                      })
                       if (window.innerWidth < 1024) {
                         event.preventDefault()
-                        handleJumpToDnaCard()
+                        setMobileTab("overview")
+                        requestAnimationFrame(() => {
+                          document.getElementById("creator-circle")?.scrollIntoView({ behavior: "smooth" })
+                        })
                       }
                     }}
                     className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-4 text-sm font-medium text-zinc-100 transition-all hover:border-white/25 hover:bg-white/[0.08] active:scale-[0.98]"
                   >
                     <ImageIcon className="h-4 w-4 text-zinc-300" aria-hidden="true" />
-                    <span>{dashboardCopy.dnaShareCard}</span>
+                    <span>Creator Circle</span>
                   </a>
 
                   <button
@@ -855,13 +891,35 @@ export default function DashboardPage() {
             </section>
           ) : (
             <div key="dashboard-stats-content">
-              {/* Chapter 00: Architectural Hairline Metrics Strip */}
+              {/* Chapter 00: Architectural Hairline Metrics Strip + Creator Orbit Circle (above the fold) */}
               <MobileTabSection tab="overview" activeTab={mobileTab}>
                 <StatsOverview
                   stats={stats}
                   activeDays={advancedStats?.activeDays}
                   comparison={comparison}
                 />
+                {channelCounts.length > 0 && (
+                  <section
+                    aria-label="YouTube Creator Circle"
+                    className="border-b border-white/[0.08] py-10 sm:py-12"
+                  >
+                    <OrbitCircleStudio
+                      id="creator-circle"
+                      platform="youtube"
+                      periodLabel={session ? formatYoutubeRangeLabel(filters.range) : "All time"}
+                      heroMetric={stats.totalVideos.toLocaleString("en-US")}
+                      heroLabel="watch events"
+                      archetypeTitle={youtubeShareCardModel?.archetypeTitle ?? "YouTube Viewer"}
+                      roastLine={roastVerdict}
+                      candidates={youtubeOrbitCandidates}
+                      benchmarkMetrics={youtubeOrbitBenchmarks}
+                      locale={locale}
+                      isPlus={isPlus}
+                      isSample={Boolean(session?.isSample)}
+                      onRequestPlusUpgrade={(req) => openPlusModal("receipt_card", "upgrade", req)}
+                    />
+                  </section>
+                )}
               </MobileTabSection>
 
               {/* Chapter 01: Creators Spotlight + On-Repeat Video Stub + Top 100 & Search Vault */}
