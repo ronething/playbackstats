@@ -6,7 +6,7 @@ import { ReceiptText, Sparkles, Smartphone } from "lucide-react"
 import { trackEvent } from "@/lib/analytics"
 import type { Locale } from "@/lib/i18n"
 
-export type OutputHeroPlatform = "youtube" | "youtube-music" | "spotify" | "tiktok" | "apple-music"
+export type OutputHeroPlatform = "youtube" | "youtube-music" | "spotify" | "tiktok" | "apple-music" | "netflix"
 
 interface MobileOutputHeroProps {
   platform: OutputHeroPlatform
@@ -132,6 +132,26 @@ const SHOWCASE_BY_PLATFORM: Record<OutputHeroPlatform, PlatformShowcaseSpec> = {
     storyBadge: "REPLAY 01/07",
     storyStat: "256h",
     storyCaption: "Album collage · 9:16",
+  },
+  netflix: {
+    accentText: "text-[#FCA5A5]",
+    accentBorder: "border-[#E50914]/45",
+    accentRadial: "radial-gradient(ellipse at center, rgba(229,9,20,0.24) 0%, rgba(248,113,113,0.08) 45%, transparent 72%)",
+    posterArt: "/share-art/mobile/yt-cinema-prism.webp",
+    storyArt: "/share-art/mobile/yt-night-owl.webp",
+    badge: "SAMPLE · NETFLIX",
+    posterHeadline: "148.5h",
+    posterMetric: "exact hours · trailers cut",
+    posterSub: "DNF Radar · Multi-profile",
+    receiptTitle: "NETFLIX RECEIPT",
+    receiptRows: [
+      ["TRAILERS CUT", "68"],
+      ["ABANDONED", "7"],
+      ["COST / HR", "$0.64"],
+    ],
+    storyBadge: "WRAPPED 01/06",
+    storyStat: "148h",
+    storyCaption: "Dual-track · 9:16",
   },
 }
 

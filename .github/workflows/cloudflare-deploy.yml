@@ -212,6 +212,7 @@ jobs:
             /spotify /de/spotify /fr/spotify /es/spotify /ja/spotify \
             /tiktok /de/tiktok /fr/tiktok /es/tiktok /ja/tiktok \
             /apple-music /de/apple-music /fr/apple-music /es/apple-music /ja/apple-music \
+            /netflix /de/netflix /fr/netflix /es/netflix /ja/netflix \
             /de/guides/how-to-see-most-watched-youtube-channels /de/guides/youtube-recap-not-showing \
             /fr/guides/how-to-see-most-watched-youtube-channels /fr/guides/youtube-recap-not-showing \
             /es/guides/how-to-see-most-watched-youtube-channels /es/guides/youtube-recap-not-showing \
@@ -219,16 +220,18 @@ jobs:
             /guides/spotify-extended-streaming-history /guides/how-to-see-old-spotify-wrapped /guides/how-to-see-spotify-hours-listened \
             /guides/how-to-get-tiktok-wrapped /de/guides/how-to-get-tiktok-wrapped /fr/guides/how-to-get-tiktok-wrapped /es/guides/how-to-get-tiktok-wrapped /ja/guides/how-to-get-tiktok-wrapped \
             /guides/apple-music-play-activity-csv /de/guides/apple-music-play-activity-csv /fr/guides/apple-music-play-activity-csv /es/guides/apple-music-play-activity-csv /ja/guides/apple-music-play-activity-csv \
+            /guides/netflix-viewing-activity-csv /de/guides/netflix-viewing-activity-csv /fr/guides/netflix-viewing-activity-csv /es/guides/netflix-viewing-activity-csv /ja/guides/netflix-viewing-activity-csv \
             /robots.txt /sitemap.xml; do
             curl --fail --silent --show-error --location --output /dev/null \
               --retry 10 --retry-all-errors --retry-delay 3 \
               "https://playbackstats.com${path}"
           done
 
-          for path in / /youtube-music /spotify /tiktok /apple-music; do
+          for path in / /youtube-music /spotify /tiktok /apple-music /netflix; do
             BODY=$(curl --fail --silent --show-error --location --retry 5 --retry-delay 2 "https://playbackstats.com${path}")
             echo "$BODY" | grep -q "Playback Stats"
             echo "$BODY" | grep -q "Apple Music"
+            echo "$BODY" | grep -q "Netflix"
           done
 
           {

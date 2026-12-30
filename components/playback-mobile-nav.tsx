@@ -8,6 +8,7 @@ import {
   ChevronDown,
   Clapperboard,
   Disc3,
+  Film,
   Globe2,
   Headphones,
   LayoutGrid,
@@ -25,7 +26,7 @@ import {
 import { trackEvent } from "@/lib/analytics"
 import { cn } from "@/lib/utils"
 
-export type MobileNavPlatformId = "youtube" | "spotify" | "youtube-music" | "tiktok" | "apple-music"
+export type MobileNavPlatformId = "youtube" | "spotify" | "youtube-music" | "tiktok" | "apple-music" | "netflix"
 
 export interface MobileNavPlatformItem {
   id: MobileNavPlatformId
@@ -65,6 +66,7 @@ const PLATFORM_ICON: Record<MobileNavPlatformId, typeof Youtube> = {
   spotify: Music2,
   tiktok: Clapperboard,
   "apple-music": Headphones,
+  netflix: Film,
 }
 
 export default function PlaybackMobileNav({

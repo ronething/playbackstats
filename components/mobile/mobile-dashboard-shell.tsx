@@ -26,7 +26,7 @@ import type { RoastPreviewResult } from "@/lib/roast-schema"
 import { cn } from "@/lib/utils"
 
 export type MobileDashboardTab = "overview" | "charts" | "roast" | "studio"
-export type MobileDashboardPlatform = "youtube" | "spotify" | "youtube-music" | "tiktok" | "apple-music"
+export type MobileDashboardPlatform = "youtube" | "spotify" | "youtube-music" | "tiktok" | "apple-music" | "netflix"
 
 export interface MobileRoastPreviewState {
   preview: RoastPreviewResult | null
@@ -39,6 +39,7 @@ const ACTIVE_TAB_CLASS: Record<MobileDashboardPlatform, string> = {
   spotify: "bg-[#1DB954]/20 text-white border-[#1DB954]/35",
   tiktok: "bg-[#FE2C55]/20 text-white border-[#FE2C55]/40",
   "apple-music": "bg-[#FA233B]/20 text-white border-[#FA233B]/40",
+  netflix: "bg-[#E50914]/20 text-white border-[#E50914]/45",
 }
 
 const ACTIVE_PILL_CLASS: Record<MobileDashboardPlatform, string> = {
@@ -47,6 +48,7 @@ const ACTIVE_PILL_CLASS: Record<MobileDashboardPlatform, string> = {
   spotify: "border-[#1DB954]/35 bg-[#1DB954]/15 text-emerald-100",
   tiktok: "border-[#FE2C55]/40 bg-[#FE2C55]/15 text-[#FFD0DA]",
   "apple-music": "border-[#FA233B]/40 bg-[#FA233B]/15 text-[#FECDD3]",
+  netflix: "border-[#E50914]/45 bg-[#E50914]/15 text-[#FCA5A5]",
 }
 
 const BRIDGE_ACCENT: Record<
@@ -93,6 +95,13 @@ const BRIDGE_ACCENT: Record<
     eyebrow: "text-[#FDA4AF]",
     primaryBtn: "bg-[#FA233B] text-white hover:bg-[#fb3b51] shadow-lg shadow-[#FA233B]/20",
     dot: "bg-[#FA233B]",
+  },
+  netflix: {
+    card: "border-[#E50914]/35 from-[#E50914]/[0.14] via-[#160E10] to-[#111114]",
+    iconWrap: "border-[#E50914]/40 bg-[#E50914]/15 text-[#FCA5A5]",
+    eyebrow: "text-[#FCA5A5]",
+    primaryBtn: "bg-[#E50914] text-white hover:bg-[#cc0812] shadow-lg shadow-[#E50914]/25",
+    dot: "bg-[#E50914]",
   },
 }
 

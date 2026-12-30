@@ -101,7 +101,8 @@ test("Spotify weekday heatmap exposes exact values on hover and keyboard focus",
 
 test("Sitemap uses stable page-specific modification dates", () => {
   assert.doesNotMatch(sitemap, /new Date|currentDate/)
-  assert.equal((sitemap.match(/lastModified:/g) ?? []).length, 60)
+  assert.equal((sitemap.match(/lastModified:/g) ?? []).length, 70)
+  assert.match(sitemap, /lastModified: "2026-12-30"/)
   assert.match(sitemap, /lastModified: "2026-12-22"/)
   assert.match(sitemap, /lastModified: "2026-12-19"/)
   assert.match(sitemap, /lastModified: "2026-12-17"/)
@@ -161,6 +162,16 @@ test("Sitemap uses stable page-specific modification dates", () => {
   assert.match(sitemap, /fr\/guides\/apple-music-play-activity-csv/)
   assert.match(sitemap, /es\/guides\/apple-music-play-activity-csv/)
   assert.match(sitemap, /ja\/guides\/apple-music-play-activity-csv/)
+  assert.match(sitemap, /url: `\$\{baseUrl\}\/netflix`/)
+  assert.match(sitemap, /url: `\$\{baseUrl\}\/de\/netflix`/)
+  assert.match(sitemap, /url: `\$\{baseUrl\}\/fr\/netflix`/)
+  assert.match(sitemap, /url: `\$\{baseUrl\}\/es\/netflix`/)
+  assert.match(sitemap, /url: `\$\{baseUrl\}\/ja\/netflix`/)
+  assert.match(sitemap, /guides\/netflix-viewing-activity-csv/)
+  assert.match(sitemap, /de\/guides\/netflix-viewing-activity-csv/)
+  assert.match(sitemap, /fr\/guides\/netflix-viewing-activity-csv/)
+  assert.match(sitemap, /es\/guides\/netflix-viewing-activity-csv/)
+  assert.match(sitemap, /ja\/guides\/netflix-viewing-activity-csv/)
 })
 
 test("Localized guide pages provide bidirectional hreflang and native targeting", () => {
@@ -825,6 +836,38 @@ test("Apple Music analyzer and localized export guide follow privacy, SEO, and n
   assert.match(llmsTxt, /https:\/\/playbackstats\.com\/guides\/apple-music-play-activity-csv/)
   assert.match(header, /id: "apple-music"/)
   assert.match(header, /activePlatform === "apple-music"\s*\?\s*localizeAppleMusicPath\(candidate\)/)
+})
+
+test("Netflix dual-track analyzer and localized export guide follow privacy, SEO, and navigation contracts", () => {
+  const nfI18n = readFileSync(new URL("../lib/netflix-i18n.ts", import.meta.url), "utf8")
+  const nfGuideI18n = readFileSync(new URL("../lib/localized-netflix-guides.ts", import.meta.url), "utf8")
+  const nfGuideView = readFileSync(
+    new URL("../components/guides/netflix-guide-view.tsx", import.meta.url),
+    "utf8",
+  )
+  const nfDashboard = readFileSync(
+    new URL("../components/netflix/netflix-dashboard.tsx", import.meta.url),
+    "utf8",
+  )
+  const nfUpload = readFileSync(
+    new URL("../components/netflix/netflix-upload.tsx", import.meta.url),
+    "utf8",
+  )
+  const header = readFileSync(new URL("../components/playback-header.tsx", import.meta.url), "utf8")
+  const llmsTxt = readFileSync(new URL("../public/llms.txt", import.meta.url), "utf8")
+
+  assert.doesNotMatch(nfI18n, /\bkeywords\s*:/)
+  assert.doesNotMatch(nfGuideI18n, /\bkeywords\s*:/)
+  assert.match(nfGuideView, /<NetflixGuideInlineUpload/)
+  assert.match(nfGuideView, /<caption className="sr-only">/)
+  assert.match(nfDashboard, /translate="no"/)
+  assert.match(nfUpload, /translate="no"/)
+  assert.match(nfDashboard, /key="clock-hovered"/)
+  assert.match(nfDashboard, /key="clock-idle"/)
+  assert.match(llmsTxt, /https:\/\/playbackstats\.com\/netflix/)
+  assert.match(llmsTxt, /https:\/\/playbackstats\.com\/guides\/netflix-viewing-activity-csv/)
+  assert.match(header, /id: "netflix"/)
+  assert.match(header, /activePlatform === "netflix"\s*\?\s*localizeNetflixPath\(candidate\)/)
 })
 
 test("Cache-Control, deploymentId skew protection, header breakpoints, and multi-platform wiring stay intact", () => {

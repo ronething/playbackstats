@@ -1,4 +1,5 @@
 import type { AppleMusicAnalysis, AppleMusicPlayEvent } from "@/lib/apple-music-analysis"
+import type { NetflixAnalysis, NetflixWatchEvent } from "@/lib/netflix-analysis"
 import type { SpotifyAnalysis, SpotifyStream } from "@/lib/spotify-analysis"
 import type { TikTokDashboardData, TikTokWatchRecord } from "@/lib/tiktok-analysis"
 import type { YoutubeDashboardData, YoutubeNormalizedRecord } from "@/lib/youtube-analysis"
@@ -421,6 +422,104 @@ export function downloadAppleMusicHistoryCsv(plays: AppleMusicPlayEvent[], range
   const rows = [APPLE_MUSIC_HISTORY_HEADERS, ...newestFirst.map(formatAppleMusicHistoryRow)]
   return triggerCsvDownload(
     `playbackstats-apple-music-${toSlug(rangeLabel)}-cleaned-history.csv`,
+    buildCsvText(rows),
+  )
+}
+
+function buildNetflixSummaryRows(analysis: NetflixAnalysis): {
+  headers: string[]
+  rows: Array<Array<string | number>>
+} {
+  const headers = ["section", "rank", "title", "type", "hours", "plays", "notes"]
+  const rows: Array<Array<string | number>> = [
+    [
+      "overview",
+      1,
+      analysis.rangeLabel,
+      analysis.mode === "deep_gdpr" ? "GDPR Deep Telemetry" : "Quick 2-Column CSV",
+      analysis.hasExactDuration ? analysis.totalHours : "",
+      analysis.totalPlays,
+      `${analysis.uniqueShows} unique titles · ${analysis.longestStreak.days}d streak`,
+    ],
+    ...analysis.topShows.slice(0, 60).map((show, idx) => [
+      "top_shows",
+      idx + 1,
+      show.title,
+      show.isSeries ? "Series" : "Movie",
+      analysis.hasExactDuration ? show.hours : "",
+      show.plays,
+      `${show.sharePct}% share · max ${show.maxEpisodesInOneDay}/day`,
+    ]),
+    ...analysis.dnfRadar.items.slice(0, 20).map((dnf, idx) => [
+      "abandoned_dnf",
+      idx + 1,
+      dnf.title,
+      dnf.isSeries ? "Series" : "Movie",
+      Math.round((dnf.minutesWatched / 60) * 100) / 100,
+      dnf.episodesTried,
+      `Bailed after ${dnf.minutesWatched}m (${dnf.lastTriedDate})`,
+    ]),
+  ]
+  return { headers, rows }
+}
+
+const NETFLIX_HISTORY_HEADERS = [
+  "local_date",
+  "local_hour",
+  "profile",
+  "show_title",
+  "full_title",
+  "kind",
+  "duration_sec",
+  "device",
+  "supplemental_type",
+]
+
+function formatNetflixHistoryRow(ev: NetflixWatchEvent): string[] {
+  return [
+    ev.localDate,
+    ev.hasTimeOfDay ? String(ev.localHour) : "",
+    ev.profileName,
+    ev.showTitle,
+    ev.title,
+    ev.isSeries ? "Series" : "Movie",
+    ev.hasDuration ? String(ev.durationSeconds) : "",
+    ev.deviceRaw,
+    ev.supplementalType,
+  ]
+}
+
+export function getNetflixSummaryPreview(analysis: NetflixAnalysis, limit = 5): CsvTablePreview {
+  const { headers, rows } = buildNetflixSummaryRows(analysis)
+  return {
+    headers,
+    rows: rows.slice(0, limit).map((row) => row.map((cell) => String(cell))),
+    totalRows: rows.length,
+  }
+}
+
+export function getNetflixHistoryPreview(events: NetflixWatchEvent[], limit = 5): CsvTablePreview {
+  const newestFirst = [...events].sort((a, b) => b.startEpochMs - a.startEpochMs)
+  return {
+    headers: NETFLIX_HISTORY_HEADERS,
+    rows: newestFirst.slice(0, limit).map(formatNetflixHistoryRow),
+    totalRows: events.length,
+  }
+}
+
+export function downloadNetflixCsv(analysis: NetflixAnalysis, rangeLabel = "all-time"): string {
+  const { headers, rows } = buildNetflixSummaryRows(analysis)
+  return triggerCsvDownload(
+    `playbackstats-netflix-${toSlug(rangeLabel)}-summary.csv`,
+    buildCsvText([headers, ...rows]),
+  )
+}
+
+export function downloadNetflixHistoryCsv(events: NetflixWatchEvent[], rangeLabel = "all-time"): string {
+  const newestFirst = [...events].sort((a, b) => b.startEpochMs - a.startEpochMs)
+  const rows = [NETFLIX_HISTORY_HEADERS, ...newestFirst.map(formatNetflixHistoryRow)]
+  return triggerCsvDownload(
+    `playbackstats-netflix-${toSlug(rangeLabel)}-cleaned-history.csv`,
     buildCsvText(rows),
   )
 }

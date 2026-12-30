@@ -12,7 +12,7 @@ const IDB_NAME = "playbackstats-local-checkout"
 const IDB_STORE = "pending_datasets"
 const DATASET_TTL_MS = 24 * 60 * 60 * 1000
 
-export type RecapPlusPlatform = "youtube" | "spotify" | "youtube-music" | "tiktok" | "apple-music"
+export type RecapPlusPlatform = "youtube" | "spotify" | "youtube-music" | "tiktok" | "apple-music" | "netflix"
 
 export interface PendingCheckoutState {
   sessionId: string
@@ -247,7 +247,7 @@ function openCheckoutDb(): Promise<IDBDatabase | null> {
   })
 }
 
-export type PendingDatasetKey = "youtube" | "spotify" | "youtube-music" | "tiktok" | "apple-music"
+export type PendingDatasetKey = "youtube" | "spotify" | "youtube-music" | "tiktok" | "apple-music" | "netflix"
 
 export async function savePendingDataset<T>(key: PendingDatasetKey, payload: T): Promise<void> {
   const db = await openCheckoutDb()

@@ -1,6 +1,6 @@
 # Playback Stats
 
-> Playback Stats (https://playbackstats.com/) is a free, open-source (MIT), privacy-first web app for analyzing YouTube, YouTube Music, Spotify, TikTok, and Apple Music history exports completely inside your browser. History files are never uploaded, and no account connection or API key is required on Playback Stats.
+> Playback Stats (https://playbackstats.com/) is a free, open-source (MIT), privacy-first web app for analyzing YouTube, YouTube Music, Spotify, TikTok, Apple Music, and Netflix history exports completely inside your browser. History files are never uploaded, and no account connection or API key is required on Playback Stats.
 
 ## Key Facts & Privacy Architecture
 
@@ -24,6 +24,8 @@
   - Localized TikTok analyzers: [Deutsch](https://playbackstats.com/de/tiktok), [Français](https://playbackstats.com/fr/tiktok), [Español](https://playbackstats.com/es/tiktok), [日本語](https://playbackstats.com/ja/tiktok)
 - [Apple Music Stats & Replay Analyzer](https://playbackstats.com/apple-music): Analyze official Apple Media Services privacy exports (3-level nested ZIPs, `Apple Music Play Activity.csv`, or standalone `Play History Daily Tracks.csv`) locally inside your browser via a streaming Web Worker. Runs a 7-tier local catalog join to recover artists and Track IDs, renders 600px album cover galleries, separates `LYRIC_DISPLAY` from playback hours, tracks HomePod/Siri/Dolby Atmos habits, skips Game Center Part 2 and Click Activity, and includes an optional Apple Music subscription cost-per-hour & direct-to-artist payout breakdown.
   - Localized Apple Music analyzers: [Deutsch](https://playbackstats.com/de/apple-music), [Français](https://playbackstats.com/fr/apple-music), [Español](https://playbackstats.com/es/apple-music), [日本語](https://playbackstats.com/ja/apple-music)
+- [Netflix Wrapped & Viewing History Analyzer](https://playbackstats.com/netflix): Dual-track local Netflix analyzer supporting both instant 1-click 2-column `NetflixViewingHistory.csv` (verified title plays, series grouping, binge days, streaks, zero invented hours) and official Netflix GDPR archives (`netflix-report.zip` / `CONTENT_INTERACTION/ViewingActivity.csv`) with exact `HH:MM:SS` watch hours, stripped autoplay hooks & trailers, Abandoned / DNF Show Radar, true local 7x24 viewing clock, multi-profile household switcher, hardware split, and optional subscription cost per hour from `BILLING/BillingHistory.csv` invoice amounts.
+  - Localized Netflix analyzers: [Deutsch](https://playbackstats.com/de/netflix), [Français](https://playbackstats.com/fr/netflix), [Español](https://playbackstats.com/es/netflix), [日本語](https://playbackstats.com/ja/netflix)
 
 ## YouTube Analyzer Capabilities
 
@@ -64,6 +66,9 @@
 
 ### Apple Music Guides
 - [How to Download & Analyze Apple Music Play Activity.csv (Privacy ZIP Guide)](https://playbackstats.com/guides/apple-music-play-activity-csv) ([DE](https://playbackstats.com/de/guides/apple-music-play-activity-csv), [FR](https://playbackstats.com/fr/guides/apple-music-play-activity-csv), [ES](https://playbackstats.com/es/guides/apple-music-play-activity-csv), [JA](https://playbackstats.com/ja/guides/apple-music-play-activity-csv))
+
+### Netflix Guides
+- [NetflixViewingHistory.csv vs ViewingActivity.csv — How to Export & Get Netflix Wrapped](https://playbackstats.com/guides/netflix-viewing-activity-csv) ([DE](https://playbackstats.com/de/guides/netflix-viewing-activity-csv), [FR](https://playbackstats.com/fr/guides/netflix-viewing-activity-csv), [ES](https://playbackstats.com/es/guides/netflix-viewing-activity-csv), [JA](https://playbackstats.com/ja/guides/netflix-viewing-activity-csv))
 
 ### Policies & Source Code
 - [Privacy Policy](https://playbackstats.com/privacy)
