@@ -59,6 +59,7 @@ export interface NetflixGenreSummary {
   matchedWeightPct: number
   topGenre: NetflixGenreStat | null
   titleGenresByKey: Record<string, string[]>
+  titleGenreMetasByKey: Record<string, NetflixGenreMeta[]>
   catalogSize: number
 }
 
@@ -159,6 +160,7 @@ export function analyzeNetflixGenres(analysis: NetflixAnalysis): NetflixGenreSum
   >()
 
   const titleGenresByKey: Record<string, string[]> = {}
+  const titleGenreMetasByKey: Record<string, NetflixGenreMeta[]> = {}
   let matchedTitlesCount = 0
   let totalWeight = 0
   let matchedWeight = 0
@@ -171,7 +173,9 @@ export function analyzeNetflixGenres(analysis: NetflixAnalysis): NetflixGenreSum
 
     matchedTitlesCount += 1
     matchedWeight += weight
-    titleGenresByKey[show.title.toLowerCase()] = genres.map((g) => g.label)
+    const showKey = show.title.toLowerCase()
+    titleGenresByKey[showKey] = genres.map((g) => g.label)
+    titleGenreMetasByKey[showKey] = genres
 
     const splitWeight = weight / genres.length
     const splitHours = isDeep ? show.hours / genres.length : 0
@@ -220,6 +224,7 @@ export function analyzeNetflixGenres(analysis: NetflixAnalysis): NetflixGenreSum
     matchedWeightPct,
     topGenre: genres[0] ?? null,
     titleGenresByKey,
+    titleGenreMetasByKey,
     catalogSize,
   }
 }

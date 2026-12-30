@@ -36,6 +36,7 @@ import {
   type MobileRoastPreviewState,
 } from "@/components/mobile/mobile-dashboard-shell"
 import PolarRhythmClock from "@/components/mobile/polar-rhythm-clock"
+import NetflixPosterTile from "@/components/netflix/netflix-poster-tile"
 import NetflixStoryDialog from "@/components/netflix/netflix-story-dialog"
 import RecapPlusModal, { type RecapPlusModalView } from "@/components/recap-plus-modal"
 import ShareCardStudio from "@/components/share-card-studio"
@@ -771,7 +772,7 @@ export default function NetflixDashboard({
             {visibleShows.map((show, idx) => {
               const val = isDeep ? show.hours : show.plays
               const pct = Math.max(6, Math.round((val / maxShowMetric) * 100))
-              const showGenres = genreSummary.titleGenresByKey[show.title.toLowerCase()]
+              const showGenreMetas = genreSummary.titleGenreMetasByKey[show.title.toLowerCase()]
               return (
                 <article
                   key={show.title}
@@ -779,9 +780,15 @@ export default function NetflixDashboard({
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-start gap-3">
-                      <span className="mt-0.5 w-6 shrink-0 font-mono text-xs font-bold text-zinc-500">
+                      <span className="mt-0.5 w-5 shrink-0 font-mono text-xs font-bold text-zinc-500">
                         {String(idx + 1).padStart(2, "0")}
                       </span>
+                      <NetflixPosterTile
+                        title={show.title}
+                        isSeries={show.isSeries}
+                        genres={showGenreMetas}
+                        size="md"
+                      />
                       <div className="min-w-0">
                         <h3 className="truncate text-sm font-semibold text-white">{show.title}</h3>
                         <p className="mt-0.5 text-xs text-zinc-400">
@@ -790,14 +797,19 @@ export default function NetflixDashboard({
                             : `Movie · ${show.plays}× watched`}
                           {isPlus && ` · ${show.firstDate.slice(0, 7)}–${show.lastDate.slice(0, 7)}`}
                         </p>
-                        {showGenres && showGenres.length > 0 && (
+                        {showGenreMetas && showGenreMetas.length > 0 && (
                           <div className="mt-1.5 flex flex-wrap gap-1">
-                            {showGenres.slice(0, 2).map((label) => (
+                            {showGenreMetas.slice(0, 2).map((genre) => (
                               <span
-                                key={label}
-                                className="rounded-md border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 text-[10px] font-medium text-zinc-400"
+                                key={genre.id}
+                                className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 text-[10px] font-medium text-zinc-300"
                               >
-                                {label}
+                                <span
+                                  className="h-1.5 w-1.5 rounded-full"
+                                  style={{ backgroundColor: genre.color }}
+                                  aria-hidden="true"
+                                />
+                                {genre.label}
                               </span>
                             ))}
                           </div>
@@ -933,11 +945,19 @@ export default function NetflixDashboard({
                 analysis.bingeStats.topSessions.slice(0, 6).map((b) => (
                   <div
                     key={`${b.date}-${b.showTitle}`}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-zinc-950/60 px-3.5 py-2.5 text-xs"
+                    className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-zinc-950/60 px-3 py-2 text-xs"
                   >
-                    <div className="min-w-0">
-                      <p className="truncate font-semibold text-white">{b.showTitle}</p>
-                      <p className="font-mono text-[11px] text-zinc-500">{b.date}</p>
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <NetflixPosterTile
+                        title={b.showTitle}
+                        isSeries
+                        genres={genreSummary.titleGenreMetasByKey[b.showTitle.toLowerCase()]}
+                        size="sm"
+                      />
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-white">{b.showTitle}</p>
+                        <p className="font-mono text-[11px] text-zinc-500">{b.date}</p>
+                      </div>
                     </div>
                     <span className="shrink-0 font-mono font-bold text-[#FCA5A5]">
                       {b.episodes} eps{isDeep && b.hours > 0 ? ` · ${b.hours.toFixed(1)}h` : ""}
@@ -965,13 +985,21 @@ export default function NetflixDashboard({
                 analysis.topRepeats.slice(0, 6).map((rep) => (
                   <div
                     key={rep.title}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-zinc-950/60 px-3.5 py-2.5 text-xs"
+                    className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-zinc-950/60 px-3 py-2 text-xs"
                   >
-                    <div className="min-w-0">
-                      <p className="truncate font-semibold text-white">{rep.title}</p>
-                      <p className="font-mono text-[11px] text-zinc-500">
-                        {rep.firstDate.slice(0, 7)} → {rep.lastDate.slice(0, 7)}
-                      </p>
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <NetflixPosterTile
+                        title={rep.showTitle}
+                        isSeries={rep.isSeries}
+                        genres={genreSummary.titleGenreMetasByKey[rep.showTitle.toLowerCase()]}
+                        size="sm"
+                      />
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-white">{rep.title}</p>
+                        <p className="font-mono text-[11px] text-zinc-500">
+                          {rep.firstDate.slice(0, 7)} → {rep.lastDate.slice(0, 7)}
+                        </p>
+                      </div>
                     </div>
                     <span className="shrink-0 font-mono font-bold text-white">
                       {rep.plays}×{isDeep && rep.hours > 0 ? ` · ${rep.hours.toFixed(1)}h` : ""}
