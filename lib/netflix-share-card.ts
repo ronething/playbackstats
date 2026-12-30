@@ -4,6 +4,7 @@ import {
   getNetflixWeekdayName,
   type NetflixAnalysis,
 } from "./netflix-analysis.ts"
+import type { NetflixGenreSummary } from "./netflix-genres.ts"
 import type {
   BuiltInArtworkId,
   ShareCardModel,
@@ -16,6 +17,7 @@ export const NETFLIX_SHARE_CARD_FILENAME = "playback-stats-netflix-dna.png"
 export interface NetflixShareCardInput {
   analysis: NetflixAnalysis
   showCostPerHour?: boolean
+  genres?: NetflixGenreSummary
 }
 
 const NETFLIX_PALETTE: ShareCardPalette = {
@@ -42,7 +44,7 @@ function pickDefaultNetflixArtwork(analysis: NetflixAnalysis): BuiltInArtworkId 
 }
 
 export function buildNetflixShareCardModel(input: NetflixShareCardInput): ShareCardModel {
-  const { analysis, showCostPerHour = true } = input
+  const { analysis, showCostPerHour = true, genres } = input
   const isDeep = analysis.hasExactDuration
   const peakHourLabel = analysis.hasTimeOfDay ? formatNetflixHourLabel(analysis.peakHour) : "—"
   const favDayShort = getNetflixWeekdayName(analysis.peakWeekdayIndex).slice(0, 3)
@@ -104,6 +106,11 @@ export function buildNetflixShareCardModel(input: NetflixShareCardInput): ShareC
     return analysis.weekdayValues[dayIdx] ?? 0
   })
 
+  const topGenre = genres?.topGenre ?? null
+  const enrichedTraits = topGenre
+    ? [topGenre.label, ...analysis.archetype.traits.filter((t) => t.toLowerCase() !== topGenre.label.toLowerCase())].slice(0, 3)
+    : analysis.archetype.traits
+
   return {
     platform: "netflix",
     palette: NETFLIX_PALETTE,
@@ -122,7 +129,7 @@ export function buildNetflixShareCardModel(input: NetflixShareCardInput): ShareC
     subStats,
     archetypeTitle: analysis.archetype.title,
     archetypeDetail: analysis.archetype.tagline,
-    traits: analysis.archetype.traits,
+    traits: enrichedTraits,
     dnaTitle: analysis.hasTimeOfDay ? "24-HOUR VIEWING CLOCK" : "WEEKDAY WATCHING RHYTHM",
     hourly: analysis.hasTimeOfDay ? analysis.hourlyValues : quickWeekday24,
     peakHourIndex: analysis.hasTimeOfDay ? analysis.peakHour : Math.round((analysis.peakWeekdayIndex / 6) * 23),
@@ -136,12 +143,16 @@ export function buildNetflixShareCardModel(input: NetflixShareCardInput): ShareC
           { label: "Peak hour", value: peakHourLabel },
           { label: "Top weekday", value: favDayShort },
           { label: "Top screen", value: analysis.devices[0]?.label ?? "Smart TV" },
-          { label: "Trailers cut", value: `${analysis.trailerTax.count}` },
+          topGenre
+            ? { label: "Top genre", value: topGenre.label }
+            : { label: "Trailers cut", value: `${analysis.trailerTax.count}` },
         ]
       : [
           { label: "Top weekday", value: favDayShort },
           { label: "Weekend share", value: `${analysis.weekendPct}%` },
-          { label: "Binge days", value: `${analysis.bingeStats.sessionCount}` },
+          topGenre
+            ? { label: "Top genre", value: topGenre.label }
+            : { label: "Binge days", value: `${analysis.bingeStats.sessionCount}` },
           { label: "Longest streak", value: `${analysis.longestStreak.days}d` },
         ],
     footerUrl: "playbackstats.com/netflix",

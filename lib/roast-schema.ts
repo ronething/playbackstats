@@ -39,6 +39,7 @@ export const roastSummarySchema = z.object({
       }),
     )
     .max(8),
+  topGenres: z.array(z.string().min(1).max(40)).max(6).optional(),
 })
 
 export type RoastSummaryInput = z.infer<typeof roastSummarySchema>

@@ -12,6 +12,7 @@ import {
   getNetflixWeekdayName,
   type NetflixAnalysis,
 } from "@/lib/netflix-analysis"
+import type { NetflixGenreSummary } from "@/lib/netflix-genres"
 import type { PlusUpgradeRequest } from "@/lib/recap-plus-i18n"
 
 interface NetflixStoryDialogProps {
@@ -19,6 +20,7 @@ interface NetflixStoryDialogProps {
   onClose: () => void
   onJumpToDnaCard: () => void
   analysis: NetflixAnalysis
+  genres?: NetflixGenreSummary
   locale?: Locale
   isPlus: boolean
   isSample?: boolean
@@ -33,6 +35,7 @@ export default function NetflixStoryDialog({
   onClose,
   onJumpToDnaCard,
   analysis,
+  genres,
   locale = "en",
   isPlus,
   isSample = false,
@@ -162,11 +165,13 @@ export default function NetflixStoryDialog({
         eyebrow: "06 / 06 · YOUR NETFLIX ARCHETYPE",
         hero: analysis.archetype.title,
         headline: analysis.archetype.tagline,
-        body: analysis.archetype.traits.join(" · "),
+        body: genres?.topGenre
+          ? `Top genre: ${genres.topGenre.label} (${genres.topGenre.sharePct}% of matched watch ${isDeep ? "time" : "plays"}). ${analysis.archetype.traits.join(" · ")}`
+          : analysis.archetype.traits.join(" · "),
         badge: analysis.activeProfile ? `PROFILE: ${analysis.activeProfile.toUpperCase()}` : "NETFLIX DNA",
       },
     ]
-  }, [analysis])
+  }, [analysis, genres])
 
   const slide = slides[slideIndex]
 
