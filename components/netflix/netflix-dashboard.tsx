@@ -60,6 +60,7 @@ import {
   type NetflixDataset,
 } from "@/lib/netflix-analysis"
 import type { InMemoryNetflixSession } from "@/lib/netflix-dataset-store"
+import { analyzeNetflixGenres } from "@/lib/netflix-genres"
 import { localizeNetflixPath } from "@/lib/netflix-i18n"
 import {
   NETFLIX_SHARE_CARD_FILENAME,
@@ -237,9 +238,11 @@ export default function NetflixDashboard({
     })
   }
 
+  const genreSummary = useMemo(() => analyzeNetflixGenres(analysis), [analysis])
+
   const shareCardModel = useMemo(
-    () => buildNetflixShareCardModel({ analysis, showCostPerHour: showCostOnCard }),
-    [analysis, showCostOnCard],
+    () => buildNetflixShareCardModel({ analysis, showCostPerHour: showCostOnCard, genres: genreSummary }),
+    [analysis, showCostOnCard, genreSummary],
   )
 
   const roastSummary = useMemo<RoastSummaryInput>(() => {
@@ -275,8 +278,12 @@ export default function NetflixDashboard({
         creator: r.showTitle.slice(0, 78),
         plays: r.plays,
       })),
+      topGenres:
+        genreSummary.genres.length > 0
+          ? genreSummary.genres.slice(0, 5).map((g) => `${g.label} (${g.sharePct}%)`)
+          : undefined,
     }
-  }, [analysis, isDeep, locale, periodLabel])
+  }, [analysis, genreSummary, isDeep, locale, periodLabel])
 
   const filteredShows = useMemo(() => {
     const base =
@@ -764,6 +771,7 @@ export default function NetflixDashboard({
             {visibleShows.map((show, idx) => {
               const val = isDeep ? show.hours : show.plays
               const pct = Math.max(6, Math.round((val / maxShowMetric) * 100))
+              const showGenres = genreSummary.titleGenresByKey[show.title.toLowerCase()]
               return (
                 <article
                   key={show.title}
@@ -782,6 +790,18 @@ export default function NetflixDashboard({
                             : `Movie · ${show.plays}× watched`}
                           {isPlus && ` · ${show.firstDate.slice(0, 7)}–${show.lastDate.slice(0, 7)}`}
                         </p>
+                        {showGenres && showGenres.length > 0 && (
+                          <div className="mt-1.5 flex flex-wrap gap-1">
+                            {showGenres.slice(0, 2).map((label) => (
+                              <span
+                                key={label}
+                                className="rounded-md border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 text-[10px] font-medium text-zinc-400"
+                              >
+                                {label}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     </div>
                     <div className="shrink-0 text-right">
@@ -821,6 +841,80 @@ export default function NetflixDashboard({
             </div>
           )}
         </section>
+
+        {/* Local Offline Genre DNA Breakdown (Track A + Track B) */}
+        {genreSummary.genres.length > 0 && (
+          <section className="mt-10 border-t border-white/[0.08] pt-8" aria-labelledby="nf-genres-heading">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[#F87171]">
+                  LOCAL GENRE DNA
+                </p>
+                <h2 id="nf-genres-heading" className="mt-1.5 text-2xl font-bold tracking-tight text-white">
+                  Your Top Netflix Genres
+                </h2>
+                <p className="mt-1.5 text-xs text-zinc-400">
+                  Matched{" "}
+                  <span className="font-mono font-semibold text-zinc-200">
+                    {genreSummary.matchedTitlesCount}/{genreSummary.totalTitlesCount}
+                  </span>{" "}
+                  titles ({genreSummary.matchedWeightPct}% of{" "}
+                  {isDeep ? "watch time" : "plays"}) offline via our{" "}
+                  {genreSummary.catalogSize.toLocaleString("en-US")}-title static index — zero titles leave your
+                  browser.
+                </p>
+              </div>
+              {genreSummary.topGenre && (
+                <div className="inline-flex shrink-0 items-center gap-2 self-start rounded-full border border-[#E50914]/35 bg-[#E50914]/15 px-3.5 py-1.5 text-xs font-semibold text-[#FCA5A5] sm:self-auto">
+                  <Sparkles className="h-3.5 w-3.5 text-[#F87171]" aria-hidden="true" />
+                  <span>
+                    #1 {genreSummary.topGenre.label} · {genreSummary.topGenre.sharePct}%
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              {genreSummary.genres.slice(0, 8).map((genre) => {
+                const topShare = Math.max(genreSummary.genres[0]?.sharePct ?? 1, 1)
+                const widthPct = Math.max(8, Math.round((genre.sharePct / topShare) * 100))
+                return (
+                  <article
+                    key={genre.id}
+                    className="rounded-2xl border border-white/[0.07] bg-white/[0.025] p-4"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span
+                          className="h-2.5 w-2.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: genre.color }}
+                          aria-hidden="true"
+                        />
+                        <h3 className="truncate text-sm font-semibold text-white">{genre.label}</h3>
+                      </div>
+                      <div className="shrink-0 text-right font-mono">
+                        <span className="text-sm font-bold text-white">{genre.sharePct}%</span>
+                        <span className="ml-2 text-[11px] text-zinc-400">
+                          {isDeep ? `${genre.hours.toFixed(1)} hr` : `${genre.titlesCount} ${genre.titlesCount === 1 ? "title" : "titles"}`}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
+                      <div
+                        className="h-full rounded-full"
+                        style={{ width: `${widthPct}%`, backgroundColor: genre.color }}
+                      />
+                    </div>
+                    <p className="mt-2 truncate text-[11.5px] text-zinc-400">
+                      {isDeep && `${genre.titlesCount} ${genre.titlesCount === 1 ? "title" : "titles"} · `}
+                      {genre.topTitles.join(" · ")}
+                    </p>
+                  </article>
+                )
+              })}
+            </div>
+          </section>
+        )}
 
         {/* Binge Anatomy & Comfort Rewatches */}
         <section className="mt-10 grid gap-5 border-t border-white/[0.08] pt-8 lg:grid-cols-2">
@@ -1428,6 +1522,7 @@ export default function NetflixDashboard({
         onClose={() => setStoryOpen(false)}
         onJumpToDnaCard={jumpToStudio}
         analysis={analysis}
+        genres={genreSummary}
         locale={locale}
         isPlus={isPlus}
         isSample={session.isSample}

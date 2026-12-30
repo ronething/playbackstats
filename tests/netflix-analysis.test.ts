@@ -9,6 +9,11 @@ import {
   parseNetflixTitle,
 } from "../lib/netflix-analysis.ts"
 import {
+  analyzeNetflixGenres,
+  getNetflixGenreCatalogSize,
+  lookupNetflixTitleGenres,
+} from "../lib/netflix-genres.ts"
+import {
   NetflixImportError,
   detectQuickDateOrder,
   parseNetflixDurationSeconds,
@@ -277,4 +282,44 @@ test("Anonymized Track B GDPR fixture ZIP dedupes real BillingHistory rows, pars
   assert.equal(alex.myListGraveyard.oldestUnwatched[0]?.addedDate, "2025-06-12")
   assert.equal(alex.subscriptionRoi?.mode, "exact_billing")
   assert.equal(alex.subscriptionRoi?.totalSpent, 71.96)
+})
+
+test("Offline static Netflix genre catalog matches exact multilingual titles without fuzzy mismatches", async () => {
+  assert.ok(getNetflixGenreCatalogSize() >= 15_000)
+
+  const darkGenres = lookupNetflixTitleGenres("Dark").map((g) => g.id)
+  assert.ok(darkGenres.includes("scifi"))
+  assert.ok(darkGenres.includes("thriller"))
+
+  // Multilingual exact lookups & parenthetical qualifier fallback
+  assert.ok(lookupNetflixTitleGenres("イカゲーム").some((g) => g.id === "thriller"))
+  assert.ok(lookupNetflixTitleGenres("Haus des Geldes").some((g) => g.id === "crime"))
+  assert.ok(lookupNetflixTitleGenres("Estado Zero").some((g) => g.id === "drama"))
+  assert.ok(lookupNetflixTitleGenres("The Office (U.S.)").some((g) => g.id === "comedy"))
+
+  // No fuzzy/substring false positives on unknown titles
+  assert.deepEqual(lookupNetflixTitleGenres("Dark Totally Unrelated Fictional Title 9999"), [])
+
+  // Deep GDPR sample proportional genre breakdown + Share Card integration
+  const deep = analyzeNetflixDataset(createSampleNetflixDataset(), "all", { profile: "Alex" })
+  const deepGenres = analyzeNetflixGenres(deep)
+  assert.equal(deepGenres.matchedTitlesCount, deepGenres.totalTitlesCount)
+  assert.equal(deepGenres.matchedWeightPct, 100)
+  assert.ok(deepGenres.topGenre && deepGenres.topGenre.hours > 0)
+  const totalShare = deepGenres.genres.reduce((sum, g) => sum + g.sharePct, 0)
+  assert.ok(totalShare >= 98 && totalShare <= 102, `Expected sharePct sum ~100, got ${totalShare}`)
+
+  const deepCard = buildNetflixShareCardModel({ analysis: deep, genres: deepGenres })
+  assert.equal(deepCard.traits[0], deepGenres.topGenre?.label)
+  assert.ok(deepCard.rhythm.some((r) => r.label === "Top genre" && r.value === deepGenres.topGenre?.label))
+
+  // Track A international DMY fixture produces honest genre breakdown with zero fabricated hours
+  const intlDataset = await processNetflixFileBatch({
+    entries: [{ file: makeBlobFile(readFixtureBytes("./fixtures/netflix/quick-intl-dmy.csv"), "NetflixViewingHistory.csv") }],
+  })
+  const intlAnalysis = analyzeNetflixDataset(intlDataset, "all")
+  const intlGenres = analyzeNetflixGenres(intlAnalysis)
+  assert.equal(intlGenres.matchedTitlesCount, intlGenres.totalTitlesCount)
+  assert.equal(intlGenres.topGenre?.hours, 0)
+  assert.ok(intlGenres.genres.some((g) => g.id === "drama"))
 })

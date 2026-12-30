@@ -48,6 +48,8 @@ const localImportFiles = [
   "../lib/netflix-import.worker.ts",
   "../lib/netflix-worker-client.ts",
   "../lib/netflix-analysis.ts",
+  "../lib/netflix-genres.ts",
+  "../lib/netflix-genre-catalog-data.ts",
   "../lib/netflix-dataset-store.ts",
   "../lib/netflix-sample-datasets.ts",
   "../lib/netflix-share-card.ts",
