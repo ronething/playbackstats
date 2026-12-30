@@ -387,7 +387,7 @@ export function createSampleNetflixDataset(): NetflixDataset {
 
   refineSeriesClassification(events)
 
-  // Realistic BILLING/BillingHistory.csv monthly invoices (2024–2026, Standard $15.49 -> $17.99)
+  // Realistic PAYMENT_AND_BILLING/BillingHistory.csv monthly invoices (2024–2026, Standard $15.49 -> $17.99)
   const billingRecords: NetflixBillingRecord[] = []
   for (const year of [2024, 2025, 2026]) {
     const price = year === 2026 ? 17.99 : 15.49
@@ -425,7 +425,7 @@ export function createSampleNetflixDataset(): NetflixDataset {
       mode: "deep_gdpr",
       fileNames: [
         "CONTENT_INTERACTION/ViewingActivity.csv",
-        "BILLING/BillingHistory.csv",
+        "PAYMENT_AND_BILLING/BillingHistory.csv",
         "CONTENT_INTERACTION/MyList.csv",
       ],
       rawRowCount: events.length,

@@ -42,7 +42,7 @@ export default function NetflixLandingView({ locale = "en" }: NetflixLandingView
         "Exact HH:MM:SS watch hours with autoplay HOOK, TRAILER, TEASER, and RECAP rows automatically stripped",
         "Abandoned / DNF Show Radar detecting <15 min film bails and 1–2 episode dropped series",
         "True local 7x24 viewing clock (UTC Start Time converted), Smart TV vs Apple TV vs Phone device breakdown, and multi-profile household switcher",
-        "Optional Subscription Cost-Per-Hour from BILLING/BillingHistory.csv invoice totals and MyList.csv unwatched backlog",
+        "Optional Subscription Cost-Per-Hour from PAYMENT_AND_BILLING/BillingHistory.csv invoice totals and MyList.csv unwatched backlog",
         "Strict privacy allowlist ignoring Clickstream, IP addresses, account emails, and payment card numbers",
       ],
     }),

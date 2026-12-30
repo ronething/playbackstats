@@ -199,7 +199,7 @@ const NETFLIX_CONTENT: Record<Locale, NetflixLandingContent> = {
         },
         {
           title: "Drop the ZIP directly — no unzipping required",
-          detail: "Our streaming Web Worker reads only CONTENT_INTERACTION/ViewingActivity.csv, optional BILLING/BillingHistory.csv totals, and MyList.csv — skipping Clickstream, IP logs, and payment details.",
+          detail: "Our streaming Web Worker reads only CONTENT_INTERACTION/ViewingActivity.csv, optional PAYMENT_AND_BILLING/BillingHistory.csv totals, and MyList.csv — skipping Clickstream, IP logs, and payment details.",
         },
         {
           title: "Switch profiles, inspect DNF radar & export DNA Cards",

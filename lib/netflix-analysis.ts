@@ -264,11 +264,12 @@ const SUPPLEMENTAL_LABELS: Record<string, string> = {
   RECAP: "Recaps",
   PROMOTIONAL: "Promos",
   PREVIEW: "Previews",
+  AUTOPLAY_PREVIEW: "Autoplay Previews",
 }
 
 // Explicit series-level segment markers across EN / DE / FR / ES / JA / PT / IT / KO
 const SERIES_SEGMENT_RE =
-  /^(?:season|series|part|volume|vol\.?|book|collection|limited\s+series|miniseries|mini-series|mini-s[eé]rie|miniserie|staffel|teil|saison|partie|temporada|parte|stagione|s[eé]rie\s+limit[eé]e|episode|ep\.?|chapter|folge|[eé]pisode|episodio|cap[ií]tulo|シーズン|パート|リミテッドシリーズ|第\s*\d+\s*シーズン|시즌)\b/i
+  /^(?:season|series|part|volume|vol\.?|book|collection|limited\s+series|miniseries|mini-series|mini-s[eé]rie|miniss?[eé]rie|staffel|teil|saison|partie|temporada|parte|stagione|s[eé]rie\s+limit[eé]e|episode|ep\.?|chapter|folge|[eé]pisode|episodio|cap[ií]tulo|シーズン|パート|リミテッドシリーズ|第\s*\d+\s*シーズン|시즌)\b/i
 
 const EPISODE_MARKER_RE =
   /\b(?:episode\s+\d+|ep\.?\s*\d+|chapter\s+(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)|folge\s+\d+|[eé]pisode\s+\d+|episodio\s+\d+|cap[ií]tulo\s+\d+|第\s*\d+\s*話)\b/i

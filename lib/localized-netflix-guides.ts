@@ -120,7 +120,7 @@ const NETFLIX_GUIDE_CONTENT: Record<Locale, NetflixGuideContent> = {
       },
       {
         title: "Strict allowlist local parsing",
-        body: "Playback Stats reads only CONTENT_INTERACTION/ViewingActivity.csv, optional BILLING/BillingHistory.csv invoice amounts, and CONTENT_INTERACTION/MyList.csv.",
+        body: "Playback Stats reads only CONTENT_INTERACTION/ViewingActivity.csv, optional PAYMENT_AND_BILLING/BillingHistory.csv invoice amounts, and CONTENT_INTERACTION/MyList.csv.",
       },
     ],
     privacyTitle: "What Playback Stats reads — and deliberately ignores",

@@ -423,7 +423,15 @@ function parseViewingActivityCsv(
       profiles.add(profileName)
 
       const durationSeconds = parseNetflixDurationSeconds(get("duration"))
-      const supplementalType = get("supplementalvideotype").toUpperCase()
+      const attributes = get("attributes")
+      let supplementalType = get("supplementalvideotype").toUpperCase()
+      if (
+        !supplementalType &&
+        durationSeconds <= 15 &&
+        /autoplayed:\s*user action:\s*none/i.test(attributes)
+      ) {
+        supplementalType = "AUTOPLAY_PREVIEW"
+      }
       const isSupplemental = supplementalType.length > 0
       if (isSupplemental) supplementalRows += 1
 
@@ -537,8 +545,9 @@ function parseQuickHistoryCsvText(csvText: string): {
 }
 
 /**
- * Strictly extracts only transaction date, paid amount, and currency from BILLING/BillingHistory.csv.
- * Deliberately ignores card last-4, billing address, payment token, and personal contact fields.
+ * Strictly extracts only settled subscription date, paid amount, and currency from
+ * PAYMENT_AND_BILLING/BillingHistory.csv. Deliberately ignores card last-4, billing address,
+ * payment token, and personal contact fields.
  */
 function parseBillingHistoryCsvText(csvText: string): NetflixBillingRecord[] {
   const rows: string[][] = []
@@ -555,20 +564,67 @@ function parseBillingHistoryCsvText(csvText: string): NetflixBillingRecord[] {
   const dateIdx = headerMap.transactiondate ?? headerMap.date ?? -1
   const amountIdx = headerMap.grosssaleamt ?? headerMap.itempriceamt ?? headerMap.amount ?? -1
   const currencyIdx = headerMap.currency ?? -1
-  const statusIdx = headerMap.pmtstatus ?? headerMap.finalinvoiceresult ?? -1
+  const descriptionIdx = headerMap.description ?? -1
+  const txnTypeIdx = headerMap.pmttxntype ?? -1
+  const pmtStatusIdx = headerMap.pmtstatus ?? -1
+  const finalResultIdx = headerMap.finalinvoiceresult ?? -1
+  const periodStartIdx = headerMap.serviceperiodstartdate ?? -1
+  const periodEndIdx = headerMap.serviceperiodenddate ?? -1
 
   if (dateIdx < 0 || amountIdx < 0) return []
 
-  const results: NetflixBillingRecord[] = []
+  const extractIsoDate = (raw: string): string => {
+    const trimmed = raw.trim()
+    if (!trimmed) return ""
+    const isoMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})/)
+    if (isoMatch) return `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`
+    return parseQuickDateString(trimmed, "MDY")?.localDate ?? ""
+  }
+
+  const deduped = new Map<
+    string,
+    { record: NetflixBillingRecord; score: number }
+  >()
+
   for (let i = 1; i < rows.length; i += 1) {
     const row = rows[i]
-    const status = statusIdx >= 0 ? (row[statusIdx] ?? "").trim().toUpperCase() : "APPROVED"
+    const description = descriptionIdx >= 0 ? (row[descriptionIdx] ?? "").trim().toUpperCase() : ""
+    // Netflix emits duplicate processor-level payment_transaction rows alongside SUBSCRIPTION invoices.
+    if (description === "PAYMENT_TRANSACTION") continue
+
+    const txnType = txnTypeIdx >= 0 ? (row[txnTypeIdx] ?? "").trim().toUpperCase() : ""
     if (
-      status &&
-      status !== "APPROVED" &&
-      status !== "SETTLED" &&
-      status !== "PAID" &&
-      status !== "COMPLETED"
+      txnType === "VALIDATE" ||
+      txnType === "VERIFY" ||
+      txnType === "INIT_SALE" ||
+      txnType === "REFUND" ||
+      txnType === "CREDIT" ||
+      txnType === "CHARGEBACK"
+    ) {
+      continue
+    }
+
+    const pmtStatus = pmtStatusIdx >= 0 ? (row[pmtStatusIdx] ?? "").trim().toUpperCase() : ""
+    if (
+      pmtStatus === "DECLINED" ||
+      pmtStatus === "FAILED" ||
+      pmtStatus === "REVERSED" ||
+      pmtStatus === "VOID" ||
+      pmtStatus === "CANCELLED"
+    ) {
+      continue
+    }
+
+    const finalResult =
+      finalResultIdx >= 0 ? (row[finalResultIdx] ?? "").trim().toUpperCase() : ""
+    if (finalResultIdx >= 0) {
+      if (finalResult !== "SETTLED" && finalResult !== "RECOVERY") continue
+    } else if (
+      pmtStatus &&
+      pmtStatus !== "APPROVED" &&
+      pmtStatus !== "SETTLED" &&
+      pmtStatus !== "PAID" &&
+      pmtStatus !== "COMPLETED"
     ) {
       continue
     }
@@ -577,27 +633,35 @@ function parseBillingHistoryCsvText(csvText: string): NetflixBillingRecord[] {
     const amount = Number(rawAmount)
     if (!Number.isFinite(amount) || amount <= 0) continue
 
-    const rawDate = (row[dateIdx] ?? "").trim()
-    const isoMatch = rawDate.match(/^(\d{4})-(\d{2})-(\d{2})/)
-    let dateStr = ""
-    if (isoMatch) {
-      dateStr = `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`
-    } else {
-      const parsed = parseQuickDateString(rawDate, "MDY")
-      if (parsed) dateStr = parsed.localDate
-    }
+    const dateStr = extractIsoDate(row[dateIdx] ?? "")
     if (!dateStr) continue
 
     const currency = (currencyIdx >= 0 ? row[currencyIdx] : "")?.trim().toUpperCase() || "USD"
-    results.push({
-      date: dateStr,
-      year: Number(dateStr.slice(0, 4)),
-      month: dateStr.slice(0, 7),
-      amount,
-      currency,
-    })
+    const periodStart = periodStartIdx >= 0 ? extractIsoDate(row[periodStartIdx] ?? "") : ""
+    const periodEnd = periodEndIdx >= 0 ? extractIsoDate(row[periodEndIdx] ?? "") : ""
+
+    // Dedupe same-cycle NEW+APPROVED or CHARGE+CAPTURE pairs emitted by Netflix GDPR exports.
+    const dedupeKey = periodStart
+      ? `${periodStart}|${periodEnd}|${description}|${currency}`
+      : `${dateStr}|${description}|${amount}|${currency}`
+    const score =
+      (finalResult === "SETTLED" ? 2 : 1) + (pmtStatus === "APPROVED" ? 2 : 0)
+
+    const existing = deduped.get(dedupeKey)
+    if (!existing || score > existing.score) {
+      deduped.set(dedupeKey, {
+        score,
+        record: {
+          date: dateStr,
+          year: Number(dateStr.slice(0, 4)),
+          month: dateStr.slice(0, 7),
+          amount,
+          currency,
+        },
+      })
+    }
   }
-  return results
+  return Array.from(deduped.values(), (entry) => entry.record)
 }
 
 function parseMyListCsvText(csvText: string): NetflixMyListItem[] {
@@ -614,7 +678,8 @@ function parseMyListCsvText(csvText: string): NetflixMyListItem[] {
 
   const profileIdx = headerMap.profilename ?? -1
   const titleIdx = headerMap.titlename ?? headerMap.title ?? -1
-  const dateIdx = headerMap.utcaddeddate ?? headerMap.addeddate ?? headerMap.date ?? -1
+  const dateIdx =
+    headerMap.utctitleadddate ?? headerMap.utcaddeddate ?? headerMap.addeddate ?? headerMap.date ?? -1
   if (titleIdx < 0) return []
 
   const items: NetflixMyListItem[] = []

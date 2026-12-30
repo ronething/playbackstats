@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
 import test from "node:test"
 import { strToU8, zipSync } from "fflate"
 
@@ -136,7 +137,7 @@ test("Track B Full GDPR ZIP strips autoplay trailers, isolates household profile
     "CONTENT_INTERACTION/ViewingActivity.csv": strToU8(viewingActivityCsv),
     "CONTENT_INTERACTION/Clickstream.csv": strToU8("should_be_ignored,1,2,3"),
     "IP_ADDRESSES/IpAddressesLogin.csv": strToU8("ip,1.2.3.4"),
-    "BILLING/BillingHistory.csv": strToU8(billingHistoryCsv),
+    "PAYMENT_AND_BILLING/BillingHistory.csv": strToU8(billingHistoryCsv),
     "CONTENT_INTERACTION/MyList.csv": strToU8(myListCsv),
   })
 
@@ -199,4 +200,81 @@ test("Dual synthetic Netflix sample datasets produce rich Deep and honest Quick 
   assert.equal(quickAnalysis.hasExactDuration, false)
   assert.equal(quickAnalysis.totalHours, 0)
   assert.ok(quickAnalysis.totalPlays > 80)
+})
+
+function readFixtureBytes(relativePath: string): Uint8Array {
+  return new Uint8Array(readFileSync(new URL(relativePath, import.meta.url)))
+}
+
+test("Anonymized Track A fixtures parse US MDY and international DMY hyphen dates plus localized series markers", async () => {
+  const usDataset = await processNetflixFileBatch({
+    entries: [{ file: makeBlobFile(readFixtureBytes("./fixtures/netflix/quick-us-mdy.csv"), "NetflixViewingHistory.csv") }],
+  })
+  assert.equal(usDataset.source.mode, "quick_csv")
+  assert.equal(usDataset.source.dateFormatDetected, "MM/DD/YY")
+  const usAnalysis = analyzeNetflixDataset(usDataset, "all")
+  assert.equal(usAnalysis.totalPlays, 8)
+  assert.equal(usAnalysis.totalHours, 0)
+  assert.equal(usAnalysis.moviesCount, 1) // Glass Onion
+  assert.equal(usAnalysis.seriesCount, 3) // House, M.D. / Breaking Bad / Love, Death & Robots
+  assert.equal(usAnalysis.bingeStats.topSessions[0]?.showTitle, "House, M.D.")
+
+  const intlDataset = await processNetflixFileBatch({
+    entries: [{ file: makeBlobFile(readFixtureBytes("./fixtures/netflix/quick-intl-dmy.csv"), "NetflixViewingHistory.csv") }],
+  })
+  assert.equal(intlDataset.source.mode, "quick_csv")
+  assert.equal(intlDataset.source.dateFormatDetected, "DD/MM/YY")
+  const intlAnalysis = analyzeNetflixDataset(intlDataset, "all")
+  assert.equal(intlAnalysis.totalPlays, 8)
+  assert.equal(intlAnalysis.moviesCount, 1) // Forrest Gump
+  assert.equal(intlAnalysis.seriesCount, 4) // La casa de papel, Estado Zero (Minissérie), Pablo Escobar (Episode 49), Dark (Temporada)
+  assert.equal(intlAnalysis.bingeStats.topSessions[0]?.showTitle, "La casa de papel")
+  assert.equal(intlAnalysis.earliestDate, "2026-11-05")
+  assert.equal(intlAnalysis.latestDate, "2026-11-24")
+})
+
+test("Anonymized Track B GDPR fixture ZIP dedupes real BillingHistory rows, parses Utc Title Add Date, and filters passive autoplay clips", async () => {
+  const zipBytes = zipSync({
+    "CONTENT_INTERACTION/ViewingActivity.csv": readFixtureBytes(
+      "./fixtures/netflix/gdpr-report/CONTENT_INTERACTION/ViewingActivity.csv",
+    ),
+    "PAYMENT_AND_BILLING/BillingHistory.csv": readFixtureBytes(
+      "./fixtures/netflix/gdpr-report/PAYMENT_AND_BILLING/BillingHistory.csv",
+    ),
+    "CONTENT_INTERACTION/MyList.csv": readFixtureBytes(
+      "./fixtures/netflix/gdpr-report/CONTENT_INTERACTION/MyList.csv",
+    ),
+    "CLICKSTREAM/Clickstream.txt": strToU8("ignored clickstream"),
+    "IP_ADDRESSES/IpAddressesLogin.csv": strToU8("ip,127.0.0.1"),
+  })
+
+  const dataset = await processNetflixFileBatch({
+    entries: [{ file: makeBlobFile(zipBytes, "netflix-report.zip") }],
+    timezoneOffsetMinutes: 0,
+  })
+
+  assert.equal(dataset.source.mode, "deep_gdpr")
+  assert.deepEqual(dataset.profiles.sort(), ["Alex", "Sam"])
+
+  // 12 raw billing rows across 4 months -> deduped to exactly 4 settled/recovery invoices ($71.96)
+  assert.equal(dataset.billingRecords.length, 4)
+  const totalBilled = Number(
+    dataset.billingRecords.reduce((sum, rec) => sum + rec.amount, 0).toFixed(2),
+  )
+  assert.equal(totalBilled, 71.96)
+
+  // Real MyList.csv column "Utc Title Add Date" is parsed instead of left empty
+  const irishman = dataset.myListItems.find((item) => item.title === "The Irishman")
+  assert.equal(irishman?.addedDate, "2025-06-12")
+
+  const alex = analyzeNetflixDataset(dataset, "all", { profile: "Alex" })
+  // 11 Alex rows: 3 stripped (HOOK + lowercase hook + 2s passive Autoplayed clip), 8 real watches kept
+  // (including the 48-minute Autoplayed Breaking Bad episode!)
+  assert.equal(alex.totalPlays, 8)
+  assert.equal(alex.trailerTax.count, 3)
+  assert.equal(alex.dnfRadar.totalCount, 2) // Red Notice (8m) + 1899 (18m)
+  assert.equal(alex.myListGraveyard.unwatchedCount, 2) // The Irishman + Ripley
+  assert.equal(alex.myListGraveyard.oldestUnwatched[0]?.addedDate, "2025-06-12")
+  assert.equal(alex.subscriptionRoi?.mode, "exact_billing")
+  assert.equal(alex.subscriptionRoi?.totalSpent, 71.96)
 })

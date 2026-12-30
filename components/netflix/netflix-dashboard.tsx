@@ -1059,8 +1059,8 @@ export default function NetflixDashboard({
 
                 <p className="mt-3 text-[11.5px] leading-5 text-zinc-500">
                   {session.dataset.source.hasBillingRoi
-                    ? "Computed locally from BILLING/BillingHistory.csv invoice totals only (card digits & addresses ignored)."
-                    : "Drop your full netflix-report.zip with BILLING/BillingHistory.csv for exact invoiced totals."}
+                    ? "Computed locally from PAYMENT_AND_BILLING/BillingHistory.csv invoice totals only (card digits & addresses ignored)."
+                    : "Drop your full netflix-report.zip with PAYMENT_AND_BILLING/BillingHistory.csv for exact invoiced totals."}
                 </p>
               </article>
             </div>
