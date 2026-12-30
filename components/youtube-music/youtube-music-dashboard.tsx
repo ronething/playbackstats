@@ -24,6 +24,7 @@ import {
   type MobileRoastPreviewState,
 } from "@/components/mobile/mobile-dashboard-shell"
 import RecapPlusModal, { type RecapPlusModalView } from "@/components/recap-plus-modal"
+import OrbitCircleStudio from "@/components/orbit-circle-studio"
 import ShareCardStudio from "@/components/share-card-studio"
 import { Button } from "@/components/ui/button"
 import { trackEvent } from "@/lib/analytics"
@@ -245,6 +246,32 @@ export default function YoutubeMusicDashboard({
     () => getYoutubeHistoryPreview(filtered.retainedRecords),
     [filtered.retainedRecords],
   )
+  const ytmOrbitCandidates = useMemo(
+    () =>
+      (data?.channelCounts ?? [])
+        .filter((artist) => artist.name.trim() && artist.count > 0)
+        .slice(0, 50)
+        .map((artist) => ({
+          key: artist.channelId || artist.name,
+          name: artist.name.trim(),
+          metricLabel: `${artist.count.toLocaleString("en-US")} plays`,
+          channelId: artist.channelId,
+          externalUrl: artist.channelUrl,
+        })),
+    [data?.channelCounts],
+  )
+  const ytmOrbitBenchmarks = useMemo(
+    () => ({
+      nightOwlPct: data?.advancedStats?.nightOwlScore,
+      dailyAverage: data?.advancedStats?.dailyAverage,
+      longestStreak: data?.advancedStats?.longestStreak,
+    }),
+    [
+      data?.advancedStats?.nightOwlScore,
+      data?.advancedStats?.dailyAverage,
+      data?.advancedStats?.longestStreak,
+    ],
+  )
 
   if (!data || !shareCardModel || !roastSummary) {
     return (
@@ -458,6 +485,28 @@ export default function YoutubeMusicDashboard({
           comparison={data.comparison}
           variant="youtube-music"
         />
+        {ytmOrbitCandidates.length > 0 && (
+          <section
+            aria-label="YouTube Music Artist Circle"
+            className="border-b border-white/[0.08] py-10 sm:py-12"
+          >
+            <OrbitCircleStudio
+              id="ytm-circle"
+              platform="youtube-music"
+              periodLabel={periodLabel}
+              heroMetric={data.stats.totalVideos.toLocaleString("en-US")}
+              heroLabel="music plays"
+              archetypeTitle={shareCardModel.archetypeTitle}
+              roastLine={roastVerdict}
+              candidates={ytmOrbitCandidates}
+              benchmarkMetrics={ytmOrbitBenchmarks}
+              locale={locale}
+              isPlus={isPlus}
+              isSample={Boolean(session.isSample)}
+              onRequestPlusUpgrade={(request) => openPlusModal("upgrade", "receipt_card", request)}
+            />
+          </section>
+        )}
       </MobileTabSection>
 
       <MobileTabSection tab="charts" activeTab={mobileTab}>

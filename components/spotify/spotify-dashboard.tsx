@@ -18,6 +18,7 @@ import CopyDesktopLinkButton from "@/components/copy-desktop-link-button"
 import AiRoastCard from "@/components/dashboard/ai-roast-card"
 import DataExportCard from "@/components/dashboard/data-export-card"
 import DeepRankingsVault from "@/components/dashboard/deep-rankings-vault"
+import OrbitCircleStudio from "@/components/orbit-circle-studio"
 import SocialShareBar from "@/components/dashboard/social-share-bar"
 import StoryVideoExportControls from "@/components/dashboard/story-video-export-controls"
 import VideoPromoCard from "@/components/video-promo-card"
@@ -339,6 +340,26 @@ export default function SpotifyDashboard({
     }
   }, [analysis, locale, range])
 
+  const spotifyOrbitCandidates = useMemo(
+    () =>
+      analysis.topArtists.slice(0, 50).map((artist) => ({
+        key: artist.name,
+        name: artist.name,
+        metricLabel: `${artist.hours.toFixed(1)} hr`,
+        trackUri: artist.representativeTrackUri,
+      })),
+    [analysis.topArtists],
+  )
+
+  const spotifyOrbitBenchmarks = useMemo(
+    () => ({
+      totalHours: analysis.summary.totalHours,
+      skipRate: analysis.behavior.skipRate,
+      longestStreak: analysis.summary.longestStreak,
+    }),
+    [analysis.summary.totalHours, analysis.behavior.skipRate, analysis.summary.longestStreak],
+  )
+
   const { summary, source, comparison } = analysis
   const dateRangeLabel = formatMonthYearRange(summary.firstPlayedAt, summary.lastPlayedAt)
   const sourceLabel =
@@ -522,20 +543,25 @@ export default function SpotifyDashboard({
               </button>
 
               <a
-                href="#spotify-dna-studio"
+                href="#artist-circle"
                 onClick={(event) => {
+                  trackEvent("hero_circle_jump", {
+                    platform: "spotify",
+                    locale,
+                    is_sample: Boolean(dataset.isSample),
+                  })
                   if (window.innerWidth < 1024) {
                     event.preventDefault()
-                    setMobileTab("studio")
+                    setMobileTab("overview")
                     requestAnimationFrame(() => {
-                      document.getElementById("spotify-dna-studio")?.scrollIntoView({ behavior: "smooth" })
+                      document.getElementById("artist-circle")?.scrollIntoView({ behavior: "smooth" })
                     })
                   }
                 }}
                 className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-4 text-sm font-medium text-zinc-100 transition-all hover:border-white/25 hover:bg-white/[0.08] active:scale-[0.98]"
               >
                 <ImageIcon className="h-4 w-4 text-zinc-300" aria-hidden="true" />
-                <span>{dashboardCopy.dnaShareCard}</span>
+                <span>Artist Circle</span>
               </a>
 
               <Button
@@ -646,6 +672,28 @@ export default function SpotifyDashboard({
             ))}
           </div>
         </section>
+        {analysis.topArtists.length > 0 && (
+          <section
+            aria-label="Spotify Artist Circle"
+            className="border-b border-white/[0.08] py-10 sm:py-12"
+          >
+            <OrbitCircleStudio
+              id="artist-circle"
+              platform="spotify"
+              periodLabel={analysis.range.label}
+              heroMetric={`${analysis.summary.totalHours.toLocaleString("en-US", { maximumFractionDigits: 1 })} hr`}
+              heroLabel="listening time"
+              archetypeTitle={spotifyShareCardModel.archetypeTitle}
+              roastLine={roastVerdict}
+              candidates={spotifyOrbitCandidates}
+              benchmarkMetrics={spotifyOrbitBenchmarks}
+              locale={locale}
+              isPlus={isPlus}
+              isSample={Boolean(dataset.isSample)}
+              onRequestPlusUpgrade={(req) => openPlusModal("receipt_card", "upgrade", req)}
+            />
+          </section>
+        )}
         </MobileTabSection>
 
         {/* Chapter 01: Top Artists Spotlight + Top Tracks on Repeat + Deep Vault */}

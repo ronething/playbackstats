@@ -546,11 +546,13 @@ function parseOuterCell(block: string): { record: Record<string, unknown> | null
   if (!title && !titleUrl) return { record: null, hadCard: true }
 
   // Middle lines (between title line and timestamp line): channel link
-  let subtitle: { name: string } | undefined
+  let subtitle: { name: string; url?: string } | undefined
   for (let index = 1; index < timestampIndex; index += 1) {
     const channelLink = extractFirstLink(lines[index])
     if (channelLink?.text) {
-      subtitle = { name: channelLink.text }
+      subtitle = channelLink.href
+        ? { name: channelLink.text, url: channelLink.href }
+        : { name: channelLink.text }
       break
     }
   }

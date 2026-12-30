@@ -30,6 +30,8 @@ export interface YoutubeTopVideo {
 export interface YoutubeChannelCount {
   name: string
   count: number
+  channelId?: string
+  channelUrl?: string
   uniqueVideos?: number
   activeMonths?: number
   firstWatchedDate?: string
@@ -119,6 +121,8 @@ export interface YoutubeNormalizedRecord {
   id: string
   title: string
   channel?: string
+  channelId?: string
+  channelUrl?: string
   time: string
   timestamp: number
   year: number
@@ -272,6 +276,15 @@ function isShortsUrlRecord(url: URL | null): boolean {
   return isYoutubeDomain(hostname) && url.pathname.startsWith("/shorts/")
 }
 
+export function extractYoutubeChannelId(rawUrl: string | undefined): string | undefined {
+  const parsed = parseUrl(rawUrl)
+  if (!parsed) return undefined
+  const hostname = parsed.hostname.toLowerCase().replace(/\.$/, "")
+  if (!isYoutubeDomain(hostname)) return undefined
+  const match = /^\/channel\/([A-Za-z0-9_-]{2,64})(?:\/|$)/.exec(parsed.pathname)
+  return match?.[1]
+}
+
 function normalizeRecord(value: Record<string, unknown>): YoutubeNormalizedRecord | null {
   const rawTitle = normalizedString(value.title)
   const titleUrl = normalizedString(value.titleUrl)
@@ -286,6 +299,8 @@ function normalizeRecord(value: Record<string, unknown>): YoutubeNormalizedRecor
     (subtitle): subtitle is Record<string, unknown> => Boolean(subtitle) && typeof subtitle === "object" && !Array.isArray(subtitle),
   )
   const channel = normalizedString(firstSubtitle?.name)
+  const channelUrl = normalizedString(firstSubtitle?.url)
+  const channelId = extractYoutubeChannelId(channelUrl)
   const parsedUrl = parseUrl(titleUrl)
   const hostname = parsedUrl ? parsedUrl.hostname.toLowerCase().replace(/\.$/, "") : null
   const stableFallbackId = `missing-url:${title.toLocaleLowerCase()}::${channel?.toLocaleLowerCase() || "unknown-channel"}`
@@ -294,6 +309,8 @@ function normalizeRecord(value: Record<string, unknown>): YoutubeNormalizedRecor
     id: titleUrl || stableFallbackId,
     title,
     channel,
+    channelId,
+    channelUrl,
     time,
     timestamp,
     year: new Date(timestamp).getFullYear(),
@@ -428,7 +445,15 @@ function aggregateVideos(videos: YoutubeNormalizedRecord[]): YoutubeDashboardDat
   const videoMap = new Map<string, YoutubeTopVideo>()
   const channelMap = new Map<
     string,
-    { count: number; videos: Set<string>; months: Set<string>; firstDate: string; lastDate: string }
+    {
+      count: number
+      channelId?: string
+      channelUrl?: string
+      videos: Set<string>
+      months: Set<string>
+      firstDate: string
+      lastDate: string
+    }
   >()
   const monthMap = new Map<
     string,
@@ -495,6 +520,8 @@ function aggregateVideos(videos: YoutubeNormalizedRecord[]): YoutubeDashboardDat
       if (!channelEntry) {
         channelEntry = {
           count: 0,
+          channelId: video.channelId,
+          channelUrl: video.channelUrl,
           videos: new Set<string>(),
           months: new Set<string>(),
           firstDate: dateKey,
@@ -502,6 +529,8 @@ function aggregateVideos(videos: YoutubeNormalizedRecord[]): YoutubeDashboardDat
         }
         channelMap.set(video.channel, channelEntry)
       }
+      if (!channelEntry.channelId && video.channelId) channelEntry.channelId = video.channelId
+      if (!channelEntry.channelUrl && video.channelUrl) channelEntry.channelUrl = video.channelUrl
       channelEntry.count += 1
       channelEntry.videos.add(video.id)
       channelEntry.months.add(monthKey)
@@ -528,6 +557,8 @@ function aggregateVideos(videos: YoutubeNormalizedRecord[]): YoutubeDashboardDat
     .map(([name, entry]) => ({
       name,
       count: entry.count,
+      ...(entry.channelId ? { channelId: entry.channelId } : {}),
+      ...(entry.channelUrl ? { channelUrl: entry.channelUrl } : {}),
       uniqueVideos: entry.videos.size,
       activeMonths: entry.months.size,
       firstWatchedDate: entry.firstDate,

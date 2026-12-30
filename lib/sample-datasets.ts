@@ -7,11 +7,13 @@ import type { SpotifyDataset, SpotifyStream } from "./spotify-analysis.ts"
 
 const SAMPLE_YOUTUBE_CHANNELS: ReadonlyArray<{
   name: string
+  channelId: string
   weight: number
   videos: ReadonlyArray<{ id: string; title: string }>
 }> = [
   {
     name: "Veritasium",
+    channelId: "UCHnyfMqiRRG1u-2MsSQLbXA",
     weight: 22,
     videos: [
       { id: "pTn6Ewhb27k", title: "Why No One Has Measured The Speed Of Light" },
@@ -22,6 +24,7 @@ const SAMPLE_YOUTUBE_CHANNELS: ReadonlyArray<{
   },
   {
     name: "Fireship",
+    channelId: "UCsBjURrPoezykLs9EqgamOA",
     weight: 18,
     videos: [
       { id: "erEgovG9WBs", title: "100+ Web Development Things You Should Know" },
@@ -32,6 +35,7 @@ const SAMPLE_YOUTUBE_CHANNELS: ReadonlyArray<{
   },
   {
     name: "Kurzgesagt – In a Nutshell",
+    channelId: "UCsXVk37bltHxD1rDPwtNM8Q",
     weight: 15,
     videos: [
       { id: "uD4izuDMUQA", title: "TIMELAPSE OF THE FUTURE: A Journey to the End of Time" },
@@ -41,6 +45,7 @@ const SAMPLE_YOUTUBE_CHANNELS: ReadonlyArray<{
   },
   {
     name: "Marques Brownlee",
+    channelId: "UCBJycsmduvYEL83R_U4JriQ",
     weight: 13,
     videos: [
       { id: "ePdbL4565B4", title: "Apple Vision Pro Review: Tomorrow's Ideas... Today's Tech" },
@@ -50,6 +55,7 @@ const SAMPLE_YOUTUBE_CHANNELS: ReadonlyArray<{
   },
   {
     name: "Lofi Girl",
+    channelId: "UCSJ4gkVC6NrvII8umztf0Ow",
     weight: 11,
     videos: [
       { id: "jfKfPfyJRdk", title: "lofi hip hop radio 📚 beats to relax/study to" },
@@ -58,6 +64,7 @@ const SAMPLE_YOUTUBE_CHANNELS: ReadonlyArray<{
   },
   {
     name: "3Blue1Brown",
+    channelId: "UCYO_jab_esuFRV4b17AJtAw",
     weight: 8,
     videos: [
       { id: "aircAruvnKk", title: "But what is a neural network? | Deep learning chapter 1" },
@@ -66,6 +73,7 @@ const SAMPLE_YOUTUBE_CHANNELS: ReadonlyArray<{
   },
   {
     name: "Linus Tech Tips",
+    channelId: "UCXuqSBlHAE6Xw-yeJA0Tunw",
     weight: 7,
     videos: [
       { id: "dQw4w9WgXcQ", title: "Building the Quietest Home Server Possible" },
@@ -74,6 +82,7 @@ const SAMPLE_YOUTUBE_CHANNELS: ReadonlyArray<{
   },
   {
     name: "NPR Music",
+    channelId: "UC4eYXhJI4-7wSWc8UNRwD4A",
     weight: 6,
     videos: [
       { id: "QrR_gm6RqCo", title: "Mac Miller: NPR Music Tiny Desk Concert" },
@@ -82,43 +91,99 @@ const SAMPLE_YOUTUBE_CHANNELS: ReadonlyArray<{
   },
   {
     name: "Wendover Productions",
+    channelId: "UC9RM-iSvTu1uPJb8X5yp3EQ",
     weight: 5,
     videos: [{ id: "85scx16BBjs", title: "How Overnight Shipping Actually Works" }],
   },
   {
     name: "The PrimeTime",
+    channelId: "UCUyeluBRhGPCW4rPe_UvBZQ",
     weight: 4.5,
     videos: [{ id: "t4TICayf0iQ", title: "Why Simple Code Scales Better" }],
   },
   {
     name: "Technology Connections",
+    channelId: "UCy0tKL1T7wFoYcxCe0xjN6Q",
     weight: 4,
     videos: [{ id: "6jjJOSIO1CY", title: "The Clever Engineering Inside Everyday Appliances" }],
   },
   {
     name: "Stuff Made Here",
+    channelId: "UCj1VqrHhDte54oLgPG4xpuQ",
     weight: 3.5,
     videos: [{ id: "09_2qA_SJkk", title: "Building a Robotic Basketball Hoop That Never Misses" }],
   },
   {
     name: "Every Frame a Painting",
+    channelId: "UCjFqcJQXGZ6T6sxyFB-5i6A",
     weight: 3,
     videos: [{ id: "3FOzD4Sfgag", title: "How Visual Comedy Works in Cinema" }],
   },
   {
     name: "Simone Giertz",
+    channelId: "UC3KEoMzNz8eYnwBC34RaKCQ",
     weight: 2.5,
     videos: [{ id: "cpB2ZMzXrss", title: "Designing Furniture Out of Unexpected Materials" }],
   },
   {
     name: "Lemmino",
+    channelId: "UCRcgy6GzDeccI7dkbbBna3Q",
     weight: 2,
     videos: [{ id: "ViXSzU8UjbI", title: "The Unsolved Mystery of the Vanishing Cipher" }],
   },
   {
     name: "NileRed",
+    channelId: "UCFhXFikryT4aFcLkLw2LBLA",
     weight: 1.8,
     videos: [{ id: "aF-ybs2EXYE", title: "Turning Plastic Gloves Into Grape Soda" }],
+  },
+  {
+    name: "Mark Rober",
+    channelId: "UCY1kMZp36IQSyNx_9h4mpCg",
+    weight: 1.6,
+    videos: [{ id: "xoxhDk-hwuo", title: "Glitterbomb Trap Catches Package Thief" }],
+  },
+  {
+    name: "Vox",
+    channelId: "UCLXo7UDZvByw2ixzpQCufnA",
+    weight: 1.5,
+    videos: [{ id: "yD3c_c7qV5k", title: "Why Cities Are Rethinking Their Streets" }],
+  },
+  {
+    name: "Cleo Abram",
+    channelId: "UC415bOPUcGSamy543abLmRA",
+    weight: 1.4,
+    videos: [{ id: "l-gQLqv9f4o", title: "Huge If True: Quantum Computing Explained" }],
+  },
+  {
+    name: "CGP Grey",
+    channelId: "UC2C_jShtL725hvbm1arSV9w",
+    weight: 1.3,
+    videos: [{ id: "iILFBGm_I9M", title: "Hexagons are the Bestagons" }],
+  },
+  {
+    name: "SmarterEveryDay",
+    channelId: "UC6107grRI4m0o2-emgoDnAA",
+    weight: 1.2,
+    videos: [{ id: "MFzDaBzBlL0", title: "The Backwards Brain Bicycle" }],
+  },
+  {
+    name: "Numberphile",
+    channelId: "UCoxcjq-8xIDTYp3uz647V5A",
+    weight: 1.1,
+    videos: [{ id: "w-I6XTVZXww", title: "ASTOUNDING: 1 + 2 + 3 + 4 + 5 + ... = -1/12" }],
+  },
+  {
+    name: "Computerphile",
+    channelId: "UC9-y-6csu5WGm29I7JiwpnA",
+    weight: 1.0,
+    videos: [{ id: "b4b8ktEV4Bg", title: "SHA: Secure Hashing Algorithm" }],
+  },
+  {
+    name: "Tom Scott",
+    channelId: "UCBa659QWEk1AI4Tg--mrJ2A",
+    weight: 0.9,
+    videos: [{ id: "1-vcErOPofQ", title: "The Problem with Time & Timezones" }],
   },
 ]
 
@@ -194,7 +259,7 @@ export function createSampleYoutubeSession(): InMemoryYoutubeSession {
         header: ch.name === "Lofi Girl" && rand() < 0.3 ? "YouTube Music" : "YouTube",
         title: `Watched ${video.title}`,
         titleUrl: `https://www.youtube.com/watch?v=${video.id}`,
-        subtitles: [{ name: ch.name }],
+        subtitles: [{ name: ch.name, url: `https://www.youtube.com/channel/${ch.channelId}` }],
         time: ts.toISOString(),
       })
     }
@@ -347,6 +412,70 @@ const SAMPLE_SPOTIFY_TRACKS: ReadonlyArray<{
     uri: "spotify:track:7H0ya83CMmgFcOhw0UB6ow",
     avgMs: 320_000,
     weight: 2,
+  },
+  {
+    artist: "SZA",
+    track: "Snooze",
+    album: "SOS",
+    uri: "spotify:track:4iZ4pt7kvcaH6Yo8UoZ4s2",
+    avgMs: 201_000,
+    weight: 1.9,
+  },
+  {
+    artist: "Kendrick Lamar",
+    track: "Money Trees",
+    album: "good kid, m.A.A.d city",
+    uri: "spotify:track:2HbKqm4o0w5wEeEFXm2sD4",
+    avgMs: 386_000,
+    weight: 1.8,
+  },
+  {
+    artist: "The Weeknd",
+    track: "Blinding Lights",
+    album: "After Hours",
+    uri: "spotify:track:0VjIjW4GlUZAMYd2vXMi3b",
+    avgMs: 200_000,
+    weight: 1.7,
+  },
+  {
+    artist: "Lana Del Rey",
+    track: "Video Games",
+    album: "Born To Die",
+    uri: "spotify:track:24jvD83UgpfgulZ7A2r7nL",
+    avgMs: 282_000,
+    weight: 1.6,
+  },
+  {
+    artist: "Arctic Monkeys",
+    track: "505",
+    album: "Favourite Worst Nightmare",
+    uri: "spotify:track:0BxE4FqsDD1Ot4YuBXwAPp",
+    avgMs: 253_000,
+    weight: 1.5,
+  },
+  {
+    artist: "YOASOBI",
+    track: "Idol",
+    album: "THE BOOK 3",
+    uri: "spotify:track:7ovUcF5uHTBRzUpB6ZOmvt",
+    avgMs: 213_000,
+    weight: 1.4,
+  },
+  {
+    artist: "Nujabes",
+    track: "Aruarian Dance",
+    album: "Samurai Champloo Music Record",
+    uri: "spotify:track:5s7f28lY2u8r3F8b2g5b6j",
+    avgMs: 250_000,
+    weight: 1.3,
+  },
+  {
+    artist: "Jamie xx",
+    track: "Loud Places",
+    album: "In Colour",
+    uri: "spotify:track:1a3nJ44w9vR0A2A4sT7G8H",
+    avgMs: 283_000,
+    weight: 1.2,
   },
 ]
 

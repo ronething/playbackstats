@@ -175,7 +175,9 @@ test("parses Takeout HTML cards with channels, YouTube Music, Google Ads, remove
 
   assert.equal(parsed.records[0].title, "Demo & Guide")
   assert.equal(parsed.records[0].titleUrl, "https://www.youtube.com/watch?v=vid-1")
-  assert.deepEqual(parsed.records[0].subtitles, [{ name: "Sample Creator" }])
+  assert.deepEqual(parsed.records[0].subtitles, [
+    { name: "Sample Creator", url: "https://www.youtube.com/channel/UC1" },
+  ])
 
   assert.equal(parsed.records[4].title, "日本語タイトル")
 
@@ -231,6 +233,8 @@ test("parses HTML cards with extra cell attributes and single-quoted links while
   assert.equal(parsed.records.length, 1)
   assert.equal(parsed.records[0].title, "Attr Video")
   assert.equal(parsed.records[0].titleUrl, "https://www.youtube.com/watch?v=attr-1")
-  assert.deepEqual(parsed.records[0].subtitles, [{ name: "Attr Channel" }])
+  assert.deepEqual(parsed.records[0].subtitles, [
+    { name: "Attr Channel", url: "https://www.youtube.com/channel/UC9" },
+  ])
   assert.deepEqual(parsed.records[0].products, ["YouTube Music"])
 })

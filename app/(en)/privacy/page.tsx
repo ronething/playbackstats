@@ -45,16 +45,18 @@ export default function PrivacyPolicy() {
             <section className="space-y-4">
               <h2 className="text-2xl font-bold">Data Collection and Processing</h2>
               <p>
-                <strong>Client-Side Processing Only:</strong> Our service operates entirely within your web browser.
-                When you select a supported YouTube, YouTube Music, Spotify, TikTok, or Apple Music history export:
+                <strong>Local-First Parsing · Opt-In Cloud Features:</strong> When you select a supported YouTube,
+                YouTube Music, Spotify, TikTok, Apple Music, or Netflix history export, all file parsing and analysis
+                run strictly locally in your browser without network transmission:
               </p>
               <ul className="list-disc pl-6 space-y-2">
                 <li>The file is processed locally on your device</li>
                 <li>Your selected history file is never sent to our servers</li>
                 <li>Google Takeout ZIP inspection and extraction also happen locally, with archive safety limits</li>
-                <li>We do not store or transmit its titles, artists, playback records, or generated insights</li>
                 <li>
-                  The data is temporarily stored in your browser&apos;s memory only for the duration of your session
+                  Your raw playback records stay in your browser&apos;s memory only for the duration of your session —
+                  only explicit opt-in features (such as publishing a redacted Circle share link, AI Roast summaries, or
+                  anonymous numeric percentile benchmarks) make network requests
                 </li>
               </ul>
             </section>
@@ -113,6 +115,17 @@ export default function PrivacyPolicy() {
                 audio previews are streamed directly from Apple&apos;s preview host (
                 <code className="font-mono text-zinc-200">audio-ssl.itunes.apple.com</code>) only after you click Play.
                 Playback Stats does not proxy, cache, download, or store any audio.
+              </p>
+              <p>
+                <strong>Optional Creator/Artist Circle, Public Avatars &amp; Shareable Links:</strong> After local
+                parsing finishes, the YouTube and Spotify Circle Studio may request public creator/artist avatars and
+                handles (cached without user identifiers) and proxy trusted public avatar images so your browser can
+                export clean PNG graphics. If you opt in to anonymous global percentile benchmarks, only numeric summary
+                scores (such as late-night percentage or streak length—never channel names, track titles, or raw files)
+                are aggregated into histogram buckets. Only when you explicitly click{" "}
+                <em>Publish Shareable Link</em> do we store the redacted summary you chose to share (with any hidden
+                channels/artists removed) for 30 days to power your public link and dynamic preview card; you can delete
+                a published link immediately at any time.
               </p>
               <p>
                 <strong>Optional AI Roast &amp; Recap Plus Pass:</strong> Your YouTube, YouTube Music, Spotify, TikTok,
