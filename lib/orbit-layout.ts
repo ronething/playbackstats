@@ -283,3 +283,26 @@ export function getProxiedAvatarUrl(avatarUrl: string | undefined): string | nul
 export function formatPercentileRankTag(percentile: number): string {
   return percentile >= 50 ? `Top ${Math.max(1, 100 - percentile)}%` : `${percentile}th pct`
 }
+
+export function getOrbitBrandUrl(platform: ViralPlatform): string {
+  const meta = getViralPlatformMeta(platform)
+  return meta.createPath === "/" ? "playbackstats.com" : `playbackstats.com${meta.createPath}`
+}
+
+export function getOrbitQrTargetUrl(platform: ViralPlatform, sharePathLabel?: string): string {
+  const cleanHostPath = (sharePathLabel || getOrbitBrandUrl(platform)).replace(/^https?:\/\//i, "").replace(/\/+$/, "")
+  return `https://${cleanHostPath}?r=qr`
+}
+
+export function isFreeOrbitConfig(input: {
+  platform: ViralPlatform
+  layout: "orbit" | "top12"
+  ringSize: OrbitRingSize
+  theme: OrbitThemeId
+  hideWatermark?: boolean
+}): boolean {
+  if (input.hideWatermark) return false
+  if (input.layout === "orbit" && input.ringSize === 50) return false
+  const meta = getViralPlatformMeta(input.platform)
+  return input.theme === meta.defaultTheme
+}

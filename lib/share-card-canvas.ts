@@ -1734,9 +1734,9 @@ function renderReceiptTemplate(
     footerBottom - 20,
   )
   if (!opts.hideWatermark) {
-    ctx.fillStyle = "#71717a"
-    setFont(ctx, 600, 14, FONT_MONO)
-    ctx.fillText(model.footerUrl.toUpperCase(), W / 2, footerBottom + 4)
+    ctx.fillStyle = "#27272a"
+    setFont(ctx, 700, 15.5, FONT_MONO)
+    ctx.fillText(`MAKE YOURS FREE · ${model.footerUrl.toUpperCase()}`, W / 2, footerBottom + 6)
   }
   ctx.textAlign = "left"
 }

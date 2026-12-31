@@ -602,6 +602,40 @@ test("First-touch attribution captures SEO guide entry paths, upgrades direct vi
   ).join("\n")
   assert.match(feishuLines, /\*\*首次来源\*\*：`chatgpt\.com` \(referral\) · campaign: `wrapped_2026`/)
   assert.match(feishuLines, /\*\*着陆页\*\*：`\/es\/guides\/spotify-extended-streaming-history`/)
+
+  // 6. QR referral (?r=qr) resolves to circle_qr first-touch attribution and respects explicit UTM precedence
+  const qrPng = resolveOrderAttribution(null, {
+    url: "https://playbackstats.com/spotify?r=qr",
+  })
+  assert.deepEqual(qrPng, {
+    first_source: "circle_qr",
+    first_medium: "qr",
+    first_campaign: "circle_png_qr",
+    first_entry_path: "/spotify",
+  })
+
+  const qrShared = resolveOrderAttribution(null, {
+    url: "https://playbackstats.com/s/au9t92qv?r=qr",
+  })
+  assert.deepEqual(qrShared, {
+    first_source: "circle_qr",
+    first_medium: "qr",
+    first_campaign: "shared_circle_qr",
+    first_entry_path: "/s/au9t92qv",
+  })
+
+  // Subsequent internal click from /s/[slug] with utm_source=circle_share preserves original circle_qr first-touch
+  const afterShareCta = resolveOrderAttribution(qrShared, {
+    url: "https://playbackstats.com/spotify?utm_source=circle_share&utm_medium=social",
+  })
+  assert.deepEqual(afterShareCta, qrShared)
+
+  // Explicit UTM overrides ?r=qr on the same URL
+  const utmWinsOverQr = resolveOrderAttribution(null, {
+    url: "https://playbackstats.com/spotify?r=qr&utm_source=reddit&utm_medium=social",
+  })
+  assert.equal(utmWinsOverQr.first_source, "reddit")
+  assert.equal(utmWinsOverQr.first_medium, "social")
 })
 
 test("D1 plus_passes persists attribution columns and falls back safely when columns are absent", async () => {
