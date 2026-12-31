@@ -350,11 +350,15 @@ export function resolveOrderAttribution(
     }
   }
 
-  const hasExplicitCampaignSignal = Boolean(utmSource || utmMedium || utmCampaign || clickId)
+  const refCode = sanitizeUtmValue(parsedUrl.searchParams.get("r"), { lowercase: true, maxLength: 32 })
+  const isQrReferral = refCode === "qr"
+
+  const hasExplicitUtmOrClick = Boolean(utmSource || utmMedium || utmCampaign || clickId)
+  const hasExplicitCampaignSignal = hasExplicitUtmOrClick || isQrReferral
   const refInfo = classifyExternalReferrer(incoming.referrer, currentHost)
 
   let next: OrderAttribution
-  if (hasExplicitCampaignSignal) {
+  if (hasExplicitUtmOrClick) {
     const firstSource = utmSource || clickDefaultSource || refInfo?.source || "direct"
     const firstMedium = utmMedium || (clickId ? "cpc" : "utm")
     next = {
@@ -364,6 +368,14 @@ export function resolveOrderAttribution(
       first_entry_path: entryPath,
       ...(refInfo?.cleanReferrer ? { first_referrer: refInfo.cleanReferrer } : {}),
       ...(clickId ? { click_id: clickId } : {}),
+    }
+  } else if (isQrReferral) {
+    next = {
+      first_source: "circle_qr",
+      first_medium: "qr",
+      first_campaign: entryPath.startsWith("/s/") ? "shared_circle_qr" : "circle_png_qr",
+      first_entry_path: entryPath,
+      ...(refInfo?.cleanReferrer ? { first_referrer: refInfo.cleanReferrer } : {}),
     }
   } else if (refInfo) {
     next = {

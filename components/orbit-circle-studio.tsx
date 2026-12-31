@@ -27,6 +27,7 @@ import {
   buildOrbitSharePostText,
   formatPercentileRankTag,
   getViralPlatformMeta,
+  isFreeOrbitConfig,
 } from "@/lib/orbit-layout"
 import {
   renderOrbitCardCanvas,
@@ -127,6 +128,7 @@ export default function OrbitCircleStudio({
   const [centerPhoto, setCenterPhoto] = useState<HTMLImageElement | null>(null)
   const [hiddenKeys, setHiddenKeys] = useState<Set<string>>(() => new Set())
   const [showPrivacyFilter, setShowPrivacyFilter] = useState(false)
+  const [hideWatermark, setHideWatermark] = useState(false)
   const [submitAnonymous, setSubmitAnonymous] = useState(!isSample)
 
   const [avatarMap, setAvatarMap] = useState<Record<string, ResolvedAvatarMeta>>({})
@@ -150,7 +152,30 @@ export default function OrbitCircleStudio({
   const canCopyImage = useSyncExternalStore(() => () => {}, canCopyShareCardImage, () => false)
   const canNativeShare = useSyncExternalStore(() => () => {}, canNativeShareCardImage, () => false)
 
-  const requiresPlus = !isPlus && layout === "orbit" && ringSize === 50
+  const isTop50Locked = !isPlus && layout === "orbit" && ringSize === 50
+  const isThemeLocked = !isPlus && theme !== platformMeta.defaultTheme
+  const isWatermarkLocked = !isPlus && hideWatermark
+  const requiresPlus =
+    !isPlus &&
+    !isFreeOrbitConfig({
+      platform,
+      layout,
+      ringSize,
+      theme,
+      hideWatermark,
+    })
+  const gateReason: "top50" | "theme" | "watermark" = isTop50Locked
+    ? "top50"
+    : isThemeLocked
+      ? "theme"
+      : "watermark"
+  const previewWatermarkLabel = !requiresPlus
+    ? false
+    : isTop50Locked
+      ? "RECAP PLUS · TOP 50 PREVIEW"
+      : isThemeLocked
+        ? `RECAP PLUS · ${ORBIT_THEMES[theme].label.toUpperCase()} THEME`
+        : "RECAP PLUS · NO-WATERMARK PREVIEW"
 
   // Viewport exposure tracking (fires once when Circle Studio enters screen)
   useEffect(() => {
@@ -298,8 +323,8 @@ export default function OrbitCircleStudio({
         percentile: highlightBadge,
         items: orbitItems,
         sharePathLabel: published ? `playbackstats.com${published.path}` : undefined,
-        hideWatermark: isPlus,
-        previewWatermark: requiresPlus,
+        hideWatermark,
+        previewWatermark: previewWatermarkLabel,
       })
         .then((generated) => {
           if (cancelled) {
@@ -337,8 +362,8 @@ export default function OrbitCircleStudio({
     highlightBadge,
     orbitItems,
     published,
-    isPlus,
-    requiresPlus,
+    hideWatermark,
+    previewWatermarkLabel,
   ])
 
   useEffect(() => {
@@ -389,14 +414,60 @@ export default function OrbitCircleStudio({
       ? `playbackstats-${platform}-top12.png`
       : `playbackstats-${platform}-circle-top${orbitItems.length}.png`
 
+  const resetToFreeConfig = (source: "inline" | "modal") => {
+    trackEvent("circle_gate_fallback_free", {
+      platform,
+      reason: gateReason,
+      source,
+      layout,
+      ring_size: ringSize,
+      theme,
+      hide_watermark: hideWatermark,
+      locale,
+      is_sample: isSample,
+    })
+    if (isTop50Locked) setRingSize(24)
+    if (isThemeLocked) setTheme(platformMeta.defaultTheme)
+    if (isWatermarkLocked) setHideWatermark(false)
+    markDirty()
+  }
+
+  const triggerPlusGate = (
+    action: "png" | "link",
+    actionType: "download" | "copy" | "native_share" | "publish",
+  ) => {
+    trackEvent("circle_plus_gate", {
+      platform,
+      trigger: `${gateReason}_${action}`,
+      action_type: actionType,
+      layout,
+      ring_size: ringSize,
+      theme,
+      hide_watermark: hideWatermark,
+      locale,
+      is_sample: isSample,
+    })
+    trackEvent("recap_plus_gate_click", {
+      platform,
+      feature: `circle_${gateReason}`,
+      surface: "circle_studio",
+      is_sample: isSample,
+    })
+    const highlightMap: Record<"top50" | "theme" | "watermark", string> = {
+      top50: `Unlock Top 50 ${platformMeta.circleNoun} & watermark-free PNG`,
+      theme: `Unlock ${ORBIT_THEMES[theme].label} theme & watermark-free ${platformMeta.circleNoun}`,
+      watermark: `Export watermark-free ${platformMeta.circleNoun} & Top 12 PNG`,
+    }
+    onRequestPlusUpgrade?.({
+      previewCardUrl: preview?.previewUrl ?? null,
+      contextHighlight: highlightMap[gateReason],
+      freeDownloadFallback: () => resetToFreeConfig("modal"),
+    })
+  }
+
   const handleDownloadPng = async () => {
     if (requiresPlus) {
-      trackEvent("circle_plus_gate", { platform, trigger: "top50_png", locale, is_sample: isSample })
-      onRequestPlusUpgrade?.({
-        previewCardUrl: preview?.previewUrl ?? null,
-        contextHighlight: `Unlock Top 50 ${platformMeta.circleNoun} & watermark-free PNG`,
-        freeDownloadFallback: () => setRingSize(24),
-      })
+      triggerPlusGate("png", "download")
       return
     }
     if (!preview) return
@@ -407,6 +478,8 @@ export default function OrbitCircleStudio({
         layout,
         ring_size: effectiveLimit,
         theme,
+        hide_watermark: hideWatermark,
+        has_qr: !hideWatermark,
         has_custom_avatar: Boolean(centerPhoto || centerEmoji),
         hidden_count: hiddenKeys.size,
         locale,
@@ -420,12 +493,7 @@ export default function OrbitCircleStudio({
 
   const handleCopyPng = async () => {
     if (requiresPlus) {
-      trackEvent("circle_plus_gate", { platform, trigger: "top50_png", locale, is_sample: isSample })
-      onRequestPlusUpgrade?.({
-        previewCardUrl: preview?.previewUrl ?? null,
-        contextHighlight: `Unlock Top 50 ${platformMeta.circleNoun}`,
-        freeDownloadFallback: () => setRingSize(24),
-      })
+      triggerPlusGate("png", "copy")
       return
     }
     if (!preview) return
@@ -436,6 +504,8 @@ export default function OrbitCircleStudio({
         layout,
         ring_size: effectiveLimit,
         theme,
+        hide_watermark: hideWatermark,
+        has_qr: !hideWatermark,
         locale,
         is_sample: isSample,
       })
@@ -448,12 +518,7 @@ export default function OrbitCircleStudio({
 
   const handleNativeSharePng = async () => {
     if (requiresPlus) {
-      trackEvent("circle_plus_gate", { platform, trigger: "top50_png", locale, is_sample: isSample })
-      onRequestPlusUpgrade?.({
-        previewCardUrl: preview?.previewUrl ?? null,
-        contextHighlight: `Unlock Top 50 ${platformMeta.circleNoun}`,
-        freeDownloadFallback: () => setRingSize(24),
-      })
+      triggerPlusGate("png", "native_share")
       return
     }
     if (!preview) return
@@ -477,6 +542,8 @@ export default function OrbitCircleStudio({
           layout,
           ring_size: effectiveLimit,
           theme,
+          hide_watermark: hideWatermark,
+          has_qr: !hideWatermark,
           locale,
           is_sample: isSample,
         })
@@ -490,12 +557,7 @@ export default function OrbitCircleStudio({
 
   const handlePublishLink = async () => {
     if (requiresPlus) {
-      trackEvent("circle_plus_gate", { platform, trigger: "top50_link", locale, is_sample: isSample })
-      onRequestPlusUpgrade?.({
-        previewCardUrl: preview?.previewUrl ?? null,
-        contextHighlight: `Unlock Top 50 ${platformMeta.circleNoun} share links`,
-        freeDownloadFallback: () => setRingSize(24),
-      })
+      triggerPlusGate("link", "publish")
       return
     }
     setPublishing(true)
@@ -789,6 +851,7 @@ export default function OrbitCircleStudio({
                           platform,
                           control: "ring_size",
                           value: size,
+                          is_pro: size === 50,
                           is_sample: isSample,
                         })
                         markDirty()
@@ -821,6 +884,7 @@ export default function OrbitCircleStudio({
               {ORBIT_THEME_VALUES.map((id) => {
                 const palette = ORBIT_THEMES[id]
                 const active = theme === id
+                const locked = !isPlus && id !== platformMeta.defaultTheme
                 return (
                   <button
                     key={id}
@@ -831,22 +895,30 @@ export default function OrbitCircleStudio({
                         platform,
                         control: "theme",
                         value: id,
+                        is_pro: id !== platformMeta.defaultTheme,
                         is_sample: isSample,
                       })
                       markDirty()
                     }}
-                    className={`inline-flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-semibold transition-colors ${
                       active
-                        ? "border-white bg-white/15 text-white"
+                        ? locked
+                          ? "border-amber-300/75 bg-amber-400/15 text-amber-50"
+                          : "border-white bg-white/15 text-white"
                         : "border-white/10 bg-white/[0.03] text-zinc-300 hover:bg-white/[0.07]"
                     }`}
                   >
                     <span
-                      className="h-2.5 w-2.5 rounded-full"
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
                       style={{ backgroundColor: palette.accent }}
                       aria-hidden="true"
                     />
                     <span>{palette.label}</span>
+                    {locked ? (
+                      <Lock className="h-3 w-3 shrink-0 text-amber-300/85" aria-hidden="true" />
+                    ) : !isPlus ? (
+                      <span className="font-mono text-[10px] opacity-60">FREE</span>
+                    ) : null}
                   </button>
                 )
               })}
@@ -986,22 +1058,66 @@ export default function OrbitCircleStudio({
             )}
           </div>
 
+          {/* Watermark-Free Plus Toggle + Preview Notice */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-amber-300/25 bg-amber-400/[0.06] px-3 py-2 text-xs font-medium text-amber-100 select-none">
+              <input
+                type="checkbox"
+                checked={hideWatermark}
+                onChange={(e) => {
+                  const checked = e.target.checked
+                  setHideWatermark(checked)
+                  trackEvent("circle_customize", {
+                    platform,
+                    control: "hide_watermark",
+                    value: checked ? "on" : "off",
+                    is_sample: isSample,
+                  })
+                  markDirty()
+                }}
+                className="h-3.5 w-3.5 rounded accent-amber-300"
+              />
+              <span>Remove playbackstats.com watermark</span>
+              {!isPlus && <Lock className="h-3 w-3 text-amber-300" aria-hidden="true" />}
+            </label>
+
+            {requiresPlus && (
+              <button
+                type="button"
+                onClick={() => resetToFreeConfig("inline")}
+                className="text-xs font-medium text-zinc-400 underline decoration-zinc-600 underline-offset-4 transition-colors hover:text-white"
+              >
+                Switch back to free export
+              </button>
+            )}
+          </div>
+
           {/* Primary Action Buttons: Publish Link + Download PNG + Copy PNG / Native Share */}
           <div className="grid gap-2.5 sm:grid-cols-2">
             <button
               type="button"
               onClick={() => void handlePublishLink()}
               disabled={publishing || orbitItems.length === 0}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-zinc-950 transition-colors hover:bg-zinc-200 disabled:opacity-50"
+              className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition-colors disabled:opacity-50 ${
+                requiresPlus
+                  ? "bg-amber-300 text-zinc-950 hover:bg-amber-200"
+                  : "bg-white text-zinc-950 hover:bg-zinc-200"
+              }`}
             >
               {publishing ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : requiresPlus ? (
+                <Lock className="h-4 w-4" aria-hidden="true" />
               ) : (
                 <Link2 className="h-4 w-4" aria-hidden="true" />
               )}
               <span>
                 {requiresPlus
-                  ? "Unlock Top 50 Link"
+                  ? isTop50Locked
+                    ? "Unlock Top 50 Link"
+                    : isThemeLocked
+                      ? `Unlock ${ORBIT_THEMES[theme].label} Link`
+                      : "Unlock Clean Share Link"
                   : published
                     ? "Regenerate Share Link"
                     : "Publish Shareable Link"}
@@ -1012,16 +1128,26 @@ export default function OrbitCircleStudio({
               type="button"
               onClick={() => void handleDownloadPng()}
               disabled={imageActionState === "downloading" || !preview}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-4 text-sm font-semibold text-white transition-colors hover:bg-white/12 disabled:opacity-50"
+              className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-semibold transition-colors disabled:opacity-50 ${
+                requiresPlus
+                  ? "border-amber-300/45 bg-amber-400/15 text-amber-100 hover:bg-amber-400/25"
+                  : "border-white/15 bg-white/[0.06] text-white hover:bg-white/12"
+              }`}
             >
               {imageActionState === "downloading" ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : requiresPlus ? (
+                <Lock className="h-4 w-4" aria-hidden="true" />
               ) : (
                 <Download className="h-4 w-4" aria-hidden="true" />
               )}
               <span>
                 {requiresPlus
-                  ? "Unlock Top 50 PNG"
+                  ? isTop50Locked
+                    ? "Unlock Top 50 PNG"
+                    : isThemeLocked
+                      ? `Unlock ${ORBIT_THEMES[theme].label} PNG`
+                      : "Unlock Watermark-Free PNG"
                   : layout === "top12"
                     ? "Download Top 12 PNG"
                     : "Download Circle PNG"}

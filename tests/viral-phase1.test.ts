@@ -1,7 +1,13 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { computeOrbitLayout, buildOrbitSharePostText } from "../lib/orbit-layout.ts"
+import {
+  computeOrbitLayout,
+  buildOrbitSharePostText,
+  getOrbitBrandUrl,
+  getOrbitQrTargetUrl,
+  isFreeOrbitConfig,
+} from "../lib/orbit-layout.ts"
 import { isTrustedAvatarImageUrl, orbitSnapshotPayloadSchema } from "../lib/viral-schema.ts"
 import {
   createSharedSnapshot,
@@ -189,4 +195,46 @@ test("Global percentile engine produces monotonic ranks without raw history", as
   assert.match(top12Caption, /My 2026 Apple Music Top 12/)
   assert.match(top12Caption, /#1 熊猫大G-怕死流塞恩/)
   assert.match(top12Caption, /Inner ring: 影视飓风/)
+})
+
+test("Orbit brand URL includes platform paths and Plus gating covers Pro themes, Top 50, and watermark removal", () => {
+  assert.equal(getOrbitBrandUrl("youtube"), "playbackstats.com")
+  assert.equal(getOrbitBrandUrl("spotify"), "playbackstats.com/spotify")
+  assert.equal(getOrbitBrandUrl("apple-music"), "playbackstats.com/apple-music")
+  assert.equal(getOrbitBrandUrl("youtube-music"), "playbackstats.com/youtube-music")
+
+  assert.equal(getOrbitQrTargetUrl("youtube"), "https://playbackstats.com?r=qr")
+  assert.equal(getOrbitQrTargetUrl("spotify"), "https://playbackstats.com/spotify?r=qr")
+  assert.equal(
+    getOrbitQrTargetUrl("youtube", "playbackstats.com/s/au9t92qv"),
+    "https://playbackstats.com/s/au9t92qv?r=qr",
+  )
+
+  // Default theme + Top 8/24 or Top 12 with watermark stays 100% free
+  assert.equal(
+    isFreeOrbitConfig({ platform: "youtube", layout: "orbit", ringSize: 24, theme: "cosmos", hideWatermark: false }),
+    true,
+  )
+  assert.equal(
+    isFreeOrbitConfig({ platform: "spotify", layout: "top12", ringSize: 24, theme: "emerald", hideWatermark: false }),
+    true,
+  )
+
+  // Alternate Pro themes, Top 50, and watermark removal require Plus
+  assert.equal(
+    isFreeOrbitConfig({ platform: "youtube", layout: "orbit", ringSize: 24, theme: "midnight", hideWatermark: false }),
+    false,
+  )
+  assert.equal(
+    isFreeOrbitConfig({ platform: "spotify", layout: "orbit", ringSize: 24, theme: "cosmos", hideWatermark: false }),
+    false,
+  )
+  assert.equal(
+    isFreeOrbitConfig({ platform: "youtube", layout: "orbit", ringSize: 50, theme: "cosmos", hideWatermark: false }),
+    false,
+  )
+  assert.equal(
+    isFreeOrbitConfig({ platform: "youtube", layout: "orbit", ringSize: 24, theme: "cosmos", hideWatermark: true }),
+    false,
+  )
 })

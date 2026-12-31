@@ -1,9 +1,13 @@
+import { encode as encodeQr } from "uqr"
+
 import {
   ORBIT_THEMES,
   computeOrbitLayout,
   formatPercentileRankTag,
   getOrbitAvatarTint,
+  getOrbitBrandUrl,
   getOrbitInitials,
+  getOrbitQrTargetUrl,
   getProxiedAvatarUrl,
   getViralPlatformMeta,
 } from "./orbit-layout.ts"
@@ -36,7 +40,7 @@ export interface RenderOrbitCanvasInput {
   items: readonly OrbitItem[]
   sharePathLabel?: string
   hideWatermark?: boolean
-  previewWatermark?: boolean
+  previewWatermark?: boolean | string
 }
 
 export interface GeneratedOrbitCanvas {
@@ -108,6 +112,38 @@ function truncateText(ctx: CanvasRenderingContext2D, text: string, maxWidth: num
     trimmed = trimmed.slice(0, -1)
   }
   return `${trimmed}…`
+}
+
+function drawQrCodeBadge(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  boxSize: number,
+  url: string,
+): void {
+  const qr = encodeQr(url, { ecc: "L", border: 0 })
+  const moduleCount = qr.size
+  const minQuiet = 7
+  const cell = Math.max(1, Math.floor((boxSize - minQuiet * 2) / moduleCount))
+  const matrixPx = cell * moduleCount
+  const originX = Math.round(x + (boxSize - matrixPx) / 2)
+  const originY = Math.round(y + (boxSize - matrixPx) / 2)
+
+  ctx.save()
+  drawRoundedRect(ctx, x, y, boxSize, boxSize, 12)
+  ctx.fillStyle = "#f4f4f5"
+  ctx.fill()
+
+  ctx.fillStyle = "#09090b"
+  for (let row = 0; row < moduleCount; row += 1) {
+    const rowData = qr.data[row]
+    for (let col = 0; col < moduleCount; col += 1) {
+      if (rowData[col]) {
+        ctx.fillRect(originX + col * cell, originY + row * cell, cell, cell)
+      }
+    }
+  }
+  ctx.restore()
 }
 
 function drawCircularAvatar(
@@ -303,8 +339,8 @@ async function renderTop12Poster(input: RenderOrbitCanvasInput): Promise<Generat
   const padX = 56
   const gap = 16
   const cardW = (width - padX * 2 - gap * (cols - 1)) / cols
-  const cardH = 246
-  const startY = 450
+  const cardH = 240
+  const startY = 444
 
   for (let i = 0; i < visibleItems.length; i += 1) {
     const item = visibleItems[i]
@@ -359,38 +395,78 @@ async function renderTop12Poster(input: RenderOrbitCanvasInput): Promise<Generat
   }
 
   // 5. Bottom PlaybackStats Signature Bar
-  const footY = height - 92
-  drawRoundedRect(ctx, 56, footY, width - 112, 58, 18)
-  ctx.fillStyle = "rgba(255,255,255,0.05)"
+  const footH = input.hideWatermark ? 68 : 114
+  const footY = input.hideWatermark ? height - 104 : height - 134
+  const brandUrl = input.sharePathLabel || getOrbitBrandUrl(input.platform)
+  drawRoundedRect(ctx, 56, footY, width - 112, footH, 22)
+  ctx.fillStyle = input.hideWatermark ? "rgba(255,255,255,0.04)" : "rgba(9, 9, 14, 0.92)"
   ctx.fill()
-  ctx.strokeStyle = "rgba(255,255,255,0.12)"
-  ctx.lineWidth = 1.2
+  ctx.strokeStyle = input.hideWatermark ? "rgba(255,255,255,0.10)" : theme.accent
+  ctx.lineWidth = input.hideWatermark ? 1.2 : 1.8
   ctx.stroke()
 
-  // PlaybackStats 3-bar emblem
-  const barX = 80
-  const barBaseY = footY + 40
-  ctx.fillStyle = "rgba(255,255,255,0.45)"
-  ctx.fillRect(barX, barBaseY - 12, 4, 12)
-  ctx.fillStyle = theme.accent
-  ctx.fillRect(barX + 8, barBaseY - 22, 4, 22)
-  ctx.fillStyle = "rgba(255,255,255,0.78)"
-  ctx.fillRect(barX + 16, barBaseY - 16, 4, 16)
+  if (input.hideWatermark) {
+    ctx.textAlign = "left"
+    ctx.textBaseline = "middle"
+    ctx.fillStyle = "#ffffff"
+    ctx.font = `700 18px ${FONT_SANS}`
+    ctx.fillText(
+      truncateText(ctx, `${ownerPrefix} ${input.periodLabel} ${platformMeta.label} Archive`, 520),
+      80,
+      footY + footH / 2,
+    )
+    ctx.textAlign = "right"
+    ctx.fillStyle = theme.accent
+    ctx.font = `700 17px ${FONT_MONO}`
+    ctx.fillText(truncateText(ctx, `${input.heroMetric} ${input.heroLabel}`, 340), width - 80, footY + footH / 2)
+  } else {
+    // PlaybackStats 3-bar emblem
+    const barX = 82
+    const barBaseY = footY + 72
+    ctx.fillStyle = "rgba(255,255,255,0.52)"
+    ctx.fillRect(barX, barBaseY - 15, 5.5, 15)
+    ctx.fillStyle = theme.accent
+    ctx.fillRect(barX + 10, barBaseY - 31, 5.5, 31)
+    ctx.fillStyle = "rgba(255,255,255,0.88)"
+    ctx.fillRect(barX + 20, barBaseY - 22, 5.5, 22)
 
-  ctx.textAlign = "left"
-  ctx.textBaseline = "middle"
-  ctx.fillStyle = "#ffffff"
-  ctx.font = `700 18px ${FONT_MONO}`
-  ctx.fillText(
-    input.hideWatermark ? "Playback Stats" : input.sharePathLabel || "playbackstats.com",
-    barX + 34,
-    footY + 29,
-  )
+    const qrSize = 100
+    const qrX = width - 56 - 7 - qrSize
+    const qrY = footY + 7
+    const textMaxW = qrX - (barX + 44) - 24
 
-  ctx.textAlign = "right"
-  ctx.fillStyle = theme.textMuted
-  ctx.font = `600 16px ${FONT_SANS}`
-  ctx.fillText("Make yours locally — zero history uploaded", width - 80, footY + 29)
+    ctx.textAlign = "left"
+    ctx.textBaseline = "middle"
+    ctx.fillStyle = theme.accent
+    ctx.font = `700 13px ${FONT_MONO}`
+    ctx.fillText("SCAN QR OR VISIT · MAKE YOURS FREE", barX + 44, footY + 32)
+
+    ctx.fillStyle = "#ffffff"
+    ctx.font = `800 24px ${FONT_MONO}`
+    ctx.fillText(truncateText(ctx, brandUrl, textMaxW), barX + 44, footY + 62)
+
+    ctx.fillStyle = "#a1a1aa"
+    ctx.font = `600 14.5px ${FONT_SANS}`
+    ctx.fillText(truncateText(ctx, "100% browser-local · zero history uploaded", textMaxW), barX + 44, footY + 90)
+
+    drawQrCodeBadge(ctx, qrX, qrY, qrSize, getOrbitQrTargetUrl(input.platform, input.sharePathLabel))
+  }
+
+  if (input.previewWatermark) {
+    const wmText =
+      typeof input.previewWatermark === "string"
+        ? input.previewWatermark
+        : "RECAP PLUS · PREVIEW"
+    ctx.save()
+    ctx.translate(width / 2, height / 2)
+    ctx.rotate(-0.34)
+    ctx.font = `800 42px ${FONT_MONO}`
+    ctx.textAlign = "center"
+    ctx.textBaseline = "middle"
+    ctx.fillStyle = "rgba(255, 255, 255, 0.22)"
+    ctx.fillText(wmText, 0, 0)
+    ctx.restore()
+  }
 
   const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((result) => {
@@ -640,13 +716,67 @@ export async function renderOrbitCardCanvas(
   ctx.stroke()
 
   // 6. Bottom Footer Strip
+  const footerCenterY = size - 82
+  const brandUrl = input.sharePathLabel || getOrbitBrandUrl(input.platform)
+  let brandZoneW = 0
+
+  if (!input.hideWatermark) {
+    const qrSize = 114
+    const qrX = size - 56 - qrSize
+    const qrY = footerCenterY - qrSize / 2
+
+    const eyebrowText = "SCAN OR VISIT · MAKE YOURS FREE"
+    ctx.font = `800 20px ${FONT_MONO}`
+    const safeUrl = truncateText(ctx, brandUrl, 360)
+    const urlW = ctx.measureText(safeUrl).width
+    ctx.font = `700 12px ${FONT_MONO}`
+    const eyebrowW = ctx.measureText(eyebrowText).width
+    const contentW = Math.max(urlW, eyebrowW)
+
+    const pillH = 74
+    const pillW = Math.round(22 + 22 + 12 + contentW + 24)
+    const pillX = qrX - 14 - pillW
+    const pillY = footerCenterY - pillH / 2
+    brandZoneW = pillW + 14 + qrSize
+
+    drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 20)
+    ctx.fillStyle = "rgba(9, 9, 14, 0.92)"
+    ctx.fill()
+    ctx.strokeStyle = theme.accent
+    ctx.lineWidth = 1.8
+    ctx.stroke()
+
+    // 3-bar PlaybackStats emblem inside pill
+    const barX = pillX + 22
+    const barBaseY = pillY + 50
+    ctx.fillStyle = "rgba(255,255,255,0.52)"
+    ctx.fillRect(barX, barBaseY - 13, 4.5, 13)
+    ctx.fillStyle = theme.accent
+    ctx.fillRect(barX + 8.5, barBaseY - 25, 4.5, 25)
+    ctx.fillStyle = "rgba(255,255,255,0.88)"
+    ctx.fillRect(barX + 17, barBaseY - 18, 4.5, 18)
+
+    const textX = barX + 34
+    ctx.textAlign = "left"
+    ctx.textBaseline = "middle"
+    ctx.font = `700 12px ${FONT_MONO}`
+    ctx.fillStyle = theme.accent
+    ctx.fillText(eyebrowText, textX, pillY + 25)
+
+    ctx.font = `800 20px ${FONT_MONO}`
+    ctx.fillStyle = "#ffffff"
+    ctx.fillText(safeUrl, textX, pillY + 50)
+
+    drawQrCodeBadge(ctx, qrX, qrY, qrSize, getOrbitQrTargetUrl(input.platform, input.sharePathLabel))
+  }
+
   if (input.percentile) {
     const pctText = `${formatPercentileRankTag(input.percentile.percentile).toUpperCase()} · ${input.percentile.headline}`
     ctx.font = `600 17px ${FONT_SANS}`
-    const maxPctW = size - 360
+    const maxPctW = input.hideWatermark ? size - 160 : Math.max(240, size - 136 - brandZoneW - 22)
     const safePct = truncateText(ctx, pctText, maxPctW)
     const boxW = ctx.measureText(safePct).width + 32
-    drawRoundedRect(ctx, 56, size - 92, boxW, 44, 22)
+    drawRoundedRect(ctx, 56, footerCenterY - 24, boxW, 48, 24)
     ctx.fillStyle = theme.accentSoft
     ctx.fill()
     ctx.strokeStyle = theme.accent
@@ -655,26 +785,22 @@ export async function renderOrbitCardCanvas(
     ctx.fillStyle = "#ffffff"
     ctx.textAlign = "left"
     ctx.textBaseline = "middle"
-    ctx.fillText(safePct, 72, size - 70)
-  }
-
-  if (!input.hideWatermark) {
-    ctx.textAlign = "right"
-    ctx.textBaseline = "middle"
-    ctx.font = `700 18px ${FONT_MONO}`
-    ctx.fillStyle = "rgba(255,255,255,0.72)"
-    ctx.fillText(input.sharePathLabel || "playbackstats.com", size - 56, size - 70)
+    ctx.fillText(safePct, 72, footerCenterY)
   }
 
   if (input.previewWatermark) {
+    const wmText =
+      typeof input.previewWatermark === "string"
+        ? input.previewWatermark
+        : "RECAP PLUS · PREVIEW"
     ctx.save()
     ctx.translate(size / 2, size / 2)
     ctx.rotate(-0.34)
-    ctx.font = `800 44px ${FONT_MONO}`
+    ctx.font = `800 42px ${FONT_MONO}`
     ctx.textAlign = "center"
     ctx.textBaseline = "middle"
-    ctx.fillStyle = "rgba(255, 255, 255, 0.20)"
-    ctx.fillText("RECAP PLUS · TOP 50 PREVIEW", 0, 0)
+    ctx.fillStyle = "rgba(255, 255, 255, 0.22)"
+    ctx.fillText(wmText, 0, 0)
     ctx.restore()
   }
 
