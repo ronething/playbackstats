@@ -6,6 +6,7 @@ import JsonLd from "@/components/json-ld"
 import FaqAccordion from "@/components/mobile/faq-accordion"
 import PlaybackFooter from "@/components/playback-footer"
 import TikTokAnalyzer from "@/components/tiktok/tiktok-analyzer"
+import TrackedOutboundLink from "@/components/tracked-outbound-link"
 import { localizeHome, type Locale } from "@/lib/i18n"
 import {
   PLAYBACK_STATS_SITE_URL,
@@ -157,15 +158,17 @@ export default function TikTokLandingView({ locale = "en" }: TikTokLandingViewPr
                     {content.exportSection.description}
                   </p>
                   <div className="mt-6 flex flex-col gap-3 sm:mt-7 sm:flex-row lg:flex-col lg:items-start">
-                    <a
+                    <TrackedOutboundLink
                       href={TIKTOK_DOWNLOAD_DATA_URL}
                       target="_blank"
                       rel="noopener noreferrer"
+                      eventName="tiktok_download_outbound_click"
+                      eventProps={{ surface: "landing_export", locale }}
                       className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#FE2C55] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#EA284E]"
                     >
                       <span>{content.exportSection.openTikTokLabel}</span>
                       <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                    </a>
+                    </TrackedOutboundLink>
                     <Link
                       href={guidePath}
                       className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.03] px-4 text-sm font-medium text-zinc-200 transition-colors hover:bg-white/[0.08] hover:text-white"

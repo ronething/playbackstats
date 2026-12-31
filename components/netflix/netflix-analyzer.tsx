@@ -9,7 +9,7 @@ import { ArrowDown, Film, Flame, History, ReceiptText, ShieldCheck } from "lucid
 import NetflixInteractivePreview from "@/components/netflix/netflix-interactive-preview"
 import NetflixUpload from "@/components/netflix/netflix-upload"
 import PlaybackHeader from "@/components/playback-header"
-import { trackEvent } from "@/lib/analytics"
+import { bucketRecordCount, trackEvent } from "@/lib/analytics"
 import type { Locale } from "@/lib/i18n"
 import {
   getNetflixAvailableYears,
@@ -74,6 +74,7 @@ function syncNetflixUrlView(
   mode: "dashboard" | "upload",
   options: {
     isSample?: boolean
+    sampleMode?: "deep_gdpr" | "quick_csv"
     range?: NetflixAnalysisRange
     replace?: boolean
   } = {},
@@ -83,7 +84,7 @@ function syncNetflixUrlView(
   if (mode === "dashboard") {
     url.searchParams.set("view", "dashboard")
     if (options.isSample) {
-      url.searchParams.set("sample", "1")
+      url.searchParams.set("sample", options.sampleMode === "quick_csv" ? "quick" : "1")
     } else {
       url.searchParams.delete("sample")
     }
@@ -140,6 +141,7 @@ export default function NetflixAnalyzer({
   const [initialRange, setInitialRange] = useState<NetflixAnalysisRange>("all")
   const [isOpeningSample, setIsOpeningSample] = useState(false)
   const prevHasSessionRef = useRef(false)
+  const lastTrackedSessionKeyRef = useRef<string | null>(null)
 
   useEffect(() => {
     const hadSession = prevHasSessionRef.current
@@ -148,7 +150,22 @@ export default function NetflixAnalyzer({
     if (hasSession && !hadSession) {
       window.scrollTo({ top: 0, behavior: "smooth" })
     }
-  }, [session])
+    if (!session) {
+      lastTrackedSessionKeyRef.current = null
+      return
+    }
+    const sessionKey = `${session.isSample ? "sample" : "real"}:${session.dataset.source.mode}:${session.dataset.events.length}`
+    if (lastTrackedSessionKeyRef.current !== sessionKey) {
+      lastTrackedSessionKeyRef.current = sessionKey
+      trackEvent("netflix_dashboard_view", {
+        source: session.isSample ? "sample_recap" : "real_upload",
+        mode: session.dataset.source.mode,
+        record_count_bucket: bucketRecordCount(session.dataset.events.length),
+        is_sample: Boolean(session.isSample),
+        locale,
+      })
+    }
+  }, [locale, session])
 
   const openSample = useCallback(
     (
@@ -173,6 +190,7 @@ export default function NetflixAnalyzer({
       })
       syncNetflixUrlView("dashboard", {
         isSample: true,
+        sampleMode,
         range,
         replace,
       })
@@ -198,22 +216,34 @@ export default function NetflixAnalyzer({
     syncNetflixUrlView("upload")
   }, [])
 
-  const syncStateFromSearchParams = useCallback((params: URLSearchParams) => {
-    const sampleParam = params.get("sample")
-    const view = params.get("view")
-    if (sampleParam === "1" || sampleParam === "true" || sampleParam === "quick") {
-      const dataset =
-        sampleParam === "quick" ? createQuickSampleNetflixDataset() : createSampleNetflixDataset()
-      const range = parsePeriodParam(params.get("period"), getNetflixAvailableYears(dataset))
-      setInitialRange(range)
-      setSession({ dataset, range, isSample: true })
-      syncNetflixUrlView("dashboard", { isSample: true, range, replace: true })
-      return
-    }
-    if (view !== "dashboard") {
-      setSession(null)
-    }
-  }, [])
+  const syncStateFromSearchParams = useCallback(
+    (params: URLSearchParams, options?: { trackUrlSample?: boolean }) => {
+      const sampleParam = params.get("sample")
+      const view = params.get("view")
+      if (sampleParam === "1" || sampleParam === "true" || sampleParam === "quick") {
+        const sampleMode = sampleParam === "quick" ? "quick_csv" : "deep_gdpr"
+        const dataset =
+          sampleParam === "quick" ? createQuickSampleNetflixDataset() : createSampleNetflixDataset()
+        const range = parsePeriodParam(params.get("period"), getNetflixAvailableYears(dataset))
+        if (options?.trackUrlSample) {
+          trackEvent("sample_recap_open", {
+            platform: "netflix",
+            source: "url_param",
+            sample_mode: sampleMode,
+            locale,
+          })
+        }
+        setInitialRange(range)
+        setSession({ dataset, range, isSample: true })
+        syncNetflixUrlView("dashboard", { isSample: true, sampleMode, range, replace: true })
+        return
+      }
+      if (view !== "dashboard") {
+        setSession(null)
+      }
+    },
+    [locale],
+  )
 
   useEffect(() => {
     const handoff = consumeNetflixDatasetSession()
@@ -250,7 +280,7 @@ export default function NetflixAnalyzer({
 
     if (params.has("sample")) {
       startTransition(() => {
-        syncStateFromSearchParams(params)
+        syncStateFromSearchParams(params, { trackUrlSample: true })
       })
     }
   }, [syncStateFromSearchParams])

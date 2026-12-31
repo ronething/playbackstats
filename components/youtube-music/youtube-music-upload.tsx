@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-import { useRef, useState, useSyncExternalStore } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
@@ -81,6 +81,30 @@ export default function YoutubeMusicUpload({
     loadedSession && !loadedSession.isSample && loadedSession.dataset.summary.youtubeMusicCount > 0
       ? loadedSession
       : null
+
+  useEffect(() => {
+    const fileInput = fileInputRef.current
+    const folderInput = folderInputRef.current
+    const handleFileCancel = () =>
+      trackEvent("upload_picker_cancel", { platform: "youtube-music", locale, surface: "landing", source: "files" })
+    const handleFolderCancel = () =>
+      trackEvent("upload_picker_cancel", { platform: "youtube-music", locale, surface: "landing", source: "folder" })
+    fileInput?.addEventListener("cancel", handleFileCancel)
+    folderInput?.addEventListener("cancel", handleFolderCancel)
+    return () => {
+      fileInput?.removeEventListener("cancel", handleFileCancel)
+      folderInput?.removeEventListener("cancel", handleFolderCancel)
+    }
+  }, [locale])
+
+  const openFilePicker = (source: "files" | "folder") => {
+    trackEvent("upload_picker_open", { platform: "youtube-music", locale, surface: "landing", source })
+    const target = source === "folder" ? folderInputRef.current : fileInputRef.current
+    if (target) {
+      target.value = ""
+      target.click()
+    }
+  }
 
   const tryGetYoutubeInputFormat = (file: File): YoutubeInputFormat | null => {
     try {
@@ -377,7 +401,7 @@ export default function YoutubeMusicUpload({
               type="button"
               variant="outline"
               disabled={isProcessing}
-              onClick={() => fileInputRef.current?.click()}
+              onClick={() => openFilePicker("files")}
               className="h-[46px] w-full rounded-2xl border-white/15 bg-white/[0.05] text-sm font-medium text-white hover:bg-white/10 active:scale-[0.99]"
             >
               <Upload className="mr-1.5 h-4 w-4 text-rose-300" aria-hidden="true" />
@@ -418,7 +442,7 @@ export default function YoutubeMusicUpload({
           <Button
             type="button"
             disabled={isProcessing}
-            onClick={() => fileInputRef.current?.click()}
+            onClick={() => openFilePicker("files")}
             className="h-10 rounded-xl bg-rose-500 px-4 text-sm font-semibold text-white hover:bg-rose-400"
           >
             {copy.chooseFile}
@@ -427,7 +451,7 @@ export default function YoutubeMusicUpload({
             type="button"
             variant="outline"
             disabled={isProcessing}
-            onClick={() => folderInputRef.current?.click()}
+            onClick={() => openFilePicker("folder")}
             className="h-10 rounded-xl border-white/15 bg-white/[0.03] px-3.5 text-xs font-medium text-zinc-200 hover:bg-white/[0.08] hover:text-white"
           >
             <FolderOpen className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
@@ -602,6 +626,13 @@ export default function YoutubeMusicUpload({
             href={TAKEOUT_YOUTUBE_URL}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() =>
+              trackEvent("takeout_outbound_click", {
+                platform: "youtube-music",
+                surface: "ytm_upload",
+                locale,
+              })
+            }
             className="inline-flex items-center gap-1 font-medium text-rose-300 hover:text-rose-200 hover:underline"
           >
             <span>{copy.openTakeout}</span>

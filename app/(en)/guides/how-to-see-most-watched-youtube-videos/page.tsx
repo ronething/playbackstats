@@ -18,6 +18,7 @@ import {
 import JsonLd, { buildGuideStructuredData } from "@/components/json-ld"
 import PlaybackFooter from "@/components/playback-footer"
 import PlaybackHeader from "@/components/playback-header"
+import TrackedOutboundLink from "@/components/tracked-outbound-link"
 import { Button } from "@/components/ui/button"
 
 export const metadata: Metadata = {
@@ -212,10 +213,16 @@ export default function MostWatchedYouTubeVideosGuide() {
                   variant="outline"
                   className="h-11 border-white/15 bg-white/[0.05] text-white hover:bg-white/[0.1] hover:text-white"
                 >
-                  <Link href="https://takeout.google.com/" target="_blank" rel="noopener noreferrer">
+                  <TrackedOutboundLink
+                    href="https://takeout.google.com/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    eventName="takeout_outbound_click"
+                    eventProps={{ surface: "guide_top_videos_hero", locale: "en" }}
+                  >
                     Open Google Takeout
                     <ExternalLink className="ml-2 h-4 w-4" aria-hidden="true" />
-                  </Link>
+                  </TrackedOutboundLink>
                 </Button>
               </div>
             </div>

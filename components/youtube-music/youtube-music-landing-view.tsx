@@ -5,6 +5,7 @@ import FreeVsPlusSection from "@/components/free-vs-plus-section"
 import JsonLd from "@/components/json-ld"
 import FaqAccordion from "@/components/mobile/faq-accordion"
 import PlaybackFooter from "@/components/playback-footer"
+import TrackedOutboundLink from "@/components/tracked-outbound-link"
 import YoutubeMusicAnalyzer from "@/components/youtube-music/youtube-music-analyzer"
 import { localizeHome, type Locale } from "@/lib/i18n"
 import {
@@ -157,15 +158,17 @@ export default function YoutubeMusicLandingView({ locale = "en" }: YoutubeMusicL
                     {content.exportSection.description}
                   </p>
                   <div className="mt-6 flex flex-col gap-3 sm:mt-7 sm:flex-row lg:flex-col lg:items-start">
-                    <a
+                    <TrackedOutboundLink
                       href={TAKEOUT_YOUTUBE_URL}
                       target="_blank"
                       rel="noopener noreferrer"
+                      eventName="takeout_outbound_click"
+                      eventProps={{ platform: "youtube-music", surface: "ytm_landing_export", locale }}
                       className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-rose-500 px-5 text-sm font-semibold text-white transition-colors hover:bg-rose-400"
                     >
                       <span>{content.exportSection.openTakeoutLabel}</span>
                       <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                    </a>
+                    </TrackedOutboundLink>
                     <Link
                       href={recapGuidePath}
                       className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.03] px-4 text-sm font-medium text-zinc-200 transition-colors hover:bg-white/[0.08] hover:text-white"

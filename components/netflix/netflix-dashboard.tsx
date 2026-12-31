@@ -648,6 +648,13 @@ export default function NetflixDashboard({
               href="https://www.netflix.com/account/getmyinfo"
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() =>
+                trackEvent("netflix_outbound_click", {
+                  target: "getmyinfo",
+                  surface: "dashboard_quick_upgrade",
+                  locale,
+                })
+              }
               className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.04] px-3.5 text-xs font-medium text-zinc-200 hover:bg-white/[0.1] hover:text-white"
             >
               <span>Request GDPR ZIP</span>
