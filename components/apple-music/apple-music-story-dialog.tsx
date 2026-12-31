@@ -43,6 +43,8 @@ export default function AppleMusicStoryDialog({
   onRequestPlusUpgrade,
 }: AppleMusicStoryDialogProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null)
+  const maxSlideRef = useRef(0)
+  const trackedCloseRef = useRef(true)
   const [slideIndex, setSlideIndex] = useState(0)
   const [prevOpen, setPrevOpen] = useState(open)
   if (open !== prevOpen) {
@@ -51,11 +53,38 @@ export default function AppleMusicStoryDialog({
   }
 
   useEffect(() => {
+    if (slideIndex > maxSlideRef.current) {
+      maxSlideRef.current = slideIndex
+    }
+  }, [slideIndex])
+
+  const emitCloseOnce = useCallback(() => {
+    if (trackedCloseRef.current) return
+    trackedCloseRef.current = true
+    const maxSlideReached = maxSlideRef.current + 1
+    trackEvent("story_recap_close", {
+      platform: "apple-music",
+      locale,
+      period: analysis.rangeLabel,
+      max_slide: maxSlideReached,
+      completed: maxSlideReached >= TOTAL_SLIDES,
+    })
+  }, [analysis.rangeLabel, locale])
+
+  const handleClose = useCallback(() => {
+    emitCloseOnce()
+    onClose()
+  }, [emitCloseOnce, onClose])
+
+  useEffect(() => {
     const dialog = dialogRef.current
     if (!dialog) return
     if (open) {
+      maxSlideRef.current = 0
+      trackedCloseRef.current = false
       if (!dialog.open) dialog.showModal()
       trackEvent("apple_music_story_open", { locale, period: analysis.rangeLabel })
+      trackEvent("story_recap_open", { platform: "apple-music", locale, period: analysis.rangeLabel })
     } else if (dialog.open) {
       dialog.close()
     }
@@ -178,7 +207,7 @@ export default function AppleMusicStoryDialog({
   return (
     <dialog
       ref={dialogRef}
-      onClose={onClose}
+      onClose={handleClose}
       aria-label="Apple Music Story Recap"
       className="m-0 h-[100dvh] max-h-[100dvh] w-screen max-w-none overflow-y-auto rounded-none border-0 bg-zinc-950 p-0 text-white backdrop:bg-black/85 backdrop:backdrop-blur-md sm:m-auto sm:h-auto sm:max-h-[92dvh] sm:w-full sm:max-w-4xl sm:rounded-3xl sm:border sm:border-white/15"
     >
@@ -190,7 +219,7 @@ export default function AppleMusicStoryDialog({
           </span>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             aria-label="Close Story Recap"
             className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/12 bg-white/[0.06] text-zinc-200 active:scale-[0.96]"
           >
@@ -295,7 +324,7 @@ export default function AppleMusicStoryDialog({
             </div>
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               aria-label="Close Story Recap"
               className="rounded-xl border border-white/10 bg-white/[0.04] p-2 text-zinc-400 hover:bg-white/10 hover:text-white"
             >
@@ -321,7 +350,12 @@ export default function AppleMusicStoryDialog({
             <button
               type="button"
               onClick={() => {
-                onClose()
+                trackEvent("story_recap_jump_dna", {
+                  platform: "apple-music",
+                  locale,
+                  period: analysis.rangeLabel,
+                })
+                handleClose()
                 onJumpToDnaCard()
               }}
               className="rounded-xl border border-[#FA233B]/40 bg-[#FA233B]/15 px-4 py-2 text-xs font-semibold text-[#FECDD3] hover:bg-[#FA233B]/25"

@@ -51,15 +51,41 @@ export default function TikTokStoryDialog({
     if (open) setSlideIndex(0)
   }
   const [exporting, setExporting] = useState(false)
+  const maxSlideRef = useRef(0)
+  const trackedCloseRef = useRef(true)
+
+  useEffect(() => {
+    if (slideIndex > maxSlideRef.current) {
+      maxSlideRef.current = slideIndex
+    }
+  }, [slideIndex])
+
+  const handleClose = useCallback(() => {
+    if (!trackedCloseRef.current) {
+      trackedCloseRef.current = true
+      const maxSlideReached = maxSlideRef.current + 1
+      trackEvent("story_recap_close", {
+        platform: "tiktok",
+        locale,
+        period: periodLabel,
+        max_slide: maxSlideReached,
+        completed: maxSlideReached >= TOTAL_SLIDES,
+      })
+    }
+    onClose()
+  }, [locale, onClose, periodLabel])
 
   useEffect(() => {
     const dialog = dialogRef.current
     if (!dialog) return
     if (open) {
+      maxSlideRef.current = 0
+      trackedCloseRef.current = false
       if (!dialog.open) {
         dialog.showModal()
       }
       trackEvent("tiktok_story_open", { locale, period: periodLabel })
+      trackEvent("story_recap_open", { platform: "tiktok", locale, period: periodLabel })
     } else if (dialog.open) {
       dialog.close()
     }
@@ -174,6 +200,7 @@ export default function TikTokStoryDialog({
       const rendered = await renderShareCardCanvas(canvas, model, opts)
       downloadShareCardBlob(rendered.blob, TIKTOK_SHARE_CARD_FILENAME)
       trackEvent("tiktok_story_poster_download", { locale })
+      trackEvent("story_recap_download_png", { platform: "tiktok", locale, period: periodLabel })
     } finally {
       setExporting(false)
     }
@@ -182,9 +209,9 @@ export default function TikTokStoryDialog({
   return (
     <dialog
       ref={dialogRef}
-      onClose={onClose}
+      onClose={handleClose}
       onClick={(event) => {
-        if (event.target === dialogRef.current) onClose()
+        if (event.target === dialogRef.current) handleClose()
       }}
       aria-labelledby="tiktok-story-title"
       className="m-0 h-[100dvh] max-h-[100dvh] w-screen max-w-none rounded-none border-0 bg-zinc-950 p-0 text-white shadow-2xl backdrop:bg-black/85 backdrop:backdrop-blur-md sm:m-auto sm:h-auto sm:max-h-[92dvh] sm:w-[min(94vw,410px)] sm:rounded-3xl sm:border sm:border-white/[0.12]"
@@ -208,7 +235,7 @@ export default function TikTokStoryDialog({
             </span>
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               aria-label="Close story recap"
               className="flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-white/[0.05] text-zinc-400 transition-colors hover:bg-white/[0.12] hover:text-white"
             >
@@ -262,7 +289,8 @@ export default function TikTokStoryDialog({
               <button
                 type="button"
                 onClick={() => {
-                  onClose()
+                  trackEvent("story_recap_jump_dna", { platform: "tiktok", locale, period: periodLabel })
+                  handleClose()
                   onJumpToDnaCard()
                 }}
                 className="inline-flex h-10 items-center justify-center rounded-xl border border-white/12 bg-white/[0.04] px-4 text-xs font-medium text-zinc-200 transition-colors hover:bg-white/[0.1] hover:text-white"

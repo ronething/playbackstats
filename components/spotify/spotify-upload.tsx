@@ -667,7 +667,14 @@ export default function SpotifyUpload({
                   href="https://www.spotify.com/account/privacy/"
                   target="_blank"
                   rel="noopener noreferrer"
-                  onClick={() => trackRecoveryAction("open_spotify_privacy")}
+                  onClick={() => {
+                    trackRecoveryAction("open_spotify_privacy")
+                    trackEvent("spotify_privacy_outbound_click", {
+                      platform: "spotify",
+                      surface: `${surface}_error`,
+                      locale,
+                    })
+                  }}
                   className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-white/[0.12]"
                 >
                   <span>{copy.errors.openSpotifyPrivacy}</span>

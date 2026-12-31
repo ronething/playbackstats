@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import {
   AlertCircle,
   AlertTriangle,
@@ -14,6 +14,7 @@ import {
   UploadCloud,
 } from "lucide-react"
 
+import CopyDesktopLinkButton from "@/components/copy-desktop-link-button"
 import MobileOutputHero from "@/components/mobile/mobile-output-hero"
 import { Button } from "@/components/ui/button"
 import {
@@ -25,7 +26,7 @@ import {
 } from "@/lib/analytics"
 import type { Locale } from "@/lib/i18n"
 import type { NetflixDataset } from "@/lib/netflix-analysis"
-import { getNetflixContent } from "@/lib/netflix-i18n"
+import { getNetflixContent, localizeNetflixPath } from "@/lib/netflix-i18n"
 import {
   NetflixImportError,
   type NetflixFileEntryInput,
@@ -114,6 +115,32 @@ export default function NetflixUpload({
   const [progress, setProgress] = useState<NetflixImportProgressEvent | null>(null)
   const [error, setError] = useState<{ code: string; message: string } | null>(null)
 
+  const desktopShareUrl = `https://playbackstats.com${localizeNetflixPath(locale)}#netflix-upload`
+
+  useEffect(() => {
+    const fileInput = fileInputRef.current
+    const folderInput = folderInputRef.current
+    const handleFileCancel = () =>
+      trackEvent("upload_picker_cancel", { platform: "netflix", locale, surface, source: "files" })
+    const handleFolderCancel = () =>
+      trackEvent("upload_picker_cancel", { platform: "netflix", locale, surface, source: "folder" })
+    fileInput?.addEventListener("cancel", handleFileCancel)
+    folderInput?.addEventListener("cancel", handleFolderCancel)
+    return () => {
+      fileInput?.removeEventListener("cancel", handleFileCancel)
+      folderInput?.removeEventListener("cancel", handleFolderCancel)
+    }
+  }, [locale, surface])
+
+  const openFilePicker = (source: "files" | "folder") => {
+    trackEvent("upload_picker_open", { platform: "netflix", locale, surface, source })
+    const target = source === "folder" ? folderInputRef.current : fileInputRef.current
+    if (target) {
+      target.value = ""
+      target.click()
+    }
+  }
+
   const runBatch = async (entries: NetflixFileEntryInput[]) => {
     if (entries.length === 0) return
     setError(null)
@@ -162,7 +189,7 @@ export default function NetflixUpload({
         surface,
         locale,
         format: dataset.source.mode,
-        record_bucket: bucketRecordCount(dataset.events.length),
+        record_count_bucket: bucketRecordCount(dataset.events.length),
         duration_bucket: bucketDurationMs(durationMs),
       })
       setIsProcessing(false)
@@ -174,12 +201,19 @@ export default function NetflixUpload({
         err instanceof Error
           ? err.message
           : "Could not read this Netflix export. Drop NetflixViewingHistory.csv or netflix-report.zip."
-      trackEvent("upload_analysis_failed", {
+      trackEvent("netflix_import_error", {
+        surface,
+        locale,
+        code,
+        duration_bucket: bucketDurationMs(durationMs),
+      })
+      trackEvent("upload_error", {
         platform: "netflix",
         surface,
         locale,
         error_code: code,
-        duration_bucket: bucketDurationMs(durationMs),
+        file_ext: primaryExt,
+        size_bucket: sizeBucket,
       })
       setError({ code, message })
       setIsProcessing(false)
@@ -227,7 +261,7 @@ export default function NetflixUpload({
   }
 
   return (
-    <div className="w-full" translate="no">
+    <div id="netflix-upload" className="w-full" translate="no">
       {!compact && (
         <div className="mb-5 sm:hidden">
           <MobileOutputHero platform="netflix" locale={locale} />
@@ -315,7 +349,7 @@ export default function NetflixUpload({
             <div className="mt-5 flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:flex-wrap sm:justify-center">
               <Button
                 type="button"
-                onClick={() => fileInputRef.current?.click()}
+                onClick={() => openFilePicker("files")}
                 className="h-11 rounded-xl bg-[#E50914] px-5 text-sm font-semibold text-white shadow-lg shadow-[#E50914]/25 hover:bg-[#cc0812]"
               >
                 <FileArchive className="mr-2 h-4 w-4" aria-hidden="true" />
@@ -324,7 +358,7 @@ export default function NetflixUpload({
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => folderInputRef.current?.click()}
+                onClick={() => openFilePicker("folder")}
                 className="h-11 rounded-xl border-white/15 bg-white/[0.04] px-4 text-sm font-medium text-zinc-200 hover:bg-white/[0.09] hover:text-white"
               >
                 <FolderOpen className="mr-2 h-4 w-4" aria-hidden="true" />
@@ -332,17 +366,26 @@ export default function NetflixUpload({
               </Button>
             </div>
 
-            {onOpenSample && (
-              <button
-                type="button"
-                disabled={isOpeningSample}
-                onClick={onOpenSample}
-                className="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-[#FCA5A5] transition-colors hover:text-white disabled:opacity-60"
-              >
-                <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                <span>{isOpeningSample ? copy.openingSampleLabel : copy.trySampleLabel}</span>
-              </button>
-            )}
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+              {onOpenSample && (
+                <button
+                  type="button"
+                  disabled={isOpeningSample}
+                  onClick={onOpenSample}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#FCA5A5] transition-colors hover:text-white disabled:opacity-60"
+                >
+                  <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                  <span>{isOpeningSample ? copy.openingSampleLabel : copy.trySampleLabel}</span>
+                </button>
+              )}
+              {!compact && (
+                <CopyDesktopLinkButton
+                  url={desktopShareUrl}
+                  surface={`netflix_${surface}`}
+                  showNativeShare
+                />
+              )}
+            </div>
 
             <p className="mt-4 font-mono text-[11px] text-zinc-500">{copy.acceptedSummary}</p>
           </div>

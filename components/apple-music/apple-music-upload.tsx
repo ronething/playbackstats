@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import {
   AlertCircle,
   AlertTriangle,
@@ -13,6 +13,7 @@ import {
   UploadCloud,
 } from "lucide-react"
 
+import CopyDesktopLinkButton from "@/components/copy-desktop-link-button"
 import { Button } from "@/components/ui/button"
 import MobileOutputHero from "@/components/mobile/mobile-output-hero"
 import {
@@ -23,7 +24,7 @@ import {
   trackEvent,
 } from "@/lib/analytics"
 import type { AppleMusicDataset } from "@/lib/apple-music-analysis"
-import { getAppleMusicContent } from "@/lib/apple-music-i18n"
+import { getAppleMusicContent, localizeAppleMusicPath } from "@/lib/apple-music-i18n"
 import {
   AppleMusicImportError,
   type AppleMusicFileEntryInput,
@@ -112,6 +113,32 @@ export default function AppleMusicUpload({
   const [isProcessing, setIsProcessing] = useState(false)
   const [progress, setProgress] = useState<AppleMusicImportProgressEvent | null>(null)
   const [error, setError] = useState<{ code: string; message: string } | null>(null)
+
+  const desktopShareUrl = `https://playbackstats.com${localizeAppleMusicPath(locale)}#apple-music-upload`
+
+  useEffect(() => {
+    const fileInput = fileInputRef.current
+    const folderInput = folderInputRef.current
+    const handleFileCancel = () =>
+      trackEvent("upload_picker_cancel", { platform: "apple-music", locale, surface, source: "files" })
+    const handleFolderCancel = () =>
+      trackEvent("upload_picker_cancel", { platform: "apple-music", locale, surface, source: "folder" })
+    fileInput?.addEventListener("cancel", handleFileCancel)
+    folderInput?.addEventListener("cancel", handleFolderCancel)
+    return () => {
+      fileInput?.removeEventListener("cancel", handleFileCancel)
+      folderInput?.removeEventListener("cancel", handleFolderCancel)
+    }
+  }, [locale, surface])
+
+  const openFilePicker = (source: "files" | "folder") => {
+    trackEvent("upload_picker_open", { platform: "apple-music", locale, surface, source })
+    const target = source === "folder" ? folderInputRef.current : fileInputRef.current
+    if (target) {
+      target.value = ""
+      target.click()
+    }
+  }
 
   const runBatch = async (entries: AppleMusicFileEntryInput[]) => {
     if (entries.length === 0) return
@@ -246,7 +273,7 @@ export default function AppleMusicUpload({
   }
 
   return (
-    <div className="space-y-3">
+    <div id="apple-music-upload" className="space-y-3">
       <input
         ref={fileInputRef}
         type="file"
@@ -284,12 +311,19 @@ export default function AppleMusicUpload({
             <Button
               type="button"
               variant="outline"
-              onClick={() => fileInputRef.current?.click()}
+              onClick={() => openFilePicker("files")}
               className="h-[46px] w-full rounded-2xl border-white/15 bg-white/[0.05] text-sm font-medium text-white hover:bg-white/10 active:scale-[0.99]"
             >
               <FileArchive className="mr-1.5 h-4 w-4 text-[#FB5C74]" aria-hidden="true" />
               {copy.selectFiles}
             </Button>
+          </div>
+          <div className="flex justify-center">
+            <CopyDesktopLinkButton
+              url={desktopShareUrl}
+              surface={`apple_music_${surface}_mobile`}
+              showNativeShare
+            />
           </div>
           <div className="flex items-center justify-center gap-1.5 text-[11px] leading-4 text-zinc-500">
             <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#FB5C74]" aria-hidden="true" />
@@ -357,7 +391,7 @@ export default function AppleMusicUpload({
             <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
               <Button
                 type="button"
-                onClick={() => fileInputRef.current?.click()}
+                onClick={() => openFilePicker("files")}
                 className="h-10 rounded-xl border border-white/15 bg-gradient-to-b from-[#FF2F4B] to-[#FA233B] px-4 text-xs font-semibold text-white shadow-lg shadow-[#FA233B]/25 hover:brightness-110 active:scale-[0.98] sm:text-sm"
               >
                 <FileArchive className="mr-1.5 h-4 w-4" aria-hidden="true" />
@@ -366,7 +400,7 @@ export default function AppleMusicUpload({
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => folderInputRef.current?.click()}
+                onClick={() => openFilePicker("folder")}
                 className="h-10 rounded-xl border-white/15 bg-white/[0.04] px-3.5 text-xs font-medium text-zinc-200 hover:bg-white/[0.1] hover:text-white active:scale-[0.98]"
               >
                 <FolderOpen className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
@@ -385,6 +419,16 @@ export default function AppleMusicUpload({
                 </Button>
               ) : null}
             </div>
+
+            {!compact && (
+              <div className="mt-3 flex justify-center">
+                <CopyDesktopLinkButton
+                  url={desktopShareUrl}
+                  surface={`apple_music_${surface}`}
+                  showNativeShare
+                />
+              </div>
+            )}
 
             <div className="mt-4 flex items-center justify-center gap-1.5 text-[11px] leading-4 text-zinc-500">
               <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#FB5C74]" aria-hidden="true" />

@@ -126,6 +126,8 @@ export default function StoryRecapDialog({
     }
     const maxSlideReached = maxSlideRef.current + 1
     trackEvent("story_recap_close", {
+      platform: isMusic ? "youtube-music" : "youtube",
+      locale,
       period: periodLabel,
       max_slide: maxSlideReached,
       completed: maxSlideReached >= TOTAL_SLIDES,
@@ -156,7 +158,7 @@ export default function StoryRecapDialog({
     setPaused(false)
     setExportState("idle")
     onClose()
-  }, [onClose, periodLabel])
+  }, [isMusic, locale, onClose, periodLabel])
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -165,11 +167,15 @@ export default function StoryRecapDialog({
     if (open && !dialog.open) {
       maxSlideRef.current = 0
       dialog.showModal()
-      trackEvent("story_recap_open", { period: periodLabel })
+      trackEvent("story_recap_open", {
+        platform: isMusic ? "youtube-music" : "youtube",
+        locale,
+        period: periodLabel,
+      })
     } else if (!open && dialog.open) {
       dialog.close()
     }
-  }, [open, periodLabel])
+  }, [open, periodLabel, isMusic, locale])
 
   // Safari fallback for <dialog closedby="any"> + intercept native cancel to animate exit.
   useEffect(() => {
@@ -309,7 +315,11 @@ export default function StoryRecapDialog({
       setLastPosterPreviewUrl(rendered.previewUrl)
       downloadShareCardBlob(rendered.blob, shareCardFilename)
       setExportState("downloaded")
-      trackEvent("story_recap_download_png", { period: periodLabel })
+      trackEvent("story_recap_download_png", {
+        platform: isMusic ? "youtube-music" : "youtube",
+        locale,
+        period: periodLabel,
+      })
     } catch (error) {
       console.error("Story quick PNG export failed:", error)
       setExportState("error")
@@ -350,7 +360,11 @@ export default function StoryRecapDialog({
       )
       if (outcome === "shared") {
         setExportState("shared")
-        trackEvent("story_recap_share_png", { period: periodLabel })
+        trackEvent("story_recap_share_png", {
+          platform: isMusic ? "youtube-music" : "youtube",
+          locale,
+          period: periodLabel,
+        })
       } else {
         setExportState("idle")
       }
@@ -361,7 +375,11 @@ export default function StoryRecapDialog({
   }
 
   const handleFinishToDna = async () => {
-    trackEvent("story_recap_jump_dna", { period: periodLabel })
+    trackEvent("story_recap_jump_dna", {
+      platform: isMusic ? "youtube-music" : "youtube",
+      locale,
+      period: periodLabel,
+    })
     await closeAnimated()
     onJumpToDnaCard()
   }

@@ -43,6 +43,8 @@ export default function NetflixStoryDialog({
   onRequestPlusUpgrade,
 }: NetflixStoryDialogProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null)
+  const maxSlideRef = useRef(0)
+  const trackedCloseRef = useRef(true)
   const [slideIndex, setSlideIndex] = useState(0)
   const [prevOpen, setPrevOpen] = useState(open)
   if (open !== prevOpen) {
@@ -51,11 +53,35 @@ export default function NetflixStoryDialog({
   }
 
   useEffect(() => {
+    if (slideIndex > maxSlideRef.current) {
+      maxSlideRef.current = slideIndex
+    }
+  }, [slideIndex])
+
+  const handleClose = useCallback(() => {
+    if (!trackedCloseRef.current) {
+      trackedCloseRef.current = true
+      const maxSlideReached = maxSlideRef.current + 1
+      trackEvent("story_recap_close", {
+        platform: "netflix",
+        locale,
+        period: analysis.rangeLabel,
+        max_slide: maxSlideReached,
+        completed: maxSlideReached >= TOTAL_SLIDES,
+      })
+    }
+    onClose()
+  }, [analysis.rangeLabel, locale, onClose])
+
+  useEffect(() => {
     const dialog = dialogRef.current
     if (!dialog) return
     if (open) {
+      maxSlideRef.current = 0
+      trackedCloseRef.current = false
       if (!dialog.open) dialog.showModal()
       trackEvent("netflix_story_open", { locale, period: analysis.rangeLabel, mode: analysis.mode })
+      trackEvent("story_recap_open", { platform: "netflix", locale, period: analysis.rangeLabel })
     } else if (dialog.open) {
       dialog.close()
     }
@@ -180,10 +206,10 @@ export default function NetflixStoryDialog({
       ref={dialogRef}
       onCancel={(e) => {
         e.preventDefault()
-        onClose()
+        handleClose()
       }}
       onClick={(e) => {
-        if (e.target === dialogRef.current) onClose()
+        if (e.target === dialogRef.current) handleClose()
       }}
       aria-label="Netflix Story Recap"
       className="m-auto h-[100dvh] max-h-[100dvh] w-full max-w-none bg-transparent p-0 text-white backdrop:bg-black/85 backdrop:backdrop-blur-md sm:h-auto sm:max-h-[92dvh] sm:max-w-[440px] sm:p-3"
@@ -214,7 +240,7 @@ export default function NetflixStoryDialog({
             </span>
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               aria-label="Close story recap"
               className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-zinc-300 transition-colors hover:bg-white/15 hover:text-white"
             >
@@ -242,7 +268,12 @@ export default function NetflixStoryDialog({
               <button
                 type="button"
                 onClick={() => {
-                  onClose()
+                  trackEvent("story_recap_jump_dna", {
+                    platform: "netflix",
+                    locale,
+                    period: analysis.rangeLabel,
+                  })
+                  handleClose()
                   onJumpToDnaCard()
                 }}
                 className="flex h-10 w-full items-center justify-center rounded-xl bg-[#E50914] text-xs font-semibold text-white hover:bg-[#cc0812]"

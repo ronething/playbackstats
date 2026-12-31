@@ -9,7 +9,7 @@ import { ArrowDown, Disc3, Headphones, History, ReceiptText, ShieldCheck } from 
 import AppleMusicInteractivePreview from "@/components/apple-music/apple-music-interactive-preview"
 import AppleMusicUpload from "@/components/apple-music/apple-music-upload"
 import PlaybackHeader from "@/components/playback-header"
-import { trackEvent } from "@/lib/analytics"
+import { bucketRecordCount, trackEvent } from "@/lib/analytics"
 import {
   getAppleMusicAvailableYears,
   type AppleMusicAnalysisRange,
@@ -137,6 +137,7 @@ export default function AppleMusicAnalyzer({
   const [initialRange, setInitialRange] = useState<AppleMusicAnalysisRange>("all")
   const [isOpeningSample, setIsOpeningSample] = useState(false)
   const prevHasSessionRef = useRef(false)
+  const lastTrackedSessionKeyRef = useRef<string | null>(null)
 
   useEffect(() => {
     const hadSession = prevHasSessionRef.current
@@ -145,7 +146,22 @@ export default function AppleMusicAnalyzer({
     if (hasSession && !hadSession) {
       window.scrollTo({ top: 0, behavior: "smooth" })
     }
-  }, [session])
+    if (!session) {
+      lastTrackedSessionKeyRef.current = null
+      return
+    }
+    const sessionKey = `${session.isSample ? "sample" : "real"}:${session.dataset.source.format}:${session.dataset.plays.length}`
+    if (lastTrackedSessionKeyRef.current !== sessionKey) {
+      lastTrackedSessionKeyRef.current = sessionKey
+      trackEvent("apple_music_dashboard_view", {
+        source: session.isSample ? "sample_recap" : "real_upload",
+        source_format: session.dataset.source.format,
+        record_count_bucket: bucketRecordCount(session.dataset.plays.length),
+        is_sample: Boolean(session.isSample),
+        locale,
+      })
+    }
+  }, [locale, session])
 
   const openSample = useCallback(
     (range: AppleMusicAnalysisRange = "all", source = "hero", replace = false) => {
@@ -189,21 +205,27 @@ export default function AppleMusicAnalyzer({
     syncAppleMusicUrlView("upload")
   }, [])
 
-  const syncStateFromSearchParams = useCallback((params: URLSearchParams) => {
-    const sampleParam = params.get("sample")
-    const view = params.get("view")
-    if (sampleParam === "1" || sampleParam === "true") {
-      const dataset = createSampleAppleMusicDataset()
-      const range = parsePeriodParam(params.get("period"), getAppleMusicAvailableYears(dataset))
-      setInitialRange(range)
-      setSession({ dataset, range, isSample: true })
-      syncAppleMusicUrlView("dashboard", { isSample: true, range, replace: true })
-      return
-    }
-    if (view !== "dashboard") {
-      setSession(null)
-    }
-  }, [])
+  const syncStateFromSearchParams = useCallback(
+    (params: URLSearchParams, options?: { trackUrlSample?: boolean }) => {
+      const sampleParam = params.get("sample")
+      const view = params.get("view")
+      if (sampleParam === "1" || sampleParam === "true") {
+        const dataset = createSampleAppleMusicDataset()
+        const range = parsePeriodParam(params.get("period"), getAppleMusicAvailableYears(dataset))
+        if (options?.trackUrlSample) {
+          trackEvent("sample_recap_open", { platform: "apple-music", source: "url_param", locale })
+        }
+        setInitialRange(range)
+        setSession({ dataset, range, isSample: true })
+        syncAppleMusicUrlView("dashboard", { isSample: true, range, replace: true })
+        return
+      }
+      if (view !== "dashboard") {
+        setSession(null)
+      }
+    },
+    [locale],
+  )
 
   useEffect(() => {
     const handoff = consumeAppleMusicDatasetSession()
@@ -240,7 +262,7 @@ export default function AppleMusicAnalyzer({
 
     if (params.has("sample")) {
       startTransition(() => {
-        syncStateFromSearchParams(params)
+        syncStateFromSearchParams(params, { trackUrlSample: true })
       })
     }
   }, [syncStateFromSearchParams])

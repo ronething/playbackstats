@@ -390,10 +390,7 @@ export default function YoutubeMusicDashboard({
           <div className="flex flex-wrap items-center gap-2.5">
             <Button
               type="button"
-              onClick={() => {
-                setStoryOpen(true)
-                trackEvent("story_recap_open", { platform: "youtube-music", period: periodLabel, locale })
-              }}
+              onClick={() => setStoryOpen(true)}
               className="h-10 rounded-xl bg-white px-4 text-sm font-semibold text-zinc-950 hover:bg-zinc-200"
             >
               <Play className="mr-1.5 h-3.5 w-3.5 fill-current" aria-hidden="true" />

@@ -6,6 +6,7 @@ import JsonLd from "@/components/json-ld"
 import FaqAccordion from "@/components/mobile/faq-accordion"
 import NetflixAnalyzer from "@/components/netflix/netflix-analyzer"
 import PlaybackFooter from "@/components/playback-footer"
+import TrackedOutboundLink from "@/components/tracked-outbound-link"
 import { localizeHome, type Locale } from "@/lib/i18n"
 import {
   PLAYBACK_STATS_SITE_URL,
@@ -128,24 +129,28 @@ export default function NetflixLandingView({ locale = "en" }: NetflixLandingView
                     {content.exportSection.description}
                   </p>
                   <div className="mt-6 flex flex-col gap-3 sm:mt-7 sm:flex-row sm:flex-wrap lg:flex-col lg:items-start">
-                    <a
+                    <TrackedOutboundLink
                       href={NETFLIX_QUICK_HISTORY_URL}
                       target="_blank"
                       rel="noopener noreferrer"
+                      eventName="netflix_outbound_click"
+                      eventProps={{ target: "viewingactivity", surface: "landing_export", locale }}
                       className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#E50914] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#cc0812]"
                     >
                       <span>{content.exportSection.openQuickUrlLabel}</span>
                       <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                    </a>
-                    <a
+                    </TrackedOutboundLink>
+                    <TrackedOutboundLink
                       href={NETFLIX_PRIVACY_ZIP_URL}
                       target="_blank"
                       rel="noopener noreferrer"
+                      eventName="netflix_outbound_click"
+                      eventProps={{ target: "getmyinfo", surface: "landing_export", locale }}
                       className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[#E50914]/35 bg-[#E50914]/10 px-4 text-sm font-semibold text-[#FCA5A5] transition-colors hover:bg-[#E50914]/20 hover:text-white"
                     >
                       <span>{content.exportSection.openPrivacyUrlLabel}</span>
                       <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                    </a>
+                    </TrackedOutboundLink>
                     <Link
                       href={guidePath}
                       className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.03] px-4 text-sm font-medium text-zinc-200 transition-colors hover:bg-white/[0.08] hover:text-white"

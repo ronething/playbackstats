@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-import { useCallback, useId, useRef, useState } from "react"
+import { useCallback, useEffect, useId, useRef, useState } from "react"
 import Link from "next/link"
 import {
   AlertTriangle,
@@ -242,6 +242,24 @@ export default function TikTokUpload({
   const stageLabel = progress ? copy.stages[progress.stage] : ""
   const desktopShareUrl = `https://playbackstats.com${localizeTikTokPath(locale)}#tiktok-upload`
 
+  useEffect(() => {
+    const input = fileInputRef.current
+    if (!input) return
+    const handleCancel = () =>
+      trackEvent("upload_picker_cancel", { platform: "tiktok", locale, surface, source: "files" })
+    input.addEventListener("cancel", handleCancel)
+    return () => input.removeEventListener("cancel", handleCancel)
+  }, [locale, surface])
+
+  const openFilePicker = () => {
+    if (isProcessing) return
+    trackEvent("upload_picker_open", { platform: "tiktok", locale, surface, source: "files" })
+    if (fileInputRef.current) {
+      fileInputRef.current.value = ""
+      fileInputRef.current.click()
+    }
+  }
+
   return (
     <div id="tiktok-upload" className="w-full">
       <input
@@ -273,7 +291,7 @@ export default function TikTokUpload({
             )}
             <button
               type="button"
-              onClick={() => fileInputRef.current?.click()}
+              onClick={openFilePicker}
               className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-2xl border border-white/15 bg-white/[0.05] px-4 text-sm font-medium text-white transition-colors hover:bg-white/10 active:scale-[0.99]"
             >
               <Upload className="h-4 w-4 text-[#FF859D]" aria-hidden="true" />
@@ -311,13 +329,11 @@ export default function TikTokUpload({
         role="button"
         tabIndex={0}
         aria-label={copy.selectFiles}
-        onClick={() => {
-          if (!isProcessing) fileInputRef.current?.click()
-        }}
+        onClick={openFilePicker}
         onKeyDown={(event) => {
           if (!isProcessing && (event.key === "Enter" || event.key === " ")) {
             event.preventDefault()
-            fileInputRef.current?.click()
+            openFilePicker()
           }
         }}
         onDragOver={(event) => {

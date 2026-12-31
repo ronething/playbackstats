@@ -9,7 +9,7 @@ import { ArrowDown, Clock3, Ghost, History, ShieldCheck } from "lucide-react"
 import PlaybackHeader from "@/components/playback-header"
 import TikTokInteractivePreview from "@/components/tiktok/tiktok-interactive-preview"
 import TikTokUpload from "@/components/tiktok/tiktok-upload"
-import { trackEvent } from "@/lib/analytics"
+import { bucketRecordCount, trackEvent } from "@/lib/analytics"
 import type { Locale } from "@/lib/i18n"
 import {
   cleanCheckoutCallbackUrl,
@@ -132,6 +132,7 @@ export default function TikTokAnalyzer({ locale = "en", landingSections }: TikTo
   const [session, setSession] = useState<InMemoryTikTokSession | null>(null)
   const [initialRange, setInitialRange] = useState<TikTokAnalysisRange>("all")
   const prevHasSessionRef = useRef(false)
+  const lastTrackedSessionKeyRef = useRef<string | null>(null)
 
   useEffect(() => {
     const hadSession = prevHasSessionRef.current
@@ -140,7 +141,22 @@ export default function TikTokAnalyzer({ locale = "en", landingSections }: TikTo
     if (hasSession && !hadSession) {
       window.scrollTo({ top: 0, behavior: "smooth" })
     }
-  }, [session])
+    if (!session) {
+      lastTrackedSessionKeyRef.current = null
+      return
+    }
+    const sessionKey = `${session.isSample ? `sample:${session.sampleVariant ?? "heavy"}` : "real"}:${session.dataset.schemaVariant}:${session.dataset.watchHistory.length}`
+    if (lastTrackedSessionKeyRef.current !== sessionKey) {
+      lastTrackedSessionKeyRef.current = sessionKey
+      trackEvent("tiktok_dashboard_view", {
+        source: session.isSample ? "sample_recap" : "real_upload",
+        schema: session.dataset.schemaVariant,
+        record_count_bucket: bucketRecordCount(session.dataset.watchHistory.length),
+        is_sample: Boolean(session.isSample),
+        locale,
+      })
+    }
+  }, [locale, session])
 
   const openSample = useCallback(
     (variant: TikTokSampleVariant, source: string, replace = false) => {
@@ -184,22 +200,28 @@ export default function TikTokAnalyzer({ locale = "en", landingSections }: TikTo
     syncTikTokUrlView("upload")
   }, [])
 
-  const syncStateFromSearchParams = useCallback((params: URLSearchParams) => {
-    const sampleParam = params.get("sample")
-    const view = params.get("view")
-    if (sampleParam === "1" || sampleParam === "heavy" || sampleParam === "lurker") {
-      const variant: TikTokSampleVariant = sampleParam === "lurker" ? "lurker" : "heavy"
-      const dataset = createSampleTikTokDataset(variant)
-      const range = parseTikTokPeriodParam(params.get("period"), getTikTokAvailableYears(dataset))
-      setInitialRange(range)
-      setSession({ dataset, range, isSample: true, sampleVariant: variant })
-      syncTikTokUrlView("dashboard", { isSample: true, sampleVariant: variant, range, replace: true })
-      return
-    }
-    if (view !== "dashboard") {
-      setSession(null)
-    }
-  }, [])
+  const syncStateFromSearchParams = useCallback(
+    (params: URLSearchParams, options?: { trackUrlSample?: boolean }) => {
+      const sampleParam = params.get("sample")
+      const view = params.get("view")
+      if (sampleParam === "1" || sampleParam === "heavy" || sampleParam === "lurker") {
+        const variant: TikTokSampleVariant = sampleParam === "lurker" ? "lurker" : "heavy"
+        const dataset = createSampleTikTokDataset(variant)
+        const range = parseTikTokPeriodParam(params.get("period"), getTikTokAvailableYears(dataset))
+        if (options?.trackUrlSample) {
+          trackEvent("sample_recap_open", { platform: "tiktok", variant, source: "url_param", locale })
+        }
+        setInitialRange(range)
+        setSession({ dataset, range, isSample: true, sampleVariant: variant })
+        syncTikTokUrlView("dashboard", { isSample: true, sampleVariant: variant, range, replace: true })
+        return
+      }
+      if (view !== "dashboard") {
+        setSession(null)
+      }
+    },
+    [locale],
+  )
 
   useEffect(() => {
     const handoff = consumeTikTokDatasetSession()
@@ -233,7 +255,7 @@ export default function TikTokAnalyzer({ locale = "en", landingSections }: TikTo
 
     if (params.has("sample")) {
       startTransition(() => {
-        syncStateFromSearchParams(params)
+        syncStateFromSearchParams(params, { trackUrlSample: true })
       })
     }
   }, [syncStateFromSearchParams])
