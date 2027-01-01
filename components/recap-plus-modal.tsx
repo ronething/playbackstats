@@ -530,8 +530,8 @@ export default function RecapPlusModal({
                     </span>
                   </div>
                   <div className="divide-y divide-white/[0.07] overflow-hidden rounded-xl border border-white/10 bg-black/40">
-                    {previewItems.slice(0, 3).map((item) => (
-                      <div key={item.rank} className="flex items-center justify-between gap-2 px-3 py-1.5 text-xs">
+                    {previewItems.slice(0, 3).map((item, idx) => (
+                      <div key={`${item.rank}-${idx}`} className="flex items-center justify-between gap-2 px-3 py-1.5 text-xs">
                         <div className="flex min-w-0 items-center gap-2.5">
                           <span className="w-7 shrink-0 font-mono font-semibold tabular-nums text-amber-300">
                             #{String(item.rank).padStart(2, "0")}

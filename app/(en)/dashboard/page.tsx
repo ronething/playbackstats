@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react"
 import { useRouter } from "next/navigation"
-import { Filter, Image as ImageIcon, Info, Lock, Play, RotateCcw, Sparkles, Unlock } from "lucide-react"
+import { Filter, Image as ImageIcon, Info, Lock, Play, RotateCcw, Search, Sparkles, Trash2, Unlock } from "lucide-react"
 
 import CopyDesktopLinkButton from "@/components/copy-desktop-link-button"
 import AiRoastCard from "@/components/dashboard/ai-roast-card"
@@ -40,15 +40,18 @@ import {
 import { getLandingContent, isLocale, localizeHome, type Locale } from "@/lib/i18n"
 import {
   cleanCheckoutCallbackUrl,
+  clearLocalSessionMeta,
   clearPendingDataset,
   getPlusStatusSnapshot,
   loadPendingDataset,
+  saveLocalSessionMeta,
   savePendingDataset,
   subscribePlusStatus,
 } from "@/lib/recap-plus-client"
 import { getRecapPlusCopy, type PlusFeatureSource, type PlusUpgradeRequest } from "@/lib/recap-plus-i18n"
 import type { RoastSummaryInput } from "@/lib/roast-schema"
 import { createSampleYoutubeSession } from "@/lib/sample-datasets"
+import { scrollToTargetAndFocus } from "@/lib/scroll-to-target"
 import type { ShareCardTemplate } from "@/lib/share-card-canvas"
 import { buildYoutubeShareCardModel } from "@/lib/youtube-share-card"
 import {
@@ -62,8 +65,13 @@ import {
   type YoutubeFilterOptions,
   type YoutubeStats,
 } from "@/lib/youtube-analysis"
-import { loadYoutubeDashboard, saveYoutubeDashboard } from "@/lib/youtube-dashboard-storage"
 import {
+  clearYoutubeDashboard,
+  loadYoutubeDashboard,
+  saveYoutubeDashboard,
+} from "@/lib/youtube-dashboard-storage"
+import {
+  clearYoutubeDatasetSession,
   getYoutubeDatasetSession,
   resolvePendingYoutubeSource,
   setYoutubeDatasetSession,
@@ -214,10 +222,19 @@ export default function DashboardPage() {
       try {
         const memorySession = getYoutubeDatasetSession()
         if (memorySession && Boolean(memorySession.isSample) === wantsSample) {
-          if (!memorySession.isSample) {
-            void clearPendingDataset("youtube")
-          }
           const resolvedLocale = resolveDashboardLocale(queryLang, memorySession.locale)
+          if (!memorySession.isSample) {
+            const resumable: PersistedYoutubeSession = {
+              ...memorySession,
+              locale: resolvedLocale,
+              restoreSource: "session_resume",
+            }
+            void savePendingDataset("youtube", resumable)
+            saveLocalSessionMeta("youtube", {
+              recordCount: memorySession.dataset.summary.totalRecords,
+              locale: resolvedLocale,
+            })
+          }
           if (cancelled) return
           activateMemorySession(memorySession, requestedPeriod, resolvedLocale)
           if (!trackedInitialViewRef.current) {
@@ -230,24 +247,37 @@ export default function DashboardPage() {
           return
         }
 
-        // Restore dataset persisted locally in IndexedDB (checkout redirect or cross-locale upload handoff)
-        const persistedSession = await loadPendingDataset<PersistedYoutubeSession>("youtube")
-        if (cancelled) return
-        if (persistedSession?.dataset) {
-          const { restoreSource, ...sessionPayload } = persistedSession
-          await clearPendingDataset("youtube")
-          setYoutubeDatasetSession(sessionPayload)
-          const resolvedLocale = resolveDashboardLocale(queryLang, sessionPayload.locale)
+        // Restore dataset persisted locally in IndexedDB (fresh upload, checkout return, or session resume)
+        if (!wantsSample) {
+          const persistedSession = await loadPendingDataset<PersistedYoutubeSession>("youtube")
           if (cancelled) return
-          activateMemorySession(sessionPayload, requestedPeriod, resolvedLocale)
-          if (!trackedInitialViewRef.current) {
-            trackedInitialViewRef.current = true
-            trackEvent("dashboard_view", {
-              source: resolvePendingYoutubeSource({ restoreSource }),
-              locale: resolvedLocale,
-            })
+          if (persistedSession?.dataset) {
+            const { restoreSource, ...sessionPayload } = persistedSession
+            const resolvedLocale = resolveDashboardLocale(queryLang, sessionPayload.locale)
+            if (!sessionPayload.isSample) {
+              const resumable: PersistedYoutubeSession = {
+                ...sessionPayload,
+                locale: resolvedLocale,
+                restoreSource: "session_resume",
+              }
+              void savePendingDataset("youtube", resumable)
+              saveLocalSessionMeta("youtube", {
+                recordCount: sessionPayload.dataset.summary.totalRecords,
+                locale: resolvedLocale,
+              })
+            }
+            setYoutubeDatasetSession(sessionPayload)
+            if (cancelled) return
+            activateMemorySession(sessionPayload, requestedPeriod, resolvedLocale)
+            if (!trackedInitialViewRef.current) {
+              trackedInitialViewRef.current = true
+              trackEvent("dashboard_view", {
+                source: resolvePendingYoutubeSource({ restoreSource }),
+                locale: resolvedLocale,
+              })
+            }
+            return
           }
-          return
         }
 
         if (wantsSample) {
@@ -347,6 +377,15 @@ export default function DashboardPage() {
     router.push(`${homeHref}#upload`)
   }
 
+  const handleClearLocalSession = async () => {
+    trackEvent("local_session_clear", { platform: "youtube", surface: "dashboard", locale })
+    clearYoutubeDatasetSession()
+    clearYoutubeDashboard()
+    clearLocalSessionMeta("youtube")
+    await clearPendingDataset("youtube")
+    router.push(`${homeHref}#upload`)
+  }
+
   const handleDirectUploadComplete = (nextSession: InMemoryYoutubeSession) => {
     const requestedPeriod = new URLSearchParams(window.location.search).get("period")
     const effectivePeriod = nextSession.isSample ? (requestedPeriod ?? "2026") : requestedPeriod
@@ -355,6 +394,17 @@ export default function DashboardPage() {
       const params = new URLSearchParams({ sample: "1", period: effectivePeriod ?? "2026" })
       if (locale !== "en") params.set("lang", locale)
       window.history.replaceState(null, "", `/dashboard?${params.toString()}`)
+    } else {
+      const resumable: PersistedYoutubeSession = {
+        ...nextSession,
+        locale,
+        restoreSource: "session_resume",
+      }
+      void savePendingDataset("youtube", resumable)
+      saveLocalSessionMeta("youtube", {
+        recordCount: nextSession.dataset.summary.totalRecords,
+        locale,
+      })
     }
     trackEvent("dashboard_view", {
       source: nextSession.isSample ? "sample_recap" : "fresh_upload",
@@ -782,6 +832,30 @@ export default function DashboardPage() {
                     <span>Creator Circle</span>
                   </a>
 
+                  <a
+                    href="#deep-rankings-vault"
+                    onClick={(event) => {
+                      event.preventDefault()
+                      trackEvent("hero_rankings_jump", {
+                        platform: "youtube",
+                        locale,
+                        is_sample: Boolean(session?.isSample),
+                      })
+                      if (window.innerWidth < 1024) {
+                        setMobileTab("charts")
+                        requestAnimationFrame(() => {
+                          void scrollToTargetAndFocus("deep-rankings-vault", 'input[type="search"]')
+                        })
+                        return
+                      }
+                      void scrollToTargetAndFocus("deep-rankings-vault", 'input[type="search"]')
+                    }}
+                    className="inline-flex h-11 items-center gap-2 rounded-xl border border-amber-300/30 bg-amber-400/10 px-4 text-sm font-medium text-amber-100 transition-all hover:border-amber-300/50 hover:bg-amber-400/20 active:scale-[0.98]"
+                  >
+                    <Search className="h-4 w-4 text-amber-300" aria-hidden="true" />
+                    <span>Top 100 &amp; Search</span>
+                  </a>
+
                   <button
                     type="button"
                     onClick={() => {
@@ -813,6 +887,19 @@ export default function DashboardPage() {
                       {isPlus ? getRecapPlusCopy(locale).badgeActive : getRecapPlusCopy(locale).badgeIdle}
                     </span>
                   </button>
+
+                  {session && !session.isSample && (
+                    <button
+                      type="button"
+                      onClick={() => void handleClearLocalSession()}
+                      aria-label="Clear local history data"
+                      title="Clear local history data"
+                      className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 text-xs font-medium text-zinc-400 transition-colors hover:border-white/20 hover:bg-white/[0.08] hover:text-zinc-200"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span className="hidden xl:inline">Clear local data</span>
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -1000,6 +1087,12 @@ export default function DashboardPage() {
                     preview={roastPreviewState.preview}
                     loading={roastPreviewState.loading}
                     onRoastVisible={() => setMobileRoastPrefetch(true)}
+                    onOpenRankings={() => {
+                      setMobileTab("charts")
+                      requestAnimationFrame(() => {
+                        void scrollToTargetAndFocus("deep-rankings-vault", 'input[type="search"]')
+                      })
+                    }}
                     onOpenRoast={() => setMobileTab("roast")}
                     onOpenStudio={() => setMobileTab("studio")}
                   />

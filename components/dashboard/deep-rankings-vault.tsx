@@ -1,13 +1,19 @@
 "use client"
 
 import { useId, useMemo, useRef, useState } from "react"
-import { CalendarDays, ChevronDown, Lock, Search, Sparkles, Unlock, X } from "lucide-react"
+import { ArrowUpRight, CalendarDays, ChevronDown, Lock, Search, Sparkles, Unlock, X } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { trackEvent } from "@/lib/analytics"
 import type { Locale } from "@/lib/i18n"
-import { getRecapPlusCopy, type PlusUpgradeRequest } from "@/lib/recap-plus-i18n"
+import { getRecapPlusCopy, type PlusPreviewRankItem, type PlusUpgradeRequest } from "@/lib/recap-plus-i18n"
 import type { SpotifyRankedArtist, SpotifyRankedTrack, SpotifyStream } from "@/lib/spotify-analysis"
+import {
+  buildSpotifyVaultExternalUrl,
+  buildVaultPreviewItems,
+  buildYoutubeVaultExternalUrl,
+  splitObscuredName,
+} from "@/lib/vault-preview"
 import type {
   YoutubeChannelCount,
   YoutubeNormalizedRecord,
@@ -23,6 +29,7 @@ export interface VaultEntry {
   metricSecondary?: string
   firstDate?: string
   lastDate?: string
+  externalUrl?: string
 }
 
 interface DeepRankingsVaultProps {
@@ -53,18 +60,6 @@ function localDateKey(ts: number): string {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
 }
 
-function splitObscuredName(name: string): { prefix: string; rest: string } {
-  const trimmed = name.trim()
-  if (trimmed.length <= 3) {
-    return { prefix: trimmed.slice(0, 1), rest: `${trimmed.slice(1)}••••` }
-  }
-  const revealCount = Math.min(4, Math.max(2, Math.floor(trimmed.length * 0.25)))
-  return {
-    prefix: trimmed.slice(0, revealCount),
-    rest: trimmed.slice(revealCount),
-  }
-}
-
 export default function DeepRankingsVault({
   platform,
   locale = "en",
@@ -80,7 +75,6 @@ export default function DeepRankingsVault({
   const [tab, setTab] = useState<"primary" | "secondary">("primary")
   const [query, setQuery] = useState("")
   const [expandedAll, setExpandedAll] = useState(false)
-  const [peekedRank, setPeekedRank] = useState<number | null>(null)
   const loggedSearchRef = useRef(false)
 
   // Build full searchable primary & secondary ranked lists (covering 100% of in-memory records when present, else Top 100)
@@ -143,6 +137,7 @@ export default function DeepRankingsVault({
             metricPrimary: `${entry.count.toLocaleString("en-US")}×`,
             firstDate: entry.firstDate,
             lastDate: entry.lastDate,
+            externalUrl: buildYoutubeVaultExternalUrl(id),
           }))
         return { primaryEntries: primary, secondaryEntries: secondary }
       }
@@ -166,6 +161,7 @@ export default function DeepRankingsVault({
           metricPrimary: `${vid.count.toLocaleString("en-US")}×`,
           firstDate: vid.firstWatchedDate,
           lastDate: vid.lastWatchedDate,
+          externalUrl: buildYoutubeVaultExternalUrl(vid.id),
         })),
       }
     }
@@ -182,7 +178,7 @@ export default function DeepRankingsVault({
         >()
         const trkMap = new Map<
           string,
-          { name: string; artist: string; ms: number; plays: number; firstDate: string; lastDate: string }
+          { name: string; artist: string; trackUri?: string; ms: number; plays: number; firstDate: string; lastDate: string }
         >()
         for (const s of spotifyData.activeStreams) {
           const isPlay = s.msPlayed >= 30_000
@@ -202,9 +198,10 @@ export default function DeepRankingsVault({
           const tKey = s.trackUri || `${aKey}::${s.track.toLocaleLowerCase()}`
           let t = trkMap.get(tKey)
           if (!t) {
-            t = { name: s.track, artist: s.artist, ms: 0, plays: 0, firstDate: dKey, lastDate: dKey }
+            t = { name: s.track, artist: s.artist, trackUri: s.trackUri, ms: 0, plays: 0, firstDate: dKey, lastDate: dKey }
             trkMap.set(tKey, t)
           }
+          if (!t.trackUri && s.trackUri) t.trackUri = s.trackUri
           t.ms += s.msPlayed
           t.plays += Number(isPlay)
           if (dKey < t.firstDate) t.firstDate = dKey
@@ -235,6 +232,7 @@ export default function DeepRankingsVault({
             metricSecondary: `${(entry.ms / 3_600_000).toFixed(1)}h`,
             firstDate: entry.firstDate,
             lastDate: entry.lastDate,
+            externalUrl: buildSpotifyVaultExternalUrl(entry.trackUri, entry.name, entry.artist),
           }))
         return { primaryEntries: primary, secondaryEntries: secondary }
       }
@@ -259,6 +257,7 @@ export default function DeepRankingsVault({
           metricSecondary: `${track.hours.toFixed(1)}h`,
           firstDate: track.firstPlayedDate,
           lastDate: track.lastPlayedDate,
+          externalUrl: buildSpotifyVaultExternalUrl(track.trackUri, track.name, track.artist),
         })),
       }
     }
@@ -286,7 +285,12 @@ export default function DeepRankingsVault({
     return null
   }
 
-  const handleTriggerUnlock = (feature: string, customHighlight?: string, focusRank?: number | null) => {
+  const handleTriggerUnlock = (
+    feature: string,
+    customHighlight?: string,
+    focusRank?: number | null,
+    customPreviewItems?: PlusPreviewRankItem[],
+  ) => {
     trackEvent("recap_plus_gate_click", {
       platform,
       feature,
@@ -302,24 +306,19 @@ export default function DeepRankingsVault({
         .replace("{total}", totalEntries.toLocaleString("en-US"))
 
     const startIdx = focusRank ? Math.max(0, beyondTop10.findIndex((item) => item.rank === focusRank)) : 0
-    const previewItems = beyondTop10.slice(startIdx, startIdx + 3).map((item) => {
-      const obscured = splitObscuredName(item.title)
-      return {
-        rank: item.rank,
-        prefix: obscured.prefix,
-        rest: obscured.rest,
-        meta: item.firstDate ? item.firstDate.slice(0, 4) : undefined,
-      }
-    })
+    const previewItems =
+      customPreviewItems && customPreviewItems.length > 0
+        ? customPreviewItems
+        : buildVaultPreviewItems(beyondTop10, startIdx, 3)
     onRequestPlusUpgrade({ contextHighlight: highlight, previewItems })
   }
 
   const handlePeekLockedRow = (rank: number) => {
-    setPeekedRank((current) => (current === rank ? null : rank))
     trackEvent("recap_plus_vault_row_peek", {
       platform,
       rank,
     })
+    handleTriggerUnlock(`rank_${rank}_row`, undefined, rank)
   }
 
   const handleQueryChange = (nextValue: string) => {
@@ -443,119 +442,158 @@ export default function DeepRankingsVault({
 
       {/* Free User Locked Search Match Feedback */}
       {!isPlus && trimmedQuery.length >= 2 && (
-        <div className="mt-3 flex flex-col gap-3 rounded-xl border border-amber-300/35 bg-amber-400/10 p-3.5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-2 text-xs leading-5 text-amber-100">
-            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
-            <span>
-              {searchMatches.length > 0
-                ? copy.lockedMatchBanner.replace("{count}", searchMatches.length.toLocaleString("en-US"))
-                : copy.lockedNoMatchBanner}
-            </span>
-          </div>
-          <Button
-            type="button"
-            size="sm"
-            onClick={() =>
-              handleTriggerUnlock(
-                "history_search_reveal",
-                searchMatches.length > 0
+        <div className="mt-3 space-y-2.5 rounded-xl border border-amber-300/35 bg-amber-400/10 p-3.5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-2 text-xs leading-5 text-amber-100">
+              <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
+              <span>
+                {searchMatches.length > 0
                   ? copy.lockedMatchBanner.replace("{count}", searchMatches.length.toLocaleString("en-US"))
-                  : undefined,
-              )
-            }
-            className="h-9 shrink-0 bg-amber-300 text-xs font-semibold text-zinc-950 hover:bg-amber-200"
-          >
-            <Lock className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-            <span>{copy.unlockVaultCta}</span>
-          </Button>
+                  : copy.lockedNoMatchBanner}
+              </span>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() =>
+                handleTriggerUnlock(
+                  "history_search_reveal",
+                  searchMatches.length > 0
+                    ? copy.lockedMatchBanner.replace("{count}", searchMatches.length.toLocaleString("en-US"))
+                    : undefined,
+                  null,
+                  searchMatches.length > 0 ? buildVaultPreviewItems(searchMatches, 0, 3) : undefined,
+                )
+              }
+              className="h-9 shrink-0 bg-amber-300 text-xs font-semibold text-zinc-950 hover:bg-amber-200"
+            >
+              <Lock className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+              <span>{copy.unlockVaultCta}</span>
+            </Button>
+          </div>
+
+          {searchMatches.length > 0 && (
+            <div className="divide-y divide-white/[0.06] overflow-hidden rounded-xl border border-amber-300/20 bg-black/40">
+              {searchMatches.slice(0, 3).map((row) => {
+                const obscured = splitObscuredName(row.title)
+                const matchBannerText = copy.lockedMatchBanner.replace(
+                  "{count}",
+                  searchMatches.length.toLocaleString("en-US"),
+                )
+                return (
+                  <button
+                    key={`match-${row.key}`}
+                    type="button"
+                    onClick={() =>
+                      handleTriggerUnlock(
+                        "history_search_row_click",
+                        matchBannerText,
+                        null,
+                        buildVaultPreviewItems(searchMatches, 0, 3),
+                      )
+                    }
+                    className="group flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-amber-400/[0.08]"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="w-8 shrink-0 font-mono text-xs font-semibold tabular-nums text-amber-300">
+                        #{pad2(row.rank)}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-zinc-100">
+                          <span>{obscured.prefix}</span>
+                          <span aria-hidden="true" inert className="select-none text-zinc-400 blur-[5px]">
+                            {obscured.rest}
+                          </span>
+                        </p>
+                        {row.firstDate && (
+                          <p className="mt-0.5 flex items-center gap-1 font-mono text-[11px] text-zinc-500">
+                            <CalendarDays className="h-3 w-3" aria-hidden="true" />
+                            <span>
+                              {copy.firstWatchedPrefix} {row.firstDate.slice(0, 4)}-••-••
+                            </span>
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2.5">
+                      <span
+                        aria-hidden="true"
+                        inert
+                        className="select-none font-mono text-sm font-semibold tabular-nums text-zinc-300 blur-[4px]"
+                      >
+                        {row.metricPrimary}
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/30 bg-amber-400/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-200 group-hover:bg-amber-400/20">
+                        <Lock className="h-2.5 w-2.5" aria-hidden="true" />
+                        <span>Plus</span>
+                      </span>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+          )}
         </div>
       )}
 
       {/* Locked Ranks #11–#15 Preview for Free Users */}
       {!isPlus && (
         <div className="mt-4 space-y-3">
-          <div className="divide-y divide-white/[0.06] overflow-hidden rounded-xl border border-white/[0.08] bg-black/30">
-            {lockedPreviewRows.map((row) => {
-              const obscured = splitObscuredName(row.title)
-              const isPeeked = peekedRank === row.rank
-              return (
-                <button
-                  key={row.key}
-                  type="button"
-                  aria-pressed={isPeeked}
-                  onClick={() => handlePeekLockedRow(row.rank)}
-                  className={`group flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors ${
-                    isPeeked ? "bg-amber-400/[0.11]" : "hover:bg-amber-400/[0.06]"
-                  }`}
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="w-7 shrink-0 font-mono text-xs font-semibold tabular-nums text-amber-300/90">
-                      #{pad2(row.rank)}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-zinc-100">
-                        <span>{obscured.prefix}</span>
-                        <span aria-hidden="true" inert className="select-none text-zinc-400 blur-[5px]">
-                          {obscured.rest}
-                        </span>
-                      </p>
-                      {row.firstDate && (
-                        <p className="mt-0.5 flex items-center gap-1 font-mono text-[11px] text-zinc-500">
-                          <CalendarDays className="h-3 w-3" aria-hidden="true" />
-                          <span>
-                            {copy.firstWatchedPrefix} {row.firstDate.slice(0, 4)}-••-••
+          {!(trimmedQuery.length >= 2 && searchMatches.length > 0) && (
+            <div className="divide-y divide-white/[0.06] overflow-hidden rounded-xl border border-white/[0.08] bg-black/30">
+              {lockedPreviewRows.map((row) => {
+                const obscured = splitObscuredName(row.title)
+                return (
+                  <button
+                    key={row.key}
+                    type="button"
+                    onClick={() => handlePeekLockedRow(row.rank)}
+                    className="group flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-amber-400/[0.06]"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="w-7 shrink-0 font-mono text-xs font-semibold tabular-nums text-amber-300/90">
+                        #{pad2(row.rank)}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-zinc-100">
+                          <span>{obscured.prefix}</span>
+                          <span aria-hidden="true" inert className="select-none text-zinc-400 blur-[5px]">
+                            {obscured.rest}
                           </span>
                         </p>
-                      )}
+                        {row.firstDate && (
+                          <p className="mt-0.5 flex items-center gap-1 font-mono text-[11px] text-zinc-500">
+                            <CalendarDays className="h-3 w-3" aria-hidden="true" />
+                            <span>
+                              {copy.firstWatchedPrefix} {row.firstDate.slice(0, 4)}-••-••
+                            </span>
+                          </p>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2.5">
-                    <span
-                      aria-hidden="true"
-                      inert
-                      className="select-none font-mono text-sm font-semibold tabular-nums text-zinc-300 blur-[4px]"
-                    >
-                      {row.metricPrimary}
-                    </span>
-                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/30 bg-amber-400/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-200 group-hover:bg-amber-400/20">
-                      <Lock className="h-2.5 w-2.5" aria-hidden="true" />
-                      <span>Plus</span>
-                    </span>
-                  </div>
-                </button>
-              )
-            })}
-          </div>
-
-          {peekedRank !== null && (
-            <div
-              role="status"
-              className="flex flex-col gap-2.5 rounded-xl border border-amber-300/35 bg-amber-400/[0.1] px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div className="min-w-0 space-y-0.5">
-                <p className="text-xs font-semibold text-white">
-                  #{pad2(peekedRank)} · {plusCopy.modal.highlightTemplates.rankings
-                    .replace("{max}", String(Math.min(100, Math.max(primaryEntries.length, secondaryEntries.length))))
-                    .replace("{total}", (primaryEntries.length + secondaryEntries.length).toLocaleString("en-US"))}
-                </p>
-                <p className="font-mono text-[11px] text-amber-200/90">{plusCopy.modal.oneTimePill}</p>
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => handleTriggerUnlock(`rank_${peekedRank}_inline_unlock`, undefined, peekedRank)}
-                className="h-9 shrink-0 bg-amber-300 text-xs font-semibold text-zinc-950 hover:bg-amber-200"
-              >
-                <Sparkles className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                <span>{plusCopy.modal.sourceCta.top_rankings}</span>
-              </Button>
+                    <div className="flex shrink-0 items-center gap-2.5">
+                      <span
+                        aria-hidden="true"
+                        inert
+                        className="select-none font-mono text-sm font-semibold tabular-nums text-zinc-300 blur-[4px]"
+                      >
+                        {row.metricPrimary}
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/30 bg-amber-400/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-200 group-hover:bg-amber-400/20">
+                        <Lock className="h-2.5 w-2.5" aria-hidden="true" />
+                        <span>Plus</span>
+                      </span>
+                    </div>
+                  </button>
+                )
+              })}
             </div>
           )}
 
           <div className="space-y-1.5">
             <Button
               type="button"
-              onClick={() => handleTriggerUnlock("top_100_cta", undefined, peekedRank)}
+              onClick={() => handleTriggerUnlock("top_100_cta")}
               className="h-11 w-full bg-amber-300 text-sm font-semibold text-zinc-950 hover:bg-amber-200"
             >
               <Lock className="mr-2 h-4 w-4" aria-hidden="true" />
@@ -585,9 +623,25 @@ export default function DeepRankingsVault({
                       #{pad2(row.rank)}
                     </span>
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-white" title={row.title}>
-                        {row.title}
-                      </p>
+                      {row.externalUrl ? (
+                        <a
+                          href={row.externalUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={row.title}
+                          className="group/link inline-flex max-w-full items-center gap-1 text-sm font-medium text-white transition-colors hover:text-amber-200"
+                        >
+                          <span className="truncate">{row.title}</span>
+                          <ArrowUpRight
+                            className="h-3.5 w-3.5 shrink-0 text-zinc-500 transition-colors group-hover/link:text-amber-300"
+                            aria-hidden="true"
+                          />
+                        </a>
+                      ) : (
+                        <p className="truncate text-sm font-medium text-white" title={row.title}>
+                          {row.title}
+                        </p>
+                      )}
                       <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-zinc-400">
                         {row.subtitle && <span className="truncate">{row.subtitle}</span>}
                         {row.firstDate && (

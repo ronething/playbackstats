@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation"
 import { AlertCircle, ArrowDown, ArrowUpRight, CheckCircle2, FileArchive, FileCode2, FileJson, FolderOpen, Loader2, Music2, Play, ShieldCheck, Smartphone, Upload, X } from "lucide-react"
 
 import CopyDesktopLinkButton from "@/components/copy-desktop-link-button"
+import LocalSessionResumeBanner from "@/components/local-session-resume-banner"
 import MobileOutputHero from "@/components/mobile/mobile-output-hero"
 import TakeoutWaitPanel from "@/components/takeout-wait-panel"
 import { Button } from "@/components/ui/button"
@@ -20,9 +21,17 @@ import {
   getSafeFileExt,
   trackEvent,
 } from "@/lib/analytics"
-import { savePendingDataset } from "@/lib/recap-plus-client"
-import { saveYoutubeDashboard } from "@/lib/youtube-dashboard-storage"
 import {
+  clearLocalSessionMeta,
+  clearPendingDataset,
+  getLocalSessionMeta,
+  saveLocalSessionMeta,
+  savePendingDataset,
+} from "@/lib/recap-plus-client"
+import { clearYoutubeDashboard, saveYoutubeDashboard } from "@/lib/youtube-dashboard-storage"
+import {
+  clearYoutubeDatasetSession,
+  getYoutubeDatasetSession,
   setYoutubeDatasetSession,
   type InMemoryYoutubeSession,
   type PersistedYoutubeSession,
@@ -226,11 +235,32 @@ export default function FileUploadForm({
   const [isTikTokHandoff, setIsTikTokHandoff] = useState(false)
   const [showTakeoutWait, setShowTakeoutWait] = useState(false)
   const [pickerDismissed, setPickerDismissed] = useState(false)
+  const [sessionCleared, setSessionCleared] = useState(false)
   const isInAppBrowser = useSyncExternalStore(
     () => () => {},
     detectInAppBrowser,
     () => false,
   )
+  const resumableSnapshot = useSyncExternalStore(
+    () => () => {},
+    () => {
+      if (surface !== "landing") return null
+      const inMemory = getYoutubeDatasetSession()
+      if (inMemory && !inMemory.isSample) {
+        return `${inMemory.dataset.summary.totalRecords}|${inMemory.locale ?? locale}`
+      }
+      const meta = getLocalSessionMeta("youtube")
+      return meta ? `${meta.recordCount}|${meta.locale ?? locale}` : null
+    },
+    () => null,
+  )
+  const resumableSession =
+    !sessionCleared && resumableSnapshot
+      ? {
+          recordCount: Number(resumableSnapshot.split("|")[0]),
+          locale: resumableSnapshot.split("|")[1] || locale,
+        }
+      : null
 
   useEffect(() => {
     if (errorState) {
@@ -490,6 +520,10 @@ export default function FileUploadForm({
       // never drop the freshly parsed interactive dataset into read-only snapshot mode.
       const handoff: PersistedYoutubeSession = { ...nextSession, restoreSource: "fresh_upload" }
       await savePendingDataset("youtube", handoff)
+      saveLocalSessionMeta("youtube", {
+        recordCount: dataset.summary.totalRecords,
+        locale,
+      })
 
       const dashboardParams = new URLSearchParams()
       if (locale !== "en") dashboardParams.set("lang", locale)
@@ -671,6 +705,38 @@ export default function FileUploadForm({
 
       {!file ? (
         <>
+          {surface === "landing" && resumableSession && (
+            <LocalSessionResumeBanner
+              platform="youtube"
+              locale={locale}
+              recordCount={resumableSession.recordCount}
+              onResume={() => {
+                trackEvent("local_session_resume", {
+                  platform: "youtube",
+                  locale,
+                  surface: "landing",
+                })
+                const targetLocale =
+                  resumableSession.locale && resumableSession.locale !== "en"
+                    ? resumableSession.locale
+                    : locale
+                router.push(targetLocale !== "en" ? `/dashboard?lang=${targetLocale}` : "/dashboard")
+              }}
+              onClear={() => {
+                trackEvent("local_session_clear", {
+                  platform: "youtube",
+                  locale,
+                  surface: "landing",
+                })
+                clearYoutubeDatasetSession()
+                clearYoutubeDashboard()
+                clearLocalSessionMeta("youtube")
+                void clearPendingDataset("youtube")
+                setSessionCleared(true)
+              }}
+            />
+          )}
+
           {surface === "landing" && (
             <div className="space-y-4 sm:hidden">
               <MobileOutputHero platform="youtube" locale={locale} />

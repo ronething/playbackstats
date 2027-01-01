@@ -5,6 +5,7 @@ import type { RoastFullResult, RoastPreviewResult, RoastSummaryInput, RoastTone 
 
 const PLUS_TOKEN_KEY = "playbackstats:plus_token:v1"
 const PENDING_CHECKOUT_KEY = "playbackstats:pending_checkout:v1"
+const LOCAL_SESSION_META_PREFIX = "playbackstats:local_session_meta:v1:"
 const ROAST_PREVIEW_CACHE_KEY = "playbackstats:roast_preview_cache:v1"
 export const PAID_ORDER_DEDUPE_PREFIX = "rybbit_paid_order_"
 const MAX_CACHED_ROAST_PREVIEWS = 12
@@ -248,6 +249,67 @@ function openCheckoutDb(): Promise<IDBDatabase | null> {
 }
 
 export type PendingDatasetKey = "youtube" | "spotify" | "youtube-music" | "tiktok" | "apple-music" | "netflix"
+
+export interface LocalSessionMeta {
+  platform: PendingDatasetKey
+  recordCount: number
+  savedAt: number
+  locale?: string
+}
+
+export function saveLocalSessionMeta(
+  key: PendingDatasetKey,
+  meta: Omit<LocalSessionMeta, "platform" | "savedAt">,
+): void {
+  if (typeof window === "undefined") return
+  try {
+    const entry: LocalSessionMeta = {
+      platform: key,
+      recordCount: Math.max(0, Math.floor(meta.recordCount)),
+      savedAt: Date.now(),
+      locale: meta.locale,
+    }
+    window.sessionStorage.setItem(`${LOCAL_SESSION_META_PREFIX}${key}`, JSON.stringify(entry))
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function getLocalSessionMeta(key: PendingDatasetKey): LocalSessionMeta | null {
+  if (typeof window === "undefined") return null
+  try {
+    const raw = window.sessionStorage.getItem(`${LOCAL_SESSION_META_PREFIX}${key}`)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<LocalSessionMeta>
+    if (
+      parsed.platform !== key ||
+      typeof parsed.recordCount !== "number" ||
+      parsed.recordCount <= 0 ||
+      typeof parsed.savedAt !== "number" ||
+      Date.now() - parsed.savedAt > DATASET_TTL_MS
+    ) {
+      window.sessionStorage.removeItem(`${LOCAL_SESSION_META_PREFIX}${key}`)
+      return null
+    }
+    return {
+      platform: key,
+      recordCount: parsed.recordCount,
+      savedAt: parsed.savedAt,
+      locale: typeof parsed.locale === "string" ? parsed.locale : undefined,
+    }
+  } catch {
+    return null
+  }
+}
+
+export function clearLocalSessionMeta(key: PendingDatasetKey): void {
+  if (typeof window === "undefined") return
+  try {
+    window.sessionStorage.removeItem(`${LOCAL_SESSION_META_PREFIX}${key}`)
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 export async function savePendingDataset<T>(key: PendingDatasetKey, payload: T): Promise<void> {
   const db = await openCheckoutDb()

@@ -9,6 +9,7 @@ import {
   Lock,
   Play,
   RotateCcw,
+  Search,
   Sparkles,
   Unlock,
   X,
@@ -55,6 +56,7 @@ import {
 } from "@/lib/recap-plus-client"
 import { getRecapPlusCopy, type PlusFeatureSource, type PlusUpgradeRequest } from "@/lib/recap-plus-i18n"
 import type { RoastSummaryInput } from "@/lib/roast-schema"
+import { scrollToTargetAndFocus } from "@/lib/scroll-to-target"
 import type { ShareCardTemplate } from "@/lib/share-card-canvas"
 import { localizeSpotifyPath } from "@/lib/spotify-i18n"
 import { buildSpotifySearchUrl, buildSpotifyTrackLinks } from "@/lib/spotify-links"
@@ -562,6 +564,30 @@ export default function SpotifyDashboard({
               >
                 <ImageIcon className="h-4 w-4 text-zinc-300" aria-hidden="true" />
                 <span>Artist Circle</span>
+              </a>
+
+              <a
+                href="#deep-rankings-vault"
+                onClick={(event) => {
+                  event.preventDefault()
+                  trackEvent("hero_rankings_jump", {
+                    platform: "spotify",
+                    locale,
+                    is_sample: Boolean(dataset.isSample),
+                  })
+                  if (window.innerWidth < 1024) {
+                    setMobileTab("charts")
+                    requestAnimationFrame(() => {
+                      void scrollToTargetAndFocus("deep-rankings-vault", 'input[type="search"]')
+                    })
+                    return
+                  }
+                  void scrollToTargetAndFocus("deep-rankings-vault", 'input[type="search"]')
+                }}
+                className="inline-flex h-11 items-center gap-2 rounded-xl border border-amber-300/30 bg-amber-400/10 px-4 text-sm font-medium text-amber-100 transition-all hover:border-amber-300/50 hover:bg-amber-400/20 active:scale-[0.98]"
+              >
+                <Search className="h-4 w-4 text-amber-300" aria-hidden="true" />
+                <span>Top 100 &amp; Search</span>
               </a>
 
               <Button
@@ -1087,6 +1113,12 @@ export default function SpotifyDashboard({
           preview={roastPreviewState.preview}
           loading={roastPreviewState.loading}
           onRoastVisible={() => setMobileRoastPrefetch(true)}
+          onOpenRankings={() => {
+            setMobileTab("charts")
+            requestAnimationFrame(() => {
+              void scrollToTargetAndFocus("deep-rankings-vault", 'input[type="search"]')
+            })
+          }}
           onOpenRoast={() => setMobileTab("roast")}
           onOpenStudio={() => setMobileTab("studio")}
         />
