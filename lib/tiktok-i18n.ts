@@ -297,9 +297,9 @@ const EN_CONTENT: TikTokLocaleContent = {
     eyebrow: "How to get your file",
     title: "Export TikTok JSON in 4 quick steps",
     description:
-      "Works on both the TikTok mobile app and desktop web. The only critical setting is choosing JSON instead of TXT.",
+      "Works on both the TikTok mobile app and desktop web. JSON is recommended for the richest stats, and standard TikTok TXT ZIP exports also parse locally.",
     openTikTokLabel: "Open TikTok Download Data",
-    guideLinkLabel: "Read full TikTok Wrapped & JSON guide",
+    guideLinkLabel: "Read full TikTok Wrapped export guide",
     steps: [
       {
         step: "01",
@@ -309,7 +309,7 @@ const EN_CONTENT: TikTokLocaleContent = {
       {
         step: "02",
         title: "Select All data (or Activity) and pick JSON",
-        detail: "Always switch File format from TXT to JSON. TXT files vary by app language and cannot be reliably parsed into a Wrapped recap.",
+        detail: "JSON gives the cleanest timestamps and multi-ZIP coverage. Already downloaded a TXT ZIP? You can drop the full .zip file right in without re-requesting.",
       },
       {
         step: "03",
@@ -338,9 +338,9 @@ const EN_CONTENT: TikTokLocaleContent = {
           "Your TikTok data export does NOT contain your password or active login cookies, so nobody can take over your account from it. Even better, Playback Stats never uploads your ZIP to any server — parsing runs 100% inside your browser tab, and sensitive fields (DMs, Tako AI chats, login IPs, email, phone, and device IDs) are discarded immediately.",
       },
       {
-        question: "Why does Playback Stats require JSON instead of TXT?",
+        question: "Does Playback Stats support TikTok TXT exports as well as JSON?",
         answer:
-          "TikTok’s TXT format translates field labels into your app language and drops machine-safe structure. Choosing JSON gives consistent timestamps and video links across 2026 and older exports.",
+          "Yes — standard TikTok TXT .zip archives (and Watch History.txt) now parse 100% locally in your browser while skipping private DMs and IPs. For brand-new export requests, JSON is still recommended for the cleanest timestamps and schema coverage.",
       },
       {
         question: "Why does my TikTok Watch History only cover about 6 months?",
@@ -416,7 +416,7 @@ const DE_CONTENT: TikTokLocaleContent = {
     ...EN_CONTENT.exportSection,
     eyebrow: "So bekommst du deine Datei",
     title: "TikTok JSON in 4 Schritten exportieren",
-    description: "Funktioniert in der TikTok-App und am Desktop. Entscheidend ist das Format JSON statt TXT.",
+    description: "Funktioniert in der TikTok-App und am Desktop. JSON ist empfohlen — vorhandene TXT-ZIPs werden ebenfalls lokal gelesen.",
     openTikTokLabel: "TikTok-Datenexport öffnen",
     guideLinkLabel: "Komplette TikTok-Wrapped-Anleitung lesen",
   },
@@ -436,9 +436,9 @@ const DE_CONTENT: TikTokLocaleContent = {
           "Dein TikTok-Export enthält weder dein Passwort noch Login-Cookies. Zudem lädt Playback Stats deine ZIP-Datei niemals auf einen Server hoch – die Auswertung läuft komplett lokal im Browser und verwirft DMs, Tako-Chats, IPs und Werbe-IDs sofort.",
       },
       {
-        question: "Warum muss ich JSON statt TXT auswählen?",
+        question: "Funktioniert Playback Stats auch mit TikTok-TXT-Exporten?",
         answer:
-          "TXT-Dateien ändern ihre Struktur je nach App-Sprache. Nur JSON liefert stabile UTC-Zeitstempel und Video-IDs für genaue Auswertungen.",
+          "Ja — Standard-TXT-.zip-Archive (und Watch History.txt) werden lokal im Browser unterstützt. Für neue Exporte empfehlen wir weiterhin JSON für die stabilsten Zeitstempel und Felder.",
       },
       {
         question: "Warum reicht mein TikTok-Verlauf oft nur ca. 180 Tage zurück?",
@@ -504,7 +504,7 @@ const FR_CONTENT: TikTokLocaleContent = {
     ...EN_CONTENT.exportSection,
     eyebrow: "Obtenir votre fichier",
     title: "Exporter votre JSON TikTok en 4 étapes",
-    description: "Fonctionne sur l’app mobile TikTok et sur ordinateur. Choisissez impérativement le format JSON (et non TXT).",
+    description: "Fonctionne sur l’app mobile TikTok et sur ordinateur. JSON est recommandé, mais les ZIP TXT standards sont aussi pris en charge en local.",
     openTikTokLabel: "Ouvrir le téléchargement TikTok",
     guideLinkLabel: "Lire le guide complet Wrapped TikTok",
   },
@@ -524,9 +524,9 @@ const FR_CONTENT: TikTokLocaleContent = {
           "Votre export TikTok ne contient ni votre mot de passe ni vos cookies de session. De plus, Playback Stats n’envoie jamais votre ZIP sur un serveur : l’analyse tourne à 100 % dans votre navigateur et ignore immédiatement les messages privés, chats Tako IA, IP et identifiants publicitaires.",
       },
       {
-        question: "Pourquoi choisir le format JSON plutôt que TXT ?",
+        question: "Les exports TikTok TXT fonctionnent-ils aussi dans Playback Stats ?",
         answer:
-          "Le format TXT varie selon la langue de l’application et perd la structure machine. Le format JSON garantit des horodatages UTC fiables et le décodage des vidéos.",
+          "Oui — les archives ZIP TXT standards de TikTok sont désormais analysées 100 % en local. Pour une nouvelle demande, JSON reste recommandé pour une couverture complète.",
       },
       {
         question: "Pourquoi l’historique TikTok ne couvre-t-il que ~180 jours ?",
@@ -592,7 +592,7 @@ const ES_CONTENT: TikTokLocaleContent = {
     ...EN_CONTENT.exportSection,
     eyebrow: "Cómo conseguir tu archivo",
     title: "Descarga tu JSON de TikTok en 4 pasos",
-    description: "Funciona en la app móvil y en la web. Lo más importante es elegir JSON en lugar de TXT.",
+    description: "Funciona en la app móvil y en la web. Recomendamos JSON para solicitudes nuevas, y los ZIP TXT estándar también funcionan en local.",
     openTikTokLabel: "Abrir descarga de datos de TikTok",
     guideLinkLabel: "Ver guía completa de TikTok Wrapped",
   },
@@ -612,9 +612,9 @@ const ES_CONTENT: TikTokLocaleContent = {
           "Tu archivo de TikTok no incluye contraseña ni cookies de sesión. Además, Playback Stats nunca sube tu ZIP a ningún servidor: todo corre localmente en tu navegador y descarta mensajes directos, chats de Tako IA, IPs e IDs de dispositivo.",
       },
       {
-        question: "¿Por qué necesito formato JSON y no TXT?",
+        question: "¿También funciona con exportaciones TXT de TikTok?",
         answer:
-          "Los archivos TXT cambian según el idioma de la app y pierden estructura consistente. JSON garantiza fechas UTC exactas y enlaces estables.",
+          "Sí — los archivos ZIP TXT estándar de TikTok ya se analizan 100 % en local. Para solicitudes nuevas seguimos recomendando JSON por ofrecer los datos más completos.",
       },
       {
         question: "¿Por qué el historial de TikTok solo cubre unos 180 días?",
@@ -700,9 +700,9 @@ const JA_CONTENT: TikTokLocaleContent = {
           "TikTok のデータエクスポートにはパスワードやログインCookieは含まれません。さらに Playback Stats はファイルを一切サーバーへ送信せず、ブラウザ内で DM・Tako AI チャット・IP・端末IDを即座に破棄して解析します。",
       },
       {
-        question: "なぜ TXT ではなく JSON 形式を選ぶ必要があるのですか？",
+        question: "TXT 形式のエクスポートでも解析できますか？",
         answer:
-          "TXT 形式はアプリの言語設定によって項目名が変わるため正確な解析ができません。JSON 形式なら正確な UTC タイムスタンプと動画リンクが安定して取得できます。",
+          "はい。標準的な TikTok の TXT 形式 .zip（および Watch History.txt）もブラウザ内でローカル解析できます。これから新規申請する場合は、最も精度の高い JSON 形式をおすすめします。",
       },
       {
         question: "視聴履歴が約180日分しか入っていないのはなぜですか？",
@@ -747,7 +747,7 @@ export function buildTikTokMetadata(locale: Locale): Metadata {
       alternateLocale: allLocales.filter((l) => l !== locale).map((l) => tikTokOgLocales[l]),
       images: [
         {
-          url: "/og-youtube.jpg",
+          url: "/og-tiktok.jpg",
           width: 1200,
           height: 630,
           alt: content.meta.ogImageAlt,
@@ -758,7 +758,7 @@ export function buildTikTokMetadata(locale: Locale): Metadata {
       card: "summary_large_image",
       title: content.meta.title,
       description: content.meta.socialDescription,
-      images: ["/og-youtube.jpg"],
+      images: ["/og-tiktok.jpg"],
     },
     robots: {
       index: true,

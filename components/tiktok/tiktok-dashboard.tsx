@@ -716,6 +716,20 @@ export default function TikTokDashboard({
           </div>
         </section>
 
+        <div className="lg:hidden pt-6">
+          <MobileOverviewBridge
+            platform="tiktok"
+            locale={locale}
+            isPlus={isPlus}
+            isSample={session.isSample}
+            preview={roastPreviewState.preview}
+            loading={roastPreviewState.loading}
+            onRoastVisible={() => setMobileRoastPrefetch(true)}
+            onOpenRoast={() => setMobileTab("roast")}
+            onOpenStudio={() => setMobileTab("studio")}
+          />
+        </div>
+
         {/* CHAPTER 01: SWIPE PACE & BINGE SESSIONS (Charts tab) */}
         </MobileTabSection>
         <MobileTabSection tab="charts" activeTab={mobileTab}>
@@ -1090,18 +1104,6 @@ export default function TikTokDashboard({
           intlLocale={intlLocale}
         />
 
-        <MobileOverviewBridge
-          platform="tiktok"
-          locale={locale}
-          isPlus={isPlus}
-          isSample={session.isSample}
-          preview={roastPreviewState.preview}
-          loading={roastPreviewState.loading}
-          onRoastVisible={() => setMobileRoastPrefetch(true)}
-          onOpenRoast={() => setMobileTab("roast")}
-          onOpenStudio={() => setMobileTab("studio")}
-        />
-
         {/* CHAPTER 04 + AI ROAST (Roast tab) */}
         </MobileTabSection>
         <MobileTabSection tab="roast" activeTab={mobileTab}>
@@ -1387,15 +1389,15 @@ export default function TikTokDashboard({
                         </div>
                         <div className="flex shrink-0 items-center gap-3">
                           <span className="font-mono text-xs font-semibold tabular-nums text-white">{rw.count}×</span>
-                          <a
-                            href={rw.shareUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
+                          <button
+                            type="button"
+                            onClick={() => window.open(rw.shareUrl, "_blank", "noopener,noreferrer")}
+                            aria-label={`Open TikTok video ${rw.videoId} in new tab`}
                             className="inline-flex items-center gap-0.5 text-xs text-zinc-400 transition-colors hover:text-[#FF6B8A]"
                           >
                             <span>Open</span>
                             <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                          </a>
+                          </button>
                         </div>
                       </div>
                     ))}
@@ -1423,7 +1425,7 @@ export default function TikTokDashboard({
             locale={locale}
             isPlus={isPlus}
             isSample={session.isSample}
-            autoTriggerSignal={mobileTab === "roast" || mobileRoastPrefetch}
+            autoTriggerSignal={!session.isSample || mobileTab === "roast" || mobileRoastPrefetch}
             receiptModel={shareCardModel}
             onOpenPlusModal={(view, req) => openPlusModal(view ?? "upgrade", "ai_roast", req)}
             onVerdictReady={(v) => setRoastVerdict(v)}
@@ -1514,11 +1516,15 @@ export default function TikTokDashboard({
           open={storyOpen}
           onClose={() => setStoryOpen(false)}
           onJumpToDnaCard={() => jumpToSection("tiktok-dna-studio")}
+          onJumpToRoast={() => jumpToSection("tiktok-roast")}
+          onRequestPlusUpgrade={(req) => openPlusModal("upgrade", "receipt_card", req)}
           data={data}
           periodLabel={periodLabel}
           locale={locale}
           hideTotals={hideCardTotals}
           roastVerdict={roastVerdict}
+          isPlus={isPlus}
+          isSample={session.isSample}
         />
 
         <RecapPlusModal

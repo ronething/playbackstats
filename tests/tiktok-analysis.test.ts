@@ -5,6 +5,7 @@ import { zipSync, strToU8 } from "fflate"
 import {
   analyzeTikTokDataset,
   decodeTikTokSnowflakeSec,
+  getTikTokAvailableYears,
   parseTikTokUtcTimestamp,
 } from "../lib/tiktok-analysis.ts"
 import {
@@ -12,6 +13,7 @@ import {
   mergeParsedTikTokExports,
   parseTikTokExportObject,
   processTikTokFileBatch,
+  stripHeavyPiiFromTikTokJsonText,
 } from "../lib/tiktok-import.ts"
 import { createSampleTikTokDataset } from "../lib/tiktok-sample-datasets.ts"
 import { buildTikTokShareCardModel } from "../lib/tiktok-share-card.ts"
@@ -286,4 +288,90 @@ test("processTikTokFileBatch parses standalone and combined user_data_tiktok.txt
   assert.equal(dataset.searches.length, 1)
   assert.equal(dataset.searches[0].term, "ramen tokyo")
   assert.doesNotMatch(JSON.stringify(dataset), /ignored@example\.com/)
+})
+
+test("stripHeavyPiiFromTikTokJsonText drops heavy PII sections while keeping watch history intact", () => {
+  const rawJson = JSON.stringify({
+    "Direct Message": {
+      "Direct Messages": {
+        ChatHistory: {
+          "Chat History with alice": [{ Date: "2026-12-20 00:00:00", Content: "super-secret-dm-blob" }],
+        },
+      },
+    },
+    "Ads and data": { "Off TikTok Activity": [{ Event: "ad_click", Source: "tracker" }] },
+    "Your Activity": {
+      "Login History": { LoginHistoryList: [{ Date: "2026-12-20 00:00:00", IP: "198.51.100.99" }] },
+      "Watch History": {
+        VideoList: [
+          { Date: "2026-12-20 12:00:00", Link: "https://www.tiktokv.com/share/video/7679234095653670158/" },
+        ],
+      },
+    },
+  })
+
+  const stripped = stripHeavyPiiFromTikTokJsonText(rawJson)
+  assert.doesNotMatch(stripped, /super-secret-dm-blob|198\.51\.100\.99|ad_click/)
+  const parsed = parseTikTokExportObject(JSON.parse(stripped))
+  assert.equal(parsed.watchHistory.length, 1)
+  assert.equal(parsed.watchHistory[0].videoId, "7679234095653670158")
+})
+
+test("TikTok parser handles regional watch keys, 0-byte iCloud files, empty diagnostics, and year bounds", async () => {
+  // Regional nested watch array fallback + corrupted future timestamps rejected at parse time
+  const regional = parseTikTokExportObject({
+    "Your Activity": {
+      "Browsing Feed": {
+        Items: [
+          { Date: "2026-11-15 10:00:00", Link: "https://www.tiktokv.com/share/video/7679234095653670158/" },
+          { Date: "2047-01-01 00:00:00", Link: "https://www.tiktokv.com/share/video/7695707244322639112/" },
+        ],
+      },
+    },
+  })
+  assert.equal(regional.watchHistory.length, 1)
+  const merged = mergeParsedTikTokExports([regional], { sourceFiles: ["regional.json"], ignoredFiles: 0 })
+  assert.deepEqual(
+    getTikTokAvailableYears(
+      {
+        ...merged,
+        watchHistory: [
+          ...merged.watchHistory,
+          { timestamp: Date.UTC(2047, 0, 1), videoId: null, link: "" },
+        ],
+      },
+      0,
+    ),
+    [2026],
+  )
+
+  // 0-byte placeholder file
+  const zeroBlob = new Blob([], { type: "application/zip" })
+  await assert.rejects(
+    () => processTikTokFileBatch({ files: [{ name: "TikTok_Data.zip", size: 0, file: zeroBlob }] }),
+    (err: unknown) => err instanceof TikTokImportError && err.reason === "empty_file",
+  )
+
+  // Empty watch history with other activity carries non-PII diagnostics
+  const noWatchJson = new Blob(
+    [
+      JSON.stringify({
+        "Your Activity": { "Watch History": { VideoList: [] } },
+        "Likes and Favorites": {
+          "Like List": {
+            ItemFavoriteList: [{ date: "2026-11-01 10:00:00", link: "https://www.tiktokv.com/share/video/7679234095653670158/" }],
+          },
+        },
+      }),
+    ],
+    { type: "application/json" },
+  )
+  await assert.rejects(
+    () => processTikTokFileBatch({ files: [{ name: "user_data_tiktok.json", size: noWatchJson.size, file: noWatchJson }] }),
+    (err: unknown) =>
+      err instanceof TikTokImportError &&
+      err.reason === "empty_watch_history" &&
+      err.diagnostics?.hasOtherActivity === true &&
+      err.diagnostics?.schemaHint === "2026-modernized",
+  )
 })

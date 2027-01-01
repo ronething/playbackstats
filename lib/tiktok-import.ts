@@ -35,9 +35,15 @@ export type TikTokImportErrorReason =
   | "invalid_json"
   | "no_json_in_zip"
   | "empty_watch_history"
+  | "empty_file"
   | "invalid_zip"
   | "out_of_memory"
   | "read_failed"
+
+export interface TikTokImportErrorDiagnostics {
+  schemaHint?: string
+  hasOtherActivity?: boolean
+}
 
 export type TikTokImportProgressStage =
   | "reading_files"
@@ -66,12 +72,19 @@ export interface TikTokFileBatchInput {
 export class TikTokImportError extends Error {
   readonly code: TikTokImportErrorCode
   readonly reason: TikTokImportErrorReason
+  readonly diagnostics?: TikTokImportErrorDiagnostics
 
-  constructor(code: TikTokImportErrorCode, reason: TikTokImportErrorReason, message: string) {
+  constructor(
+    code: TikTokImportErrorCode,
+    reason: TikTokImportErrorReason,
+    message: string,
+    diagnostics?: TikTokImportErrorDiagnostics,
+  ) {
     super(message)
     this.name = "TikTokImportError"
     this.code = code
     this.reason = reason
+    this.diagnostics = diagnostics
   }
 }
 
@@ -117,6 +130,187 @@ function pickString(obj: JsonObj, keys: readonly string[]): string {
     }
   }
   return ""
+}
+
+const NON_WATCH_FALLBACK_KEY_RE =
+  /(?:direct\s*message|chat|tako|profile|login|status|ads?|like|favorite|share|post|comment|search|follow|block|contact|sound|effect|live|shop|order|payment|income|wallet)/i
+
+function isLikelyWatchRecordArray(value: unknown): value is unknown[] {
+  if (!Array.isArray(value) || value.length === 0) return false
+  const sample = value.slice(0, 5)
+  let valid = 0
+  for (const item of sample) {
+    if (!isRecord(item)) continue
+    const ts = parseTikTokUtcTimestamp(pickString(item, ["Date", "date", "DateTime", "time"]))
+    const link = pickString(item, ["Link", "link", "VideoLink", "url"])
+    if (ts !== null && extractTikTokVideoId(link) !== null) {
+      valid += 1
+    }
+  }
+  return valid > 0
+}
+
+function findFallbackWatchArray(root: JsonObj): unknown[] {
+  let best: unknown[] = []
+  const walk = (node: JsonObj, depth: number) => {
+    if (depth > 3) return
+    for (const [key, value] of Object.entries(node)) {
+      if (NON_WATCH_FALLBACK_KEY_RE.test(key)) continue
+      if (Array.isArray(value)) {
+        if (value.length > best.length && isLikelyWatchRecordArray(value)) {
+          best = value
+        }
+      } else if (isRecord(value)) {
+        walk(value, depth + 1)
+      }
+    }
+  }
+  walk(root, 0)
+  return best
+}
+
+const LARGE_JSON_STRIP_THRESHOLD_CHARS = 8_000_000
+const SKIP_LARGE_JSON_KEYS = new Set([
+  "direct message",
+  "direct messages",
+  "tako chat history",
+  "ads and data",
+  "app settings",
+  "tiktok shop",
+  "income+ wallet",
+  "login history",
+  "status",
+  "profile info",
+  "profile information",
+])
+
+function skipJsonString(text: string, startQuoteIdx: number): number {
+  let i = startQuoteIdx + 1
+  const len = text.length
+  while (i < len) {
+    const ch = text.charCodeAt(i)
+    if (ch === 92) {
+      i += 2
+      continue
+    }
+    if (ch === 34) return i + 1
+    i += 1
+  }
+  return len
+}
+
+function skipJsonValue(text: string, startIdx: number): number {
+  const len = text.length
+  let i = startIdx
+  while (i < len && text.charCodeAt(i) <= 32) i += 1
+  if (i >= len) return len
+  const ch = text.charCodeAt(i)
+  if (ch === 34) return skipJsonString(text, i)
+  if (ch === 123 || ch === 91) {
+    let depth = 0
+    while (i < len) {
+      const c = text.charCodeAt(i)
+      if (c === 34) {
+        i = skipJsonString(text, i)
+        continue
+      }
+      if (c === 123 || c === 91) depth += 1
+      else if (c === 125 || c === 93) {
+        depth -= 1
+        if (depth === 0) return i + 1
+      }
+      i += 1
+    }
+    return len
+  }
+  while (i < len) {
+    const c = text.charCodeAt(i)
+    if (c === 44 || c === 125 || c === 93 || c <= 32) break
+    i += 1
+  }
+  return i
+}
+
+/**
+ * Strips heavy non-allowlisted PII sections (Direct Messages, Tako Chat, Ads,
+ * Login History, Device Status, Profile Info) from large TikTok JSON strings
+ * before `JSON.parse()` so mobile browsers avoid OOM spikes on 50MB–150MB exports.
+ */
+export function stripHeavyPiiFromTikTokJsonText(text: string): string {
+  const len = text.length
+  let i = 0
+  while (i < len && text.charCodeAt(i) <= 32) i += 1
+  if (i >= len || text.charCodeAt(i) !== 123) return text
+
+  const chunks: string[] = []
+  let copyFrom = 0
+  let depth = 0
+  let expectKey = false
+
+  while (i < len) {
+    const c = text.charCodeAt(i)
+    if (c <= 32) {
+      i += 1
+      continue
+    }
+    if (c === 123) {
+      depth += 1
+      expectKey = depth <= 2
+      i += 1
+      continue
+    }
+    if (c === 125) {
+      depth -= 1
+      expectKey = false
+      i += 1
+      continue
+    }
+    if (c === 44) {
+      expectKey = depth <= 2
+      i += 1
+      continue
+    }
+    if (c === 34 && expectKey && depth <= 2) {
+      const keyEnd = skipJsonString(text, i)
+      const rawKey = text.slice(i + 1, keyEnd - 1).toLowerCase()
+      let colon = keyEnd
+      while (colon < len && text.charCodeAt(colon) <= 32) colon += 1
+      if (colon < len && text.charCodeAt(colon) === 58) {
+        expectKey = false
+        if (SKIP_LARGE_JSON_KEYS.has(rawKey)) {
+          const valStart = colon + 1
+          const valEnd = skipJsonValue(text, valStart)
+          chunks.push(text.slice(copyFrom, valStart), "null")
+          copyFrom = valEnd
+          i = valEnd
+          continue
+        }
+        i = colon + 1
+        continue
+      }
+      i = keyEnd
+      continue
+    }
+    if (c === 34) {
+      i = skipJsonString(text, i)
+      continue
+    }
+    if (c === 91) {
+      i = skipJsonValue(text, i)
+      continue
+    }
+    i += 1
+  }
+
+  if (copyFrom === 0) return text
+  chunks.push(text.slice(copyFrom))
+  return chunks.join("")
+}
+
+function parseTikTokJsonText(text: string): unknown {
+  const prepared =
+    text.length > LARGE_JSON_STRIP_THRESHOLD_CHARS ? stripHeavyPiiFromTikTokJsonText(text) : text
+  return JSON.parse(prepared)
 }
 
 function countObjectOrArray(value: unknown): number {
@@ -566,14 +760,24 @@ export function parseTikTokExportObject(raw: unknown): ParsedSingleTikTokJson {
       ? "2026-modernized"
       : "legacy-activity"
 
-  // 1. Watch History (2026 + Legacy paths)
-  const rawWatches = getFirstArray(raw, [
+  // 1. Watch History (2026 + Legacy + regional variant paths)
+  let rawWatches = getFirstArray(raw, [
     ["Your Activity", "Watch History", "VideoList"],
+    ["Your Activity", "Video Browsing History", "VideoList"],
+    ["Your Activity", "Watch History", "WatchHistoryList"],
+    ["Your Activity", "Video Browsing History", "WatchHistoryList"],
     ["Activity", "Video Browsing History", "VideoList"],
     ["Activity", "Watch History", "VideoList"],
+    ["Activity", "Watch History", "WatchHistoryList"],
     ["Video Browsing History", "VideoList"],
     ["Watch History", "VideoList"],
+    ["Watch History", "WatchHistoryList"],
+    ["VideoList"],
   ])
+
+  if (rawWatches.length === 0) {
+    rawWatches = findFallbackWatchArray(raw)
+  }
 
   const watchHistory: TikTokWatchRecord[] = []
   for (const entry of rawWatches) {
@@ -987,6 +1191,14 @@ export async function processTikTokFileBatch(
     const lowerName = (item.path || item.name).toLowerCase()
     const baseProgress = Math.round((i / total) * 75)
 
+    if (item.size === 0 || item.file.size === 0) {
+      throw new TikTokImportError(
+        "unsupported_format",
+        "empty_file",
+        "That file is 0 bytes. If it is saved in iCloud Drive or cloud storage, tap to finish downloading it to your device first, then select the ZIP again.",
+      )
+    }
+
     options.onProgress?.({
       progress: Math.max(5, baseProgress),
       stage: lowerName.endsWith(".zip") ? "extracting_zip" : "reading_files",
@@ -1077,13 +1289,17 @@ export async function processTikTokFileBatch(
         await options.yieldStep?.()
 
         let matchedInZip = false
-        for (const jsonEntry of extracted.jsonTexts) {
+        for (let entryIdx = 0; entryIdx < extracted.jsonTexts.length; entryIdx += 1) {
+          const jsonEntry = extracted.jsonTexts[entryIdx]
           let parsedObj: unknown
           try {
-            parsedObj = JSON.parse(jsonEntry.text)
+            parsedObj = parseTikTokJsonText(jsonEntry.text)
           } catch {
             sawInvalidJson = true
             continue
+          } finally {
+            // Release raw uncompressed text promptly so mobile browsers can GC before merging
+            jsonEntry.text = ""
           }
           const single = parseTikTokExportObject(parsedObj)
           if (
@@ -1128,7 +1344,7 @@ export async function processTikTokFileBatch(
       const text = await item.file.text()
       let parsedObj: unknown
       try {
-        parsedObj = JSON.parse(text)
+        parsedObj = parseTikTokJsonText(text)
       } catch {
         sawInvalidJson = true
         ignoredFiles += 1
@@ -1153,7 +1369,8 @@ export async function processTikTokFileBatch(
       throw new TikTokImportError(
         "txt_export_not_supported",
         "txt_file_detected",
-        "TikTok TXT exports change layout across app languages and omit structured JSON fields. Re-request your export in TikTok Settings → Account → Download your data and choose JSON format.",
+        "No readable watch history was found in that TXT file. Upload your full TikTok .zip archive (or Watch History.txt) — or request a fresh JSON export in TikTok Settings → Account → Download your data.",
+        { schemaHint: "txt_no_watch_file", hasOtherActivity: false },
       )
     }
     if (sawInvalidJson) {
@@ -1161,6 +1378,7 @@ export async function processTikTokFileBatch(
         "malformed_json",
         "invalid_json",
         "The selected JSON file could not be parsed. Please re-download your TikTok JSON export.",
+        { schemaHint: "invalid_json", hasOtherActivity: false },
       )
     }
     if (sawZipWithoutJson) {
@@ -1168,12 +1386,14 @@ export async function processTikTokFileBatch(
         "empty_history",
         "no_json_in_zip",
         "No TikTok JSON file (user_data_tiktok.json) was found inside that ZIP archive.",
+        { schemaHint: "no_json_in_zip", hasOtherActivity: false },
       )
     }
     throw new TikTokImportError(
       "empty_history",
       "empty_watch_history",
       "No TikTok watch history was found in the selected file(s).",
+      { schemaHint: "unknown_schema", hasOtherActivity: false },
     )
   }
 
@@ -1181,17 +1401,27 @@ export async function processTikTokFileBatch(
   const merged = mergeParsedTikTokExports(parsedExports, { sourceFiles, ignoredFiles })
 
   if (merged.watchHistory.length === 0) {
+    const hasOtherActivity =
+      merged.likes.length > 0 ||
+      merged.searches.length > 0 ||
+      merged.comments.length > 0 ||
+      merged.shares.length > 0 ||
+      merged.followingCount > 0 ||
+      merged.postTimestamps.length > 0
+
     if (sawTxtFile && merged.schemaVariant === "txt-export") {
       throw new TikTokImportError(
         "txt_export_not_supported",
         "txt_file_detected",
-        "No readable watch history entries were found in this TikTok TXT export. If your export used a different text layout or omitted Watch History, re-request your export in TikTok Settings → Account → Download your data using JSON format.",
+        "No readable watch history entries were found in this TikTok TXT export. Upload the full .zip archive containing Watch History.txt, or request a JSON export in TikTok Settings → Account → Download your data.",
+        { schemaHint: "txt_empty_watch", hasOtherActivity },
       )
     }
     throw new TikTokImportError(
       "empty_history",
       "empty_watch_history",
       "Your TikTok JSON loaded cleanly, but Watch History is empty (0 watched videos). Make sure Activity / Watch History was selected when requesting your export.",
+      { schemaHint: merged.schemaVariant, hasOtherActivity },
     )
   }
 
