@@ -500,7 +500,7 @@ export default function YoutubeMusicDashboard({
               locale={locale}
               isPlus={isPlus}
               isSample={Boolean(session.isSample)}
-              onRequestPlusUpgrade={(request) => openPlusModal("upgrade", "receipt_card", request)}
+              onRequestPlusUpgrade={(request) => openPlusModal("upgrade", "circle_studio", request)}
             />
           </section>
         )}

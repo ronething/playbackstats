@@ -916,7 +916,7 @@ export default function DashboardPage() {
                       locale={locale}
                       isPlus={isPlus}
                       isSample={Boolean(session?.isSample)}
-                      onRequestPlusUpgrade={(req) => openPlusModal("receipt_card", "upgrade", req)}
+                      onRequestPlusUpgrade={(req) => openPlusModal("circle_studio", "upgrade", req)}
                     />
                   </section>
                 )}

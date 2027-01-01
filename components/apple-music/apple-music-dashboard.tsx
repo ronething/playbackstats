@@ -717,7 +717,7 @@ export default function AppleMusicDashboard({
               locale={locale}
               isPlus={isPlus}
               isSample={Boolean(session.isSample)}
-              onRequestPlusUpgrade={(req) => openPlusModal("upgrade", "receipt_card", req)}
+              onRequestPlusUpgrade={(req) => openPlusModal("upgrade", "circle_studio", req)}
             />
           </section>
         )}

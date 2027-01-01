@@ -127,8 +127,10 @@ export async function GET(
 
   const { payload } = snapshot
   const theme = ORBIT_THEMES[payload.theme]
+  const isLight = theme.tone === "light"
   const platformMeta = getViralPlatformMeta(payload.platform)
   const isTop12 = payload.layout === "top12"
+  const isStory = payload.layout === "story916"
   const visibleItems = payload.items.slice(0, isTop12 ? 12 : Math.min(payload.ringSize, 24))
   const layout = computeOrbitLayout({
     items: visibleItems,
@@ -140,7 +142,9 @@ export async function GET(
 
   const platformBadge = isTop12
     ? `${platformMeta.label.toUpperCase()} TOP 12`
-    : `${platformMeta.label.toUpperCase()} ${platformMeta.circleNoun.toUpperCase()}`
+    : isStory
+      ? `${platformMeta.label.toUpperCase()} 9:16 STORY`
+      : `${platformMeta.label.toUpperCase()} ${platformMeta.circleNoun.toUpperCase()}`
   const heading =
     payload.displayName === "YOU"
       ? isTop12
@@ -184,7 +188,7 @@ export async function GET(
           justifyContent: "space-between",
           padding: "35px 52px",
           background: `radial-gradient(circle at 28% 50%, ${theme.bgStart} 0%, ${theme.bgMid} 56%, ${theme.bgEnd} 100%)`,
-          color: "#ffffff",
+          color: theme.textPrimary,
           fontFamily,
         }}
       >
@@ -212,10 +216,18 @@ export async function GET(
                     width: 130,
                     height: 162,
                     borderRadius: 18,
-                    backgroundColor: isTop1 ? "rgba(252, 211, 77, 0.12)" : "rgba(255,255,255,0.05)",
+                    backgroundColor: isLight
+                      ? isTop1
+                        ? "#16161a"
+                        : "#faf7f1"
+                      : isTop1
+                        ? "rgba(252, 211, 77, 0.12)"
+                        : "rgba(255,255,255,0.05)",
                     border: isTop1
                       ? `2px solid ${theme.crownColor}`
-                      : "1px solid rgba(255,255,255,0.12)",
+                      : isLight
+                        ? "1px solid rgba(24,24,27,0.16)"
+                        : "1px solid rgba(255,255,255,0.12)",
                     display: "flex",
                     flexDirection: "column",
                     alignItems: "center",
@@ -266,7 +278,7 @@ export async function GET(
                     style={{
                       fontSize: 12,
                       fontWeight: 700,
-                      color: "#ffffff",
+                      color: isLight && !isTop1 ? "#16161a" : "#ffffff",
                       maxWidth: 112,
                       overflow: "hidden",
                       whiteSpace: "nowrap",
@@ -302,7 +314,7 @@ export async function GET(
                   width: ring.radius * 2,
                   height: ring.radius * 2,
                   borderRadius: 9999,
-                  border: "1.5px dashed rgba(255,255,255,0.16)",
+                  border: `1.5px dashed ${isLight ? "rgba(24,24,27,0.18)" : "rgba(255,255,255,0.16)"}`,
                   display: "flex",
                 }}
               />
@@ -411,8 +423,8 @@ export async function GET(
               alignSelf: "flex-start",
               padding: "7px 14px",
               borderRadius: 999,
-              backgroundColor: "rgba(255,255,255,0.08)",
-              border: "1px solid rgba(255,255,255,0.16)",
+              backgroundColor: isLight ? "rgba(24,24,27,0.07)" : "rgba(255,255,255,0.08)",
+              border: isLight ? "1px solid rgba(24,24,27,0.18)" : "1px solid rgba(255,255,255,0.16)",
               color: theme.accent,
               fontSize: 14,
               fontWeight: 700,
@@ -426,7 +438,7 @@ export async function GET(
             <div style={{ fontSize: 44, fontWeight: 700, lineHeight: 1.1, display: "flex" }}>
               {heading}
             </div>
-            <div style={{ fontSize: 20, color: "#a1a1aa", display: "flex" }}>
+            <div style={{ fontSize: 20, color: theme.textMuted, display: "flex" }}>
               {payload.archetypeTitle} · {payload.heroMetric} {payload.heroLabel}
             </div>
           </div>
@@ -439,14 +451,14 @@ export async function GET(
                 gap: 4,
                 padding: "14px 18px",
                 borderRadius: 18,
-                backgroundColor: "rgba(16, 185, 129, 0.14)",
-                border: "1px solid rgba(52, 211, 153, 0.36)",
+                backgroundColor: isLight ? "rgba(200, 67, 39, 0.10)" : "rgba(16, 185, 129, 0.14)",
+                border: isLight ? "1px solid rgba(200, 67, 39, 0.36)" : "1px solid rgba(52, 211, 153, 0.36)",
               }}
             >
-              <div style={{ fontSize: 13, fontWeight: 700, color: "#34d399", display: "flex" }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: isLight ? "#c84327" : "#34d399", display: "flex" }}>
                 GLOBAL RANK · {formatPercentileRankTag(payload.percentile.percentile).toUpperCase()}
               </div>
-              <div style={{ fontSize: 20, fontWeight: 700, color: "#ffffff", display: "flex" }}>
+              <div style={{ fontSize: 20, fontWeight: 700, color: theme.textPrimary, display: "flex" }}>
                 {payload.percentile.headline}
               </div>
             </div>
@@ -462,20 +474,20 @@ export async function GET(
                   justifyContent: "space-between",
                   padding: "9px 14px",
                   borderRadius: 12,
-                  backgroundColor: "rgba(255,255,255,0.05)",
-                  border: "1px solid rgba(255,255,255,0.09)",
+                  backgroundColor: isLight ? "#faf7f1" : "rgba(255,255,255,0.05)",
+                  border: isLight ? "1px solid rgba(24,24,27,0.14)" : "1px solid rgba(255,255,255,0.09)",
                   fontSize: 17,
                 }}
               >
                 <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  <span style={{ color: item.rank === 1 ? theme.crownColor : "#a1a1aa", fontWeight: 700 }}>
+                  <span style={{ color: item.rank === 1 ? theme.crownColor : theme.textMuted, fontWeight: 700 }}>
                     #{item.rank}
                   </span>
-                  <span style={{ fontWeight: 700, color: "#ffffff" }}>
+                  <span style={{ fontWeight: 700, color: theme.textPrimary }}>
                     {item.name.slice(0, 24)}
                   </span>
                 </div>
-                <span style={{ color: "#a1a1aa", fontSize: 15 }}>{item.metricLabel}</span>
+                <span style={{ color: theme.textMuted, fontSize: 15 }}>{item.metricLabel}</span>
               </div>
             ))}
           </div>
@@ -488,7 +500,7 @@ export async function GET(
               marginTop: 6,
             }}
           >
-            <div style={{ fontSize: 18, fontWeight: 700, color: "#e4e4e7", display: "flex" }}>
+            <div style={{ fontSize: 18, fontWeight: 700, color: theme.textPrimary, display: "flex" }}>
               playbackstats.com
             </div>
             <div
@@ -496,8 +508,8 @@ export async function GET(
                 display: "flex",
                 padding: "8px 16px",
                 borderRadius: 999,
-                backgroundColor: "#ffffff",
-                color: "#09090b",
+                backgroundColor: isLight ? "#16161a" : "#ffffff",
+                color: isLight ? "#faf7f1" : "#09090b",
                 fontSize: 15,
                 fontWeight: 700,
               }}

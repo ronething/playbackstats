@@ -6,6 +6,7 @@ import {
   buildOrbitSharePostText,
   getOrbitBrandUrl,
   getOrbitQrTargetUrl,
+  getSelectableOrbitThemes,
   isFreeOrbitConfig,
 } from "../lib/orbit-layout.ts"
 import { isTrustedAvatarImageUrl, orbitSnapshotPayloadSchema } from "../lib/viral-schema.ts"
@@ -220,13 +221,18 @@ test("Orbit brand URL includes platform paths and Plus gating covers Pro themes,
     true,
   )
 
-  // Alternate Pro themes, Top 50, and watermark removal require Plus
+  // Alternate Pro themes, 9:16 Story layout, Top 50, and watermark removal require Plus
+  assert.deepEqual(getSelectableOrbitThemes("spotify"), ["emerald", "paper", "vinyl", "acid"])
+  assert.deepEqual(getSelectableOrbitThemes("youtube"), ["cosmos", "paper", "vinyl", "acid"])
+
+  for (const proTheme of ["paper", "vinyl", "acid", "midnight"] as const) {
+    assert.equal(
+      isFreeOrbitConfig({ platform: "youtube", layout: "orbit", ringSize: 24, theme: proTheme, hideWatermark: false }),
+      false,
+    )
+  }
   assert.equal(
-    isFreeOrbitConfig({ platform: "youtube", layout: "orbit", ringSize: 24, theme: "midnight", hideWatermark: false }),
-    false,
-  )
-  assert.equal(
-    isFreeOrbitConfig({ platform: "spotify", layout: "orbit", ringSize: 24, theme: "cosmos", hideWatermark: false }),
+    isFreeOrbitConfig({ platform: "spotify", layout: "story916", ringSize: 24, theme: "emerald", hideWatermark: false }),
     false,
   )
   assert.equal(
@@ -236,5 +242,25 @@ test("Orbit brand URL includes platform paths and Plus gating covers Pro themes,
   assert.equal(
     isFreeOrbitConfig({ platform: "youtube", layout: "orbit", ringSize: 24, theme: "cosmos", hideWatermark: true }),
     false,
+  )
+
+  // Shared snapshot schema accepts new story916 layout and paper/vinyl/acid themes + legacy themes
+  const storyPayload = orbitSnapshotPayloadSchema.parse({
+    platform: "spotify",
+    layout: "story916",
+    displayName: "Alex",
+    periodLabel: "2026",
+    ringSize: 24,
+    theme: "paper",
+    heroMetric: "1,842 hr",
+    heroLabel: "listening time",
+    archetypeTitle: "Night Owl",
+    items: [{ rank: 1, name: "Fred again..", metricLabel: "148 hr" }],
+  })
+  assert.equal(storyPayload.layout, "story916")
+  assert.equal(storyPayload.theme, "paper")
+  assert.match(
+    buildOrbitSharePostText({ platform: "spotify", layout: "story916", periodLabel: "2026", items: storyPayload.items }),
+    /My 2026 Spotify Artist Circle Story/,
   )
 })
