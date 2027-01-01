@@ -3,10 +3,21 @@ import { z } from "zod"
 export const VIRAL_PLATFORM_VALUES = ["youtube", "youtube-music", "spotify", "apple-music"] as const
 export type ViralPlatform = (typeof VIRAL_PLATFORM_VALUES)[number]
 
-export const ORBIT_LAYOUT_VALUES = ["orbit", "top12"] as const
+export const ORBIT_LAYOUT_VALUES = ["orbit", "top12", "story916"] as const
 export type OrbitLayoutMode = (typeof ORBIT_LAYOUT_VALUES)[number]
 
-export const ORBIT_THEME_VALUES = ["cosmos", "midnight", "sunset", "emerald"] as const
+export const ORBIT_PRO_THEME_VALUES = ["paper", "vinyl", "acid"] as const
+export type OrbitProThemeId = (typeof ORBIT_PRO_THEME_VALUES)[number]
+
+export const ORBIT_THEME_VALUES = [
+  "cosmos",
+  "midnight",
+  "sunset",
+  "emerald",
+  "paper",
+  "vinyl",
+  "acid",
+] as const
 export type OrbitThemeId = (typeof ORBIT_THEME_VALUES)[number]
 
 export const ORBIT_RING_SIZES = [8, 24, 50] as const

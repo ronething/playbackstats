@@ -413,7 +413,7 @@ export default function RecapPlusModal({
 
   const orderedPerks = useMemo(() => {
     const leadIndex =
-      sourceFeature === "receipt_card"
+      sourceFeature === "receipt_card" || sourceFeature === "circle_studio"
         ? 1
         : sourceFeature === "top_rankings"
           ? 2
@@ -495,10 +495,12 @@ export default function RecapPlusModal({
                     height={sourceFeature === "story_video" ? 170 : 140}
                     draggable={false}
                     onContextMenu={(e) => e.preventDefault()}
-                    className={`shrink-0 select-none rounded-xl border border-white/20 object-cover shadow-lg shadow-black/60 ${
+                    className={`shrink-0 select-none rounded-xl border border-white/20 shadow-lg shadow-black/60 ${
                       sourceFeature === "story_video"
-                        ? "h-[144px] w-[82px] sm:h-[164px] sm:w-[92px]"
-                        : "h-[128px] w-[102px] sm:h-[144px] sm:w-[116px]"
+                        ? "h-[144px] w-[82px] object-cover sm:h-[164px] sm:w-[92px]"
+                        : sourceFeature === "circle_studio"
+                          ? "h-auto max-h-[156px] w-auto max-w-[116px] object-contain sm:max-h-[168px] sm:max-w-[124px]"
+                          : "h-[128px] w-[102px] object-cover sm:h-[144px] sm:w-[116px]"
                     }`}
                   />
                   <div className="min-w-0 space-y-1.5">

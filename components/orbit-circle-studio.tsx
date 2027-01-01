@@ -15,6 +15,7 @@ import {
   Lock,
   Orbit,
   Share2,
+  Smartphone,
   Sparkles,
   Trash2,
   Upload,
@@ -26,6 +27,7 @@ import {
   ORBIT_THEMES,
   buildOrbitSharePostText,
   formatPercentileRankTag,
+  getSelectableOrbitThemes,
   getViralPlatformMeta,
   isFreeOrbitConfig,
 } from "@/lib/orbit-layout"
@@ -34,6 +36,7 @@ import {
   type GeneratedOrbitCanvas,
 } from "@/lib/orbit-card-canvas"
 import type { Locale } from "@/lib/i18n"
+import { RECAP_PLUS_PRICE_LABEL } from "@/lib/recap-plus-config"
 import type { PlusUpgradeRequest } from "@/lib/recap-plus-i18n"
 import {
   buildChannelIntentUrl,
@@ -57,7 +60,6 @@ import {
 } from "@/lib/viral-client"
 import {
   ORBIT_RING_SIZES,
-  ORBIT_THEME_VALUES,
   type BenchmarkRequest,
   type GlobalPercentileBadge,
   type OrbitItem,
@@ -118,6 +120,7 @@ export default function OrbitCircleStudio({
   const trackedViewRef = useRef(false)
 
   const platformMeta = getViralPlatformMeta(platform)
+  const selectableThemes = useMemo(() => getSelectableOrbitThemes(platform), [platform])
   const [layout, setLayout] = useState<OrbitLayoutMode>("orbit")
   const [ringSize, setRingSize] = useState<OrbitRingSize>(() =>
     candidates.length >= 16 ? 24 : 8,
@@ -128,7 +131,7 @@ export default function OrbitCircleStudio({
   const [centerPhoto, setCenterPhoto] = useState<HTMLImageElement | null>(null)
   const [hiddenKeys, setHiddenKeys] = useState<Set<string>>(() => new Set())
   const [showPrivacyFilter, setShowPrivacyFilter] = useState(false)
-  const [hideWatermark, setHideWatermark] = useState(false)
+  const [hideWatermarkOverride, setHideWatermarkOverride] = useState<boolean | null>(null)
   const [submitAnonymous, setSubmitAnonymous] = useState(!isSample)
 
   const [avatarMap, setAvatarMap] = useState<Record<string, ResolvedAvatarMeta>>({})
@@ -152,8 +155,13 @@ export default function OrbitCircleStudio({
   const canCopyImage = useSyncExternalStore(() => () => {}, canCopyShareCardImage, () => false)
   const canNativeShare = useSyncExternalStore(() => () => {}, canNativeShareCardImage, () => false)
 
+  const isStory916Locked = !isPlus && layout === "story916"
   const isTop50Locked = !isPlus && layout === "orbit" && ringSize === 50
   const isThemeLocked = !isPlus && theme !== platformMeta.defaultTheme
+  // Pro collector themes & 9:16 Story preview and export watermark-free by default unless manually toggled
+  const isCollectorPlusConfig = layout === "story916" || theme !== platformMeta.defaultTheme
+  const hideWatermark =
+    hideWatermarkOverride !== null ? hideWatermarkOverride : isCollectorPlusConfig
   const isWatermarkLocked = !isPlus && hideWatermark
   const requiresPlus =
     !isPlus &&
@@ -164,18 +172,22 @@ export default function OrbitCircleStudio({
       theme,
       hideWatermark,
     })
-  const gateReason: "top50" | "theme" | "watermark" = isTop50Locked
-    ? "top50"
-    : isThemeLocked
-      ? "theme"
-      : "watermark"
+  const gateReason: "story916" | "top50" | "theme" | "watermark" = isStory916Locked
+    ? "story916"
+    : isTop50Locked
+      ? "top50"
+      : isThemeLocked
+        ? "theme"
+        : "watermark"
   const previewWatermarkLabel = !requiresPlus
     ? false
-    : isTop50Locked
-      ? "RECAP PLUS · TOP 50 PREVIEW"
-      : isThemeLocked
-        ? `RECAP PLUS · ${ORBIT_THEMES[theme].label.toUpperCase()} THEME`
-        : "RECAP PLUS · NO-WATERMARK PREVIEW"
+    : isStory916Locked
+      ? "RECAP PLUS · 9:16 STORY PREVIEW"
+      : isTop50Locked
+        ? "RECAP PLUS · TOP 50 PREVIEW"
+        : isThemeLocked
+          ? `RECAP PLUS · ${ORBIT_THEMES[theme].label.toUpperCase()} THEME`
+          : "RECAP PLUS · NO-WATERMARK PREVIEW"
 
   // Viewport exposure tracking (fires once when Circle Studio enters screen)
   useEffect(() => {
@@ -273,7 +285,7 @@ export default function OrbitCircleStudio({
     return () => controller.abort()
   }, [benchmarkSignature, platform, submitAnonymous, isSample, benchmarkMetrics])
 
-  const effectiveLimit = layout === "top12" ? 12 : ringSize
+  const effectiveLimit = layout === "top12" ? 12 : layout === "story916" ? Math.min(ringSize, 24) : ringSize
 
   const orbitItems = useMemo<OrbitItem[]>(() => {
     const filtered = candidates.filter((c) => !hiddenKeys.has(c.key)).slice(0, effectiveLimit)
@@ -412,7 +424,9 @@ export default function OrbitCircleStudio({
   const exportFilename =
     layout === "top12"
       ? `playbackstats-${platform}-top12.png`
-      : `playbackstats-${platform}-circle-top${orbitItems.length}.png`
+      : layout === "story916"
+        ? `playbackstats-${platform}-story-9x16.png`
+        : `playbackstats-${platform}-circle-top${orbitItems.length}.png`
 
   const resetToFreeConfig = (source: "inline" | "modal") => {
     trackEvent("circle_gate_fallback_free", {
@@ -426,15 +440,16 @@ export default function OrbitCircleStudio({
       locale,
       is_sample: isSample,
     })
+    if (isStory916Locked) setLayout("orbit")
     if (isTop50Locked) setRingSize(24)
     if (isThemeLocked) setTheme(platformMeta.defaultTheme)
-    if (isWatermarkLocked) setHideWatermark(false)
+    if (isWatermarkLocked) setHideWatermarkOverride(false)
     markDirty()
   }
 
   const triggerPlusGate = (
     action: "png" | "link",
-    actionType: "download" | "copy" | "native_share" | "publish",
+    actionType: "download" | "copy" | "native_share" | "publish" | "preview_bar",
   ) => {
     trackEvent("circle_plus_gate", {
       platform,
@@ -453,9 +468,10 @@ export default function OrbitCircleStudio({
       surface: "circle_studio",
       is_sample: isSample,
     })
-    const highlightMap: Record<"top50" | "theme" | "watermark", string> = {
+    const highlightMap: Record<"story916" | "top50" | "theme" | "watermark", string> = {
+      story916: `Unlock 9:16 Story ${platformMeta.circleNoun} (1080×1920) & collector themes`,
       top50: `Unlock Top 50 ${platformMeta.circleNoun} & watermark-free PNG`,
-      theme: `Unlock ${ORBIT_THEMES[theme].label} theme & watermark-free ${platformMeta.circleNoun}`,
+      theme: `Unlock ${ORBIT_THEMES[theme].label} collector theme & watermark-free ${platformMeta.circleNoun}`,
       watermark: `Export watermark-free ${platformMeta.circleNoun} & Top 12 PNG`,
     }
     onRequestPlusUpgrade?.({
@@ -569,7 +585,7 @@ export default function OrbitCircleStudio({
         displayName: displayName.trim() || "YOU",
         ...(centerEmoji ? { centerEmoji } : {}),
         periodLabel,
-        ringSize: layout === "top12" ? 24 : ringSize,
+        ringSize: layout === "top12" ? 24 : layout === "story916" ? (ringSize === 8 ? 8 : 24) : ringSize,
         theme,
         heroMetric,
         heroLabel,
@@ -748,8 +764,12 @@ export default function OrbitCircleStudio({
         {/* Left: Live Rendered Preview */}
         <div className="space-y-3">
           <div
-            className={`relative overflow-hidden rounded-2xl border border-white/[0.12] bg-[#08080c] ${
-              layout === "top12" ? "aspect-[4/5]" : "aspect-square"
+            className={`relative flex items-center justify-center overflow-hidden rounded-2xl border border-white/[0.12] bg-[#08080c] ${
+              layout === "story916"
+                ? "aspect-[9/16] max-h-[540px] w-full"
+                : layout === "top12"
+                  ? "aspect-[4/5]"
+                  : "aspect-square"
             }`}
           >
             {preview ? (
@@ -767,9 +787,38 @@ export default function OrbitCircleStudio({
             )}
 
             {avatarsLoading && (
-              <div className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/75 px-3 py-1 text-[11px] text-zinc-200 backdrop-blur">
+              <div className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/75 px-3 py-1 text-[11px] text-zinc-200 backdrop-blur">
                 <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
                 <span>Loading public avatars…</span>
+              </div>
+            )}
+
+            {requiresPlus && preview && (
+              <div className="absolute inset-x-3 bottom-3 flex items-center justify-between gap-2.5 rounded-xl border border-amber-300/45 bg-zinc-950/85 px-3 py-2 shadow-xl shadow-black/60 backdrop-blur-md">
+                <div className="min-w-0">
+                  <p className="truncate font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-amber-300">
+                    {isStory916Locked
+                      ? "Plus Preview · 9:16 Story"
+                      : isTop50Locked
+                        ? "Plus Preview · Top 50 Orbit"
+                        : isThemeLocked
+                          ? `Plus Preview · ${ORBIT_THEMES[theme].label}`
+                          : "Plus Preview · Watermark-Free"}
+                  </p>
+                  <p className="truncate text-[11.5px] text-zinc-200">
+                    {isStory916Locked
+                      ? "1080×1920 IG Story & TikTok ready"
+                      : "Clean HD export + all collector themes"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => triggerPlusGate("png", "preview_bar")}
+                  className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg bg-amber-300 px-3 text-xs font-bold text-zinc-950 transition-colors hover:bg-amber-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200"
+                >
+                  <Lock className="h-3 w-3" aria-hidden="true" />
+                  <span>Unlock {RECAP_PLUS_PRICE_LABEL}</span>
+                </button>
               </div>
             )}
           </div>
@@ -781,50 +830,78 @@ export default function OrbitCircleStudio({
                 : `Showing ${orbitItems.length} ${platformMeta.entityNoun}`}
             </span>
             <span className="font-mono">
-              {layout === "top12" ? "1080 × 1350 PNG · 4:5" : "1200 × 1200 PNG · 1:1"}
+              {layout === "story916"
+                ? "1080 × 1920 PNG · 9:16"
+                : layout === "top12"
+                  ? "1080 × 1350 PNG · 4:5"
+                  : "1200 × 1200 PNG · 1:1"}
             </span>
           </div>
         </div>
 
         {/* Right: Controls + Actions + Published Share Link */}
         <div className="space-y-5">
-          {/* Layout Mode Switcher: Orbit vs Top 12 Poster */}
+          {/* Layout Mode Switcher: Orbit vs Top 12 Poster vs 9:16 Story */}
           <div>
             <span className="block font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-400">
               Layout style
             </span>
-            <div className="mt-2 grid grid-cols-2 gap-2">
+            <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
               <button
                 type="button"
+                aria-pressed={layout === "orbit"}
                 onClick={() => {
                   setLayout("orbit")
                   trackEvent("circle_layout_switch", { platform, layout: "orbit", is_sample: isSample })
                   markDirty()
                 }}
-                className={`inline-flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-semibold transition-colors ${
+                className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-semibold transition-colors ${
                   layout === "orbit"
                     ? "border-white bg-white text-zinc-950"
                     : "border-white/12 bg-white/[0.04] text-zinc-200 hover:bg-white/[0.08]"
                 }`}
               >
-                <Orbit className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Orbit Circle (1:1)</span>
+                <Orbit className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Orbit (1:1)</span>
+                {!isPlus && <span className="font-mono text-[10px] opacity-65">FREE</span>}
               </button>
               <button
                 type="button"
+                aria-pressed={layout === "top12"}
                 onClick={() => {
                   setLayout("top12")
                   trackEvent("circle_layout_switch", { platform, layout: "top12", is_sample: isSample })
                   markDirty()
                 }}
-                className={`inline-flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-semibold transition-colors ${
+                className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-semibold transition-colors ${
                   layout === "top12"
                     ? "border-white bg-white text-zinc-950"
                     : "border-white/12 bg-white/[0.04] text-zinc-200 hover:bg-white/[0.08]"
                 }`}
               >
-                <Grid2x2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Top 12 Poster (4:5)</span>
+                <Grid2x2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Top 12 (4:5)</span>
+                {!isPlus && <span className="font-mono text-[10px] opacity-65">FREE</span>}
+              </button>
+              <button
+                type="button"
+                aria-pressed={layout === "story916"}
+                onClick={() => {
+                  setLayout("story916")
+                  trackEvent("circle_layout_switch", { platform, layout: "story916", is_sample: isSample })
+                  markDirty()
+                }}
+                className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-semibold transition-colors ${
+                  layout === "story916"
+                    ? !isPlus
+                      ? "border-amber-300/75 bg-amber-400/15 text-amber-50"
+                      : "border-white bg-white text-zinc-950"
+                    : "border-white/12 bg-white/[0.04] text-zinc-200 hover:bg-white/[0.08]"
+                }`}
+              >
+                <Smartphone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Story (9:16)</span>
+                {!isPlus && <Lock className="h-3 w-3 shrink-0 text-amber-300/90" aria-hidden="true" />}
               </button>
             </div>
           </div>
@@ -844,6 +921,7 @@ export default function OrbitCircleStudio({
                     <button
                       key={size}
                       type="button"
+                      aria-pressed={active}
                       disabled={disabled}
                       onClick={() => {
                         setRingSize(size)
@@ -856,18 +934,20 @@ export default function OrbitCircleStudio({
                         })
                         markDirty()
                       }}
-                      className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-semibold transition-colors disabled:opacity-40 ${
+                      className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-semibold transition-colors disabled:opacity-40 ${
                         active
-                          ? "border-white bg-white text-zinc-950"
+                          ? locked
+                            ? "border-amber-300/75 bg-amber-400/15 text-amber-50"
+                            : "border-white bg-white text-zinc-950"
                           : "border-white/12 bg-white/[0.04] text-zinc-200 hover:bg-white/[0.08]"
                       }`}
                     >
                       <span>Top {size}</span>
                       {locked ? (
-                        <Lock className="h-3 w-3 opacity-70" aria-hidden="true" />
-                      ) : (
+                        <Lock className="h-3 w-3 text-amber-300/90" aria-hidden="true" />
+                      ) : !isPlus ? (
                         <span className="font-mono text-[10px] opacity-65">FREE</span>
-                      )}
+                      ) : null}
                     </button>
                   )
                 })}
@@ -875,13 +955,13 @@ export default function OrbitCircleStudio({
             </div>
           )}
 
-          {/* Theme Picker */}
+          {/* Theme Picker: 1 Free Platform Default Dark + 3 Cross-Aesthetic Collector Themes */}
           <div>
             <span className="block font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-400">
               Theme
             </span>
             <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {ORBIT_THEME_VALUES.map((id) => {
+              {selectableThemes.map((id) => {
                 const palette = ORBIT_THEMES[id]
                 const active = theme === id
                 const locked = !isPlus && id !== platformMeta.defaultTheme
@@ -889,6 +969,7 @@ export default function OrbitCircleStudio({
                   <button
                     key={id}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => {
                       setTheme(id)
                       trackEvent("circle_customize", {
@@ -900,7 +981,7 @@ export default function OrbitCircleStudio({
                       })
                       markDirty()
                     }}
-                    className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-semibold transition-colors ${
+                    className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-semibold transition-colors ${
                       active
                         ? locked
                           ? "border-amber-300/75 bg-amber-400/15 text-amber-50"
@@ -909,13 +990,13 @@ export default function OrbitCircleStudio({
                     }`}
                   >
                     <span
-                      className="h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: palette.accent }}
+                      className="h-3 w-3 shrink-0 rounded-full border border-white/25"
+                      style={{ background: palette.swatchBg }}
                       aria-hidden="true"
                     />
                     <span>{palette.label}</span>
                     {locked ? (
-                      <Lock className="h-3 w-3 shrink-0 text-amber-300/85" aria-hidden="true" />
+                      <Lock className="h-3 w-3 shrink-0 text-amber-300/90" aria-hidden="true" />
                     ) : !isPlus ? (
                       <span className="font-mono text-[10px] opacity-60">FREE</span>
                     ) : null}
@@ -948,7 +1029,7 @@ export default function OrbitCircleStudio({
               />
             </div>
 
-            {layout === "orbit" && (
+            {layout !== "top12" && (
               <div>
                 <span className="block font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-400">
                   Center avatar (local only)
@@ -1058,7 +1139,7 @@ export default function OrbitCircleStudio({
             )}
           </div>
 
-          {/* Watermark-Free Plus Toggle + Preview Notice */}
+          {/* Watermark-Free Plus Toggle */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-amber-300/25 bg-amber-400/[0.06] px-3 py-2 text-xs font-medium text-amber-100 select-none">
               <input
@@ -1066,7 +1147,7 @@ export default function OrbitCircleStudio({
                 checked={hideWatermark}
                 onChange={(e) => {
                   const checked = e.target.checked
-                  setHideWatermark(checked)
+                  setHideWatermarkOverride(checked)
                   trackEvent("circle_customize", {
                     platform,
                     control: "hide_watermark",
@@ -1080,16 +1161,6 @@ export default function OrbitCircleStudio({
               <span>Remove playbackstats.com watermark</span>
               {!isPlus && <Lock className="h-3 w-3 text-amber-300" aria-hidden="true" />}
             </label>
-
-            {requiresPlus && (
-              <button
-                type="button"
-                onClick={() => resetToFreeConfig("inline")}
-                className="text-xs font-medium text-zinc-400 underline decoration-zinc-600 underline-offset-4 transition-colors hover:text-white"
-              >
-                Switch back to free export
-              </button>
-            )}
           </div>
 
           {/* Primary Action Buttons: Publish Link + Download PNG + Copy PNG / Native Share */}
@@ -1113,11 +1184,13 @@ export default function OrbitCircleStudio({
               )}
               <span>
                 {requiresPlus
-                  ? isTop50Locked
-                    ? "Unlock Top 50 Link"
-                    : isThemeLocked
-                      ? `Unlock ${ORBIT_THEMES[theme].label} Link`
-                      : "Unlock Clean Share Link"
+                  ? isStory916Locked
+                    ? "Unlock Story Link"
+                    : isTop50Locked
+                      ? "Unlock Top 50 Link"
+                      : isThemeLocked
+                        ? `Unlock ${ORBIT_THEMES[theme].label} Link`
+                        : "Unlock Clean Share Link"
                   : published
                     ? "Regenerate Share Link"
                     : "Publish Shareable Link"}
@@ -1143,14 +1216,18 @@ export default function OrbitCircleStudio({
               )}
               <span>
                 {requiresPlus
-                  ? isTop50Locked
-                    ? "Unlock Top 50 PNG"
-                    : isThemeLocked
-                      ? `Unlock ${ORBIT_THEMES[theme].label} PNG`
-                      : "Unlock Watermark-Free PNG"
-                  : layout === "top12"
-                    ? "Download Top 12 PNG"
-                    : "Download Circle PNG"}
+                  ? isStory916Locked
+                    ? "Unlock 9:16 PNG"
+                    : isTop50Locked
+                      ? "Unlock Top 50 PNG"
+                      : isThemeLocked
+                        ? `Unlock ${ORBIT_THEMES[theme].label} PNG`
+                        : "Unlock Watermark-Free PNG"
+                  : layout === "story916"
+                    ? "Download 9:16 Story PNG"
+                    : layout === "top12"
+                      ? "Download Top 12 PNG"
+                      : "Download Circle PNG"}
               </span>
             </button>
 
@@ -1159,9 +1236,18 @@ export default function OrbitCircleStudio({
                 type="button"
                 onClick={() => void handleCopyPng()}
                 disabled={!preview}
-                className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-white/12 bg-white/[0.04] px-3.5 text-xs font-semibold text-zinc-100 transition-colors hover:bg-white/10 disabled:opacity-50"
+                className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border px-3.5 text-xs font-semibold transition-colors disabled:opacity-50 ${
+                  requiresPlus
+                    ? "border-amber-300/35 bg-amber-400/[0.08] text-amber-100 hover:bg-amber-400/15"
+                    : "border-white/12 bg-white/[0.04] text-zinc-100 hover:bg-white/10"
+                }`}
               >
-                {imageActionState === "copied" ? (
+                {requiresPlus ? (
+                  <>
+                    <Lock className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                    <span>Unlock to Copy PNG</span>
+                  </>
+                ) : imageActionState === "copied" ? (
                   <>
                     <Check className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
                     <span>Image copied — paste anywhere</span>
@@ -1180,9 +1266,18 @@ export default function OrbitCircleStudio({
                 type="button"
                 onClick={() => void handleNativeSharePng()}
                 disabled={!preview}
-                className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-white/12 bg-white/[0.04] px-3.5 text-xs font-semibold text-zinc-100 transition-colors hover:bg-white/10 disabled:opacity-50"
+                className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border px-3.5 text-xs font-semibold transition-colors disabled:opacity-50 ${
+                  requiresPlus
+                    ? "border-amber-300/35 bg-amber-400/[0.08] text-amber-100 hover:bg-amber-400/15"
+                    : "border-white/12 bg-white/[0.04] text-zinc-100 hover:bg-white/10"
+                }`}
               >
-                {imageActionState === "shared" ? (
+                {requiresPlus ? (
+                  <>
+                    <Lock className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                    <span>Unlock Direct Share</span>
+                  </>
+                ) : imageActionState === "shared" ? (
                   <>
                     <Check className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
                     <span>Shared</span>
@@ -1196,6 +1291,18 @@ export default function OrbitCircleStudio({
               </button>
             )}
           </div>
+
+          {requiresPlus && (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => resetToFreeConfig("inline")}
+                className="text-[11.5px] font-medium text-zinc-500 underline decoration-zinc-700 underline-offset-4 transition-colors hover:text-zinc-200"
+              >
+                Reset to free export
+              </button>
+            </div>
+          )}
 
           {publishError && (
             <p className="rounded-xl border border-rose-400/30 bg-rose-500/10 px-3.5 py-2 text-xs text-rose-200">

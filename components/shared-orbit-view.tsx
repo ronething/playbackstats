@@ -16,7 +16,7 @@ import {
   getViralPlatformMeta,
 } from "@/lib/orbit-layout"
 import { buildChannelIntentUrl, legacyCopyText } from "@/lib/social-share"
-import type { OrbitItem, OrbitLayoutMode, OrbitSnapshotPayload } from "@/lib/viral-schema"
+import type { OrbitItem, OrbitSnapshotPayload } from "@/lib/viral-schema"
 
 interface SharedOrbitViewProps {
   slug: string
@@ -37,8 +37,11 @@ export default function SharedOrbitView({
   viewCount,
 }: SharedOrbitViewProps) {
   const theme = ORBIT_THEMES[payload.theme]
+  const isLightTheme = theme.tone === "light"
   const platformMeta = getViralPlatformMeta(payload.platform)
-  const [viewMode, setViewMode] = useState<OrbitLayoutMode>(payload.layout ?? "orbit")
+  const [viewMode, setViewMode] = useState<"orbit" | "top12">(
+    payload.layout === "top12" ? "top12" : "orbit",
+  )
   const [selectedRank, setSelectedRank] = useState<number>(1)
   const [copied, setCopied] = useState(false)
   const trackedInspectRef = useRef(false)
@@ -238,23 +241,29 @@ export default function SharedOrbitView({
                     type="button"
                     onClick={() => handleSelectRank(item.rank, true)}
                     className={`flex flex-col items-center rounded-2xl border p-3 text-center transition-all ${
-                      isSelected
-                        ? "border-white bg-white/12"
-                        : isTop1
-                          ? "border-amber-300/45 bg-amber-400/10 hover:bg-amber-400/15"
-                          : "border-white/10 bg-white/[0.04] hover:bg-white/[0.09]"
+                      isLightTheme
+                        ? isSelected
+                          ? "border-zinc-900 bg-zinc-900 text-white"
+                          : isTop1
+                            ? "border-[#c84327] bg-[#16161a] text-white"
+                            : "border-zinc-900/15 bg-[#faf7f1] text-zinc-900 hover:bg-white"
+                        : isSelected
+                          ? "border-white bg-white/12"
+                          : isTop1
+                            ? "border-amber-300/45 bg-amber-400/10 hover:bg-amber-400/15"
+                            : "border-white/10 bg-white/[0.04] hover:bg-white/[0.09]"
                     }`}
                   >
                     <span
                       className="self-start font-mono text-[10px] font-bold"
-                      style={{ color: isTop1 ? theme.crownColor : "#a1a1aa" }}
+                      style={{ color: isTop1 ? theme.crownColor : isLightTheme && !isSelected ? "#71717a" : "#a1a1aa" }}
                     >
                       #{item.rank}
                     </span>
                     <span
                       className="mt-1 flex h-14 w-14 items-center justify-center overflow-hidden rounded-full border-2 sm:h-16 sm:w-16"
                       style={{
-                        borderColor: isTop1 ? theme.crownColor : "rgba(255,255,255,0.3)",
+                        borderColor: isTop1 ? theme.crownColor : isLightTheme ? "rgba(24,24,27,0.22)" : "rgba(255,255,255,0.3)",
                         backgroundColor: getOrbitAvatarTint(item.rank - 1),
                       }}
                     >
@@ -271,10 +280,18 @@ export default function SharedOrbitView({
                         </span>
                       )}
                     </span>
-                    <span className="mt-2 w-full truncate text-xs font-semibold text-white">
+                    <span
+                      className={`mt-2 w-full truncate text-xs font-semibold ${
+                        isLightTheme && !isTop1 && !isSelected ? "text-zinc-900" : "text-white"
+                      }`}
+                    >
                       {item.name}
                     </span>
-                    <span className="mt-0.5 font-mono text-[10px] text-zinc-400">
+                    <span
+                      className={`mt-0.5 font-mono text-[10px] ${
+                        isLightTheme && !isTop1 && !isSelected ? "text-zinc-600" : "text-zinc-400"
+                      }`}
+                    >
                       {item.metricLabel}
                     </span>
                   </button>
@@ -404,10 +421,18 @@ export default function SharedOrbitView({
               )
             })}
 
-            <div className="pointer-events-none absolute bottom-3 left-4 font-mono text-[10px] text-white/55">
+            <div
+              className={`pointer-events-none absolute bottom-3 left-4 font-mono text-[10px] ${
+                isLightTheme ? "text-zinc-600" : "text-white/55"
+              }`}
+            >
               Tap or hover any circle to inspect
             </div>
-            <div className="pointer-events-none absolute bottom-3 right-4 font-mono text-[10px] font-semibold text-white/70">
+            <div
+              className={`pointer-events-none absolute bottom-3 right-4 font-mono text-[10px] font-semibold ${
+                isLightTheme ? "text-zinc-800" : "text-white/70"
+              }`}
+            >
               playbackstats.com
             </div>
           </div>

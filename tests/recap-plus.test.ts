@@ -282,9 +282,10 @@ test("All 5 locales have complete Recap Plus copy without leaking self-hosting p
     assert.equal(copy.modal.compactPerks.length, 4)
     assert.ok(copy.modal.upgradeSubtitleCompact.length > 0)
     assert.ok(copy.modal.includedHeading.length > 0)
-    for (const source of ["ai_roast", "story_video", "receipt_card", "csv_export", "top_rankings", "general"] as const) {
+    for (const source of ["ai_roast", "story_video", "receipt_card", "circle_studio", "csv_export", "top_rankings", "general"] as const) {
       assert.ok(copy.modal.sourceTitle[source].length > 0)
       assert.ok(copy.modal.sourceCta[source].includes("$3.99"))
+      assert.ok(copy.modal.contextLabel[source].length > 0)
     }
     assert.ok(copy.modal.highlightTemplates.rankings.includes("{max}"))
     assert.ok(copy.modal.highlightTemplates.roastVerdict.includes("{verdict}"))

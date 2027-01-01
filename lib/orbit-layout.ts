@@ -1,6 +1,7 @@
 import type {
   GlobalPercentileBadge,
   OrbitItem,
+  OrbitLayoutMode,
   OrbitRingSize,
   OrbitThemeId,
   ViralPlatform,
@@ -9,6 +10,8 @@ import type {
 export interface OrbitThemePalette {
   id: OrbitThemeId
   label: string
+  tone: "dark" | "light"
+  swatchBg: string
   bgStart: string
   bgMid: string
   bgEnd: string
@@ -25,6 +28,8 @@ export const ORBIT_THEMES: Record<OrbitThemeId, OrbitThemePalette> = {
   cosmos: {
     id: "cosmos",
     label: "Cosmos",
+    tone: "dark",
+    swatchBg: "#fb7185",
     bgStart: "#1b1024",
     bgMid: "#0d0b14",
     bgEnd: "#07070a",
@@ -39,6 +44,8 @@ export const ORBIT_THEMES: Record<OrbitThemeId, OrbitThemePalette> = {
   midnight: {
     id: "midnight",
     label: "Midnight",
+    tone: "dark",
+    swatchBg: "#38bdf8",
     bgStart: "#0f172a",
     bgMid: "#090d1a",
     bgEnd: "#05070e",
@@ -53,6 +60,8 @@ export const ORBIT_THEMES: Record<OrbitThemeId, OrbitThemePalette> = {
   sunset: {
     id: "sunset",
     label: "Sunset",
+    tone: "dark",
+    swatchBg: "#fb923c",
     bgStart: "#2b1314",
     bgMid: "#140b0e",
     bgEnd: "#090708",
@@ -67,6 +76,8 @@ export const ORBIT_THEMES: Record<OrbitThemeId, OrbitThemePalette> = {
   emerald: {
     id: "emerald",
     label: "Emerald",
+    tone: "dark",
+    swatchBg: "#1DB954",
     bgStart: "#092116",
     bgMid: "#07120d",
     bgEnd: "#050a08",
@@ -78,6 +89,59 @@ export const ORBIT_THEMES: Record<OrbitThemeId, OrbitThemePalette> = {
     textPrimary: "#ecfdf5",
     textMuted: "#a1a1aa",
   },
+  paper: {
+    id: "paper",
+    label: "Paper",
+    tone: "light",
+    swatchBg: "linear-gradient(135deg, #f6f2ea 55%, #c84327 100%)",
+    bgStart: "#f6f2ea",
+    bgMid: "#efe9dc",
+    bgEnd: "#e6dece",
+    accent: "#c84327",
+    accentSoft: "rgba(200, 67, 39, 0.12)",
+    accentGlow: "rgba(200, 67, 39, 0.08)",
+    ringStroke: "rgba(24, 24, 27, 0.16)",
+    crownColor: "#c84327",
+    textPrimary: "#16161a",
+    textMuted: "#52525b",
+  },
+  vinyl: {
+    id: "vinyl",
+    label: "Vinyl",
+    tone: "dark",
+    swatchBg: "linear-gradient(135deg, #1b1815 40%, #e8c57b 100%)",
+    bgStart: "#191512",
+    bgMid: "#0d0b0a",
+    bgEnd: "#060607",
+    accent: "#e8c57b",
+    accentSoft: "rgba(232, 197, 123, 0.16)",
+    accentGlow: "rgba(232, 197, 123, 0.24)",
+    ringStroke: "rgba(232, 197, 123, 0.24)",
+    crownColor: "#f2d388",
+    textPrimary: "#f9f5eb",
+    textMuted: "#a89f8d",
+  },
+  acid: {
+    id: "acid",
+    label: "Acid",
+    tone: "dark",
+    swatchBg: "linear-gradient(135deg, #ff2a85 0%, #d4ff2b 100%)",
+    bgStart: "#1f094d",
+    bgMid: "#10052c",
+    bgEnd: "#090617",
+    accent: "#d4ff2b",
+    accentSoft: "rgba(212, 255, 43, 0.20)",
+    accentGlow: "rgba(255, 42, 133, 0.36)",
+    ringStroke: "rgba(0, 229, 255, 0.40)",
+    crownColor: "#d4ff2b",
+    textPrimary: "#ffffff",
+    textMuted: "#c4b5fd",
+  },
+}
+
+export function getSelectableOrbitThemes(platform: ViralPlatform): OrbitThemeId[] {
+  const defaultTheme = getViralPlatformMeta(platform).defaultTheme
+  return [defaultTheme, "paper", "vinyl", "acid"]
 }
 
 const AVATAR_TINTS = [
@@ -244,13 +308,15 @@ export function buildOrbitSharePostText(input: {
   items: readonly OrbitItem[]
   percentile?: GlobalPercentileBadge | null
   shareUrl?: string
-  layout?: "orbit" | "top12"
+  layout?: OrbitLayoutMode
 }): string {
   const meta = getViralPlatformMeta(input.platform)
   const heading =
     input.layout === "top12"
       ? `My ${input.periodLabel} ${meta.label} Top 12`
-      : `My ${input.periodLabel} ${meta.label} ${meta.circleNoun}`
+      : input.layout === "story916"
+        ? `My ${input.periodLabel} ${meta.label} ${meta.circleNoun} Story`
+        : `My ${input.periodLabel} ${meta.label} ${meta.circleNoun}`
   const top1 = input.items[0]?.name
   const others = input.items
     .slice(1, 5)
@@ -296,12 +362,13 @@ export function getOrbitQrTargetUrl(platform: ViralPlatform, sharePathLabel?: st
 
 export function isFreeOrbitConfig(input: {
   platform: ViralPlatform
-  layout: "orbit" | "top12"
+  layout: OrbitLayoutMode
   ringSize: OrbitRingSize
   theme: OrbitThemeId
   hideWatermark?: boolean
 }): boolean {
   if (input.hideWatermark) return false
+  if (input.layout === "story916") return false
   if (input.layout === "orbit" && input.ringSize === 50) return false
   const meta = getViralPlatformMeta(input.platform)
   return input.theme === meta.defaultTheme
