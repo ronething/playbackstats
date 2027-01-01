@@ -6,14 +6,20 @@ import dynamic from "next/dynamic"
 import { useSearchParams } from "next/navigation"
 import { ArrowDown, Clock3, Disc3, Play, ShieldCheck, Sparkles } from "lucide-react"
 
+import LocalSessionResumeBanner from "@/components/local-session-resume-banner"
 import PlaybackHeader from "@/components/playback-header"
 import YoutubeMusicUpload from "@/components/youtube-music/youtube-music-upload"
 import { bucketRecordCount, trackEvent } from "@/lib/analytics"
 import type { Locale } from "@/lib/i18n"
 import {
   cleanCheckoutCallbackUrl,
+  clearLocalSessionMeta,
   clearPendingDataset,
+  getLocalSessionMeta,
   loadPendingDataset,
+  saveLocalSessionMeta,
+  savePendingDataset,
+  type LocalSessionMeta,
 } from "@/lib/recap-plus-client"
 import { createSampleYoutubeMusicSession } from "@/lib/sample-datasets"
 import {
@@ -131,6 +137,8 @@ export default function YoutubeMusicAnalyzer({
   const [session, setSession] = useState<InMemoryYoutubeSession | null>(null)
   const [initialRange, setInitialRange] = useState<YoutubeAnalysisRange>("all")
   const [isOpeningSample, setIsOpeningSample] = useState(false)
+  const [resumableMeta, setResumableMeta] = useState<LocalSessionMeta | null>(null)
+  const [isResumingLocal, setIsResumingLocal] = useState(false)
   const lastSessionRef = useRef<InMemoryYoutubeSession | null>(null)
   const prevHasSessionRef = useRef(false)
 
@@ -204,32 +212,47 @@ export default function YoutubeMusicAnalyzer({
 
   useEffect(() => {
     let cancelled = false
-    cleanCheckoutCallbackUrl()
+    const checkoutCallback = cleanCheckoutCallbackUrl()
 
     void (async () => {
       const params = new URLSearchParams(window.location.search)
-      const persisted = await loadPendingDataset<PersistedYoutubeSession>("youtube-music")
-      if (!cancelled && persisted?.dataset?.records?.length) {
-        await clearPendingDataset("youtube-music")
-        const restored: InMemoryYoutubeSession = {
-          dataset: persisted.dataset,
-          inputFormat: persisted.inputFormat,
-          locale: persisted.locale ?? locale,
-          isSample: persisted.isSample,
+      const wantsDashboard = params.get("view") === "dashboard"
+      const shouldAutoRestore = Boolean(checkoutCallback) || wantsDashboard
+
+      if (shouldAutoRestore) {
+        const persisted = await loadPendingDataset<PersistedYoutubeSession>("youtube-music")
+        if (!cancelled && persisted?.dataset?.records?.length) {
+          const restored: InMemoryYoutubeSession = {
+            dataset: persisted.dataset,
+            inputFormat: persisted.inputFormat,
+            locale: persisted.locale ?? locale,
+            isSample: persisted.isSample,
+          }
+          if (!restored.isSample) {
+            saveLocalSessionMeta("youtube-music", {
+              recordCount: restored.dataset.summary.youtubeMusicCount || restored.dataset.summary.totalRecords,
+              locale,
+            })
+          }
+          const restoredRange = parseYoutubePeriodParam(
+            params.get("period"),
+            getYoutubeMusicAvailableYears(restored.dataset),
+          )
+          lastSessionRef.current = restored
+          setInitialRange(restoredRange)
+          setSession(restored)
+          syncYoutubeMusicUrlView("dashboard", {
+            isSample: Boolean(restored.isSample),
+            range: restoredRange,
+            replace: true,
+          })
+          return
         }
-        const restoredRange = parseYoutubePeriodParam(
-          params.get("period"),
-          getYoutubeMusicAvailableYears(restored.dataset),
-        )
-        lastSessionRef.current = restored
-        setInitialRange(restoredRange)
-        setSession(restored)
-        syncYoutubeMusicUrlView("dashboard", {
-          isSample: Boolean(restored.isSample),
-          range: restoredRange,
-          replace: true,
-        })
-        return
+      } else {
+        const meta = getLocalSessionMeta("youtube-music")
+        if (!cancelled && meta) {
+          setResumableMeta(meta)
+        }
       }
 
       if (!cancelled && params.get("sample") === "1") {
@@ -242,7 +265,7 @@ export default function YoutubeMusicAnalyzer({
         setInitialRange(sampleRange)
         setSession(sampleSession)
         syncYoutubeMusicUrlView("dashboard", { isSample: true, range: sampleRange, replace: true })
-      } else if (!cancelled && params.get("view") === "dashboard") {
+      } else if (!cancelled && wantsDashboard) {
         syncYoutubeMusicUrlView("upload", { replace: true, preserveHash: true })
       }
     })()
@@ -263,6 +286,23 @@ export default function YoutubeMusicAnalyzer({
   const handleComplete = useCallback(
     (nextSession: InMemoryYoutubeSession, nextRange: YoutubeAnalysisRange = "all") => {
       lastSessionRef.current = nextSession
+      if (!nextSession.isSample) {
+        const resumable: PersistedYoutubeSession = {
+          ...nextSession,
+          locale,
+          restoreSource: "session_resume",
+        }
+        const recordCount =
+          nextSession.dataset.summary.youtubeMusicCount || nextSession.dataset.summary.totalRecords
+        void savePendingDataset("youtube-music", resumable)
+        saveLocalSessionMeta("youtube-music", { recordCount, locale })
+        setResumableMeta({
+          platform: "youtube-music",
+          recordCount,
+          savedAt: Date.now(),
+          locale,
+        })
+      }
       syncYoutubeMusicUrlView("dashboard", {
         isSample: Boolean(nextSession.isSample),
         range: nextRange,
@@ -280,6 +320,42 @@ export default function YoutubeMusicAnalyzer({
     },
     [locale],
   )
+
+  const handleResumeLocalSession = useCallback(async () => {
+    if (isResumingLocal) return
+    setIsResumingLocal(true)
+    try {
+      const cached =
+        lastSessionRef.current && !lastSessionRef.current.isSample
+          ? lastSessionRef.current
+          : await loadPendingDataset<PersistedYoutubeSession>("youtube-music")
+      if (cached?.dataset?.records?.length) {
+        trackEvent("local_session_resume", { platform: "youtube-music", locale, surface: "landing" })
+        handleComplete(
+          {
+            dataset: cached.dataset,
+            inputFormat: cached.inputFormat,
+            locale: cached.locale ?? locale,
+            isSample: cached.isSample,
+          },
+          "all",
+        )
+      } else {
+        clearLocalSessionMeta("youtube-music")
+        setResumableMeta(null)
+      }
+    } finally {
+      setIsResumingLocal(false)
+    }
+  }, [handleComplete, isResumingLocal, locale])
+
+  const handleClearLocalSession = useCallback(() => {
+    trackEvent("local_session_clear", { platform: "youtube-music", locale, surface: "landing" })
+    lastSessionRef.current = null
+    clearLocalSessionMeta("youtube-music")
+    void clearPendingDataset("youtube-music")
+    setResumableMeta(null)
+  }, [locale])
 
   const handleOpenSample = useCallback(
     async (surface = "landing") => {
@@ -392,6 +468,16 @@ export default function YoutubeMusicAnalyzer({
                 <div className="relative lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:pl-4">
                   <div className="hidden sm:block absolute -inset-6 rounded-[2rem] bg-rose-500/[0.1] blur-2xl" />
                   <div className="relative rounded-[2rem] border border-white/10 bg-zinc-950/92 p-3 shadow-2xl shadow-black/40 sm:bg-zinc-950/75 sm:p-5 sm:backdrop-blur-xl">
+                    {resumableMeta && (
+                      <LocalSessionResumeBanner
+                        platform="youtube-music"
+                        locale={locale}
+                        recordCount={resumableMeta.recordCount}
+                        isResuming={isResumingLocal}
+                        onResume={() => void handleResumeLocalSession()}
+                        onClear={handleClearLocalSession}
+                      />
+                    )}
                     <YoutubeMusicUpload
                       locale={locale}
                       onComplete={(nextSession) => handleComplete(nextSession, "all")}

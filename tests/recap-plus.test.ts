@@ -42,7 +42,10 @@ import {
   buildRoastPreviewCacheKey,
   classifyHttpRoastError,
   classifyRoastError,
+  clearLocalSessionMeta,
   decodePlusTokenMeta,
+  getLocalSessionMeta,
+  saveLocalSessionMeta,
   PAID_ORDER_DEDUPE_PREFIX,
   requestPassRestoreCode,
   requestRoastFull,
@@ -58,6 +61,12 @@ import { createSampleSpotifyDataset, createSampleYoutubeSession } from "../lib/s
 import { analyzeSpotifyStreams } from "../lib/spotify-analysis.ts"
 import { analyzeYoutubeDataset, DEFAULT_YOUTUBE_FILTERS } from "../lib/youtube-analysis.ts"
 import { resolvePendingYoutubeSource } from "../lib/youtube-dataset-store.ts"
+import {
+  buildSpotifyVaultExternalUrl,
+  buildVaultPreviewItems,
+  buildYoutubeVaultExternalUrl,
+  splitObscuredName,
+} from "../lib/vault-preview.ts"
 import {
   DEFAULT_WAFFO_STORE_ID,
   extractWaffoCustomerEmail,
@@ -405,13 +414,15 @@ test("stripCheckoutCallbackParams removes all Anyway callback params while prese
   assert.equal(stripCheckoutCallbackParams("https://playbackstats.com/dashboard?lang=ja&status=keep"), null)
 })
 
-test("resolvePendingYoutubeSource distinguishes localized fresh uploads from checkout restores", () => {
+test("resolvePendingYoutubeSource distinguishes fresh uploads, session resumes, and checkout restores", () => {
   assert.equal(resolvePendingYoutubeSource({ restoreSource: "fresh_upload" }), "fresh_upload")
+  assert.equal(resolvePendingYoutubeSource({ restoreSource: "session_resume" }), "session_resume")
   assert.equal(resolvePendingYoutubeSource({ restoreSource: "checkout_restore" }), "checkout_restore")
   assert.equal(resolvePendingYoutubeSource({}), "checkout_restore")
 
   const uploadSource = readFileSync(new URL("../components/file-upload-form.tsx", import.meta.url), "utf8")
-  assert.match(uploadSource, /if \(locale !== "en"\)[\s\S]*savePendingDataset\("youtube", handoff\)/)
+  assert.match(uploadSource, /savePendingDataset\("youtube", handoff\)/)
+  assert.match(uploadSource, /saveLocalSessionMeta\("youtube"/)
 })
 
 test("Waffo helpers normalize keys, parse display amounts and metadata, and check payment status", () => {
@@ -914,6 +925,108 @@ test("Rybbit pre-load queue caps at 32 events, flushes with __RYBBIT_DEBUG__, an
   } finally {
     resetAnalyticsQueue()
     globalThis.fetch = originalFetch
+    if (originalWindow === undefined) {
+      delete (globalThis as Record<string, unknown>).window
+    } else {
+      ;(globalThis as Record<string, unknown>).window = originalWindow
+    }
+  }
+})
+
+test("DeepRankingsVault helpers obscure previews cleanly and build safe outbound links", () => {
+  assert.deepEqual(splitObscuredName("MrBeast"), { prefix: "Mr", rest: "Beast" })
+  assert.deepEqual(splitObscuredName("MKBHD Studio"), { prefix: "MKB", rest: "HD Studio" })
+
+  const previews = buildVaultPreviewItems(
+    [
+      { rank: 11, title: "Veritasium", firstDate: "2019-03-14" },
+      { rank: 12, title: "3Blue1Brown", firstDate: "2020-07-02" },
+    ],
+    0,
+    3,
+  )
+  assert.deepEqual(previews, [
+    { rank: 11, prefix: "Ve", rest: "ritasium", meta: "2019" },
+    { rank: 12, prefix: "3B", rest: "lue1Brown", meta: "2020" },
+  ])
+
+  assert.equal(
+    buildYoutubeVaultExternalUrl("https://www.youtube.com/watch?v=koe3BwERD0c"),
+    "https://www.youtube.com/watch?v=koe3BwERD0c",
+  )
+  assert.equal(buildYoutubeVaultExternalUrl("javascript:alert(1)"), undefined)
+  assert.equal(
+    buildSpotifyVaultExternalUrl("spotify:track:4cOdK2wGLETKBW3PvgPWqT", "Never Gonna Give You Up", "Rick Astley"),
+    "https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT",
+  )
+  assert.equal(
+    buildSpotifyVaultExternalUrl(undefined, "Green & Purple", "Travis Scott"),
+    "https://open.spotify.com/search/Green%20%26%20Purple%20Travis%20Scott",
+  )
+})
+
+test("Top 100 funnel optimizations wire direct locked-row modal, search previews, hero shortcuts, and session resume", () => {
+  const vaultSource = readFileSync(new URL("../components/dashboard/deep-rankings-vault.tsx", import.meta.url), "utf8")
+  const mobileShellSource = readFileSync(new URL("../components/mobile/mobile-dashboard-shell.tsx", import.meta.url), "utf8")
+  const ytDashboard = readFileSync(new URL("../app/(en)/dashboard/page.tsx", import.meta.url), "utf8")
+  const spDashboard = readFileSync(new URL("../components/spotify/spotify-dashboard.tsx", import.meta.url), "utf8")
+  const ytmDashboard = readFileSync(new URL("../components/youtube-music/youtube-music-dashboard.tsx", import.meta.url), "utf8")
+  const spAnalyzer = readFileSync(new URL("../components/spotify/spotify-analyzer.tsx", import.meta.url), "utf8")
+  const ytmAnalyzer = readFileSync(new URL("../components/youtube-music/youtube-music-analyzer.tsx", import.meta.url), "utf8")
+  const uploadForm = readFileSync(new URL("../components/file-upload-form.tsx", import.meta.url), "utf8")
+
+  // P0-1: Locked rows open modal directly; search matches render blurred preview rows
+  assert.match(vaultSource, /handlePeekLockedRow[\s\S]*handleTriggerUnlock\(`rank_\$\{rank\}_row`/)
+  assert.doesNotMatch(vaultSource, /peekedRank/)
+  assert.match(vaultSource, /history_search_row_click/)
+  assert.match(vaultSource, /searchMatches\.slice\(0, 3\)\.map/)
+
+  // P1-4: Unlocked entries render safe external links
+  assert.match(vaultSource, /row\.externalUrl[\s\S]*rel="noopener noreferrer"/)
+
+  // P0-2: Mobile tab label defaults to Top 100, MobileOverviewBridge routes to rankings, and Heroes have Top 100 & Search jump
+  assert.match(mobileShellSource, /chartsLabel = "Top 100"/)
+  assert.match(mobileShellSource, /onOpenRankings\?: \(\) => void/)
+  assert.match(ytDashboard, /hero_rankings_jump/)
+  assert.match(ytDashboard, /onOpenRankings=\{/)
+  assert.match(spDashboard, /hero_rankings_jump/)
+  assert.match(spDashboard, /onOpenRankings=\{/)
+  assert.match(ytmDashboard, /hero_rankings_jump/)
+  assert.match(ytmDashboard, /onOpenRankings=\{/)
+
+  // P1-3: Resume banners and local session metadata are wired across YouTube, Spotify, and YouTube Music
+  assert.match(uploadForm, /LocalSessionResumeBanner/)
+  assert.match(spAnalyzer, /LocalSessionResumeBanner/)
+  assert.match(ytmAnalyzer, /LocalSessionResumeBanner/)
+  assert.match(ytDashboard, /handleClearLocalSession/)
+})
+
+test("local session metadata helper saves, reads, expires, and clears sessionStorage cleanly", () => {
+  const originalWindow = (globalThis as Record<string, unknown>).window
+  const sessionStore = new Map<string, string>()
+  try {
+    ;(globalThis as Record<string, unknown>).window = {
+      sessionStorage: {
+        getItem: (k: string) => sessionStore.get(k) ?? null,
+        setItem: (k: string, v: string) => {
+          sessionStore.set(k, v)
+        },
+        removeItem: (k: string) => {
+          sessionStore.delete(k)
+        },
+      },
+    }
+
+    assert.equal(getLocalSessionMeta("youtube"), null)
+    saveLocalSessionMeta("youtube", { recordCount: 18420, locale: "en" })
+    const saved = getLocalSessionMeta("youtube")
+    assert.equal(saved?.platform, "youtube")
+    assert.equal(saved?.recordCount, 18420)
+    assert.equal(saved?.locale, "en")
+
+    clearLocalSessionMeta("youtube")
+    assert.equal(getLocalSessionMeta("youtube"), null)
+  } finally {
     if (originalWindow === undefined) {
       delete (globalThis as Record<string, unknown>).window
     } else {

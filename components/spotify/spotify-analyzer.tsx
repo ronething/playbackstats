@@ -6,6 +6,7 @@ import dynamic from "next/dynamic"
 import { useSearchParams } from "next/navigation"
 import { ArrowDown, BarChart3, Clock3, Music2, Play, ShieldCheck, Sparkles } from "lucide-react"
 
+import LocalSessionResumeBanner from "@/components/local-session-resume-banner"
 import PlaybackHeader from "@/components/playback-header"
 import SpotifyInteractivePreview from "@/components/spotify/spotify-interactive-preview"
 import SpotifyUpload from "@/components/spotify/spotify-upload"
@@ -13,8 +14,13 @@ import { bucketRecordCount, trackEvent, type AnalyticsProperties } from "@/lib/a
 import type { Locale } from "@/lib/i18n"
 import {
   cleanCheckoutCallbackUrl,
+  clearLocalSessionMeta,
   clearPendingDataset,
+  getLocalSessionMeta,
   loadPendingDataset,
+  saveLocalSessionMeta,
+  savePendingDataset,
+  type LocalSessionMeta,
 } from "@/lib/recap-plus-client"
 import { createSampleSpotifyDataset } from "@/lib/sample-datasets"
 import {
@@ -176,6 +182,8 @@ export default function SpotifyAnalyzer({ locale = "en", landingSections }: Spot
   const [dataset, setDataset] = useState<SpotifyDataset | null>(null)
   const [initialRange, setInitialRange] = useState<SpotifyAnalysisRange>("all")
   const [isOpeningSample, setIsOpeningSample] = useState(false)
+  const [resumableMeta, setResumableMeta] = useState<LocalSessionMeta | null>(null)
+  const [isResumingLocal, setIsResumingLocal] = useState(false)
   const lastDatasetRef = useRef<SpotifyDataset | null>(null)
   const prevHasDatasetRef = useRef(false)
 
@@ -249,11 +257,18 @@ export default function SpotifyAnalyzer({ locale = "en", landingSections }: Spot
 
   useEffect(() => {
     let cancelled = false
-    cleanCheckoutCallbackUrl()
+    const checkoutCallback = cleanCheckoutCallbackUrl()
     const inMemory = consumeSpotifyDatasetSession()
     if (inMemory?.dataset?.streams?.length) {
       const nextRange = inMemory.range ?? "all"
       lastDatasetRef.current = inMemory.dataset
+      if (!inMemory.dataset.isSample) {
+        void savePendingDataset("spotify", inMemory.dataset)
+        saveLocalSessionMeta("spotify", {
+          recordCount: inMemory.dataset.streams.length,
+          locale,
+        })
+      }
       setInitialRange(nextRange)
       setDataset(inMemory.dataset)
       syncSpotifyUrlView("dashboard", {
@@ -268,23 +283,39 @@ export default function SpotifyAnalyzer({ locale = "en", landingSections }: Spot
     }
     void (async () => {
       const params = new URLSearchParams(window.location.search)
-      const persisted = await loadPendingDataset<SpotifyDataset>("spotify")
-      if (!cancelled && persisted?.streams?.length) {
-        await clearPendingDataset("spotify")
-        const persistedRange = parseSpotifyPeriodParam(
-          params.get("period"),
-          getSpotifyAvailableYears(persisted),
-        )
-        lastDatasetRef.current = persisted
-        setInitialRange(persistedRange)
-        setDataset(persisted)
-        syncSpotifyUrlView("dashboard", {
-          isSample: Boolean(persisted.isSample),
-          range: persistedRange,
-          replace: true,
-        })
-        return
+      const wantsDashboard = params.get("view") === "dashboard"
+      const shouldAutoRestore = Boolean(checkoutCallback) || wantsDashboard
+
+      if (shouldAutoRestore) {
+        const persisted = await loadPendingDataset<SpotifyDataset>("spotify")
+        if (!cancelled && persisted?.streams?.length) {
+          if (!persisted.isSample) {
+            saveLocalSessionMeta("spotify", {
+              recordCount: persisted.streams.length,
+              locale,
+            })
+          }
+          const persistedRange = parseSpotifyPeriodParam(
+            params.get("period"),
+            getSpotifyAvailableYears(persisted),
+          )
+          lastDatasetRef.current = persisted
+          setInitialRange(persistedRange)
+          setDataset(persisted)
+          syncSpotifyUrlView("dashboard", {
+            isSample: Boolean(persisted.isSample),
+            range: persistedRange,
+            replace: true,
+          })
+          return
+        }
+      } else {
+        const meta = getLocalSessionMeta("spotify")
+        if (!cancelled && meta) {
+          setResumableMeta(meta)
+        }
       }
+
       if (!cancelled && params.get("sample") === "1") {
         const sampleDataset = createSampleSpotifyDataset()
         const sampleRange = parseSpotifyPeriodParam(
@@ -295,14 +326,14 @@ export default function SpotifyAnalyzer({ locale = "en", landingSections }: Spot
         setInitialRange(sampleRange)
         setDataset(sampleDataset)
         syncSpotifyUrlView("dashboard", { isSample: true, range: sampleRange, replace: true })
-      } else if (!cancelled && params.get("view") === "dashboard") {
+      } else if (!cancelled && wantsDashboard) {
         syncSpotifyUrlView("upload", { replace: true, preserveHash: true })
       }
     })()
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [locale])
 
   useEffect(() => {
     const onPopState = () => {
@@ -314,6 +345,19 @@ export default function SpotifyAnalyzer({ locale = "en", landingSections }: Spot
 
   const handleComplete = useCallback((nextDataset: SpotifyDataset, nextRange: SpotifyAnalysisRange = "all") => {
     lastDatasetRef.current = nextDataset
+    if (!nextDataset.isSample) {
+      void savePendingDataset("spotify", nextDataset)
+      saveLocalSessionMeta("spotify", {
+        recordCount: nextDataset.streams.length,
+        locale,
+      })
+      setResumableMeta({
+        platform: "spotify",
+        recordCount: nextDataset.streams.length,
+        savedAt: Date.now(),
+        locale,
+      })
+    }
     syncSpotifyUrlView("dashboard", {
       isSample: Boolean(nextDataset.isSample),
       range: nextRange,
@@ -328,6 +372,34 @@ export default function SpotifyAnalyzer({ locale = "en", landingSections }: Spot
     startTransition(() => {
       setDataset(nextDataset)
     })
+  }, [locale])
+
+  const handleResumeLocalSession = useCallback(async () => {
+    if (isResumingLocal) return
+    setIsResumingLocal(true)
+    try {
+      const cached =
+        lastDatasetRef.current && !lastDatasetRef.current.isSample
+          ? lastDatasetRef.current
+          : await loadPendingDataset<SpotifyDataset>("spotify")
+      if (cached?.streams?.length) {
+        trackEvent("local_session_resume", { platform: "spotify", locale, surface: "landing" })
+        handleComplete(cached, "all")
+      } else {
+        clearLocalSessionMeta("spotify")
+        setResumableMeta(null)
+      }
+    } finally {
+      setIsResumingLocal(false)
+    }
+  }, [handleComplete, isResumingLocal, locale])
+
+  const handleClearLocalSession = useCallback(() => {
+    trackEvent("local_session_clear", { platform: "spotify", locale, surface: "landing" })
+    lastDatasetRef.current = null
+    clearLocalSessionMeta("spotify")
+    void clearPendingDataset("spotify")
+    setResumableMeta(null)
   }, [locale])
 
   const handleOpenSample = useCallback(
@@ -442,6 +514,16 @@ export default function SpotifyAnalyzer({ locale = "en", landingSections }: Spot
           <div className="relative lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:pl-4">
             <div className="hidden sm:block absolute -inset-6 rounded-[2rem] bg-[#1DB954]/[0.1] blur-2xl" />
             <div className="relative rounded-[2rem] border border-white/10 bg-zinc-950/92 p-3 shadow-2xl shadow-black/40 sm:bg-zinc-950/70 sm:p-5 sm:backdrop-blur-xl">
+              {resumableMeta && (
+                <LocalSessionResumeBanner
+                  platform="spotify"
+                  locale={locale}
+                  recordCount={resumableMeta.recordCount}
+                  isResuming={isResumingLocal}
+                  onResume={() => void handleResumeLocalSession()}
+                  onClear={handleClearLocalSession}
+                />
+              )}
               <SpotifyUpload
                 locale={locale}
                 onComplete={(nextDataset) => handleComplete(nextDataset, "all")}

@@ -35,6 +35,16 @@ export function saveYoutubeDashboard(
   Object.values(LEGACY_STORAGE_KEYS).forEach((key) => sessionStorage.removeItem(key))
 }
 
+export function clearYoutubeDashboard(): void {
+  if (typeof window === "undefined") return
+  try {
+    sessionStorage.removeItem(DASHBOARD_STORAGE_KEY)
+    Object.values(LEGACY_STORAGE_KEYS).forEach((key) => sessionStorage.removeItem(key))
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export function loadYoutubeDashboard(): StoredYoutubeDashboard | null {
   const current = sessionStorage.getItem(DASHBOARD_STORAGE_KEY)
   if (current) {

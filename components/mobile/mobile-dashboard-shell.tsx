@@ -9,6 +9,7 @@ import {
   Compass,
   Flame,
   Image as ImageIcon,
+  Search,
   SlidersHorizontal,
   Sparkles,
 } from "lucide-react"
@@ -114,63 +115,69 @@ interface BridgeCopy {
   fallbackTitle: string
   fallbackBody: string
   roastCta: string
+  rankingsCta: string
   studioCta: string
 }
 
 const BRIDGE_COPY: Record<Locale, BridgeCopy> = {
   en: {
-    eyebrow: "NEXT UP · AI ROAST & SHARE STUDIO",
+    eyebrow: "NEXT UP · AI ROAST & TOP 100",
     freeTag: "FREE TEASER",
     plusTag: "RECAP+",
     sampleTag: "SAMPLE",
     loadingLine: "Writing your free savage teaser from this recap…",
-    fallbackTitle: "Your AI Roast & DNA share card are ready",
-    fallbackBody: "Open the Roast tab for your personalized takedown, or jump to Studio for free DNA posters and receipts.",
+    fallbackTitle: "Your AI Roast & Top 100 archive are ready",
+    fallbackBody: "Open the Roast tab for your personalized takedown, or explore Top 100 rankings and instant history search.",
     roastCta: "Read AI Roast",
+    rankingsCta: "Top 100 & Search",
     studioCta: "DNA Studio",
   },
   de: {
-    eyebrow: "ALS NÄCHSTES · AI ROAST & STUDIO",
+    eyebrow: "ALS NÄCHSTES · AI ROAST & TOP 100",
     freeTag: "GRATIS-TEASER",
     plusTag: "RECAP+",
     sampleTag: "BEISPIEL",
     loadingLine: "Dein kostenloser AI-Roast-Teaser wird erstellt…",
-    fallbackTitle: "Dein AI Roast & DNA-Share-Card sind bereit",
-    fallbackBody: "Öffne den Roast-Tab für deinen persönlichen Roast oder spring direkt ins Studio für Poster & Belege.",
+    fallbackTitle: "Dein AI Roast & Top-100-Archiv sind bereit",
+    fallbackBody: "Öffne den Roast-Tab für deinen persönlichen Roast oder stöbere in den Top-100-Rankings mit Suche.",
     roastCta: "AI Roast öffnen",
+    rankingsCta: "Top 100 & Suche",
     studioCta: "DNA-Studio",
   },
   fr: {
-    eyebrow: "ENSUITE · AI ROAST & STUDIO",
+    eyebrow: "ENSUITE · AI ROAST & TOP 100",
     freeTag: "APERÇU GRATUIT",
     plusTag: "RECAP+",
     sampleTag: "EXEMPLE",
     loadingLine: "Rédaction de ton aperçu AI Roast gratuit…",
-    fallbackTitle: "Ton AI Roast et ta carte ADN sont prêts",
-    fallbackBody: "Ouvre l’onglet Roast pour ton verdict personnalisé, ou passe au Studio pour exporter ton affiche.",
+    fallbackTitle: "Ton AI Roast et ton Top 100 sont prêts",
+    fallbackBody: "Ouvre l’onglet Roast pour ton verdict personnalisé, ou explore le Top 100 et la recherche instantanée.",
     roastCta: "Voir l’AI Roast",
+    rankingsCta: "Top 100 & Recherche",
     studioCta: "Studio ADN",
   },
   es: {
-    eyebrow: "SIGUIENTE · AI ROAST Y STUDIO",
+    eyebrow: "SIGUIENTE · AI ROAST Y TOP 100",
     freeTag: "AVANCE GRATIS",
     plusTag: "RECAP+",
     sampleTag: "EJEMPLO",
     loadingLine: "Escribiendo tu avance gratuito de AI Roast…",
-    fallbackTitle: "Tu AI Roast y tarjeta DNA ya están listos",
-    fallbackBody: "Abre la pestaña Roast para ver tu veredicto o salta al Studio para descargar tu póster y recibo.",
+    fallbackTitle: "Tu AI Roast y archivo Top 100 ya están listos",
+    fallbackBody: "Abre la pestaña Roast para ver tu veredicto o explora el Top 100 con búsqueda instantánea.",
     roastCta: "Leer AI Roast",
+    rankingsCta: "Top 100 y Búsqueda",
     studioCta: "Studio DNA",
   },
   ja: {
-    eyebrow: "つぎに見る · AIロースト & スタジオ",
+    eyebrow: "つぎに見る · AIロースト & TOP 100",
     freeTag: "無料プレビュー",
     plusTag: "RECAP+",
     sampleTag: "サンプル",
     loadingLine: "この履歴から無料AIローストを作成中…",
-    fallbackTitle: "AIローストとDNAシェアカードを用意済み",
-    fallbackBody: "Roastタブで辛口診断を読むか、Studioタブで無料のDNAポスターやレシート画像を書き出せます。",
+    fallbackTitle: "AIローストとTop 100アーカイブを用意済み",
+    fallbackBody: "Roastタブで辛口診断を読むか、Top 100ランキングと全履歴検索をチェックできます。",
     roastCta: "AIローストを見る",
+    rankingsCta: "Top 100 & 検索",
     studioCta: "DNAスタジオ",
   },
 }
@@ -197,6 +204,7 @@ interface MobileOverviewBridgeProps {
   preview: RoastPreviewResult | null
   loading?: boolean
   onRoastVisible?: () => void
+  onOpenRankings?: () => void
   onOpenRoast: () => void
   onOpenStudio: () => void
 }
@@ -209,6 +217,7 @@ export function MobileOverviewBridge({
   preview,
   loading = false,
   onRoastVisible,
+  onOpenRankings,
   onOpenRoast,
   onOpenStudio,
 }: MobileOverviewBridgeProps) {
@@ -242,7 +251,7 @@ export function MobileOverviewBridge({
     return () => observer.disconnect()
   }, [isPlus, isSample, preview])
 
-  const jumpTo = (target: "roast" | "studio") => {
+  const jumpTo = (target: "roast" | "rankings" | "studio") => {
     trackEvent("mobile_overview_bridge_click", {
       platform,
       target,
@@ -252,6 +261,9 @@ export function MobileOverviewBridge({
     })
     if (target === "roast") {
       onOpenRoast()
+    } else if (target === "rankings" && onOpenRankings) {
+      onOpenRankings()
+      return
     } else {
       onOpenStudio()
     }
@@ -337,15 +349,36 @@ export function MobileOverviewBridge({
             <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           </button>
 
+          {onOpenRankings ? (
+            <button
+              type="button"
+              onClick={() => jumpTo("rankings")}
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl border border-amber-300/35 bg-amber-400/12 px-3.5 text-xs font-semibold text-amber-100 transition-colors hover:bg-amber-400/20 active:scale-[0.98]"
+            >
+              <Search className="h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
+              <span className="truncate">{copy.rankingsCta}</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => jumpTo("studio")}
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl border border-white/15 bg-white/[0.05] px-3.5 text-xs font-semibold text-zinc-100 transition-colors hover:bg-white/[0.1] active:scale-[0.98]"
+            >
+              <ImageIcon className="h-3.5 w-3.5 shrink-0 text-zinc-300" aria-hidden="true" />
+              <span className="truncate">{copy.studioCta}</span>
+            </button>
+          )}
+        </div>
+        {onOpenRankings && (
           <button
             type="button"
             onClick={() => jumpTo("studio")}
-            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl border border-white/15 bg-white/[0.05] px-3.5 text-xs font-semibold text-zinc-100 transition-colors hover:bg-white/[0.1] active:scale-[0.98]"
+            className="mt-2 inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 text-xs font-medium text-zinc-300 transition-colors hover:bg-white/[0.08] hover:text-white active:scale-[0.99]"
           >
-            <ImageIcon className="h-3.5 w-3.5 shrink-0 text-zinc-300" aria-hidden="true" />
-            <span className="truncate">{copy.studioCta}</span>
+            <ImageIcon className="h-3.5 w-3.5 shrink-0 text-zinc-400" aria-hidden="true" />
+            <span>{copy.studioCta}</span>
           </button>
-        </div>
+        )}
       </div>
     </section>
   )
@@ -370,7 +403,7 @@ export function MobileDashboardTabBar({
   locale = "en",
   isSample = false,
   highlightRoast = true,
-  chartsLabel = "Charts",
+  chartsLabel = "Top 100",
   roastLabel = "Roast",
   studioLabel = "Studio",
 }: MobileDashboardTabBarProps) {
