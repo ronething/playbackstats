@@ -127,6 +127,7 @@ interface UploadErrorState {
   code: YoutubeImportErrorCode
   reason: YoutubeImportErrorReason
   recovery: ResolvedUploadRecovery
+  failedFile?: File
 }
 
 const IN_APP_BROWSER_PATTERN = /GSA\/|FBAN|FBAV|Instagram|Line\/|MicroMessenger|TikTok/i
@@ -222,6 +223,7 @@ export default function FileUploadForm({
   const [progress, setProgress] = useState(0)
   const [progressStage, setProgressStage] = useState("")
   const [errorState, setErrorState] = useState<UploadErrorState | null>(null)
+  const [isTikTokHandoff, setIsTikTokHandoff] = useState(false)
   const [showTakeoutWait, setShowTakeoutWait] = useState(false)
   const [pickerDismissed, setPickerDismissed] = useState(false)
   const isInAppBrowser = useSyncExternalStore(
@@ -261,7 +263,14 @@ export default function FileUploadForm({
   }
 
   const trackRecoveryAction = (
-    action: "choose_another" | "open_spotify" | "open_tiktok" | "open_apple_music" | "open_takeout" | "try_sample",
+    action:
+      | "choose_another"
+      | "open_spotify"
+      | "open_tiktok"
+      | "direct_tiktok_handoff"
+      | "open_apple_music"
+      | "open_takeout"
+      | "try_sample",
   ) => {
     if (!errorState) return
     trackEvent("upload_error_recovery_click", {
@@ -274,13 +283,56 @@ export default function FileUploadForm({
     })
   }
 
+  const handleDirectTikTokHandoff = async (file: File) => {
+    if (isTikTokHandoff) return
+    trackRecoveryAction("direct_tiktok_handoff")
+    setIsTikTokHandoff(true)
+    const startedAt = performance.now()
+    const ext = getSafeFileExt(file.name)
+    const sizeBucket = bucketFileSize(file.size)
+    trackEvent("tiktok_upload_start", {
+      surface: "youtube_cross_handoff",
+      locale,
+      file_count: 1,
+      size_bucket: sizeBucket,
+      ext,
+    })
+    try {
+      const [{ processTikTokFilesLocally }, { setTikTokDatasetSession }] = await Promise.all([
+        import("@/lib/tiktok-worker-client"),
+        import("@/lib/tiktok-dataset-store"),
+      ])
+      const dataset = await processTikTokFilesLocally({
+        files: [{ name: file.name, path: file.name, size: file.size, file }],
+      })
+      trackEvent("tiktok_upload_success", {
+        surface: "youtube_cross_handoff",
+        locale,
+        watch_bucket: bucketRecordCount(dataset.watchHistory.length),
+        merged_exports: dataset.mergedExportCount,
+        schema: dataset.schemaVariant,
+        duration_bucket: bucketDurationMs(performance.now() - startedAt),
+      })
+      setTikTokDatasetSession({ dataset, range: "all", isSample: false })
+      router.push(`${localizeTikTokPath(locale)}?view=dashboard`)
+    } catch {
+      setIsTikTokHandoff(false)
+      router.push(localizeTikTokPath(locale))
+    }
+  }
+
   const reportFailure = (
     code: YoutubeImportErrorCode,
     meta?: { file?: File; hasHtmlInZip?: boolean; reason?: YoutubeImportErrorReason },
   ) => {
     const reason: YoutubeImportErrorReason = meta?.reason ?? "read_failed"
     const recovery = resolveYoutubeUploadRecovery(locale, code, reason, content.errors[code], meta?.file?.size)
-    setErrorState({ code, reason, recovery })
+    setErrorState({
+      code,
+      reason,
+      recovery,
+      failedFile: reason === "tiktok_export_in_youtube" ? meta?.file : undefined,
+    })
     trackEvent("upload_error", {
       platform: "youtube",
       locale,
@@ -521,17 +573,35 @@ export default function FileUploadForm({
                   </Link>
                 )}
 
-                {errorState.recovery.showTikTokLink && (
-                  <Link
-                    href={localizeTikTokPath(locale)}
-                    onClick={() => trackRecoveryAction("open_tiktok")}
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-[#FE2C55] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#EA284E]"
-                  >
-                    <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                    <span>{errorState.recovery.labels.openTikTok}</span>
-                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Link>
-                )}
+                {errorState.recovery.showTikTokLink &&
+                  (errorState.reason === "tiktok_export_in_youtube" && errorState.failedFile ? (
+                    <button
+                      type="button"
+                      disabled={isTikTokHandoff}
+                      onClick={() => void handleDirectTikTokHandoff(errorState.failedFile!)}
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-[#FE2C55] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#EA284E] disabled:opacity-65"
+                    >
+                      {isTikTokHandoff ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                      )}
+                      <span>
+                        {isTikTokHandoff ? "Opening TikTok Wrapped…" : errorState.recovery.labels.openTikTok}
+                      </span>
+                      {!isTikTokHandoff && <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />}
+                    </button>
+                  ) : (
+                    <Link
+                      href={localizeTikTokPath(locale)}
+                      onClick={() => trackRecoveryAction("open_tiktok")}
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-[#FE2C55] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#EA284E]"
+                    >
+                      <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                      <span>{errorState.recovery.labels.openTikTok}</span>
+                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  ))}
 
                 {errorState.recovery.showAppleMusicLink && (
                   <Link

@@ -282,8 +282,12 @@ const EMOJI_REGEX = /\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictog
  * Parsing without "Z" shifts every hour by the viewer's timezone offset.
  */
 export function parseTikTokUtcTimestamp(raw: unknown): number | null {
+  const minMs = Date.UTC(2015, 0, 1)
+  const maxMs = Date.UTC(new Date().getUTCFullYear() + 1, 11, 31, 23, 59, 59)
+
   if (typeof raw === "number" && Number.isFinite(raw)) {
-    return raw > 1e12 ? raw : raw * 1000
+    const ms = raw > 1e12 ? raw : raw * 1000
+    return ms >= minMs && ms <= maxMs ? ms : null
   }
   if (typeof raw !== "string") return null
   const trimmed = raw.trim()
@@ -297,7 +301,7 @@ export function parseTikTokUtcTimestamp(raw: unknown): number | null {
       : trimmed
 
   const parsed = Date.parse(normalized)
-  if (!Number.isFinite(parsed) || parsed < Date.UTC(2015, 0, 1) || parsed > Date.UTC(2040, 0, 1)) {
+  if (!Number.isFinite(parsed) || parsed < minMs || parsed > maxMs) {
     return null
   }
   return parsed
@@ -396,13 +400,19 @@ function median(sortedAsc: number[]): number {
   return (sortedAsc[mid - 1] + sortedAsc[mid]) / 2
 }
 
+const MIN_VALID_TIKTOK_YEAR = 2016
+
 export function getTikTokAvailableYears(
   dataset: TikTokDataset,
   timezoneOffsetMinutes?: number,
 ): number[] {
+  const maxValidYear = new Date().getUTCFullYear() + 1
   const years = new Set<number>()
   for (const item of dataset.watchHistory) {
-    years.add(getLocalParts(item.timestamp, timezoneOffsetMinutes).year)
+    const year = getLocalParts(item.timestamp, timezoneOffsetMinutes).year
+    if (year >= MIN_VALID_TIKTOK_YEAR && year <= maxValidYear) {
+      years.add(year)
+    }
   }
   return [...years].sort((a, b) => b - a)
 }

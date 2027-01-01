@@ -1,3 +1,5 @@
+import { encode as encodeQr } from "uqr"
+
 import { isTrustedAppleArtworkUrl, loadAppleMusicArtworkBitmap } from "./apple-music-artwork.ts"
 import { extractSpotifyTrackId, loadSpotifyArtworkBitmap } from "./spotify-artwork.ts"
 import { getYoutubeThumbnailUrl } from "./youtube-thumbnails.ts"
@@ -432,6 +434,37 @@ function drawCoverImage(
   }
   const bleed = blurPx > 0 ? Math.ceil(blurPx * 2) : 0
   ctx.drawImage(img, sx, sy, sw, sh, x - bleed, y - bleed, w + bleed * 2, h + bleed * 2)
+  ctx.restore()
+}
+
+function drawCompactQrBadge(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  boxSize: number,
+  url: string,
+): void {
+  const qr = encodeQr(url, { ecc: "L", border: 0 })
+  const moduleCount = qr.size
+  const minQuiet = 6
+  const cell = Math.max(1, Math.floor((boxSize - minQuiet * 2) / moduleCount))
+  const matrixPx = cell * moduleCount
+  const originX = Math.round(x + (boxSize - matrixPx) / 2)
+  const originY = Math.round(y + (boxSize - matrixPx) / 2)
+
+  ctx.save()
+  roundRect(ctx, x, y, boxSize, boxSize, 12)
+  ctx.fillStyle = "#f4f4f5"
+  ctx.fill()
+  ctx.fillStyle = "#09090b"
+  for (let row = 0; row < moduleCount; row += 1) {
+    const line = qr.data[row]
+    for (let col = 0; col < moduleCount; col += 1) {
+      if (line[col]) {
+        ctx.fillRect(originX + col * cell, originY + row * cell, cell, cell)
+      }
+    }
+  }
   ctx.restore()
 }
 
@@ -918,7 +951,8 @@ function renderPosterTemplate(
   const visibleTopCount = opts.topCount > 0 ? Math.min(opts.topCount, model.topItems.length) : 0
   const showTopSection = opts.topCount > 0
 
-  const footerH = 74
+  const hasQrFooter = !opts.hideWatermark && model.platform === "tiktok" && opts.aspect === "9:16"
+  const footerH = hasQrFooter ? 126 : 74
   const bentoH = showRepeat ? 110 : 84
   const topH = !showTopSection ? 0 : visibleTopCount > 0 ? 34 + 70 + (visibleTopCount - 1) * 64 : 116
   const dnaH = showDna ? 142 : 0
@@ -1058,16 +1092,38 @@ function renderPosterTemplate(
 
   drawRepeatAndRhythmBento(ctx, model, 62, y, W - 124, showRepeat)
 
-  const fy = H - 58
-  ctx.fillStyle = "rgba(255, 255, 255, 0.08)"
-  ctx.fillRect(62, fy - 34, W - 124, 1)
-
   if (opts.hideWatermark) {
+    const fy = H - 58
+    ctx.fillStyle = "rgba(255, 255, 255, 0.08)"
+    ctx.fillRect(62, fy - 34, W - 124, 1)
     ctx.fillStyle = "#a1a1aa"
     setFont(ctx, 600, 15, FONT_MONO)
     ctx.fillText(cleanSig ? `${cleanSig}  ·  ${model.dateRange}` : model.dateRange, 62, fy)
     drawBarcode(ctx, W - 62 - 118, fy - 17, 118, 20, `${model.serial}${cleanSig}`, 0.28)
+  } else if (hasQrFooter) {
+    const qrSize = 86
+    const qrX = W - 62 - qrSize
+    const qrY = H - 38 - qrSize
+    ctx.fillStyle = "rgba(255, 255, 255, 0.09)"
+    ctx.fillRect(62, qrY - 18, W - 124, 1)
+    drawCompactQrBadge(ctx, qrX, qrY, qrSize, "https://playbackstats.com/tiktok?r=qr")
+
+    ctx.fillStyle = "#f4f4f5"
+    setFont(ctx, 700, 16, FONT_MONO)
+    ctx.fillText("SCAN TO DECODE YOUR TIKTOK", 62, qrY + 28)
+
+    ctx.fillStyle = palette.accentLight
+    setFont(ctx, 700, 15, FONT_MONO)
+    ctx.fillText(`MAKE YOURS FREE · ${model.footerUrl.toUpperCase()}`, 62, qrY + 54)
+
+    ctx.fillStyle = "#a1a1aa"
+    setFont(ctx, 600, 13.5, FONT_MONO)
+    const leftNote = cleanSig ? `${cleanSig}  ·  100% BROWSER-LOCAL` : `NO. ${model.serial}  ·  100% BROWSER-LOCAL`
+    ctx.fillText(truncateText(ctx, leftNote, qrX - 84), 62, qrY + 78)
   } else {
+    const fy = H - 58
+    ctx.fillStyle = "rgba(255, 255, 255, 0.08)"
+    ctx.fillRect(62, fy - 34, W - 124, 1)
     const badgeW = drawBrandBadgeWatermark(ctx, W - 58, fy - 6, model.footerUrl, palette.accent)
     ctx.fillStyle = "#a1a1aa"
     setFont(ctx, 600, 15, FONT_MONO)

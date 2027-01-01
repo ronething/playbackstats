@@ -799,7 +799,7 @@ test("TikTok analyzer and localized JSON export guide follow privacy, SEO, and n
   assert.match(tiktokGuideView, /<TikTokGuideInlineUpload/)
   assert.match(tiktokGuideView, /<caption className="sr-only">/)
   assert.match(tiktokGuideI18n, /Can someone hack your TikTok account/)
-  assert.match(tiktokGuideI18n, /JSON, NOT TXT/)
+  assert.match(tiktokGuideI18n, /TXT ZIPs supported too/)
   assert.match(llmsTxt, /https:\/\/playbackstats\.com\/tiktok/)
   assert.match(llmsTxt, /https:\/\/playbackstats\.com\/guides\/how-to-get-tiktok-wrapped/)
   assert.ok(

@@ -1,10 +1,11 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { ChevronLeft, ChevronRight, Download, Loader2, X } from "lucide-react"
+import { Check, ChevronLeft, ChevronRight, Download, Flame, Loader2, Lock, Sparkles, X } from "lucide-react"
 
 import { trackEvent } from "@/lib/analytics"
 import type { Locale } from "@/lib/i18n"
+import type { PlusUpgradeRequest } from "@/lib/recap-plus-i18n"
 import {
   downloadShareCardBlob,
   getDefaultShareCardOptions,
@@ -24,11 +25,15 @@ interface TikTokStoryDialogProps {
   open: boolean
   onClose: () => void
   onJumpToDnaCard: () => void
+  onJumpToRoast?: () => void
+  onRequestPlusUpgrade?: (request?: PlusUpgradeRequest) => void
   data: TikTokDashboardData
   periodLabel: string
   locale?: Locale
   hideTotals?: boolean
   roastVerdict?: string
+  isPlus?: boolean
+  isSample?: boolean
 }
 
 const TOTAL_SLIDES = 7
@@ -37,18 +42,27 @@ export default function TikTokStoryDialog({
   open,
   onClose,
   onJumpToDnaCard,
+  onJumpToRoast,
+  onRequestPlusUpgrade,
   data,
   periodLabel,
   locale = "en",
   hideTotals = false,
   roastVerdict,
+  isPlus = false,
+  isSample = false,
 }: TikTokStoryDialogProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null)
   const [slideIndex, setSlideIndex] = useState(0)
   const [prevOpen, setPrevOpen] = useState(open)
+  const [downloadedFreePoster, setDownloadedFreePoster] = useState(false)
+  const [openingPlusPreview, setOpeningPlusPreview] = useState(false)
   if (open !== prevOpen) {
     setPrevOpen(open)
-    if (open) setSlideIndex(0)
+    if (open) {
+      setSlideIndex(0)
+      setDownloadedFreePoster(false)
+    }
   }
   const [exporting, setExporting] = useState(false)
   const maxSlideRef = useRef(0)
@@ -194,16 +208,57 @@ export default function TikTokStoryDialog({
       const opts = {
         ...getDefaultShareCardOptions(model.defaultArtworkId),
         aspect: "9:16" as const,
+        hideWatermark: isPlus,
         roastVerdict,
       }
       const canvas = document.createElement("canvas")
       const rendered = await renderShareCardCanvas(canvas, model, opts)
       downloadShareCardBlob(rendered.blob, TIKTOK_SHARE_CARD_FILENAME)
+      setDownloadedFreePoster(true)
       trackEvent("tiktok_story_poster_download", { locale })
       trackEvent("story_recap_download_png", { platform: "tiktok", locale, period: periodLabel })
     } finally {
       setExporting(false)
     }
+  }
+
+  const handleOpenReceiptPlusGate = async (feature: "story_slide7_receipt" | "story_post_download_nudge") => {
+    if (!onRequestPlusUpgrade) {
+      handleClose()
+      onJumpToDnaCard()
+      return
+    }
+    trackEvent("recap_plus_gate_click", {
+      platform: "tiktok",
+      feature,
+      surface: "tiktok_story",
+      is_sample: isSample,
+    })
+    setOpeningPlusPreview(true)
+    let previewCardUrl: string | null = null
+    try {
+      const model = buildTikTokShareCardModel({ data, periodLabel, hideTotals })
+      const canvas = document.createElement("canvas")
+      const rendered = await renderShareCardCanvas(canvas, model, {
+        ...getDefaultShareCardOptions(model.defaultArtworkId),
+        template: "receipt",
+        aspect: "9:16",
+        roastVerdict,
+        previewWatermark: true,
+      })
+      previewCardUrl = rendered.previewUrl
+    } catch {
+      previewCardUrl = null
+    } finally {
+      setOpeningPlusPreview(false)
+    }
+    handleClose()
+    onRequestPlusUpgrade({
+      previewCardUrl,
+      contextHighlight:
+        roastVerdict ||
+        `${data.totalWatches.toLocaleString("en-US")} TikToks · ${data.medianSwipeSec.toFixed(1)}s median swipe · ${data.archetype.title}`,
+    })
   }
 
   return (
@@ -272,7 +327,7 @@ export default function TikTokStoryDialog({
           <p className="mt-5 font-mono text-xs text-zinc-500">{activeSlide.note}</p>
 
           {slideIndex === TOTAL_SLIDES - 1 && (
-            <div className="mt-6 flex flex-col gap-2">
+            <div className="mt-5 flex flex-col gap-2">
               <button
                 type="button"
                 disabled={exporting}
@@ -281,22 +336,86 @@ export default function TikTokStoryDialog({
               >
                 {exporting ? (
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : downloadedFreePoster ? (
+                  <Check className="h-4 w-4" aria-hidden="true" />
                 ) : (
                   <Download className="h-4 w-4" aria-hidden="true" />
                 )}
-                <span>Download 9:16 DNA Poster PNG</span>
+                <span>
+                  {downloadedFreePoster
+                    ? "Saved 9:16 Poster PNG"
+                    : isPlus
+                      ? "Download Clean 9:16 Poster PNG"
+                      : "Download Free 9:16 Poster PNG"}
+                </span>
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  trackEvent("story_recap_jump_dna", { platform: "tiktok", locale, period: periodLabel })
-                  handleClose()
-                  onJumpToDnaCard()
-                }}
-                className="inline-flex h-10 items-center justify-center rounded-xl border border-white/12 bg-white/[0.04] px-4 text-xs font-medium text-zinc-200 transition-colors hover:bg-white/[0.1] hover:text-white"
-              >
-                Customize in Share Card Studio
-              </button>
+
+              {!isPlus && downloadedFreePoster && (
+                <div className="rounded-xl border border-amber-400/35 bg-amber-400/10 p-3 text-left">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-200">
+                    <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>Upgrade your share card &amp; AI Roast</span>
+                  </div>
+                  <p className="mt-1 text-xs leading-5 text-zinc-300">
+                    Unlock Thermal Receipt &amp; Ticket templates, clean no-watermark 9:16 exports, and the full 3-chapter AI Roast.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={openingPlusPreview}
+                    onClick={() => void handleOpenReceiptPlusGate("story_post_download_nudge")}
+                    className="mt-2.5 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-amber-300 px-3 text-xs font-semibold text-zinc-950 transition-colors hover:bg-amber-200 disabled:opacity-60"
+                  >
+                    {openingPlusPreview ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span>Unlock Receipt Card &amp; Full Roast</span>
+                  </button>
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-2">
+                {!isPlus && onRequestPlusUpgrade ? (
+                  <button
+                    type="button"
+                    disabled={openingPlusPreview}
+                    onClick={() => void handleOpenReceiptPlusGate("story_slide7_receipt")}
+                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-amber-400/35 bg-amber-400/10 px-3 text-xs font-semibold text-amber-100 transition-colors hover:bg-amber-400/20 disabled:opacity-60"
+                  >
+                    {openingPlusPreview ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    )}
+                    <span className="truncate">Receipt Card</span>
+                  </button>
+                ) : onJumpToRoast ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleClose()
+                      onJumpToRoast()
+                    }}
+                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[#FE2C55]/35 bg-[#FE2C55]/12 px-3 text-xs font-semibold text-[#FFD0DA] transition-colors hover:bg-[#FE2C55]/20"
+                  >
+                    <Flame className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">Read AI Roast</span>
+                  </button>
+                ) : null}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    trackEvent("story_recap_jump_dna", { platform: "tiktok", locale, period: periodLabel })
+                    handleClose()
+                    onJumpToDnaCard()
+                  }}
+                  className="inline-flex h-10 items-center justify-center rounded-xl border border-white/12 bg-white/[0.04] px-3 text-xs font-medium text-zinc-200 transition-colors hover:bg-white/[0.1] hover:text-white"
+                >
+                  <span className="truncate">Share Studio</span>
+                </button>
+              </div>
             </div>
           )}
         </div>

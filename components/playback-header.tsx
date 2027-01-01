@@ -22,11 +22,11 @@ import { localizeYoutubeMusicPath } from "@/lib/youtube-music-i18n"
 type Platform = MobileNavPlatformId
 
 const TIKTOK_GUIDE_HEADER_LABEL: Record<Locale, string> = {
-  en: "TikTok JSON guide",
-  de: "TikTok-JSON-Guide",
-  fr: "Guide JSON TikTok",
-  es: "Guía JSON TikTok",
-  ja: "TikTok JSON手順",
+  en: "TikTok export guide",
+  de: "TikTok-Export-Guide",
+  fr: "Guide export TikTok",
+  es: "Guía TikTok",
+  ja: "TikTokエクスポート手順",
 }
 
 const APPLE_MUSIC_GUIDE_HEADER_LABEL: Record<Locale, string> = {

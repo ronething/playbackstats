@@ -4,6 +4,7 @@ import {
   processTikTokFileBatch,
   type TikTokFileBatchInput,
   type TikTokImportErrorCode,
+  type TikTokImportErrorDiagnostics,
   type TikTokImportErrorReason,
   type TikTokImportProgressStage,
 } from "./tiktok-import.ts"
@@ -26,6 +27,7 @@ export type TikTokWorkerResponse =
       code: TikTokImportErrorCode
       reason: TikTokImportErrorReason
       message: string
+      diagnostics?: TikTokImportErrorDiagnostics
     }
 
 const workerScope = self as unknown as {
@@ -54,6 +56,7 @@ workerScope.onmessage = async (event) => {
         code: error.code,
         reason: error.reason,
         message: error.message,
+        diagnostics: error.diagnostics,
       })
       return
     }

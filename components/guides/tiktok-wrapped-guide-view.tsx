@@ -49,7 +49,7 @@ export default function TikTokWrappedGuideView({ locale = "en" }: TikTokWrappedG
     headline: content.structuredData.headline,
     description: content.structuredData.description,
     inLanguage: locale,
-    imagePath: "/og-youtube.jpg",
+    imagePath: "/og-tiktok.jpg",
     breadcrumbs: [
       {
         name: content.structuredData.tiktokBreadcrumbName,

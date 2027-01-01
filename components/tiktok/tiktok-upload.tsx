@@ -1,19 +1,23 @@
 "use client"
 
 import type React from "react"
-import { useCallback, useEffect, useId, useRef, useState } from "react"
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react"
 import Link from "next/link"
 import {
   AlertTriangle,
   ArrowDown,
   ArrowRight,
   ArrowUpRight,
+  CheckCircle2,
+  Clock3,
+  ExternalLink,
   FileArchive,
   Ghost,
   Loader2,
   Play,
   ShieldCheck,
   Upload,
+  X,
 } from "lucide-react"
 
 import CopyDesktopLinkButton from "@/components/copy-desktop-link-button"
@@ -27,6 +31,7 @@ import {
 } from "@/lib/analytics"
 import { localizeHome, type Locale } from "@/lib/i18n"
 import { localizeTikTokGuidePath } from "@/lib/localized-tiktok-guides"
+import { isInAppBrowser } from "@/lib/social-share"
 import { localizeSpotifyPath } from "@/lib/spotify-i18n"
 import type { TikTokDataset } from "@/lib/tiktok-analysis"
 import { getTikTokContent, localizeTikTokPath } from "@/lib/tiktok-i18n"
@@ -57,13 +62,34 @@ interface UploadErrorState {
   message: string
 }
 
-const DESKTOP_COPY_LABELS: Record<Locale, { copy: string; copied: string; noFile: string; openTikTok: string; steps: string }> = {
+const DESKTOP_COPY_LABELS: Record<
+  Locale,
+  {
+    copy: string
+    copied: string
+    noFile: string
+    openTikTok: string
+    steps: string
+    webViewBanner: string
+    webViewCopy: string
+    waitHeading: string
+    waitTip: string
+    waitCopy: string
+    waitSample: string
+  }
+> = {
   en: {
     copy: "Copy link for desktop",
     copied: "Link copied",
     noFile: "No file yet?",
     openTikTok: "Open TikTok Download Data",
     steps: "See export steps",
+    webViewBanner: "Using TikTok’s in-app browser? Open in Safari or Chrome for smoother ZIP uploads & HD poster saves.",
+    webViewCopy: "Copy link",
+    waitHeading: "TikTok usually prepares your ZIP in a few minutes to a few hours (valid 4 days)",
+    waitTip: "Pick All data (or Activity → Watch History) and JSON — standard TXT ZIPs work too. Drop the whole .zip here once ready.",
+    waitCopy: "Copy link to come back",
+    waitSample: "Explore sample while waiting",
   },
   de: {
     copy: "Link für Desktop kopieren",
@@ -71,6 +97,12 @@ const DESKTOP_COPY_LABELS: Record<Locale, { copy: string; copied: string; noFile
     noFile: "Noch keine Datei?",
     openTikTok: "TikTok-Datenexport öffnen",
     steps: "Export-Schritte",
+    webViewBanner: "Im TikTok-In-App-Browser? Öffne die Seite in Safari oder Chrome für stabilere ZIP-Uploads & HD-Exporte.",
+    webViewCopy: "Link kopieren",
+    waitHeading: "TikTok erstellt dein ZIP meist in Minuten bis wenigen Stunden (4 Tage gültig)",
+    waitTip: "Wähle Alle Daten (oder Aktivität → Wiedergabeverlauf) und JSON — Standard-TXT-ZIPs funktionieren ebenfalls.",
+    waitCopy: "Link zum Zurückkehren kopieren",
+    waitSample: "Währenddessen Beispiel testen",
   },
   fr: {
     copy: "Copier le lien pour PC",
@@ -78,6 +110,12 @@ const DESKTOP_COPY_LABELS: Record<Locale, { copy: string; copied: string; noFile
     noFile: "Pas encore de fichier ?",
     openTikTok: "Ouvrir le téléchargement TikTok",
     steps: "Voir les étapes",
+    webViewBanner: "Dans le navigateur intégré TikTok ? Ouvrez dans Safari ou Chrome pour un import ZIP et une sauvegarde HD fiables.",
+    webViewCopy: "Copier le lien",
+    waitHeading: "TikTok prépare généralement votre ZIP en quelques minutes à quelques heures (valable 4 jours)",
+    waitTip: "Choisissez Toutes les données (ou Activité → Historique) et JSON — les ZIP TXT standards fonctionnent aussi.",
+    waitCopy: "Copier le lien pour revenir",
+    waitSample: "Explorer l’exemple en attendant",
   },
   es: {
     copy: "Copiar enlace para PC",
@@ -85,6 +123,12 @@ const DESKTOP_COPY_LABELS: Record<Locale, { copy: string; copied: string; noFile
     noFile: "¿Sin archivo aún?",
     openTikTok: "Abrir descarga de TikTok",
     steps: "Ver pasos",
+    webViewBanner: "¿En el navegador interno de TikTok? Abre en Safari o Chrome para subir tu ZIP y guardar imágenes HD sin fallos.",
+    webViewCopy: "Copiar enlace",
+    waitHeading: "TikTok suele preparar tu ZIP en unos minutos o pocas horas (caduca en 4 días)",
+    waitTip: "Elige Todos los datos (o Actividad → Historial) y JSON — los ZIP TXT estándar también funcionan.",
+    waitCopy: "Copiar enlace para volver",
+    waitSample: "Ver ejemplo mientras esperas",
   },
   ja: {
     copy: "PC用にリンクをコピー",
@@ -92,6 +136,12 @@ const DESKTOP_COPY_LABELS: Record<Locale, { copy: string; copied: string; noFile
     noFile: "まだファイルがない場合：",
     openTikTok: "TikTok データダウンロード",
     steps: "取得手順を見る",
+    webViewBanner: "TikTokアプリ内ブラウザで開いていますか？Safari / Chromeで開くとZIP選択や高画質保存がスムーズです。",
+    webViewCopy: "リンクをコピー",
+    waitHeading: "TikTok の ZIP 作成には通常数分〜数時間かかります（ダウンロード期限4日）",
+    waitTip: "「すべてのデータ」と JSON 形式がおすすめです（標準の TXT 形式 ZIP もそのまま解析できます）。",
+    waitCopy: "戻る用リンクをコピー",
+    waitSample: "待ち時間にサンプルを見る",
   },
 }
 
@@ -113,6 +163,13 @@ export default function TikTokUpload({
   const [isProcessing, setIsProcessing] = useState(false)
   const [progress, setProgress] = useState<TikTokImportProgressEvent | null>(null)
   const [errorState, setErrorState] = useState<UploadErrorState | null>(null)
+  const [showExportWait, setShowExportWait] = useState(false)
+  const [dismissedWebViewBanner, setDismissedWebViewBanner] = useState(false)
+  const inAppBrowser = useSyncExternalStore(
+    () => () => {},
+    () => isInAppBrowser(),
+    () => false,
+  )
 
   const handleFiles = useCallback(
     async (fileList: FileList | File[]) => {
@@ -199,6 +256,8 @@ export default function TikTokUpload({
             locale,
             code: err.code,
             reason: err.reason,
+            schema_hint: err.diagnostics?.schemaHint,
+            has_other_activity: err.diagnostics?.hasOtherActivity,
           })
           trackEvent("upload_error", {
             platform: "tiktok",
@@ -208,6 +267,8 @@ export default function TikTokUpload({
             error_reason: err.reason,
             file_ext: primaryExt,
             size_bucket: sizeBucket,
+            schema_hint: err.diagnostics?.schemaHint,
+            has_other_activity: err.diagnostics?.hasOtherActivity,
           })
           return
         }
@@ -275,28 +336,57 @@ export default function TikTokUpload({
         }}
       />
 
+      {inAppBrowser && !dismissedWebViewBanner && (
+        <div
+          role="note"
+          className="mb-3 flex items-start justify-between gap-2.5 rounded-2xl border border-[#25F4EE]/30 bg-[#25F4EE]/[0.08] px-3.5 py-2.5 text-left text-xs text-zinc-200"
+        >
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className="flex items-start gap-2">
+              <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#25F4EE]" aria-hidden="true" />
+              <p className="leading-5">{desktopCopy.webViewBanner}</p>
+            </div>
+            <CopyDesktopLinkButton
+              url={desktopShareUrl}
+              label={desktopCopy.webViewCopy}
+              copiedLabel={desktopCopy.copied}
+              surface="tiktok_webview_banner"
+              showNativeShare
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => setDismissedWebViewBanner(true)}
+            aria-label="Dismiss in-app browser notice"
+            className="rounded-lg p-1 text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
       {!compact && !isProcessing && (
-        <div className="space-y-4 sm:hidden">
+        <div className="space-y-3.5 sm:hidden">
           <MobileOutputHero platform="tiktok" locale={locale} />
           <div className="flex flex-col gap-2.5">
+            <button
+              type="button"
+              onClick={openFilePicker}
+              className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-[#FE2C55] px-4 text-sm font-semibold text-white shadow-lg shadow-[#FE2C55]/25 transition-colors hover:bg-[#EA284E] active:scale-[0.99]"
+            >
+              <Upload className="h-4 w-4" aria-hidden="true" />
+              <span>{copy.selectFiles}</span>
+            </button>
             {onOpenSample && (
               <button
                 type="button"
                 onClick={() => onOpenSample("heavy")}
-                className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-2xl bg-[#FE2C55] px-4 text-sm font-semibold text-white shadow-lg shadow-[#FE2C55]/25 transition-colors hover:bg-[#EA284E] active:scale-[0.99]"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl border border-[#FE2C55]/35 bg-[#FE2C55]/[0.1] px-4 text-sm font-semibold text-[#FFD0DA] transition-colors hover:bg-[#FE2C55]/20 active:scale-[0.99]"
               >
                 <Play className="h-4 w-4 fill-current" aria-hidden="true" />
                 <span>{copy.tryHeavy}</span>
               </button>
             )}
-            <button
-              type="button"
-              onClick={openFilePicker}
-              className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-2xl border border-white/15 bg-white/[0.05] px-4 text-sm font-medium text-white transition-colors hover:bg-white/10 active:scale-[0.99]"
-            >
-              <Upload className="h-4 w-4 text-[#FF859D]" aria-hidden="true" />
-              <span>{copy.selectFiles}</span>
-            </button>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-2">
             {onOpenSample && (
@@ -316,6 +406,40 @@ export default function TikTokUpload({
               surface={`tiktok_${surface}_mobile`}
               showNativeShare
             />
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-xs text-zinc-400">
+            <span className="text-zinc-500">{desktopCopy.noFile}</span>
+            <a
+              href={TIKTOK_DOWNLOAD_DATA_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => {
+                setShowExportWait(true)
+                trackEvent("tiktok_download_outbound_click", { surface: `${surface}_mobile`, locale })
+              }}
+              className="inline-flex min-h-[30px] items-center gap-1 font-medium text-[#FF859D] underline-offset-4 transition-colors hover:text-[#FFB3C2] hover:underline"
+            >
+              <span>{desktopCopy.openTikTok}</span>
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </a>
+            <span className="text-zinc-700" aria-hidden="true">·</span>
+            {isAnchorGuide ? (
+              <a
+                href={resolvedGuideHref}
+                className="inline-flex min-h-[30px] items-center gap-1 font-medium text-zinc-300 underline-offset-4 transition-colors hover:text-white hover:underline"
+              >
+                <span>{desktopCopy.steps}</span>
+                <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+            ) : (
+              <Link
+                href={resolvedGuideHref}
+                className="inline-flex min-h-[30px] items-center gap-1 font-medium text-zinc-300 underline-offset-4 transition-colors hover:text-white hover:underline"
+              >
+                <span>{desktopCopy.steps}</span>
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            )}
           </div>
           <div className="flex items-center justify-center gap-1.5 text-[11px] text-zinc-500">
             <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#25F4EE]/80" aria-hidden="true" />
@@ -448,7 +572,10 @@ export default function TikTokUpload({
               href={TIKTOK_DOWNLOAD_DATA_URL}
               target="_blank"
               rel="noopener noreferrer"
-              onClick={() => trackEvent("tiktok_download_outbound_click", { surface, locale })}
+              onClick={() => {
+                setShowExportWait(true)
+                trackEvent("tiktok_download_outbound_click", { surface, locale })
+              }}
               className="inline-flex min-h-[30px] items-center gap-1 font-medium text-[#FF859D] underline-offset-4 transition-colors hover:text-[#FFB3C2] hover:underline"
             >
               <span>{desktopCopy.openTikTok}</span>
@@ -481,6 +608,52 @@ export default function TikTokUpload({
         </>
       )}
       </div>
+
+      {showExportWait && !isProcessing && (
+        <div
+          role="region"
+          aria-label="While TikTok prepares your data download"
+          className="mt-3 rounded-2xl border border-[#FE2C55]/25 bg-zinc-900/90 p-4 text-left shadow-xl shadow-black/40"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs font-semibold text-white">
+              <Clock3 className="h-4 w-4 shrink-0 text-[#FF859D]" aria-hidden="true" />
+              <span>{desktopCopy.waitHeading}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowExportWait(false)}
+              aria-label="Dismiss TikTok export waiting guide"
+              className="rounded-lg p-1 text-zinc-500 transition-colors hover:bg-white/10 hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+          <p className="mt-2 flex items-start gap-2 text-xs leading-5 text-zinc-400">
+            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#25F4EE]" aria-hidden="true" />
+            <span>{desktopCopy.waitTip}</span>
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <CopyDesktopLinkButton
+              url={desktopShareUrl}
+              label={desktopCopy.waitCopy}
+              copiedLabel={desktopCopy.copied}
+              surface="tiktok_export_wait"
+              showNativeShare
+            />
+            {onOpenSample && (
+              <button
+                type="button"
+                onClick={() => onOpenSample("heavy")}
+                className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[#FE2C55]/30 bg-[#FE2C55]/12 px-2.5 py-1 text-xs font-medium text-[#FFD0DA] transition-colors hover:bg-[#FE2C55]/20 hover:text-white"
+              >
+                <Play className="h-3 w-3 fill-current" aria-hidden="true" />
+                <span>{desktopCopy.waitSample}</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {errorState && (
         <div

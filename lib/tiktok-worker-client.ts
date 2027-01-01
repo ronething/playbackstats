@@ -74,7 +74,7 @@ export async function processTikTokFilesLocally(
       if (payload.type === "complete") {
         resolve(payload.dataset)
       } else {
-        reject(new TikTokImportError(payload.code, payload.reason, payload.message))
+        reject(new TikTokImportError(payload.code, payload.reason, payload.message, payload.diagnostics))
       }
     }
 
